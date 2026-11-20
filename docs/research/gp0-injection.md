@@ -31,3 +31,32 @@ Reading RFIC GPIO input status with PB1 left in its normal input mode **does not
 ## Separation from CW
 
 Keep changes confined to this branch and a standalone opt-in module; no edits to CW keyer, PA envelope, or default TX configuration. No automatic activation on boot. Integration requires host tests for snapshot/restore and refusal paths before any radio test.
+
+## Offline checkpoint (2026-11-20)
+
+`gp0input.c` is the read-only baseline (529 bytes). `gp0loop.c` (865 bytes,
+including its module name) implements a more conservative first loopback than
+step 3 above: PB1 stays an input throughout, using only its weak internal
+pull-up/pull-down. No push-pull or open-drain drive, no timer/DMA changes, no
+REG_51 write and no TX API. Requires B-chip ID 0x4829, idle RX with PACTL and
+TX-related state bits off, PB1 input, TIM17 and RX DMA channel 1 unowned, and
+an exact REG_33 output-disable readback. Alternates 16 static pull settings,
+2 ms each; PB1 must follow every setting before REG_0A is sampled. Reports
+raw per-level AND/OR and a consistently correlated bitmask (including inverted
+correlation). A nonzero mask is candidate GPIO input evidence, not proof of
+CDCSS modulation. Return 1=correlation, 0=no correlation, -2=abort, -3=chip/API,
+-4=busy/unsafe initial state, -5=guard/write failure, -6=pin didn't follow,
+-7=restoration failure. On every path after an attempted change restore PB1
+pulls before restoring REG_33. If restoration fails stop further experiments.
+No electrical output-disable claim from register readback alone.
+
+`python3 -m pytest -q tests/test_k6_gp0_loop.py` passed all 3 tests. Both
+modules linked identically at two addresses using the real module builder.
+The host mock exercises successful correlation, absent correlation, refused or
+ignored writes, a stuck pin, key/power abort, busy GPIO/DMA/timer, active TX/PA,
+wrong chip, and failed restore. This does not model silicon or analog coupling.
+No module uploaded, firmware flashed, serial opened, or RF transmitted.
+No verified upstream evidence yet identifies the cause of its reported noise;
+jitter and electrical coupling remain separate hypotheses. Next: local cable
+launch only when the radio is released by the CW experiment; capture the raw
+REG_0A correlation and stop before stronger drive if ambiguous.
