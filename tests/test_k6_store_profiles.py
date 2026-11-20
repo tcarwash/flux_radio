@@ -150,3 +150,12 @@ def test_saved_theme_is_available_in_builder_not_inline_editor(monkeypatch, tmp_
     assert client.post('/profiles/preview', data={'pack':'designer','theme': token}).json['plan']['theme'] == token
     assert client.delete('/themes/library', data={'name': 'Test design'}).status_code == 200
     assert b'Test design' not in client.get('/profiles').data
+
+def test_theme_memory_controls_present():
+    import k6_store
+    client=k6_store.create_app().test_client()
+    html=client.get("/themes").get_data(as_text=True)
+    assert "<details data-layout-controls" in html
+    assert html.count("data-preview-side-mode=")==2
+    assert html.count("data-preview-channel-slot=")==2
+    assert html.count("data-layout-channel-names")==1
