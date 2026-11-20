@@ -444,6 +444,20 @@ def create_app(store: ModuleStore | None = None):
         from k6_memories import builtins
         return render_template("memories.html", packs=builtins())
 
+    @app.post("/memories/radio/<what>")
+    def memories_read_radio(what):
+        from k6_radio_memories import read_radio
+        from k6_install import InstallError
+        if what not in ("location", "channels"):
+            return jsonify(error="Unknown radio read"), 404
+        port = radio_settings()["port"]
+        if not port:
+            return jsonify(error="Set the USB serial port in Device settings first."), 400
+        try:
+            return jsonify(read_radio(port, what))
+        except (InstallError, OSError, ValueError) as exc:
+            return jsonify(error=str(exc)), 502
+
     @app.post("/memories/import")
     def memories_import():
         from k6_memories import read_csv, read_pack
