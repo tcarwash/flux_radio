@@ -81,3 +81,14 @@ module launch in this branch. Do not try guessed opcodes or the OTA lib action
 as a substitute. Use the on-radio Catalog and capture its reporting UART for
 baseline and loopback, or separately implement/test a guarded host launch.
 Install/readback is not execution evidence; no GP0 hardware correlation yet.
+
+## Live execution tooling
+
+User confirmed the legacy install/execute/read workflow is important. Prior
+GPS SYNC bench records (2026-11-17 Pacific) show `K6 MENU run row=15`,
+`K6 LIB load/run slot=28`, module report lines and return codes; these establish
+execution through the Catalog dispatcher but do not identify the initiating
+host command. The recoverable legacy cable code explicitly refuses standalone
+execution. Added a deferred live launch and framed reports/completion path
+using the same Catalog queue. See `docs/k6-live-serial.md`. The module API
+level is a capability declaration, not an electrical or RF interlock.
