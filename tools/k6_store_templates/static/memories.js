@@ -31,10 +31,11 @@
   $('clear').onclick=()=>{if(confirm('Clear your working memory list?')){rows=[];save();render();}};
   $('locate').onclick=()=>{if(!navigator.geolocation){status('Location unavailable. Enter coordinates manually.');return;}navigator.geolocation.getCurrentPosition(p=>{const f=$('discovery');f.elements.lat.value=p.coords.latitude;f.elements.lon.value=p.coords.longitude;},()=>status('Location unavailable. Enter coordinates manually.'));};
   async function radioRead(what,report,apply){
-    if(!confirm('Read from the selected radio? The cable session will restart it.'))return;
+    const legacy=$('legacy-radio-read').checked;
+    if(legacy&&!confirm('Use legacy cable mode? The radio will restart.'))return;
     const buttons=[$('radio-location'),$('read-radio')];buttons.forEach(b=>b.disabled=true);
     report('Reading radio…');
-    try{const r=await checked(await fetch('/memories/radio/'+what,{method:'POST'}));apply(await r.json());}catch(e){report(e.message);}finally{buttons.forEach(b=>b.disabled=false);}
+    try{const r=await checked(await fetch('/memories/radio/'+what+(legacy?'?legacy=1':''),{method:'POST'}));apply(await r.json());}catch(e){report(e.message);}finally{buttons.forEach(b=>b.disabled=false);}
   }
   $('radio-location').onclick=()=>radioRead('location',m=>$('location-status').textContent=m,data=>{
     const f=$('discovery');f.elements.lat.value=data.lat;f.elements.lon.value=data.lon;$('location-status').textContent='Saved APRS location loaded.';
