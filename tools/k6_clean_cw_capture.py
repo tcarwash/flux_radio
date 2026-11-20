@@ -7,9 +7,9 @@ parser=argparse.ArgumentParser(description="One bounded clean CW RF capture")
 parser.add_argument("--port", required=True)
 parser.add_argument("--stem", required=True, type=Path)
 parser.add_argument("--confirm-tx", action="store_true", required=True)
-parser.add_argument("--profile", choices=["stable-el","original-el","factory-low","shaped-low","shaped-low-timed"], required=True, help="stable-el is a historical name; target 76 is NOT stable in CW")
+parser.add_argument("--profile", choices=["stable-el","original-el","factory-low","shaped-low","shaped-low-timed","shaped-low-sidetone"], required=True, help="stable-el is a historical name; target 76 is NOT stable in CW")
 args=parser.parse_args()
-profile={"stable-el":0,"original-el":1,"factory-low":2,"shaped-low":3,"shaped-low-timed":4}[args.profile]
+profile={"stable-el":0,"original-el":1,"factory-low":2,"shaped-low":3,"shaped-low-timed":4,"shaped-low-sidetone":5}[args.profile]
 stem=args.stem
 stem.parent.mkdir(parents=True,exist_ok=True)
 if stem.with_suffix('.npy').exists() or stem.with_suffix('.json').exists():

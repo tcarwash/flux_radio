@@ -43,7 +43,23 @@ def analyze(raw,rate=1024000,center=433750000):
     ff=np.fft.fftshift(np.fft.fftfreq(len(ys),1/F)); sp=abs(np.fft.fftshift(np.fft.fft(ys)))**2
     den=sp[abs(ff)<250].sum()
     bands={f'{a}-{b}Hz':float(10*np.log10(sp[(abs(ff)>=a)&(abs(ff)<b)].sum()/den)) for a,b in [(250,500),(500,1000),(1000,2000),(2000,5000)]}
-    return dict(count=len(pulses),rise_ms=r,fall_ms=q,median_rise_ms=float(np.median(r)),median_fall_ms=float(np.median(q)),edge_samples=shape,dot_ms=[d['dur_ms'] for d in shape if d['dur_ms']<100],dash_ms=[d['dur_ms'] for d in shape if d['dur_ms']>=100],gaps_ms=[float((a-c)/F*1000) for (_,c),(a,_) in zip(pulses,pulses[1:])],spectral_bands_dbc=bands)
+    # Compare held-dash audio tone sidebands, excluding keying transients.
+    tones=[700,1400,2100,2800]
+    sidebands=[]
+    for a,b in pulses:
+        if (b-a)/F<.12:continue
+        y=x[a+int(.025*F):b-int(.025*F)]
+        t=np.arange(len(y))/F
+        fit=np.polyfit(t,np.unwrap(np.angle(y)),2)
+        y=y*np.exp(-1j*np.polyval(fit,t))
+        nfft=65536
+        f2=np.fft.fftshift(np.fft.fftfreq(nfft,1/F))
+        s2=abs(np.fft.fftshift(np.fft.fft(y*np.hanning(len(y)),nfft)))**2
+        main=s2[abs(f2)<50].sum()
+        sidebands.append([float(10*np.log10(max(s2[abs(f2-h)<35].sum(),s2[abs(f2+h)<35].sum())/main)) for h in tones])
+    tone_median=dict(zip(map(str,tones),np.median(sidebands,axis=0).tolist()))
+    tone_worst=dict(zip(map(str,tones),np.max(sidebands,axis=0).tolist()))
+    return dict(tone_sideband_median_dbc=tone_median,tone_sideband_worst_dbc=tone_worst,count=len(pulses),rise_ms=r,fall_ms=q,median_rise_ms=float(np.median(r)),median_fall_ms=float(np.median(q)),edge_samples=shape,dot_ms=[d['dur_ms'] for d in shape if d['dur_ms']<100],dash_ms=[d['dur_ms'] for d in shape if d['dur_ms']>=100],gaps_ms=[float((a-c)/F*1000) for (_,c),(a,_) in zip(pulses,pulses[1:])],spectral_bands_dbc=bands)
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('capture',type=Path);a=p.parse_args()
     result=analyze(np.load(a.capture));a.capture.with_suffix('.edges.json').write_text(json.dumps(result,indent=2))

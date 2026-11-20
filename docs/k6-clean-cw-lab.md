@@ -111,3 +111,29 @@ Repeat the edge analysis with:
 
 Next: verify first-element timing, VHF/temperature/unit dependence, local-only
 sidetone and nonblocking CWID scheduler before enabling on normal operation.
+
+## Independent MCU sidetone
+
+Profile 5 is the same factory-Low shaped and timing-corrected RF path as
+profile 4, plus a separate 700 Hz, 1/16 duty TIM1_CH4 square wave on PA11.
+This is the voice-pager speaker input, not the RFIC tone generator. No DMA
+or shared arena use. Refuses an active TIM1/DMA user; saves/restores timer
+configuration and PA11 fields, mutes the speaker before release. RX entry
+and RF-off close the sidetone. Manual true CW uses this independent audio
+while transmitting, but still uses the legacy unshaped PA edges. First
+manual key has an additional 30 ms audio-settling delay; manual timing and
+audible speaker level remain unverified. CWF and practice audio unchanged.
+
+Hardware profile 5 on the same 433.500 MHz fixture: 16/16 elements, ADC
+endpoint clipping zero, median rise 4.07 ms, fall 6.06 ms, typical dots
+60 ms and dashes 180 ms. Held-dash integrated sideband windows (stronger
+side of each +/- harmonic, +/-35 Hz, relative to +/-50 Hz carrier):
+profile 4 median at 700/1400/2100/2800 Hz = -52.8/-59.8/-60.6/-61.3 dBc;
+profile 5 = -53.3/-61.4/-60.7/-61.1 dBc. Integrated keyed spectrum at
+500–1000 Hz -40.03 dBc versus -40.11 dBc without local tone. No measurable
+degradation in this close-in comparison; audible tone needs operator
+confirmation. Health ratio 1.242252 -> 1.241888, 690 cV both times.
+Watchdog stage 4/readback 0x307, normal live standby after transmission.
+This does not qualify wideband emissions, manual CW timing or VHF.
+Before VHF emission confirm the antenna/load and receiver fixture suit 2 m.
+Build retains 6260 bytes stack and 11776 bytes arena. Raw captures local only.
