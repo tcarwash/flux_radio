@@ -130,6 +130,16 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
             txdog::unkeyed();
             radio.enter_rx(syst);
         }
+        #[cfg(k6_health_telemetry)]
+        0x65 if req.arg == 0 => {
+            if !idle || app.power_save_is_asleep() {reply(req,&[BUSY]);return;}
+            let (temp,vref)=App::serial_lab_temp(syst);
+            if temp<=0 || vref<=0 {reply(req,&[IO]);return;}
+            let vals=[temp,vref,app.battery_voltage_cv() as i32];
+            let mut d=[0u8;13];
+            for (i,v) in vals.iter().enumerate(){d[1+i*4..5+i*4].copy_from_slice(&v.to_le_bytes());}
+            reply(req,&d);
+        }
         TUNE => {
             if !idle || app.power_save_is_asleep() {
                 reply(req, &[BUSY]); return;

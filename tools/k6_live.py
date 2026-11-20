@@ -65,6 +65,15 @@ class LiveLink(CpsLink):
     def status(self):
         return decode_status(self.request(STATUS))
 
+    def health(self):
+        d = self.request(0x65)
+        if len(d) != 12:
+            raise InstallError("Invalid health response length")
+        temp, vref, cv = struct.unpack("<3i", d)
+        if temp <= 0 or vref <= 0:
+            raise InstallError("Invalid health ADC sample")
+        return dict(temp_sum=temp, vref_sum=vref, temp_index=temp/vref, battery_cv=cv)
+
     def cw_watchdog(self):
         d = self.request(0x63)
         if len(d) != 24:
@@ -99,6 +108,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
     sub.add_parser("cw-watchdog")
+    sub.add_parser("health")
     tune = sub.add_parser("tune")
     tune.add_argument("hz", type=int)
     watch = sub.add_parser("watch")
@@ -113,6 +123,8 @@ def main():
                 while True:
                     print(json.dumps(link.status()), flush=True)
                     time.sleep(a.interval)
+            elif a.cmd == "health":
+                print(json.dumps(link.health(), indent=2))
             elif a.cmd == "cw-watchdog":
                 print(json.dumps(link.cw_watchdog(), indent=2))
             elif a.cmd == "tune":

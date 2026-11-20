@@ -109,3 +109,16 @@ def test_catalog_routes_and_explicit_legacy(monkeypatch):
     assert client.post("/memories/radio/live-bank",json={"token":memory_token}).json["pending"]
     assert client.post("/memories/radio/live-bank").status_code == 403
     assert calls == [("mock-port", "location", False), ("mock-port", "location", True)]
+
+
+def test_health_read_only():
+    p = Port(lambda d: cps_frame(d[6], d[7], b"\0" + struct.pack("<3i", 30000, 24000, 686)))
+    h = LiveLink(p, initial_seq=0).health()
+    assert h == dict(temp_sum=30000, vref_sum=24000, temp_index=1.25, battery_cv=686)
+    assert p.writes == [request_bytes(0x65, 1)]
+    p.reply = lambda d: cps_frame(d[6], d[7], b"\0")
+    with pytest.raises(InstallError, match="length"):
+        LiveLink(p).health()
+    p.reply = lambda d: cps_frame(d[6], d[7], b"\0" + struct.pack("<3i", 0, 0, 686))
+    with pytest.raises(InstallError, match="ADC"):
+        LiveLink(p).health()

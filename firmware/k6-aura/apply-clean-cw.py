@@ -48,6 +48,16 @@ if new not in part:
     part=part.replace(old,new)
     part=part.replace('        self.fd6818.set_tx_led(syst, true);','        if clean_cw { crate::hal::delay::ms(syst, 15); }\n        self.fd6818.set_tx_led(syst, true);',1)
     s=s[:a]+part+s[b:]
+# The local operator can abort even when the UI scheduler is blocked.
+if "pub fn cw_abort_requested(" not in s:
+    anchor="    pub fn cw_carrier_off(&mut self, syst: &mut SYST) {"
+    assert s.count(anchor)==1
+    s=s.replace(anchor, """    #[cfg(k6_clean_cw)]
+    pub fn cw_abort_requested(&self) -> bool {
+        self.ptt_asserted() || board::power_switch_off(self.gpioa)
+    }
+
+"""+anchor,1)
 p.write_text(s)
 p=root/'app/tx.rs';s=p.read_text()
 old='''            let want_tx = app.settings.bk_in != 0;'''
@@ -90,11 +100,12 @@ impl App {
     // Flux clean CW bounded sender.
     #[cfg(all(k6_clean_cw,k6_el_power))]
     pub(crate) fn serial_clean_cw(&mut self, syst: &mut SYST, hz: u32, wpm: u8, text: &[u8], profile: u8) -> i32 {
-        use crate::hal::{delay,txdog};
+        use crate::hal::{delay,txdog,uptime};
         const MORSE: &[u8] = b"~~ETIANMSURWDKGOHVF~L~PJBXCYZQ~~54~3~~~2~~+~~~~16=/~~~~~7~~~8~90";
         if hz != 433_500_000 || !(12..=30).contains(&wpm) || text.is_empty() || text.len()>24 {return -1;}
         if self.settings.tx_forbid {return -6;}
-        if self.radio.ptt_asserted() {return -7;}
+        if self.radio.cw_abort_requested() {return -7;}
+        if self.settings.busy_lock {return -9;} // cable mode has no trustworthy RX busy indication
         if !txdog::ready() {return -8;}
         let unit=1200 / wpm as u32;
         let mut units=0u32;
@@ -120,14 +131,14 @@ impl App {
         let target=match profile {
             0 => el.min(76),
             1 => el,
-            2 => factory,
+            2 | 3 | 4 => factory,
             _ => return -3,
         };
         if target==0 {return -3;}
         self.radio.set_tx_allowed(BandLock::from_u8(self.settings.band_lock).tx_ranges());
         self.radio.set_frequency(hz);
         self.radio.set_tx_frequency(hz);
-        self.radio.set_power(if profile==2 {Power::Low} else {Power::ExtraLow});
+        self.radio.set_power(if profile>=2 {Power::Low} else {Power::ExtraLow});
         self.radio.set_modulation(Modulation::Cw);
         self.radio.fd6818.set_pa_calibration(target);
         if !self.radio.enter_tx_keyed(syst) {
@@ -136,24 +147,55 @@ impl App {
         txdog::limit(units*unit+500);
         let mut aborted=false;
         self.radio.cw_carrier_off(syst);
+        // A short raised-step experiment, no intermediate APC dwell >1 ms.
+        // Use the free-running 100 us timer for overall element/gap cadence.
+        let wait = |radio: &Radio, start: u16, ticks: u16| -> bool {
+            while uptime::now().wrapping_sub(start)<ticks {
+                if radio.cw_abort_requested() {return false;}
+            }
+            !radio.cw_abort_requested()
+        };
         'message: for &code in &codes[..text.len()] {
-            if code==0 {delay::ms(syst,4*unit);continue;}
+            if code==0 {
+                if !wait(&self.radio,uptime::now(),(4*unit*10) as u16) {aborted=true;break;}
+                continue;
+            }
             let mut bit=1u8;
             while bit<=code/2 {bit<<=1;}
             bit>>=1;
             while bit!=0 {
-                if self.radio.ptt_asserted() {aborted=true;break 'message;}
-                self.radio.cw_carrier_on(syst);
+                if self.radio.cw_abort_requested() {aborted=true;break 'message;}
+                let start=uptime::now();
                 let duration=if code&bit!=0 {3*unit}else{unit};
-                for _ in 0..duration {delay::ms(syst,1);if self.radio.ptt_asserted() {
-                    aborted=true;break 'message;
-                }}
+                let gap=if bit==1 {3*unit}else{unit};
+                if profile>=3 {
+                    for step in [1u16,2,3,4,5] {
+                        if self.radio.cw_abort_requested() {aborted=true;break 'message;}
+                        self.radio.fd6818.set_pa_calibration((u16::from(target)*step/5) as u8);
+                        self.radio.cw_carrier_on(syst);
+                        if step<5 {delay::us(syst,500);}
+                    }
+                    // Profile 4 compensates the measured ~9 ms RF crossing delay.
+                    let fall_start = if profile==4 {duration+5} else {duration-4};
+                    if !wait(&self.radio,start,(fall_start*10) as u16) {aborted=true;break 'message;}
+                    for step in [4u16,3,2,1] {
+                        if self.radio.cw_abort_requested() {aborted=true;break 'message;}
+                        self.radio.fd6818.set_pa_calibration((u16::from(target)*step/5) as u8);
+                        self.radio.cw_carrier_on(syst);
+                        delay::us(syst,500);
+                    }
+                } else {
+                    self.radio.cw_carrier_on(syst);
+                    if !wait(&self.radio,start,(duration*10) as u16) {aborted=true;break 'message;}
+                }
                 self.radio.cw_carrier_off(syst);
-                delay::ms(syst,if bit==1 {3*unit}else{unit});
+                self.radio.fd6818.set_pa_calibration(target);
+                if !wait(&self.radio,start,((duration+gap)*10) as u16) {aborted=true;break 'message;}
                 bit>>=1;
             }
         }
         self.radio.cw_carrier_off(syst);
+        self.radio.fd6818.set_pa_calibration(target);
         self.radio.enter_rx(syst);
         self.radio.rf_off(syst);
         if aborted {-5} else {target as i32}

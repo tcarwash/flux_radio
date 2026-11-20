@@ -69,6 +69,7 @@ if '// Flux serial lab commands' not in s:
                 data[4..8].copy_from_slice(&v.to_le_bytes());
                 data[8..12].copy_from_slice(&(app.battery_voltage_cv() as u32).to_le_bytes());
                 cable_send(0x68,0,&data);
+                syst.set_reload(SYSCLK_HZ/1000-1);syst.clear_current();syst.enable_counter();
             }
             // x: one experimental native FSK frame, followed by CW identification.
             #[cfg(all(k6_serial_lab, not(k6_no_fsk_rx)))]

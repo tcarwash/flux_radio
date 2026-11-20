@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # Experimental live RF test, one TX per invocation, no retry. See docs/k6-extra-low-power-lab.md.
-import argparse, ctypes as C, numpy as np, threading, serial, struct, json
+import argparse, ctypes as C, numpy as np, threading, serial, struct, json, time
 from k6_port_lock import serial_lock
 from pathlib import Path
 parser=argparse.ArgumentParser(description="One bounded clean CW RF capture")
 parser.add_argument("--port", required=True)
 parser.add_argument("--stem", required=True, type=Path)
 parser.add_argument("--confirm-tx", action="store_true", required=True)
-parser.add_argument("--profile", choices=["stable-el","original-el","factory-low"], default="stable-el", help="stable-el is a historical name; target 76 is NOT stable in CW")
+parser.add_argument("--profile", choices=["stable-el","original-el","factory-low","shaped-low","shaped-low-timed"], required=True, help="stable-el is a historical name; target 76 is NOT stable in CW")
 args=parser.parse_args()
-profile={"stable-el":0,"original-el":1,"factory-low":2}[args.profile]
+profile={"stable-el":0,"original-el":1,"factory-low":2,"shaped-low":3,"shaped-low-timed":4}[args.profile]
 stem=args.stem
 stem.parent.mkdir(parents=True,exist_ok=True)
 if stem.with_suffix('.npy').exists() or stem.with_suffix('.json').exists():
@@ -39,6 +39,15 @@ try:
   if len(flags)!=4 or flags[:3]!=bytes([0,0,1]) or (stage,boot&3,checks,mapping&3,feature)!=(4,2,0x307,2,1):
    c.end()
    raise RuntimeError('CW readiness changed in legacy session; refusing TX')
+  def health():
+   t,v,cv=struct.unpack('<3i',c.calls([(0x68,0,b'')],retries=0)[0])
+   if t<=0 or v<=0:raise RuntimeError('Invalid MCU health ADC')
+   return dict(temp_sum=t,vref_sum=v,temp_index=t/v,battery_cv=cv)
+  try:
+   before=health()
+  except Exception:
+   c.end();raise
+  print('Pre-TX health:',before,flush=True)
   t=threading.Thread(target=capture);t.start()
   try:
    assert ready.wait(5) and not done.is_set() and not errors
@@ -47,7 +56,9 @@ try:
    print('SDR recording; sending exactly one CW ID request',flush=True)
    result=struct.unpack('<i',c.calls([(0x7c,3,struct.pack('<IBB',433500000,20,profile)+b'AG7SU')],retries=0)[0])[0]
    print('Radio result:',result,flush=True)
-   stem.with_suffix('.json').write_text(json.dumps(dict(text='AG7SU',wpm=20,profile=args.profile,frequency=433500000,center=433750000,rate=1024000,gain=0,result=result,baseline_peak_db=float(peak)),indent=2))
+   after=health()
+   print('Post-TX health:',after,flush=True)
+   stem.with_suffix('.json').write_text(json.dumps(dict(health_before=before,health_after=after,text='AG7SU',wpm=20,profile=args.profile,frequency=433500000,center=433750000,rate=1024000,gain=0,result=result,baseline_peak_db=float(peak)),indent=2))
    assert result>=0
 
   finally:

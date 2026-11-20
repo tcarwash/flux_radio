@@ -63,3 +63,51 @@ profile despite the name stable-el; do not assume capped EL fixes native CW.
 Next: measure keyed edge envelope at factory Low, test shaping without dwelling
 in the unstable intermediate APC region, then test VHF and power/temperature
 dependence. Keep tests bench-only; no production default changes yet.
+
+## Stepped envelope and precise Morse timing
+
+Physical radio, 433.500 MHz, factory Low APC 180, AG7SU at 20 WPM. The
+reference capture has median 10–90% amplitude rise 4.03 ms and 90–10% fall
+8.28 ms, but an abrupt initial amplitude step. Profiles 3 and 4 step the APC
+through 1/5 to 5/5 of the calibrated target, then reverse the steps and turn
+the PA off; explicit waits are 500 us between steps, plus register-write
+time. No dwell in the unstable intermediate range. Profile 4 delays the
+falling ramp by 9 ms relative to profile 3, compensating for RF crossings.
+Element and gap scheduling use the independent 100 us uptime counter.
+Profile 4 is the preferred experimental CW bench profile, NOT a production
+default. The automatic sender now observes physical PTT and power-off during
+both marks and gaps and refuses to TX when busy-lock is enabled (the legacy
+cable session cannot guarantee a valid RX busy indication). No retries.
+
+| Metric | Factory Low, original | Stepped 3 | Stepped 4 |
+|---|---:|---:|---:|
+| Median 10–90% rise (ms) | 4.03 | 4.08 | 4.18 |
+| Median 90–10% fall (ms) | 8.28 | 6.17 | 6.28 |
+| Integrated 250–500 Hz dBc | -30.53 | -33.24 | -33.57 |
+| Integrated 500–1000 Hz dBc | -34.01 | -39.82 | -40.11 |
+| Integrated 1000–2000 Hz dBc | -36.96 | -42.43 | -42.85 |
+| Integrated 2000–5000 Hz dBc | -37.54 | -38.51 | -39.03 |
+
+These are receiver-relative integrated spectral bands normalized to energy
+inside +/-250 Hz, not calibrated emission-mask or harmonic measurements.
+All three captures contain 16 Morse elements with no ADC endpoint clipping.
+Profile 4: dots typically 58.5–60.8 ms (first 55.0 ms); dashes 178.8–181.0 ms;
+intra-element gaps 59.4–60.1 ms; inter-letter gaps 181.8–182.4 ms.
+Measured at half power using 51.2 kS/s baseband and ~0.5 ms smoothing.
+The remaining initial shortening and absolute frequency error need study.
+
+Health telemetry: live 0x65 read-only reply, three signed LE32 values
+(temp ADC sum, VREF ADC sum, battery centivolts). Requires idle awake RX.
+CLI: tools/k6_live.py --port PORT health. Legacy cable 0x68 now restores
+SysTick after sampling; the capture script logs pre/post health. Profile 4
+temperature/reference ratio 1.241378 -> 1.242073, battery 686 cV both times.
+This tiny change is not a calibrated temperature measurement or PA thermal
+qualification. Live health and standby status verified on physical hardware.
+The raw captures and per-element JSON are local under serial-test-output/clean-cw.
+
+Repeat the edge analysis with:
+    python3 tools/k6_clean_cw_edges.py PATH.npy
+    python3 tools/k6_clean_cw_analyze.py PATH.npy
+
+Next: verify first-element timing, VHF/temperature/unit dependence, local-only
+sidetone and nonblocking CWID scheduler before enabling on normal operation.
