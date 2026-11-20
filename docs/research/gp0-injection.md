@@ -60,3 +60,24 @@ No verified upstream evidence yet identifies the cause of its reported noise;
 jitter and electrical coupling remain separate hypotheses. Next: local cable
 launch only when the radio is released by the CW experiment; capture the raw
 REG_0A correlation and stop before stronger drive if ambiguous.
+
+## Physical setup checkpoint (2026-11-20)
+
+Confirmed `/dev/ttyUSB0` on the desktop using live status: standby RX, 147.790
+MHz on VFO A, battery 7.28 V. Both standalone diagnostic bundles were installed
+via the legacy cable loader (protocol 5, negotiated 500 kbaud reads), using
+verified automatic free slots, then the radio returned to standby with its
+original VFO configuration. Slot 24 is the unnamed baseline (`SLOT 24` in the
+firmware menu); slot 25 is `GP0 LOOP`. Signed/integrity envelopes read back
+correctly (577 and 913 bytes respectively). No MCU firmware replacement.
+
+The legacy `PROGRAMBF-K6BLWF` cable protocol remains separate from FLXLV1.
+Its `M`/0x4d handler calls `cable_chunk`, installs only KM_F_LIB images, then
+calls `km_reset` even for standalone images. The original patch explicitly
+says standalone images are dropped, never executed; the later erase patch
+retains that behavior. `tools/k6.py radio` delegates to the legacy installer,
+which does not expose a launch command. The live dispatcher likewise has no
+module launch in this branch. Do not try guessed opcodes or the OTA lib action
+as a substitute. Use the on-radio Catalog and capture its reporting UART for
+baseline and loopback, or separately implement/test a guarded host launch.
+Install/readback is not execution evidence; no GP0 hardware correlation yet.
