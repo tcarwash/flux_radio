@@ -84,6 +84,52 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
                 reply(req, &d);
             } else { reply(req, &[IO]); }
         }
+        // Experimental read-only watchdog and stack diagnostics. No key-up.
+        #[cfg(all(k6_clean_cw, k6_el_power))]
+        0x63 if req.arg == 0 => {
+            if !idle { reply(req, &[BUSY]); return; }
+            let w = crate::hal::txdog::install_status();
+            let flags = app.clean_cw_status();
+            let mut d = [0u8; 25];
+            d[1..5].copy_from_slice(&flags);
+            for (i, v) in w.iter().enumerate() {
+                d[5+i*4..9+i*4].copy_from_slice(&v.to_le_bytes());
+            }
+            reply(req, &d);
+        }
+        // Explicit RF-off watchdog proof for the opt-in CW bench build only.
+        #[cfg(all(k6_clean_cw,k6_el_power))]
+        0x64 if req.arg == 0 => {
+            let vals=crate::hal::txdog::last_reset_note();
+            let mut out=[0u8;13];
+            for (i,v) in vals.iter().enumerate() {
+                out[1+i*4..5+i*4].copy_from_slice(&v.to_le_bytes());
+            }
+            reply(req,&out);
+        }
+        #[cfg(all(k6_clean_cw,k6_el_power))]
+        0x64 if req.arg == 0x44525931 => {
+            use crate::hal::{delay,txdog};
+            if !idle || app.power_save_is_asleep() || !txdog::ready() {
+                reply(req,&[BUSY]);return;
+            }
+            let radio=app.radio_mut();
+            radio.cw_carrier_off(syst);
+            radio.fd6818.idle(syst);
+            radio.rf_off(syst);
+            // Refuse unless both PA and TX-state register readback confirm RF off.
+            if radio.fd6818.reg_read(syst,0x36)!=0x0022
+                || radio.fd6818.reg_read(syst,0x30)&2!=0 {
+                radio.enter_rx(syst);reply(req,&[IO]);return;
+            }
+            reply(req,&[OK]);uart::flush();
+            txdog::keyed_for(100);
+            // No transmit function is called; only the independent timer is armed.
+            // If the interrupt fails, return to RX after a bounded wait.
+            delay::ms(syst,8000);
+            txdog::unkeyed();
+            radio.enter_rx(syst);
+        }
         TUNE => {
             if !idle || app.power_save_is_asleep() {
                 reply(req, &[BUSY]); return;

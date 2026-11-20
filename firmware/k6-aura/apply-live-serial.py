@@ -38,7 +38,8 @@ insert(main, "            Some(cps::HostHandshake::Aura) =>",
             }
             Some(cps::HostHandshake::Aura) =>''')
 app = src / "app/mod.rs"
-insert(app, "    pub fn master_index(&self) -> usize {",
+if "pub fn live_tune(" not in app.read_text():
+    insert(app, "    pub fn master_index(&self) -> usize {",
        '''    #[cfg(k6_live_serial)]
     pub fn live_modulation(&self, side: usize) -> u8 {
         modulation_to_raw(self.sides[side].cfg.modulation)

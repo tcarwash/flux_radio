@@ -89,7 +89,7 @@ impl App {
     }
     // Flux clean CW bounded sender.
     #[cfg(all(k6_clean_cw,k6_el_power))]
-    pub(crate) fn serial_clean_cw(&mut self, syst: &mut SYST, hz: u32, wpm: u8, text: &[u8]) -> i32 {
+    pub(crate) fn serial_clean_cw(&mut self, syst: &mut SYST, hz: u32, wpm: u8, text: &[u8], profile: u8) -> i32 {
         use crate::hal::{delay,txdog};
         const MORSE: &[u8] = b"~~ETIANMSURWDKGOHVF~L~PJBXCYZQ~~54~3~~~2~~+~~~~16=/~~~~~7~~~8~90";
         if hz != 433_500_000 || !(12..=30).contains(&wpm) || text.is_empty() || text.len()>24 {return -1;}
@@ -115,12 +115,19 @@ impl App {
         if units*unit>6000 {return -2;}
         let Some(factory)=self.storage.read_pa_calibration(hz,Power::Low) else {return -3;};
         if factory==0 || factory==255 {return -3;}
-        let target=((factory as u16*7)/16) as u8;
+        // Three named bench profiles, never arbitrary PA register writes.
+        let el=((factory as u16*7)/16) as u8;
+        let target=match profile {
+            0 => el.min(76),
+            1 => el,
+            2 => factory,
+            _ => return -3,
+        };
         if target==0 {return -3;}
         self.radio.set_tx_allowed(BandLock::from_u8(self.settings.band_lock).tx_ranges());
         self.radio.set_frequency(hz);
         self.radio.set_tx_frequency(hz);
-        self.radio.set_power(Power::ExtraLow);
+        self.radio.set_power(if profile==2 {Power::Low} else {Power::ExtraLow});
         self.radio.set_modulation(Modulation::Cw);
         self.radio.fd6818.set_pa_calibration(target);
         if !self.radio.enter_tx_keyed(syst) {
@@ -172,9 +179,16 @@ if marker not in s:
                 cable_send(0x7c,2,&out);
             }
             #[cfg(all(k6_clean_cw,k6_el_power))]
+            0x7c if f.addr==3 && (7..=30).contains(&f.len) => {
+                let hz=u32::from_le_bytes([f.data[0],f.data[1],f.data[2],f.data[3]]);
+                let result=app.serial_clean_cw(syst,hz,f.data[4],&f.data[6..f.len],f.data[5]);
+                cable_send(0x7c,3,&result.to_le_bytes());
+                syst.set_reload(SYSCLK_HZ/1000-1);syst.clear_current();syst.enable_counter();
+            }
+            #[cfg(all(k6_clean_cw,k6_el_power))]
             0x7c if f.addr==0 && (6..=29).contains(&f.len) => {
                 let hz=u32::from_le_bytes([f.data[0],f.data[1],f.data[2],f.data[3]]);
-                let result=app.serial_clean_cw(syst,hz,f.data[4],&f.data[5..f.len]);
+                let result=app.serial_clean_cw(syst,hz,f.data[4],&f.data[5..f.len],0);
                 cable_send(0x7c,0,&result.to_le_bytes());
                 syst.set_reload(SYSCLK_HZ/1000-1);syst.clear_current();syst.enable_counter();
             }

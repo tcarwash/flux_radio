@@ -31,7 +31,22 @@ pub fn install_status() -> [u32;5] {
      INSTALL_READBACK.load(Ordering::Relaxed), rd(SYSCFG_CFGR1), REMAP as u32]
 }
 '''
-if 'pub fn ready()' not in s:s+='\n#[cfg(k6_lean_txdog)]\npub fn ready() -> bool { LIVE.load(Ordering::Relaxed) }\n'
+old_ready='pub fn ready() -> bool { LIVE.load(Ordering::Relaxed) }'
+new_ready='''pub fn ready() -> bool {
+    LIVE.load(Ordering::Relaxed)
+        && INSTALL_STAGE.load(Ordering::Relaxed)==4
+        && INSTALL_READBACK.load(Ordering::Relaxed)==0x307
+        && BOOT_CFGR1.load(Ordering::Relaxed)&3==2
+}'''
+if 'pub fn ready()' not in s:s+='\n#[cfg(k6_lean_txdog)]\n'+new_ready+'\n'
+else:s=s.replace(old_ready,new_ready,1)
+if 'pub fn last_reset_note()' not in s:
+    s+='''\n#[cfg(k6_lean_txdog)]
+pub fn last_reset_note() -> [u32;3] {
+    [NOTE_K.load(Ordering::Relaxed), NOTE_A.load(Ordering::Relaxed), NOTE_B.load(Ordering::Relaxed)]
+}
+'''
+
 p.write_text(s)
 p=root/'main.rs';s=p.read_text();import re
 s=re.sub(r'#\[cfg\(not\(feature = "lean"\)\)\](\s+hal::txdog::(?:install|poll)\(\);)',r'#[cfg(any(not(feature = "lean"), k6_lean_txdog))]\1',s);p.write_text(s)

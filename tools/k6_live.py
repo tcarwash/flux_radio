@@ -65,6 +65,15 @@ class LiveLink(CpsLink):
     def status(self):
         return decode_status(self.request(STATUS))
 
+    def cw_watchdog(self):
+        d = self.request(0x63)
+        if len(d) != 24:
+            raise InstallError("Invalid CW watchdog diagnostic")
+        inhibit, ptt, ready, band, stage, boot, readback, current, feature = struct.unpack("<4B5I", d)
+        return dict(tx_forbid=inhibit, ptt_asserted=ptt, watchdog_ready=ready,
+                    band_lock=band, stage=stage, boot_cfgr1=hex(boot),
+                    readback=hex(readback), current_cfgr1=hex(current), remap_feature=feature)
+
     def tune(self, hz):
         if not (136_000_000 <= hz <= 174_000_000 or 400_000_000 <= hz <= 480_000_000) or hz % 10:
             raise ValueError("Expected 136–174 or 400–480 MHz at 10 Hz resolution.")
@@ -89,6 +98,7 @@ def main():
     p.add_argument("--port", required=True)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
+    sub.add_parser("cw-watchdog")
     tune = sub.add_parser("tune")
     tune.add_argument("hz", type=int)
     watch = sub.add_parser("watch")
@@ -103,6 +113,8 @@ def main():
                 while True:
                     print(json.dumps(link.status()), flush=True)
                     time.sleep(a.interval)
+            elif a.cmd == "cw-watchdog":
+                print(json.dumps(link.cw_watchdog(), indent=2))
             elif a.cmd == "tune":
                 print(json.dumps(link.tune(a.hz), indent=2))
             else:

@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 # Experimental live RF test, one TX per invocation, no retry. See docs/k6-extra-low-power-lab.md.
-import ctypes as C, numpy as np, threading, time, sys, serial, struct, json
+import argparse, ctypes as C, numpy as np, threading, serial, struct, json
+from k6_port_lock import serial_lock
 from pathlib import Path
-root=Path("serial-test-output/tx-matrix");root.mkdir(parents=True,exist_ok=True)
-root=Path("serial-test-output/clean-cw");root.mkdir(parents=True,exist_ok=True)
-stem=root/"ag7su-20wpm-first"
+parser=argparse.ArgumentParser(description="One bounded clean CW RF capture")
+parser.add_argument("--port", required=True)
+parser.add_argument("--stem", required=True, type=Path)
+parser.add_argument("--confirm-tx", action="store_true", required=True)
+parser.add_argument("--profile", choices=["stable-el","original-el","factory-low"], default="stable-el", help="stable-el is a historical name; target 76 is NOT stable in CW")
+args=parser.parse_args()
+profile={"stable-el":0,"original-el":1,"factory-low":2}[args.profile]
+stem=args.stem
+stem.parent.mkdir(parents=True,exist_ok=True)
 if stem.with_suffix('.npy').exists() or stem.with_suffix('.json').exists():
  raise SystemExit('Refusing to overwrite existing capture; move it or choose another combination')
 import k6_install as k
 l=C.CDLL('librtlsdr.so.0'); p=C.c_void_p()
-for n,args in {'open':[C.POINTER(C.c_void_p),C.c_uint32],'set_center_freq':[C.c_void_p,C.c_uint32],'set_sample_rate':[C.c_void_p,C.c_uint32],'set_tuner_gain_mode':[C.c_void_p,C.c_int],'set_tuner_gain':[C.c_void_p,C.c_int],'reset_buffer':[C.c_void_p],'read_sync':[C.c_void_p,C.c_void_p,C.c_int,C.POINTER(C.c_int)],'close':[C.c_void_p]}.items():getattr(l,'rtlsdr_'+n).argtypes=args
+for n,argtypes in {'open':[C.POINTER(C.c_void_p),C.c_uint32],'set_center_freq':[C.c_void_p,C.c_uint32],'set_sample_rate':[C.c_void_p,C.c_uint32],'set_tuner_gain_mode':[C.c_void_p,C.c_int],'set_tuner_gain':[C.c_void_p,C.c_int],'reset_buffer':[C.c_void_p],'read_sync':[C.c_void_p,C.c_void_p,C.c_int,C.POINTER(C.c_int)],'close':[C.c_void_p]}.items():getattr(l,'rtlsdr_'+n).argtypes=argtypes
 assert l.rtlsdr_open(C.byref(p),0)==0
 for fn,v in [('set_center_freq',433750000),('set_sample_rate',1024000),('set_tuner_gain_mode',1),('set_tuner_gain',0)]:assert getattr(l,'rtlsdr_'+fn)(p,v)==0
 assert l.rtlsdr_reset_buffer(p)==0
@@ -24,18 +31,23 @@ def capture():
  except Exception as e:errors.append(e)
  finally:done.set()
 try:
- with serial.Serial('/dev/ttyUSB0',115200,timeout=.005) as port:
+ with serial_lock(args.port), serial.Serial(args.port,115200,timeout=.005,exclusive=True) as port:
   c=k.open_cable(port,print,8); assert c
   c.timeout=12
+  flags=c.calls([(0x7c,1,b'')],retries=0)[0]
+  stage,boot,checks,mapping,feature=struct.unpack('<5I',c.calls([(0x7c,2,b'')],retries=0)[0])
+  if len(flags)!=4 or flags[:3]!=bytes([0,0,1]) or (stage,boot&3,checks,mapping&3,feature)!=(4,2,0x307,2,1):
+   c.end()
+   raise RuntimeError('CW readiness changed in legacy session; refusing TX')
   t=threading.Thread(target=capture);t.start()
   try:
    assert ready.wait(5) and not done.is_set() and not errors
    raw=np.concatenate(chunks[:8]); z=(raw[::2].astype('f')-127.5)+1j*(raw[1::2].astype('f')-127.5); n=8192; a=z[:len(z)//n*n].reshape(-1,n); spec=np.mean(abs(np.fft.fftshift(np.fft.fft(a*np.hanning(n),axis=1),axes=1))**2,axis=0); f=np.fft.fftshift(np.fft.fftfreq(n,1/1024000)); peak=10*np.log10(spec[abs(f+275000)<55000].max()/np.median(spec)); print('Baseline channel peak dB above median:',peak,flush=True)
    if peak>18:raise RuntimeError('Channel appears occupied; not sending')
    print('SDR recording; sending exactly one CW ID request',flush=True)
-   result=struct.unpack('<i',c.calls([(0x7c,0,struct.pack('<IB',433500000,20)+b'AG7SU')],retries=0)[0])[0]
+   result=struct.unpack('<i',c.calls([(0x7c,3,struct.pack('<IBB',433500000,20,profile)+b'AG7SU')],retries=0)[0])[0]
    print('Radio result:',result,flush=True)
-   stem.with_suffix('.json').write_text(json.dumps(dict(text='AG7SU',wpm=20,frequency=433500000,center=433750000,rate=1024000,gain=0,result=result,baseline_peak_db=float(peak)),indent=2))
+   stem.with_suffix('.json').write_text(json.dumps(dict(text='AG7SU',wpm=20,profile=args.profile,frequency=433500000,center=433750000,rate=1024000,gain=0,result=result,baseline_peak_db=float(peak)),indent=2))
    assert result>=0
 
   finally:
