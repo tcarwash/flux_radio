@@ -137,3 +137,13 @@ Watchdog stage 4/readback 0x307, normal live standby after transmission.
 This does not qualify wideband emissions, manual CW timing or VHF.
 Before VHF emission confirm the antenna/load and receiver fixture suit 2 m.
 Build retains 6260 bytes stack and 11776 bytes arena. Raw captures local only.
+
+## Paused for live serial and Hamlib development (2026-11-20)
+
+Checkpoint b3cf087 is the tested sidetone build. Preserve this worktree
+and local RF captures; no further RF tests until the serial project releases
+the shared bench. Resume with first-element/manual timing and audible sidetone
+confirmation, then VHF with a suitable load/coupling fixture, then async CWID.
+Factory Low shaped profile 5 is the UHF reference, not a production setting.
+Keep the expanded-stack layout and verified independent TX watchdog; do not
+enable remote TX or assume the intermediate APC region is stable.
