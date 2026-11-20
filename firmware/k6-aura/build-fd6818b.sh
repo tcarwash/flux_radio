@@ -133,6 +133,7 @@ python3 "$HERE/apply-compact-settings.py"
 
 python3 "$HERE/apply-lean-txdog.py"
 python3 "$HERE/apply-el-power.py"
+python3 "$HERE/apply-clean-cw.py"
 python3 "$HERE/apply-ram0.py"
 python3 "$HERE/apply-system-partition.py"
 python3 "$HERE/apply-system-demo.py"
@@ -191,6 +192,10 @@ esac
 if [ "${K6_CONFIG_FSK:-0}" = 1 ]; then
   [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] && [ "${K6_LEAN_TXDOG:-0}" = 1 ] || { echo "Config FSK requires Data and watchdog" >&2; exit 1; }
   PACK_CFG="$PACK_CFG --cfg k6_config_fsk"
+fi
+if [ "${K6_CLEAN_CW:-0}" = 1 ]; then
+  [ "${K6_LEAN_TXDOG:-0}" = 1 ] || { echo "Clean CW experiment requires TX watchdog" >&2; exit 1; }
+  PACK_CFG="$PACK_CFG --cfg k6_clean_cw"
 fi
 if [ "${K6_EL_POWER:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_el_power"; fi
 if [ "${K6_LEAN_TXDOG:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_lean_txdog"; fi

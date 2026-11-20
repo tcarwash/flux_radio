@@ -12,7 +12,7 @@ new = '''            let want_tx = app.settings.bk_in != 0;
 '''
 if old in text:
     text = text.replace(old, new, 1)
-elif new not in text:
+elif new not in text and "let want_tx = app.settings.bk_in != 0\n                && (!cfg!(k6_clean_cw)" not in text:
     raise SystemExit("tx.rs: cannot locate CW/CWF BK-IN transmit gate")
 
 skip = '''            let want_tx = app.settings.bk_in != 0;
@@ -26,7 +26,7 @@ skip_diag = '''            let want_tx = app.settings.bk_in != 0;
 '''
 if skip in text:
     text = text.replace(skip, skip_diag, 1)
-elif skip_diag not in text:
+elif skip_diag not in text and "let want_tx = app.settings.bk_in != 0\n                && (!cfg!(k6_clean_cw)" not in text:
     raise SystemExit("tx.rs: cannot locate CW/CWF TX decision for diagnostics")
 
 entered = '''                app.cw_tx_active = app.radio.enter_tx_keyed(syst);
