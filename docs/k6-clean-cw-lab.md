@@ -173,3 +173,22 @@ operator at a suitably monitored dummy-load bench. Before any new transmission,
 verify that key-up immediately clears RF on an independent receiver or RF
 monitor, and that power-off always cuts RF. Keep the rollback image available.
 **No hardware / RF qualification has yet occurred for this fix.**
+
+
+## Low-power key-up SDR measurement (2026-11-20)
+
+User clarified severe audible pitch drift/sawtooth occurred on **Medium** on
+both stepped-envelope and unshaped safety firmware; do not attribute the
+severe oscillation to the step patch based on that comparison. The independent
+RTL-SDR Low-power sample was sent with this unshaped key-up safety firmware
+(`aad3207`) at 146.560 MHz. Raw capture and full analysis are outside git:
+`/home/tyler/flux-bench/cw-rx-146560-20261120/analysis.md`.
+
+Detected 39 keying elements; median 10–90% rise **5.25 ms** and median
+90–10% fall **0.765 ms** with no persistent RF carrier between elements.
+The fall is much shorter than the erroneous early estimate of 6.5 ms (edge
+indexing error). A fast fall relative to rise is a credible click source.
+Long-mark frequency varies by only a few Hz in the combined SDR/transmitter
+measurement; the ~10.3 kHz absolute offset is attributable at least in part
+to the previously observed RTL-SDR ~70 ppm clock error. Keep Medium-power
+RF/APC stability as a separate investigation with a suitable dummy load.
