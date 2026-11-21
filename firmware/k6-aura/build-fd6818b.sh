@@ -95,6 +95,8 @@ python3 "$HERE/apply-explore-engine-api.py"
 python3 "$HERE/apply-vfo-repeater-hint.py"
 python3 "$HERE/apply-cw-bk-in-only.py"
 python3 "$HERE/apply-cw-hang-timing.py"
+# Shorter voice tail and CW break-in delays for the timing feasibility branch.
+python3 "$HERE/apply-tx-tail-timing.py"
 python3 "$HERE/apply-module-power-off.py"
 python3 "$HERE/apply-cardlink-stack.py"
 python3 "$HERE/apply-host-module-screen.py"
