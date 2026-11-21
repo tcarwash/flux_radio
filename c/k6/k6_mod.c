@@ -148,8 +148,16 @@ static int check(const uint8_t *a, unsigned have_bytes, unsigned dl) {
 int km_live_verify(const uint8_t *a, unsigned n) {
   int r;
   km_reset();
+  /* Only an explicitly attended experimental MICIN/watchdog lab build
+     accepts high-API standalone modules over the physical programming
+     cable.  Normal live RAM and all RF/OTA ingresses still require 1-2. */
+#if defined(K6_LAB_RAM_API26)
+  if (n < KM_HDR + KM_TAG + 1 || a[12] < 1 || a[12] > 26 ||
+      a[13] || a[14] || a[15]) return KM_BAD_HDR;
+#else
   if (n < KM_HDR + KM_TAG + 1 || a[12] < 1 || a[12] > 2 ||
       a[13] || a[14] || a[15]) return KM_BAD_HDR;
+#endif
   r = check(a, n, 1);
   if (r != KM_READY) return r;
   km_arm(a, 0); /* no RF/ARQ report, clear reply and partial transfer state */

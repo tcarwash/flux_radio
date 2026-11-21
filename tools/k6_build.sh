@@ -149,6 +149,9 @@ if [ "${K6_MICIN_TX:-0}" = 1 ]; then
     exit 1
   }
   CFLAGS="$CFLAGS -DKM_LEVEL=26"
+  if [ "${K6_LAB_RAM_API26:-0}" = 1 ]; then
+    CFLAGS="$CFLAGS -DK6_LAB_RAM_API26"
+  fi
 elif [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
   CFLAGS="$CFLAGS -DKM_LEVEL=25"
 elif [ "${K6_CONFIG_FSK:-0}" = 1 ]; then

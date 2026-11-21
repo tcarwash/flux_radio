@@ -439,7 +439,8 @@ void km_report_text(uint8_t out[64], uint8_t seq, uint8_t part, uint8_t parts, c
    km_run for a checked image already in the block (air 0: from the library, no serial check and
    no upload reply: k6_lib.h) */
 int km_tag_check(const uint8_t *a, unsigned code);
-/* Verify an exact standalone live RAM envelope, API 1–2 only; return code bytes or KM_*. */
+/* Verify a standalone live RAM envelope (API 1-2 normally; 1-26 only in an
+   explicitly gated, attended MICIN/watchdog lab build). */
 int km_live_verify(const uint8_t *a, unsigned n);
 int km_live_lib_verify(const uint8_t *a, unsigned n);
 int km_capability_proof(const uint8_t record[16], const uint8_t nonce[16], uint8_t tag[8]);

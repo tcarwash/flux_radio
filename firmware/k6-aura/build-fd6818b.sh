@@ -31,6 +31,17 @@ if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
   esac
   K6_LEAN_TXDOG=1
 fi
+# High-API live RAM execution is not a production/control feature. Permit
+# only this attended, cable-only, opt-in RF lab with its independent TXDOG.
+if [ "${K6_LAB_RAM_API26:-0}" = 1 ]; then
+  [ "${K6_MICIN_TX:-0}" = 1 ] && [ "${K6_LIVE_SERIAL:-0}" = 1 ] &&
+  [ "${K6_LEAN_TXDOG:-0}" = 1 ] && [ "${K6_USER_STORE:-0}" != 1 ] &&
+  [ "${K6_OTA_SERVICE:-0}" = 0 ] && [ "${K6_RAM0:-0}" = stack ] &&
+  [ "${K6_SERIAL_TRANSPORT:-0}" = 1 ] || {
+    echo "API26 RAM bench requires MICIN, live serial, TX watchdog, cable-only lab" >&2
+    exit 1
+  }
+fi
 export K6_THEME K6_TX_PROFILE K6_OTA_SERVICE K6_SOTTO_SERVICE
 
 case "$FEATURES" in

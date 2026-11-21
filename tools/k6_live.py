@@ -442,7 +442,8 @@ class LiveLink(CpsLink):
             raise InstallError(f"Library readback did not verify slot {slot}; do not retry blindly")
         return readback
 
-    def run_ram(self, image, *, timeout=30.0, on_report=None, baseline=False):
+    def run_ram(self, image, *, timeout=30.0, on_report=None, baseline=False,
+                allow_higher_api=False):
         """Upload a complete typed standalone envelope and commit once.
         The host never retries or sends an abort after an uncertain commit.
         """
@@ -451,8 +452,13 @@ class LiveLink(CpsLink):
         if not 25<=len(image)<=RAM_MAX or image[:4]!=b"K6M\x01":
             raise ValueError("Expected standalone K6M image, at most 4096 bytes")
         code,entry,serial,level,flags,tlm,slot=struct.unpack_from("<HHIBBBB",image,4)
-        if code+24!=len(image) or entry>=code or entry&1 or level not in (1,2) or flags or tlm or slot or not serial:
-            raise ValueError("RAM execution requires standalone API 1–2 image with exact length")
+        approved_level=(level in (1,2) or (allow_higher_api and 3 <= level <= 26))
+        if code+24!=len(image) or entry>=code or entry&1 or not approved_level or flags or tlm or slot or not serial:
+            raise ValueError("RAM execution requires API 1-2 by default; API 3-26 needs experimental approval")
+        if level>2:
+            caps=self.module_capabilities()
+            if not caps.get("cable_only") or caps.get("module_api_max",0)<level:
+                raise InstallError("High-API RAM trial requires a matching cable-only firmware")
         if not 0<timeout<=3600:
             raise ValueError("Module wait timeout must be in (0,3600] seconds")
         features=self.capabilities()["features"]
@@ -738,6 +744,10 @@ def main():
     auth.add_argument("--cable-only", action="store_true", help="physical-cable-only firmware uses CRC, not authentication")
     ram.add_argument("--timeout",type=float,default=30)
     ram.add_argument("--baseline-upload",action="store_true",help="skip fast upload negotiation")
+    ram.add_argument("--allow-higher-api",action="store_true",
+                     help="experimental: permit API 3-26 with matching lab-only firmware")
+    ram.add_argument("--confirm-attended-bench",action="store_true",
+                     help="acknowledge that high-API RAM code may control RF/TX")
     for name in ("install-module","remove-module"):
         lib=sub.add_parser(name,help="authenticated live packed-library mutation")
         lib.add_argument("slot",type=int,choices=(*range(9),*range(16,32)))
@@ -818,8 +828,9 @@ def main():
             elif a.cmd == "run-ram":
                 from k6_install import k6mod, Serials
                 level=k6mod.source_level(a.source)
-                if level not in (1,2):
-                    raise ValueError("Temporary live execution is currently restricted to API levels 1–2")
+                higher=level not in (1,2)
+                if higher and not (a.allow_higher_api and a.confirm_attended_bench and level<=26):
+                    raise ValueError("API 3-26 RAM trial needs --allow-higher-api and --confirm-attended-bench")
                 code,entry=k6mod.build(a.source)
                 key=None if a.cable_only else k6mod.read_key(a.key_file)
                 if key==k6mod.PLACEHOLDER:
@@ -832,6 +843,7 @@ def main():
                 image=k6mod.image(code,entry,serial,key,level=level)
                 print(f"RAM job ID: {serial}",file=sys.stderr,flush=True)
                 result=link.run_ram(image,timeout=a.timeout,baseline=a.baseline_upload,
+                                    allow_higher_api=higher,
                                     on_report=lambda line:print(line,file=sys.stderr,flush=True))
                 print(json.dumps(result,indent=2))
                 if not result["returned"]:
