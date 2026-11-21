@@ -229,3 +229,30 @@ A second limitation is that the first sidetone/TX setup can add ~45 ms before
 key-down transmission; that latency is deliberately unmodified. If we later
 want a production CW envelope, validate across the legal TX bands and power
 calibration tables rather than treating this single frequency as qualified.
+
+
+## Falling-envelope candidate field failure (2026-11-20)
+
+**UNQUALIFIED / DO NOT REFLASH** the candidate at `ce50782`. The operator
+reported the trial was 'real bad'; independent receive-only RTL-SDR IQ at
+146.560 MHz captured three long marks with large within-mark instantaneous
+frequency variation (~150–195 Hz standard deviation across 10 ms samples)
+compared with ~1–3 Hz in the previous unshaped Low sample. The measured
+falling edge widened modestly (~1.59 ms median instead of ~0.765 ms), far
+from the intended 4–5 ms clean envelope. Severe instability during the
+held marks dominates this result.
+
+**Important uncontrolled variable:** the fall-ramp code is strictly gated
+to power setting Low; the live status protocol does NOT report the selected
+power. A prior apparently identical oscillation was traced to Medium power,
+and the selected power was not independently verified for the new capture.
+We cannot definitively say this ramp was active or caused the instability.
+No further transmission should be made with the trial image until power
+telemetry and controls are improved.
+
+Rollback to the previous image completed 96/96 KB; live status verified
+standby, transmitter off, PTT released and watchdog stage 4 ready. The raw
+IQ, metadata and quantitative report are stored outside git at:
+`/home/tyler/flux-bench/cw-rx-146560-low-fallshape-20261120/analysis.md`.
+Future trials must verify the selected power and actual PA target read-only
+before comparing envelope behavior.
