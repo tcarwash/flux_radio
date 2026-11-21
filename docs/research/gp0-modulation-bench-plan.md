@@ -41,6 +41,71 @@ grounding problems or interference. **Do not enable MCU push-pull,
 open-drain, or timer/DMA output until Gate A is verified.**
 Do not connect an external generator without checking levels.
 
+## Gate A capture aid: Hantek 2D72 + slow GP0 module
+
+The local Hantek UI31 companion has a two-channel recording mode at a
+**nominal 1 kS/s/channel**, with **raw, uncalibrated 0–255 ADC codes**.
+Those captures can test coarse correlation only. The Hantek instrument's
+*physical* screen, calibrated vertical settings, and a separate DMM are
+still needed to establish safe voltages; its companion CSV is not a
+voltage/current meter or a fast-edge oscilloscope. Channel grounds may
+be common and must be checked before connecting either probe. Never
+connect scope grounds across different points in the circuit.
+
+**On the local bench, after verifying board and ground references:**
+
+1. Connect CH1 tip to MCU PB1 side of R175 and CH2 tip to RFIC GP0
+   side, both grounds to a verified **common circuit ground**. Confirm
+   actual board wiring and R175 resistance without relying on a generic
+   schematic. With power restored and RX idle, read DC levels using a
+   calibrated instrument. Stop if any measurement is out of range.
+2. On Hantek, enable both channels in the factory scope, select the
+   documented index-22 timebase and enter the launcher. In the companion
+   Acquisition Lab start a **3–5 second temporary ROLL** recording.
+3. With recording already running, invoke `gp0scope` once using Flux's
+   live serial `run-ram` command. The module needs FD6818B `0x4829`,
+   `REG_33=0x9000`, `REG_34=0x0000`, `REG_51=0x9037`, PB1 input,
+   and awake RX. It disables the RFIC GP0 output, alternates only
+   weak MCU pull-down/up for **32 levels at >=20 ms nominal each**,
+   checks both digital inputs, and restores the original settings.
+   It does **not** enable TX, change PB1 output mode, or write SPI library.
+   The actual dwell may exceed 20 ms because of SPI safety reads.
+4. Stop/finalize the Hantek recording and select **Audit & export CSV**.
+   Keep both `.bin` and `.jsonl` provenance files; the CSV does not
+   prove transport integrity by itself. Channel order matters: CH1 PB1,
+   CH2 GP0. If the module returns anything except `1`, stop and perform
+   independent read-only register/status checks before rerunning.
+5. Analyze the exported Hantek CSV offline:
+
+   ```bash
+   python3 tools/k6_gp0_scope.py /path/to/trace.csv \
+     --json /path/to/new-gp0-scope-report.json
+   ```
+
+   This checks sample continuity, raw amplitude/transition counts and
+   coarse correlation within +/-5 **nominal** 1 ms sample offsets.
+   `raw_levels_track=true` is **not Gate A clearance**; tool reports
+   `gate_a_cleared=false` unconditionally. The electrical stop criteria
+   require independently calibrated voltage/rail measurements on both
+   sides, assurance that the RFIC output is actually high impedance,
+   and assessment of ringing/edge speed at a suitable higher sample rate.
+   R175 current estimates require independent simultaneous calibrated
+   volts and a measured resistor value; **never infer current from ADC
+   code differences**. Verify the register/power baseline afterward.
+
+The live RAM execution syntax, used **only while the operator is at the
+bench and the probes are safe**, is:
+
+```bash
+python3 tools/k6_live.py --port /dev/ttyUSB0 run-ram \
+  c/k6/mod/gp0scope.c --cable-only --timeout 15
+```
+
+If the build uses an authenticated module key rather than cable-only
+mode, use the existing `--key-file` workflow instead. Never run the
+serial observer simultaneously on the same port. Hardware/oscilloscope
+connection and a successful tested command are not yet claimed.
+
 ## Gate B: externally monitored isolated RF comparison
 
 **Not yet implemented or approved.** Requires a separate explicit
@@ -96,6 +161,9 @@ this experiment.
 - [x] REG_51[14] writable/readable and restored
 - [x] RX-only live serial/RAM module workflow
 - [x] Guard and cleanup host tests
+- [x] Bounded 20 ms weak-pull GP0 scope module with mocked abort/restore tests
+- [x] Hantek dual-channel raw-CSV comparison (explicitly not calibrated volts)
+- [ ] Operator-verified CH1/CH2 probe grounds and calibrated DC levels
 - [ ] Scope confirms electrical GP0 output disable
 - [ ] Independent GPIO timing/voltage captures
 - [ ] Dummy load, attenuation, independent IQ/spectrum monitor
