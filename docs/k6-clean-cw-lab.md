@@ -199,3 +199,25 @@ verify on a dummy load with independent receiver / RF-envelope capture.
 A remaining timing issue: the manual initial path can spend 15 ms settling
 TX plus 30 ms starting the MCU sidetone timer **before the first PA ramp**;
 a short dot could be clipped. This experiment does not yet change that timing.
+
+
+## Manual CW envelope field regression (2026-11-20)
+
+**FAIL / DO NOT FLASH:** build `flux-cw-manual-envelope-20261120.bin`
+(commit `853e5f9`, branch `experiment/cw-manual-envelope`) caused severe
+on-air pitch drift and an objectionable sawtooth-like sound near key-up on
+an independent receiver. The operator reports it is *far worse* than the
+previous unshaped key-up safety build. This rejects the manual 5-step APC
+ramp as implemented. No captured RF/IQ trace is yet available to separate
+APC power instability, PLL behavior, receiver AGC, or audio artifacts.
+
+Immediately rolled the actual radio back to
+`Flux-CW-Keyup-Safety-2026-11-20.bin` (commit `aad3207`). The rollback
+flashed all 96/96 KB, booted successfully, and confirmed idle RX, PTT off,
+watchdog stage 4 and ready. No further RF test was initiated.
+
+Do not try another intermediate APC ramp blindly. Use known-good, short
+RFIC-TX shutdown first. Future clean envelope experiments need a dummy load,
+controlled power level and direct IQ / RF envelope measurements. In particular
+compare instantaneous RF frequency and amplitude across key edges before
+asking the operator to test another image.
