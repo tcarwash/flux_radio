@@ -173,3 +173,29 @@ operator at a suitably monitored dummy-load bench. Before any new transmission,
 verify that key-up immediately clears RF on an independent receiver or RF
 monitor, and that power-off always cuts RF. Keep the rollback image available.
 **No hardware / RF qualification has yet occurred for this fix.**
+
+## Manual CW click experiment (2026-11-20)
+
+After the safe RX-on-key-up build, the operator reported that the excessive
+carrier holdover is substantially improved but heard subtle clicks at the
+edges, resembling audio dropouts. A manual CW element has **no PCM stream**:
+the sound may be RF keying transients on a separate receiver, the independent
+700 Hz MCU speaker sidetone, or the other receiver's AGC/audio response.
+The manual path has not used the bench-tested stepped RF envelope; every
+release reinitializes the RFIC RX state to avoid persistent radiation.
+
+Branch `experiment/cw-manual-envelope` adds 5 short APC steps on key-down and
+4 on key-up (500 us between steps), using the band-calibrated PA target and
+measured experimental profile strategy. It **retains immediate RFIC RX entry**
+after the bounded ~2 ms falling sequence and skips the normal BK-IN hang.
+Rapid physical key release during the rising ramp aborts the step loop,
+then exits TX immediately; power-off during either ramp short-circuits it.
+The MCU speaker sidetone is unchanged so it can be isolated separately.
+This is an offline-only experimental build, not a proven cure or a VHF-rated
+RF envelope. The prior measured shaped profile was on 433.500 MHz, whereas
+manual use was reported on 146.560 MHz. Do not automatically key or flash it;
+verify on a dummy load with independent receiver / RF-envelope capture.
+
+A remaining timing issue: the manual initial path can spend 15 ms settling
+TX plus 30 ms starting the MCU sidetone timer **before the first PA ramp**;
+a short dot could be clipped. This experiment does not yet change that timing.

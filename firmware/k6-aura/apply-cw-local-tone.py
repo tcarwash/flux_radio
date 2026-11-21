@@ -40,8 +40,7 @@ a='    pub fn enter_rx(&mut self, syst: &mut SYST) {\n        self.fd6818.idle(s
 edit('device/radio.rs',a,a+'\n        #[cfg(k6_clean_cw)]\n        self.cw_local_end();')
 a='    pub fn rf_off(&mut self, syst: &mut SYST) {\n        self.fd6818.rf_off(syst);'
 edit('device/radio.rs',a,a+'\n        #[cfg(k6_clean_cw)]\n        self.cw_local_end();')
-# Manual CW uses the independent tone only during the transmitted mark.
-# Do not change its existing PA sequencing until the sidetone has been measured.
+# Manual CW's RF shaping is added below, independently from the local audio.
 a='''            if is_cw {
                 app.radio.cw_carrier_on(syst);
             }'''
@@ -56,7 +55,7 @@ edit('app/tx.rs',a,'''            if is_cw {
                 }
                 #[cfg(not(k6_clean_cw))]
                 app.radio.cw_carrier_on(syst);
-            }''')
+            }''', 'if !app.radio.cw_carrier_ramp_on(syst)')
 a='''                app.radio.cw_carrier_off(syst);
                 if !cfg!(k6_clean_cw) { app.radio.cw_key_off(syst); }'''
 edit('app/tx.rs',a,'''                app.radio.cw_carrier_off(syst);
@@ -113,3 +112,65 @@ edit('app/tx.rs',a,'''    use crate::device::radio::Modulation;
     }
 
     if app.mode != Mode::Standby {''', 'IMMEDIATE_CW_KEYUP_RF_CUTOFF')
+
+# MANUAL_CW_RF_ENVELOPE: reproduce the short measured stepped-APC shape used by
+# the automated CW bench sender for manual keying, but do not hold the RFIC
+# in TX after key release. Each 4-step release is bounded to about 2 ms,
+# independent of BK-IN. Critically, RX entry remains unconditional.
+a='    pub fn pa_off(&mut self, syst: &mut SYST) {'
+edit('drivers/fd6818b.rs', a, '''    /// Short CW edge step, preserving the calibrated target and band driver gain.
+    #[cfg(k6_clean_cw)]
+    pub fn cw_pa_step(&mut self, syst: &mut SYST, step: u16) {
+        let gain = if self.band_uhf { PA_GAIN_UHF } else { PA_GAIN_VHF };
+        let apc = (u16::from(self.pa_target) * step / 5).max(1);
+        self.write_reg(syst, REG_PA, (apc << 8) | gain);
+    }
+
+'''+a, 'pub fn cw_pa_step(')
+a='    pub fn cw_carrier_on(&mut self, syst: &mut SYST) {'
+edit('device/radio.rs',a,'''    /// Ramp up in 5 short PA steps, abort if the physical key or power goes off.
+    #[cfg(k6_clean_cw)]
+    pub fn cw_carrier_ramp_on(&mut self, syst: &mut SYST) -> bool {
+        for step in [1u16, 2, 3, 4, 5] {
+            if !self.ptt_asserted() || board::power_switch_off(self.gpioa) {
+                self.fd6818.pa_off(syst);
+                return false;
+            }
+            self.fd6818.cw_pa_step(syst,step);
+            if step != 5 { crate::hal::delay::us(syst,500); }
+        }
+        true
+    }
+
+    /// Finish normal key-up in ~2 ms, then the caller MUST enter RX.
+    #[cfg(k6_clean_cw)]
+    pub fn cw_carrier_ramp_off(&mut self, syst: &mut SYST) {
+        for step in [4u16, 3, 2, 1] {
+            if board::power_switch_off(self.gpioa) { break; }
+            self.fd6818.cw_pa_step(syst,step);
+            crate::hal::delay::us(syst,500);
+        }
+        self.fd6818.pa_off(syst);
+    }
+
+'''+a, 'pub fn cw_carrier_ramp_on(')
+a='''                        app.radio.cw_local_key(true);
+                        app.radio.cw_carrier_on(syst);'''
+edit('app/tx.rs',a,'''                        app.radio.cw_local_key(true);
+                        if !app.radio.cw_carrier_ramp_on(syst) {
+                            // The key opened during the ramp: cut the RFIC TX state.
+                            app.radio.cw_local_key(false);
+                            app.radio.enter_rx(syst);
+                            app.cw_tx_active = false;
+                            app.cw_key_down = false;
+                            app.cw_hang_ticks = 0;
+                        }''', 'if !app.radio.cw_carrier_ramp_on(')
+a='''        app.radio.cw_carrier_off(syst);
+        if app.sides[app.master].cfg.modulation == Modulation::Cwf {'''
+edit('app/tx.rs',a,'''        if app.sides[app.master].cfg.modulation == Modulation::Cw {
+            app.radio.cw_local_key(false);
+            app.radio.cw_carrier_ramp_off(syst);
+        } else {
+            app.radio.cw_carrier_off(syst);
+        }
+        if app.sides[app.master].cfg.modulation == Modulation::Cwf {''', 'app.radio.cw_carrier_ramp_off(syst);')
