@@ -220,3 +220,107 @@ electrical behavior.
 `c/k6/mod/i2sprobe.c`. REG_0A[0] input correlation is now
 **empirically demonstrated on this B-chip**. This does not establish
 that the older guide's CDCSS source selector is compatible.
+
+## FD6818B external-CDCSS selector investigation — 2026-11-20 continuation
+
+**Outcome: REG_51[14] retains writes, but GPIO0-to-modulator routing is NOT
+established.** See physical radio result stored at
+`~/flux-bench/gp0-20261120/gp0sel-reg51-ram.json` and independent read-only
+postflight at `gp0input-after-reg51.json`.
+
+### Register-spec discrepancy
+
+Two published register maps describe different functions for the same bit:
+
+- **FD6818 REV.1.0.0 programming guide**, register summary, printed
+  page 63: `REG_51H` bit 14 is marked *reserved*. The subaudio section
+  describes bits 15, 13, 12, 11 and gain bits 6:0, but no external
+  input selector. See `https://www.glaver.org/blog/UV-17/FD6818.pdf`.
+- **BK4819v3 register-list/application notes**: bit 14 is described as
+  external GPIO input selection for CDCSS. Some transcribed variants say
+  GPIO0; others say GPIO6/PIN2. These are **not equivalent pins**.
+  See `https://alfaexploit.com/files/BK4819V3Registers_List_20201218.pdf`
+  and the BK4819v3 driver definitions in
+  `https://github.com/OneOfEleven/uv-k5-firmware-custom/blob/main/driver/bk4819-regs.h`.
+
+We must not infer that FD6818B ID `0x4829` implements the BK4819v3
+mapping, nor infer a transmit-signal path from the earlier REG_0A
+digital-input correlation.
+
+### Minimal guarded physical test
+
+New `c/k6/mod/gp0sel.c` uses API level **2** and runs in **temporary
+RAM**, without an SPI library/MCU firmware update. The module explicitly
+requires the previously characterized radio's exact starting registers:
+`REG_33=0x9000`, `REG_34=0x0000`, `REG_51=0x9037`, MCU PB1
+input with weak pull-up, and transceiver ID `0x4829`. It requires
+idle RX, PA off, no key/power interruption, and unused TIM17/DMA.
+It first disables the RFIC GP0 output and verifies the register readback.
+It then changes **only bit 14** of REG_51, reads it back, briefly
+checks whether REG_0A[0] still follows eight alternating MCU weak
+pull-up/down inputs, and restores everything in reverse safety order:
+
+1. Restore the original MCU PB1 weak pulls (never output mode).
+2. Restore original REG_51 before RFIC GP0 may drive again.
+3. Restore original REG_33 output enable and verify REG_34, REG_51,
+   REG_33 and PB1 pull settings.
+
+It makes **no PA, PTT, TX block, frequency, TIM17, DMA, persistent
+storage or firmware changes**. The host checked the exact running
+firmware `f693147e70527a58`, RX status, and library inventory.
+Mocked host tests cover allowed/denied writes, masked register bits,
+wrong chip/config, occupied pin/timer/DMA, TX/PA state, aborts, input
+mismatches and failed restoration.
+
+The actual radio returned:
+
+```text
+gp0sel r51 old,new=9037 d037
+gp0sel matched,rx60=0008 0000
+gp0sel restored,result=9037 0001
+```
+
+The module completed in **1.109 s**, returned **1**, and reported
+zero digital-input mismatches in 8/8 checks. Crucially:
+
+- **Bit 14 is writable/readable** in the FD6818B register block:
+  `0x9037` -> `0xD037` -> `0x9037`.
+- REG_0A[0] continued to follow MCU PB1 weak pulls under bit14=1.
+- The sampled **RX** subaudio detector REG_60 was `0x0000`;
+  it is *not* an independent **TX** modulator observable and
+  must not be treated as proof of modulation.
+- A separate later execution of the older **read-only** `gp0input`
+  module verified `REG_33=0x9000`, `REG_34=0x0000`,
+  `REG_51=0x9037`, `REG_0A=0x0000`, and PB1 edges=0.
+  The radio remained in RX, its VFOs were unchanged, and all
+  26 library objects remained indexed.
+
+This is evidence that a **reserved/undocumented register bit can latch**,
+not evidence that it has the *BK4819v3 external CDCSS* function. In
+particular, we have **not** established whether it selects GPIO0,
+GPIO6 or another signal source, whether it changes the CDCSS waveform,
+or how much modulation bandwidth would be available.
+
+### Repeatable tools and hard stop
+
+On the verified bench radio in RX, with the original PTT/power/USB
+setup and a known good full SPI backup:
+
+```sh
+python3 -m pytest -q tests/test_k6_gp0_selector.py
+python3 tools/k6_live.py --port /dev/ttyUSB0 run-ram \
+  c/k6/mod/gp0sel.c --cable-only --timeout 15
+python3 tools/k6_live.py --port /dev/ttyUSB0 run 24 --timeout 10
+```
+
+**Do not automatically repeat a run that returns -7**, loses its
+completion acknowledgment or changes the initial radio state.
+An uncertain execution is not grounds to retry native code.
+
+**Next external validation gate:** independent electrical measurement
+of PB1/GP0 and RFIC output disable, then a separately approved
+RF-isolated modulation-path test with a dummy load, independent SDR
+or RF spectrum measurement, and a hard power/PTT stop. A receiving
+radio's `REG_0A` readback, a stored `REG_51` bit and a zero RX
+detector reading cannot close that gate. No RF test or stronger
+MCU output drive was authorized or performed here.
