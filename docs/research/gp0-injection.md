@@ -1,16 +1,16 @@
 # GP0/PB1 digital injection: isolated research plan
 
-Status: **hypothesis, not validated on FD6818B**. Branch: `research/gp0-injection`, based on local `develop` at `b3cf087`. No live-radio access required for this stage.
+Original 2026-11-20 checkpoint (now superseded): the digital input path was **unvalidated** on `research/gp0-injection` based on `develop` `b3cf087`. Current branch `research/gp0-live` now contains positive physical digital-input tests; the CDCSS/TX modulation path is still unknown. See the latest checkpoint below.
 
 ## Evidence from this tree
 
 - `c/k6/mod/gp0dma.c`, `gp0rx.h`, and `gp0tone.c` already use RFIC GP0 -> MCU PB1 as a **receive** bitstream; code 13 on REG_34 is the existing output route. These consumers assume PB1 is an input.
 - `docs/k6-fd6818-audio.md` warns that the translated FD6818 guide register addresses do not always match the actual B chip; do **not** blindly apply BK4819 GPIO/CDCSS bit definitions.
-- The proposed BK4819 REG_51 bit 14 external CDCSS source and REG_0A input status are **unconfirmed** on the FD6818B. REG_51 is used for tone-scanning by `c/k6/xdmr.c` and `c/k6/mod/ctcssprobe.c`; preserve it.
+- The proposed BK4819 REG_51 bit 14 external CDCSS source remains **unconfirmed** on the FD6818B. The REG_0A bit-0 input state was confirmed in the later physical experiments below. REG_51 is used for tone-scanning by `c/k6/xdmr.c` and `c/k6/mod/ctcssprobe.c`; preserve it.
 
 ## Critical distinction
 
-Reading RFIC GPIO input status with PB1 left in its normal input mode **does not** prove that MCU PB1 can drive GP0. A valid loopback test requires temporarily making PB1 an output, and must first disable RFIC GP0 output drive. Otherwise the two outputs can contend through the schematic's ~100-ohm series resistor. A resistor is not an adequate contention interlock.
+Reading RFIC GPIO input status with no controlled source **does not** prove MCU-to-RFIC input routing. The later successful experiment used **only weak PB1 pull-up/down** in MCU input mode, after disabling the RFIC GP0 output, and confirmed REG_0A[0] followed the weak pulls. This is sufficient to establish digital input correlation, **not** to certify push-pull/timer output drive. A stronger MCU output test must first disable and independently verify the RFIC's electrical GP0 output state; two active outputs could contend through the board's ~100-ohm series resistor. That resistor is not an adequate contention interlock.
 
 ## Safe sequence / stop conditions
 
@@ -81,3 +81,142 @@ module launch in this branch. Do not try guessed opcodes or the OTA lib action
 as a substitute. Use the on-radio Catalog and capture its reporting UART for
 baseline and loopback, or separately implement/test a guarded host launch.
 Install/readback is not execution evidence; no GP0 hardware correlation yet.
+
+## Live physical input checkpoint — 2026-11-20
+
+**Latest status: GP0 digital input verified, not TX modulation.** This
+section supersedes the pre-live historical statements above that the
+radio could not execute a module over serial. The current continuation
+is `research/gp0-live`, branched from verified `main` at `c1ffa61`;
+the original `research/gp0-injection` and CW worktrees are untouched.
+Stable `K6_LIVE_SERIAL` is the primary host development loop.
+
+The physical radio was on firmware build `f693147e70527a58`, in
+awake RX standby, with original VFOs and 26 logical library objects.
+The two previously installed modules were CRC-verified and compared
+byte-for-byte with the newly compiled source prefixes:
+
+- Slot **24**: `gp0input`, API-2, read-only; 577-byte envelope.
+- Slot **25**: `gp0loop`, API-2, guarded weak-pull; 913-byte envelope.
+
+### Read-only baseline, slot 24
+
+The module ran and returned **0** over live serial in **0.407 seconds**,
+without reboot, flash mutation or transmission:
+
+| Observation | Value |
+| --- | --- |
+| REG_33, output enable | `0x9000`, GP0 output enabled (bit 8 clear) |
+| REG_34, GP0 selector | `0x0000` |
+| REG_51, subaudio | `0x9037` (bit 14 clear) |
+| REG_0A, candidate input status | `0x0000` |
+| MCU PB1 high / changes | **0/256 samples; 0 transitions** |
+
+This baseline is not evidence against an input path: the RFIC is still
+configured to drive GP0.
+
+### Guarded weak-pull loopback, slot 25
+
+The module requires FD6818B ID `0x4829`, TX/PA off, PB1 in MCU input
+mode, free TIM17/DMA ownership, and exact REG_33 GPIO0 output-disable
+readback. It never drives PB1 in output mode or changes REG_51.
+On 16 consecutive 2 ms weak-pull settings it reported:
+
+```text
+gp0loop high and=0001
+gp0loop high or=0001
+gp0loop low and=0000
+gp0loop low or=0000
+gp0loop correlated=0001
+```
+
+Return **1**, run duration **0.174 s**. **REG_0A[0] consistently
+followed the MCU PB1 weak pulls**. This establishes a functional,
+controllable MCU-to-RF-chip **GPIO digital input path**. It is not
+electrical verification of an output tri-state, nor proof that
+REG_51[14], CDCSS, TX baseband or RF modulation use GP0.
+
+A fresh read-only slot-24 baseline **after** loopback verified complete
+restoration: REG_33=`9000`, REG_34=`0000`, REG_51=`9037`,
+REG_0A=`0000`, zero PB1 edges, no TX and unchanged VFOs.
+
+### Temporary RAM GP0 step and observed readback throughput
+
+New module `c/k6/mod/gp0step.c` uses only **weak internal MCU pull
+changes**; PB1 is never configured as an output. Its guards refuse
+non-RX/TX/PA, GPIO/DMA/TIM contention, key/power interruption,
+unexpected RFIC register changes and failed GPIO0 output disable.
+It restores PB1 pulls **before** REG_33, and reports cleanup failures.
+`REG_51` is read but **never written**, and there is no TX API.
+
+This source was built as a standalone API-2 module, streamed into
+**temporary RAM** over live serial (no SPI-library installation) and
+executed with structured reports. The first run matched **168/168**
+input statuses, 24 alternating levels per programmed settling delay,
+with zero PB1 or REG_0A[0] mismatches; return **1** in **1.416 s**.
+A second run measured the elapsed time of each 24-step sweep:
+
+| Requested hold (µs) | Observed 24 steps | Verified reads/s* | Errors |
+| ---: | ---: | ---: | ---: |
+| 2000 | 64 ms | 375 | 0 |
+| 1000 | 41 ms | 585 | 0 |
+| 500 | 28 ms | 857 | 0 |
+| 250 | 22 ms | 1091 | 0 |
+| 125 | 19 ms | 1263 | 0 |
+| 64 | 18 ms | 1333 | 0 |
+| 32 | 17 ms | 1412 | 0 |
+
+*These are **guarded GPIO input-status readback rates, NOT transmit
+symbol rates, actual pin-edge frequencies or a chip bandwidth ceiling**.
+Each test includes multiple RFIC SPI state checks; elapsed timing
+is quantized to milliseconds. Independently driven timer/DMA output
+and oscilloscope timing are a separate experiment.
+
+The final slot-24 read-only run again proved REG_33/34/51/0A were
+`9000/0000/9037/0000`, with zero input edges. VFOs and all 26
+library objects were unchanged. **No RF TX, power switching, flash
+write, or push-pull drive** occurred. Private full machine-readable
+reports are at `~/flux-bench/gp0-20261120/` on the development machine.
+
+To repeat on a verified radio in RX, with the same module sources:
+
+```sh
+python3 tools/k6_live.py --port /dev/ttyUSB0 run 24 --timeout 10
+python3 tools/k6_live.py --port /dev/ttyUSB0 run 25 --timeout 10
+python3 tools/k6_live.py --port /dev/ttyUSB0 run-ram \
+  c/k6/mod/gp0step.c --cable-only --timeout 20
+python3 -m pytest -q tests/test_k6_gp0_loop.py tests/test_k6_gp0_step.py
+```
+
+The host mock covers normal operation, pin/RF status mismatches,
+wrong chip, active PA/TX, occupied timer/DMA, refused/ignored writes,
+power/key aborts and restoration failure. These do not model analog
+electrical behavior.
+
+### Next experiment and outstanding evidence
+
+1. Determine whether `REG_51[14]` on **FD6818B ID 0x4829** selects
+   GP0 for the external CDCSS data path; BK4819 documentation is
+   revision-dependent, sometimes naming GPIO0 and sometimes GPIO6.
+   Before any write, identify a usable *internal observable* with RF
+   PA disabled and an independently verified register restore.
+   Repeating the REG_0A observation alone will **not** prove
+   modulation.
+2. Instrument PB1/GP0 electrically, especially the actual RFIC
+   output-disable behavior, before attempting timer/DMA **output**
+   drive. Weak pulls following register values does not guarantee
+   push-pull contention safety.
+3. For a modulation-path claim, use a separately approved and
+   monitored RF-isolated bench with a proper dummy load and
+   independent spectrum/RF-power capture. Start with CDCSS's
+   subaudio-domain bit timing, not a supposed arbitrary I/Q path.
+   No transmit experiment was performed in this checkpoint.
+4. Compare digital coupling/noise and jitter against a timed
+   reference rather than inferring spectral purity from SPI reads.
+
+**Map caution:** The translated FD6818 guide calls GPIO direction
+`REG_25H` and select `REG_26H`. The working K6/BK48xx driver uses
+`REG_33` and `REG_34`; see `docs/k6-fd6818-audio.md` and
+`c/k6/mod/i2sprobe.c`. REG_0A[0] input correlation is now
+**empirically demonstrated on this B-chip**. This does not establish
+that the older guide's CDCSS source selector is compatible.
