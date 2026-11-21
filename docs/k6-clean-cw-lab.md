@@ -147,3 +147,29 @@ confirmation, then VHF with a suitable load/coupling fixture, then async CWID.
 Factory Low shaped profile 5 is the UHF reference, not a production setting.
 Keep the expanded-stack layout and verified independent TX watchdog; do not
 enable remote TX or assume the intermediate APC region is stable.
+
+
+## Manual key-up RF cutoff safety candidate (2026-11-20)
+
+The operator reported that an on-air carrier continues after releasing the
+physical CW key on the experimental sidetone image. **Do not repeat RF testing
+on the previous image.** Code inspection found that `cw_carrier_off` only
+writes `REG_PA=0x0022`; the RFIC remains in TX state until the BK-IN hang
+expires (nominally 120 ms in Full or 800 ms in Semi). Prior bench work also
+observed strong RF pickup with the PA nominally off, so PA register shutdown
+alone is not evidence that radiation has stopped. This is a plausible cause,
+not yet an independently measured diagnosis of the operator's transmission.
+
+On isolated branch `fix/cw-keyup-rf-cut`, the clean-CW image now services a
+physical key release **ahead of the UI-mode guard**, immediately disables the
+PA and local sidetone, calls `enter_rx` to put the RFIC in idle/RX state and
+clear TX band pins, then clears key, TX, and hang state. This intentionally
+disables CW and CWF hang across elements in the experimental image. The radio
+will reinitialize TX between elements, so first-element timing and fast-keying
+performance are not qualified. CWF still turns off its RFIC tone generator.
+
+Only offline tests and the compiled-firmware emulator may be used without an
+operator at a suitably monitored dummy-load bench. Before any new transmission,
+verify that key-up immediately clears RF on an independent receiver or RF
+monitor, and that power-off always cuts RF. Keep the rollback image available.
+**No hardware / RF qualification has yet occurred for this fix.**

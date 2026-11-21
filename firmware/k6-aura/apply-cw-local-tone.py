@@ -83,3 +83,33 @@ a='''                self.radio.cw_carrier_off(syst);
 edit('app/mod.rs',a,'''                self.radio.cw_carrier_off(syst);
                 if profile==5 {self.radio.cw_local_key(false);}
                 self.radio.fd6818.set_pa_calibration(target);''')
+
+# In the original break-in path, register PA_OFF_VALUE silences the nominal PA
+# but does not independently guarantee RF silence. Physical bench tests found
+# a strong carrier with PA off. Drop the RFIC completely out of TX on key-up.
+# This intentionally disables CW/CWF semi/full hang in clean-CW bench images,
+# pending independent RF key-edge measurements. The check must precede the
+# Standby-mode guard: a changed UI mode must not leave the transmitter keyed.
+a='''    use crate::device::radio::Modulation;
+
+    if app.mode != Mode::Standby {'''
+edit('app/tx.rs',a,'''    use crate::device::radio::Modulation;
+
+    // IMMEDIATE_CW_KEYUP_RF_CUTOFF: do not rely on PA-off during break-in hang.
+    #[cfg(k6_clean_cw)]
+    if !down && app.cw_tx_active {
+        // This is the highest priority CW event, including if the UI left standby.
+        app.radio.cw_carrier_off(syst);
+        if app.sides[app.master].cfg.modulation == Modulation::Cwf {
+            app.radio.keyed_tone_off(syst);
+        } else {
+            app.radio.cw_local_key(false);
+        }
+        app.radio.enter_rx(syst); // RFIC idle + TX band pins off + watchdog disarmed
+        app.cw_tx_active = false;
+        app.cw_key_down = false;
+        app.cw_hang_ticks = 0;
+        return;
+    }
+
+    if app.mode != Mode::Standby {''', 'IMMEDIATE_CW_KEYUP_RF_CUTOFF')
