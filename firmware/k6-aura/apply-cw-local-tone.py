@@ -113,3 +113,52 @@ edit('app/tx.rs',a,'''    use crate::device::radio::Modulation;
     }
 
     if app.mode != Mode::Standby {''', 'IMMEDIATE_CW_KEYUP_RF_CUTOFF')
+
+# LOW_ONLY_CW_FALL_SHAPING: first A/B trial against the 2026-11-20
+# 146.560 MHz RTL-SDR low-power IQ baseline. Leave key-down exactly intact.
+# Limit PA target changes to the observed frequency and menu Low power, to
+# avoid the known Medium instability. On release, always enter RX, even when
+# the UI has already switched modes. Hard RF cutoff stays the fallback.
+a='    pub fn pa_off(&mut self, syst: &mut SYST) {'
+edit('drivers/fd6818b.rs',a,'''    /// Experimental APC descent on Low-power CW, calibrated for this band.
+    /// The caller MUST immediately enter RX regardless of outcome.
+    #[cfg(k6_clean_cw)]
+    pub fn cw_fall_apc_step(&mut self, syst: &mut SYST, fifths: u16) {
+        let driver_gain = if self.band_uhf { PA_GAIN_UHF } else { PA_GAIN_VHF };
+        let target = (u16::from(self.pa_target) * fifths / 5).max(1);
+        self.write_reg(syst, REG_PA, (target << 8) | driver_gain);
+    }
+
+'''+a,'pub fn cw_fall_apc_step(')
+a='    pub fn cw_carrier_on(&mut self, syst: &mut SYST) {'
+edit('device/radio.rs',a,'''    /// A/B trial: only menu Low power at 146.560 MHz has a recorded baseline.
+    /// On all other modes, powers or bands, immediately cut PA without a ramp.
+    #[cfg(k6_clean_cw)]
+    pub fn cw_carrier_off_shaped_low(&mut self, syst: &mut SYST) {
+        if self.cfg.modulation != Modulation::Cw ||
+            self.cfg.power != Power::Low ||
+            self.cfg.tx_freq_hz != 146_560_000 ||
+            board::power_switch_off(self.gpioa) {
+            self.fd6818.pa_off(syst);
+            return;
+        }
+        // Descend over four bounded 1 ms steps. Do not stay in TX for the
+        // BK-IN hang; the caller ALWAYS enters RX immediately afterward.
+        for fifths in [4u16, 3, 2, 1] {
+            if board::power_switch_off(self.gpioa) { break; }
+            self.fd6818.cw_fall_apc_step(syst, fifths);
+            crate::hal::delay::us(syst, 1000);
+        }
+        self.fd6818.pa_off(syst);
+    }
+
+'''+a,'pub fn cw_carrier_off_shaped_low(')
+a='''        app.radio.cw_carrier_off(syst);
+        if app.sides[app.master].cfg.modulation == Modulation::Cwf {'''
+edit('app/tx.rs',a,'''        if app.sides[app.master].cfg.modulation == Modulation::Cw {
+            app.radio.cw_local_key(false);
+            app.radio.cw_carrier_off_shaped_low(syst);
+        } else {
+            app.radio.cw_carrier_off(syst);
+        }
+        if app.sides[app.master].cfg.modulation == Modulation::Cwf {''', 'app.radio.cw_carrier_off_shaped_low(syst);')

@@ -192,3 +192,40 @@ Long-mark frequency varies by only a few Hz in the combined SDR/transmitter
 measurement; the ~10.3 kHz absolute offset is attributable at least in part
 to the previously observed RTL-SDR ~70 ppm clock error. Keep Medium-power
 RF/APC stability as a separate investigation with a suitable dummy load.
+
+## Low-power, VHF-only falling envelope candidate (2026-11-20)
+
+The latest *received* IQ capture (Low, 146.560 MHz, on unshaped key-up safety
+firmware `aad3207`) shows 39 elements with median 10-90% RF rise 5.25 ms,
+but median 90-10% fall 0.765 ms. This asymmetric hard falling edge is a
+plausible cause of key clicks, but the receiver's AGC/audio response remains a
+possible contributor. Original `.cu8`, metadata and PNG edge overlays:
+`/home/tyler/flux-bench/cw-rx-146560-20261120/analysis.md`.
+
+Branch `experiment/cw-low-fallshape` (forked from safety commit `07b19ea`)
+tries **only shaping the falling edge**. It leaves the original first-key
+settling, key-down and 5.25 ms natural RF rise unchanged. On physical key-up,
+only if modulation is native CW, TX frequency is precisely 146.560 MHz, and
+selected power is factory `Low`, it changes the FD6818B calibrated APC target
+through 4/5, 3/5, 2/5, 1/5, with nominal 1000 us interstep delays, before
+writing PA-off and *unconditionally* entering RX. Any Medium/High/ExtraLow or
+other frequency takes the original immediate hard PA-off/RX path. Physical
+power-off aborts the ramp and the final PA-off/RX still happens. Maximum
+post-release intentional ramp delay is about 4 ms plus SPI writes; it never
+uses the 120/800 ms BK-IN hang. CWF remains on the old path.
+
+**Experimental and not RF qualified.** This is *not* yet a verified fix:
+intermediate APC settings were unstable at some power/frequency combinations
+and the Medium-power oscillation reproduced in the unshaped firmware. Even at
+Low, amplitude vs APC setting is nonlinear and may have transient spectral
+components. Do not deploy or flash automatically. Bench validation must use a
+rated dummy load, attenuated independent SDR, identical low-power fixture,
+standby watchdog proof, and immediate RX/TX-inhibit verification. Compare
+frequency, amplitude monotonicity and 90-10% fall shape, clicks and spectral
+splatter against the unshaped saved capture. Roll back immediately for drift,
+sawtooth, or carrier that persists after key-up.
+
+A second limitation is that the first sidetone/TX setup can add ~45 ms before
+key-down transmission; that latency is deliberately unmodified. If we later
+want a production CW envelope, validate across the legal TX bands and power
+calibration tables rather than treating this single frequency as qualified.
