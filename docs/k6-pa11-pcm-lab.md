@@ -89,3 +89,39 @@ rows, each limited to 54 characters, with pacing to avoid UART backlog.
    interrupt-driven pipeline and characterize CPU load, overrun reporting,
    RX continuity and mode isolation. Never infer real-time viability from
    a foreground capture.
+
+
+## Physical recheck — November 21, 2026 (Pacific)
+
+With the charged FD6818B radio physically connected on `/dev/ttyUSB0`,
+`k6_live.py caps` confirmed the live `ram_run` feature. Before testing, the
+radio reported 7.14 V, idle RX (not transmitting), VFO A 146.560 MHz FM,
+and closed squelch. The four short `pa11pcm.c` RAM-only runs succeeded,
+producing complete 1,024-sample records with the 4,096-sample settling drop.
+The parser validated and wrote all four waveform records.
+
+| Reception | REG_47 | 100-us ticks | Sample rate (approx. Hz) | Detrended RMS (counts) | 300–3000 Hz peak (Hz) |
+|---|---|---:|---:|---:|---:|
+| 146.560 MHz quiet, squelch closed | `0x6040` | 584 | 17534 | 5.47 | 2740 (noise; not a tone) |
+| 162.550 MHz NOAA, live capture 1 | `0x6140` | 584 | 17534 | 96.81 | 2003 |
+| 162.550 MHz NOAA, live capture 2 | `0x6140` | 584 | 17534 | 83.55 | 1918 |
+| 162.550 MHz NOAA, live capture 3 | `0x6140` | 585 | 17504 | 355.03 | 513 |
+
+VFO A was temporarily tuned to the already-used 162.550 MHz weather station
+for receive-only measurements, then restored to 146.560 MHz. The final live
+status confirmed idle RX, no TX, and unchanged 7.14 V indication. No RF chip
+register writes by the RAM module, PTT, or flash operation. Tests for the
+PA11 probe, PCM parser, deterministic AFSK bench and soft Bell 202 reference
+passed (`35 passed`).
+
+The measured 15–65-fold RMS variation across these particular bursts
+confirms that the converter responds to real changing receiver audio.
+The observed spectral peaks reflect arbitrary received content, not a
+known-reference 1200/2200 Hz signal; they are **not** Bell 202, BER, or SNR
+validation. Captures remain temporary on the development host at
+`/tmp/flux-pa11-20261121-{quiet,live1,live2,live3}.{json,npz,wav}` (plus
+corresponding metadata). The samples are not versioned in this commit.
+
+**Next controlled test:** supply a known receive-only Bell 202 RF source,
+measure synchronization and soft scores against the reference bitstream,
+and capture the same stimulus through GP0/IQ.
