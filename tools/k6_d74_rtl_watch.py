@@ -51,7 +51,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out-dir",type=Path,required=True)
     p.add_argument("--timeout",type=float,default=150)
-    p.add_argument("--threshold-db",type=float,default=11)
+    p.add_argument("--threshold-db",type=float,default=8)
+    p.add_argument("--trace",action="store_true",help="print peak relative RF energy every 2 s while waiting")
     args=p.parse_args()
     if not 1<=args.timeout<=180 or not 6<=args.threshold_db<=45:
         p.error("timeout 1..180 seconds, threshold 6..45 dB")
@@ -91,6 +92,8 @@ def main():
         measured=[]
         trig=None
         deadline=time.monotonic()+args.timeout
+        next_trace=time.monotonic()+2
+        max_db=-100.0
         while time.monotonic()<deadline:
             if read(device,buf,len(buf),C.byref(got)):
                 raise RuntimeError("RTL-SDR synchronous read failed")
@@ -98,6 +101,11 @@ def main():
                 raise RuntimeError(f"Short SDR read {got.value}")
             iq=np.frombuffer(buf.raw,dtype=np.uint8).copy()
             power=channel_energy_db(iq)
+            max_db=max(max_db,power)
+            if args.trace and time.monotonic()>=next_trace:
+                print(f"Waiting: highest APRS-channel concentration {max_db:.1f} dB "
+                      f"(trigger {args.threshold_db:.1f} dB)",flush=True)
+                next_trace=time.monotonic()+2
             if recorded is None:
                 ring.append(iq)
                 if power >= args.threshold_db:

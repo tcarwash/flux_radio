@@ -19,7 +19,10 @@
 #define N 1024u
 #define W 90u
 #define HOLD 3u
-#define DROP 4096u
+#ifndef PA11_PCM_DROP
+#define PA11_PCM_DROP 4096u
+#endif
+#define DROP PA11_PCM_DROP
 #define PER_LINE 12u
 
 static uint32_t rd(uint32_t a) { return *(volatile uint32_t *)(uintptr_t)a; }

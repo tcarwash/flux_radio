@@ -12,7 +12,10 @@ MHz in North America. A Baofeng K6 with FD6818B (0x4829) receives FM
 at 144.390 MHz and samples its PA11 post-chip analog AF.
 
 The short `pa11pcm` sample burst is only 1,024 samples (~58.5 ms)
-at approximately 17.5 kSa/s. It can show real received tone content
+at approximately 17.5 kSa/s. The triggered bench now uses the bounded
+`pa11pcm_fast.c` variant with **3,072** settling samples instead of
+4,096; this is the shortest verified warmup yielding approximately
+baseline quiet RMS while preserving live NOAA AF separation. It can show real received tone content
 but **cannot decode a full AX.25/APRS packet**. Concurrent RTL-SDR
 full RF IQ capture is independently triggered by spectral channel
 energy and can later be used for full packet demodulation.
@@ -53,7 +56,7 @@ python3 tools/k6_pa11_d74_trigger.py \
 # Terminal 2: optional full RF capture with independent RTL-SDR.
 # SDR is centered 250 kHz above APRS to avoid zero-IF artifacts.
 python3 tools/k6_d74_rtl_watch.py \
-  --timeout 90 --threshold-db 11 \
+  --timeout 90 --threshold-db 8 --trace \
   --out-dir ~/flux-bench/pa11-d74-afsk-20261121/new-iq-trial
 ```
 
@@ -108,6 +111,30 @@ After the first run, the SDR detector was hardened against off-channel
 false positives using both local spectral excess and normalized channel
 energy concentration. Synthetic tests confirm off-channel tones no
 longer cross the trigger threshold; no real APRS burst was captured.
+
+## First TH-D74 BCN attempt and fast-capture qualification
+
+On the first manual beacon attempt, the K6 host did observe a squelch-open
+edge and completed a 1,024-sample RAM capture at **17,534.25 samples/s**.
+However, its capture reported `REG_47=0x6040` (the muted configuration),
+only **5.64 RMS counts** vs **5.26** counts for the quiet 144.390 baseline,
+and its 1200/2200-Hz bin energies were virtually indistinguishable from
+quiet controls. **No Bell 202 audio or AX.25 packet was verified.** The
+independent 0-dB-gain RTL-SDR detector did not cross its then-11-dB trigger
+threshold, so no full RF IQ file exists for that attempt. A squelch edge
+alone is not proof that it came from the TH-D74.
+
+A 512-sample warmup reduced latency but failed the *quiet* control (60.9 RMS
+counts of settling noise), so it is **not** used for BER/tone analysis.
+Warmup lengths of 1,536/2,048/3,072/4,096 samples yielded quiet-channel
+RMS about 11.5/7.29/5.06/5.26 counts, respectively. The 3,072-sample
+variant was tested on physical NOAA AF at 162.550 MHz, giving **223.24 RMS
+counts** and essentially zero linear drift, with `REG_47=0x6140`, then the
+K6 was restored to 144.390 FM RX. The SDR monitor was also hardened against
+off-channel false positives and retuned to an 8-dB concentration threshold;
+with `--trace`, it reports the observed peak every two seconds. Still
+**no confirmed packet capture** until a controlled, identifiable beacon is
+received.
 
 ## Next step
 

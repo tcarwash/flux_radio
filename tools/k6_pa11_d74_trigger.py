@@ -27,7 +27,7 @@ from k6_pa11_pcm import export_capture
 from k6_port_lock import serial_lock
 
 ROOT=Path(__file__).resolve().parents[1]
-PCM_SOURCE=ROOT/"c/k6/mod/pa11pcm.c"
+PCM_SOURCE=ROOT/"c/k6/mod/pa11pcm_fast.c"
 
 
 def tone_profile(samples, fs):
@@ -146,7 +146,9 @@ def main():
               "TH-D74 (1200-baud APRS) once per capture.",flush=True)
         captures=[]
         for index in range(1,args.captures+1):
-            next_squelch_rise(link,deadline,args.poll)
+            event=next_squelch_rise(link,deadline,args.poll)
+            print(f"SQUELCH OPEN: RSSI {event['rssi_dbm']} dBm; "
+                  "starting RAM module",flush=True)
             captures.append(capture_once(link,serials,code,entry,args.out_dir,index))
             state=link.status()
             if state["transmitting"]:
