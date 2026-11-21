@@ -361,6 +361,7 @@ def test_compiled_live_coop_cancel_token(simulated_radio,monkeypatch):
     from modem import k6mod
     from k6_live_v2 import RUN_COOP, RUN_CANCEL, decode_request, request_bytes_v2
     from k6_user_store_migrate import compact,BASE,END,objects
+    from k6_install import LIB_BASE,LIB_SLOT
     from k6_install import InstallError
     port=simulated_radio(Path(image).read_bytes(),cable_only=True)
     monkeypatch.setattr(k6_live,"time",SimpleNamespace(
@@ -369,11 +370,19 @@ def test_compiled_live_coop_cancel_token(simulated_radio,monkeypatch):
     link=LiveLink(port,timeout=3.0,initial_seq=0)
     if "coop_cancel" not in link.capabilities()["features"]:
         pytest.skip("requires new cooperative cancellation feature")
-    assert link.module_capabilities()["module_api_max"]==25
+    expected_api=26 if os.environ.get("K6_SIM_MICIN_TX")=="1" else 25
+    assert link.module_capabilities()["module_api_max"]==expected_api
     code,entry=k6mod.build(str(Path(__file__).resolve().parents[1]/
                                   "c/k6/mod/live_cancel_demo.c"))
     env=k6mod.image(code,entry,100,None,level=25,lib=26)
-    port.board.flash_data[BASE:END]=compact({26:env})[0]
+    # The MICIN lab image uses legacy fixed slots (K6_USER_STORE=0).
+    # Only user-store-enabled images understand packed KUL2 libraries.
+    packed=os.environ.get("K6_SIM_LIVE_PACKED") == "1"
+    if packed:
+        port.board.flash_data[BASE:END]=compact({26:env})[0]
+    else:
+        offset=LIB_BASE+26*LIB_SLOT
+        port.board.flash_data[offset:offset+len(env)]=env
     before=bytes(port.board.flash_data)
     initial=link.status()
     assert initial["standby_idle"] and not initial["transmitting"]
@@ -394,4 +403,42 @@ def test_compiled_live_coop_cancel_token(simulated_radio,monkeypatch):
     assert link.status()["vfos"]==initial["vfos"]
     assert not link.status()["transmitting"]
     assert bytes(port.board.flash_data)==before
-    assert objects(port.board.flash_data[BASE:END])=={26:env}
+    if packed:
+        assert objects(port.board.flash_data[BASE:END])=={26:env}
+    else:
+        assert bytes(port.board.flash_data[offset:offset+len(env)])==env
+
+
+def test_compiled_micin_api26_inert_module(simulated_radio,monkeypatch):
+    """Level-26 loader runs; emulated non-B-chip must fail closed before TX.
+
+    The Unicorn board does not model FD6818B register 0x00=0x4829.
+    The same probe's real-radio fingerprint is tested separately, and
+    test_k6_txmic4 covers the inert return -9 with a modeled B chip.
+    """
+    image=os.environ.get("K6_SIM_LIVE_IMAGE")
+    if not image or os.environ.get("K6_SIM_MICIN_TX")!="1":
+        pytest.skip("requires explicit MICIN-enabled compiled image")
+    from modem import k6mod
+    from k6_install import LIB_BASE,LIB_SLOT
+    port=simulated_radio(Path(image).read_bytes(),cable_only=True)
+    monkeypatch.setattr(k6_live,"time",SimpleNamespace(monotonic=port.monotonic))
+    link=LiveLink(port,timeout=3.0,initial_seq=0)
+    caps=link.module_capabilities()
+    assert caps["module_api_max"]==26
+    src=Path(__file__).resolve().parents[1]/"c/k6/mod/txmic4.c"
+    code,entry=k6mod.build(str(src))
+    env=k6mod.image(code,entry,600,None,level=26,lib=24)
+    offset=LIB_BASE+24*LIB_SLOT
+    port.board.flash_data[offset:offset+len(env)]=env
+    before=bytes(port.board.flash_data)
+    status=link.status()
+    assert not status["transmitting"]
+    result=link.run_module(24,timeout=8,allow_higher_api=True)
+    assert result["returned"] and result["load"]==len(code),result
+    assert result["result"]==-6,result  # FD6818B identity gate refuses simulated chip
+    assert not result["reports"],result
+    after=link.status()
+    assert not after["transmitting"]
+    assert after["vfos"]==status["vfos"]
+    assert bytes(port.board.flash_data)==before

@@ -142,3 +142,47 @@ contention, verified independent TX fail-safe and control firmware
 acceptance (a compiled-image cooperative cancellation test still
 fails in the experimental build). Do not infer TX safety from
 compile/emulator success.
+
+## MICIN level-26 compiled-image acceptance (2026-11-21)
+
+Resolved two independent integration defects found when trying to launch an
+inert MICIN lab module in the compiled ARM emulator:
+
+1. `tests/test_k6_live_control_sim.py` had hardcoded packed-KUL2 storage for
+   cooperative cancellation. The lab image has fixed 16-KiB module slots;
+   the test now selects the appropriate storage layout. The compiled-image
+   cooperative cancellation regression passes.
+2. The experimental MICIN patch advertised `MOD_API.level=26`, but both the
+   cable/live module capability record and the C module verifier retained
+   25. The gated `K6_MICIN_TX=1` build now sets **all three to 26**, requiring
+   live serial and the independent watchdog build flag. Ordinary builds
+   remain at their existing API ceilings.
+
+A fresh cable-only build was compiled from the isolated worktree with
+`K6_MICIN_TX=1`, `K6_LEAN_TXDOG=1`, `K6_LIVE_SERIAL=1`,
+`K6_RAM0=stack`, and `K6_SERIAL_TRANSPORT=1`. Its binary is at
+`/tmp/flux-micin-lab-firmware-v2/flux-fd6818b.bin`, SHA256
+`dc11ff8cba661f3a9c956659d4bccd3e77e2c0059571042d6e5d5d67298ea1fe`.
+**This image has not been flashed**. It is a development build, not a
+validated RF product. The C verifier was rebuilt with cable-only CRC32
+and `KM_LEVEL=26` before the final relink.
+
+The emulator verified that the firmware advertises level 26, loads the
+95-byte `txmic4` module, and actually executes it. The module returns
+`-6` because the generic simulated RF chip is not FD6818B 0x4829; that
+is intentional chip-identity fail-closed behavior, not a protocol or
+loader error. With a modeled B chip, dedicated module unit tests prove
+that the default module stops at the inert fixture gate, without TX.
+The compiled cooperative cancellation regression also passes with this
+image. Combined targeted regression: **13 passed**.
+
+A second real-radio `txbprxcheck` read-modify-restore test also completed:
+`REG_2B: 0x0300 -> 0x0307 -> 0x0300`, with `REG_30` and `REG_7E`
+unchanged and no TX. Host trace:
+`/tmp/flux-micin-rxfilter-recheck-20261121.json`. The radio remained
+idle in RX at 146.560 MHz afterward.
+
+**Next physical gate:** the properly isolated and measured MICIN injection
+fixture, load/coupler/attenuated SDR, and validated independent TX timeout.
+Do not mistake a passing emulator or bench-filter restore for validated
+baseband TX fidelity or safe unrestricted OTA operation.

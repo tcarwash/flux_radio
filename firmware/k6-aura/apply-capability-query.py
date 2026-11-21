@@ -32,7 +32,18 @@ if designer not in ("0", "1"): raise SystemExit("invalid Designer gate")
 sotto = os.environ.get("K6_SOTTO_SERVICE", "0")
 if sotto not in ("0", "1"): raise SystemExit("invalid Sotto gate")
 mask = (32 if designer == "1" else 0) | (8 if ota == "1" else 16) | 1 | (2 if scan == '1' else 0) | (4 if fsk == '1' else 0) | (64 if sotto == "1" else 0)
-level = 25 if os.environ.get("K6_LIVE_SERIAL") == "1" else (24 if fsk == "1" and os.environ.get("K6_CONFIG_FSK") == "1" else 23)
+# The opt-in MICIN lab appends a callable API level 26. Advertise it only
+# when the same transport and independent watchdog gates are enabled.
+micin = os.environ.get("K6_MICIN_TX", "0")
+if micin not in ("0", "1"):
+    raise SystemExit("invalid experimental MICIN TX gate")
+if micin == "1" and not (os.environ.get("K6_LIVE_SERIAL") == "1" and
+                           os.environ.get("K6_LEAN_TXDOG") == "1" and
+                           "fd6818b" in os.environ.get("K6_AURA_FEATURES", "blowfang-host,fd6818b,lean,spilib,txdog-quiet").split(",") and
+                           "spilib" in os.environ.get("K6_AURA_FEATURES", "blowfang-host,fd6818b,lean,spilib,txdog-quiet").split(",")):
+    raise SystemExit("MICIN API 26 requires live serial, independent TXDOG, FD6818B and SPI library")
+level = 26 if micin == "1" else (25 if os.environ.get("K6_LIVE_SERIAL") == "1" else
+    (24 if fsk == "1" and os.environ.get("K6_CONFIG_FSK") == "1" else 23))
 # Shared record keeps legacy and live capability reporting identical.
 helper = f'''// FLUX_CAP_RECORD_BEGIN
 #[cfg(feature = "spilib")]

@@ -139,10 +139,17 @@ if [ -n "${K6_CB:-}" ]; then
   CFLAGS="$CFLAGS $CB"
   echo "codebook in SPI flash: $CB"
 fi
-# Keep the legacy verifier ceiling unchanged. The append-only level 25
-# callback exists only on live-enabled firmware with the SPI module API.
-# Raw-FSK-only non-live images continue to declare API level 24.
-if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
+# The C library verifier, the Rust callback table, and the advertised cable
+# capability record MUST agree on the compiled API level. Never accept a
+# level-26 module with a level-25 C library; nor expose experimental MICIN
+# callbacks in the ordinary live/OTA images.
+if [ "${K6_MICIN_TX:-0}" = 1 ]; then
+  [ "${K6_LIVE_SERIAL:-0}" = 1 ] && [ "${K6_LEAN_TXDOG:-0}" = 1 ] || {
+    echo "MICIN API 26 needs live serial and independent TX watchdog" >&2
+    exit 1
+  }
+  CFLAGS="$CFLAGS -DKM_LEVEL=26"
+elif [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
   CFLAGS="$CFLAGS -DKM_LEVEL=25"
 elif [ "${K6_CONFIG_FSK:-0}" = 1 ]; then
   CFLAGS="$CFLAGS -DKM_LEVEL=24"

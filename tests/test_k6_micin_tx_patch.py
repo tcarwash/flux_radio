@@ -86,3 +86,13 @@ def test_build_is_optin_and_enforces_watchdog():
     assert "apply-micin-tx-api.py" in s
     assert "--cfg k6_micin_tx" in s
     assert s.index('apply-live-serial.py')<s.index('apply-micin-tx-api.py')
+
+
+def test_micin_build_ceiling_matches_c_verifier_and_advertised_caps():
+    verifier=(ROOT/"tools/k6_build.sh").read_text()
+    caps=(ROOT/"firmware/k6-aura/apply-capability-query.py").read_text()
+    assert 'CFLAGS="$CFLAGS -DKM_LEVEL=26"' in verifier
+    assert 'CFLAGS="$CFLAGS -DKM_LEVEL=25"' in verifier
+    assert 'K6_MICIN_TX' in verifier and 'K6_LEAN_TXDOG' in verifier
+    assert 'level = 26 if micin == "1"' in caps
+    assert 'K6_LEAN_TXDOG' in caps
