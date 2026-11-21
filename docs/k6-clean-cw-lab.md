@@ -201,23 +201,26 @@ TX plus 30 ms starting the MCU sidetone timer **before the first PA ramp**;
 a short dot could be clipped. This experiment does not yet change that timing.
 
 
-## Manual CW envelope field regression (2026-11-20)
+## Manual CW stepped-envelope test: reinterpretation (2026-11-20)
 
-**FAIL / DO NOT FLASH:** build `flux-cw-manual-envelope-20261120.bin`
-(commit `853e5f9`, branch `experiment/cw-manual-envelope`) caused severe
-on-air pitch drift and an objectionable sawtooth-like sound near key-up on
-an independent receiver. The operator reports it is *far worse* than the
-previous unshaped key-up safety build. This rejects the manual 5-step APC
-ramp as implemented. No captured RF/IQ trace is yet available to separate
-APC power instability, PLL behavior, receiver AGC, or audio artifacts.
+The operator initially heard severe pitch drift and sawtooth-like key-up audio
+while testing `flux-cw-manual-envelope-20261120.bin` (`853e5f9`). We rolled
+back immediately to the key-up safety firmware `aad3207` and verified idle RX.
 
-Immediately rolled the actual radio back to
-`Flux-CW-Keyup-Safety-2026-11-20.bin` (commit `aad3207`). The rollback
-flashed all 96/96 KB, booted successfully, and confirmed idle RX, PTT off,
-watchdog stage 4 and ready. No further RF test was initiated.
+**Important correction:** the operator subsequently discovered that the power
+setting had switched to **Medium**. The **same severe oscillation occurred with
+the unshaped rollback build on Medium**, while Low power was much better. Thus
+attributing the severe oscillation specifically to the stepped-envelope patch
+was **unproven and likely confounded by the power setting**. The experimental
+stepped-envelope image remains *unqualified / do not deploy*, but its failure
+is NOT established by a controlled same-power A/B comparison. Avoid intermediate
+APC power steps without a rated dummy load and independent IQ validation.
 
-Do not try another intermediate APC ramp blindly. Use known-good, short
-RFIC-TX shutdown first. Future clean envelope experiments need a dummy load,
-controlled power level and direct IQ / RF envelope measurements. In particular
-compare instantaneous RF frequency and amplitude across key edges before
-asking the operator to test another image.
+The user sent a Low-power sample on the unshaped key-up safety build, captured
+independently by RTL-SDR on 146.560 MHz. Raw IQ, the edge plots and quantitative
+report are stored outside git at:
+`/home/tyler/flux-bench/cw-rx-146560-20261120/analysis.md`.
+39 marks show ~5.25 ms median 10–90% rise, ~0.77 ms median 90–10% fall,
+and no sustained carrier between elements. This rise/fall asymmetry is a
+plausible contributor to subtle key clicks. Medium-power stability remains
+unresolved and should be investigated separately from click suppression.
