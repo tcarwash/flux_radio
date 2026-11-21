@@ -324,3 +324,11 @@ or RF spectrum measurement, and a hard power/PTT stop. A receiving
 radio's `REG_0A` readback, a stored `REG_51` bit and a zero RX
 detector reading cannot close that gate. No RF test or stronger
 MCU output drive was authorized or performed here.
+
+## Next supervised physical phase
+
+The electrical scope, dummy-load and independently monitored RF-modulation
+acceptance plan is in
+[gp0-modulation-bench-plan.md](gp0-modulation-bench-plan.md).
+Note the prior baseline `REG_51=0x9037` has **CTCSS** bit 12 set;
+the disputed external-data selector is documented for **CDCSS**.

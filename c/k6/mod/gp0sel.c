@@ -54,10 +54,12 @@ static int safe_rx(const k6_api_t *api){
     uint16_t state=api->fd_read(0x30);
     uint16_t pa=api->fd_read(0x36);
     return ((state&0x400fu)==1u) && pa!=0xffffu && !(pa&0x0080u)
-      && !api->key_down() && !POWER_OFF()
       && !(rd(MODER)&PULL_MASK)
       && !(rd(RCC_APB2ENR)&TIM17EN)
       && (!(rd(RCC_AHBENR)&1u)||!(rd(DMA_CCR1)&1u));
+}
+static int abort_requested(const k6_api_t *api){
+    return api->key_down() || POWER_OFF();
 }
 int k6_main(const k6_api_t *api){
     uint16_t r33,r34,r51,masked,readback=0,r0a=0,rx60=0;
@@ -65,6 +67,7 @@ int k6_main(const k6_api_t *api){
     int ret=-5,disable_attempted=0,sel_attempted=0,pull_changed=0;
     unsigned i,high,matched=0;
     if(api->level<2 || api->fd_read(0x00)!=0x4829u)return -3;
+    if(abort_requested(api))return -2;
     if(!safe_rx(api))return -4;
     r33=api->fd_read(0x33);
     r34=api->fd_read(0x34);
@@ -74,11 +77,17 @@ int k6_main(const k6_api_t *api){
     if(r33!=0x9000u || r34!=0u || r51!=0x9037u || pulls!=4u)return -4;
     masked=(uint16_t)(r33|GP0_DISABLE);
     disable_attempted=1;
+    /* An error acknowledgment does not guarantee an unchanged register.
+       Mark the attempt before writing and restore conservatively even if
+       the driver reports failure. */
     if(api->fd_write(0x33,masked) || api->fd_read(0x33)!=masked)goto cleanup;
+    if(abort_requested(api)) {ret=-2;goto cleanup;}
     if(!safe_rx(api)) {ret=-4;goto cleanup;}
 
     /* REG51[14] is RESERVED in the FD6818 guide. One guarded bit,
        no subaudio enable/mode/gain or TX control change. */
+    /* Likewise, a partially applied REG_51 write must be restored even
+       if it reports an error. The host must not retry uncertain writes. */
     sel_attempted=1;
     if(api->fd_write(0x51,(uint16_t)(r51|SEL_BIT)))goto cleanup;
     readback=api->fd_read(0x51);
@@ -92,6 +101,7 @@ int k6_main(const k6_api_t *api){
     /* REG0A must continue following GP0 weak pulls. This is a control
        check only: it cannot validate a transmit modulator path. */
     for(i=0;i<8;i++){
+        if(abort_requested(api)){ret=-2;goto cleanup;}
         if(!safe_rx(api) || api->fd_read(0x33)!=masked
            || api->fd_read(0x34)!=r34
            || api->fd_read(0x51)!=(uint16_t)(r51|SEL_BIT)){
@@ -101,7 +111,8 @@ int k6_main(const k6_api_t *api){
         wr(PUPDR,(rd(PUPDR)&~PULL_MASK)|((high?1u:2u)<<2));
         pull_changed=1;
         api->delay_us(2000u);
-        if(!safe_rx(api)){ret=-2;goto cleanup;}
+        if(abort_requested(api)){ret=-2;goto cleanup;}
+        if(!safe_rx(api)){ret=-4;goto cleanup;}
         if(((rd(IDR)>>1)&1u)!=high) {ret=-6;goto cleanup;}
         r0a=api->fd_read(0x0a);
         if((r0a&1u)!=high) {ret=-6;goto cleanup;}

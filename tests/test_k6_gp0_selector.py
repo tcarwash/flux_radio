@@ -22,7 +22,7 @@ static unsigned fault,cnt,writes51,writes33,pullwrites,delay_count,reports;
 static const uint16_t init51=0x9037u;
 uint32_t rd(uint32_t a){
     switch(a){
-    case 0x48000400u: return moder;
+    case 0x48000400u: return (fault==10 && cnt>=2) ? moder|4u : moder;
     case 0x4800040cu: return pupdr;
     case 0x48000410u: return (fault==5 ? 0 :
                             (pupdr & 12u)==4u ? 2u : 0u);
@@ -45,7 +45,7 @@ static uint16_t rfread(uint8_t r){
     switch(r){
     case 0x00:return chip;
     case 0x30:return r30;
-    case 0x36:return r36;
+    case 0x36:return (fault==9 && cnt>=2) ? (uint16_t)(r36|0x80u) : r36;
     case 0x33:return r33;
     case 0x34:return r34;
     case 0x51:return r51;
@@ -60,12 +60,16 @@ static int rfwrite(uint8_t r,uint16_t v){
         assert((v&~0x100u)==(0x9000u&~0x100u));
         if(v==0x9100 && fault==1)return -1;
         if(v==0x9100 && fault==2)return 0;
+        /* Simulate a register partly changed despite an error return. */
+        if(v==0x9100 && fault==15){r33=v;writes33++;return -1;}
         r33=v;writes33++;
     }else{
         assert(v==init51 || v==(init51|0x4000u));
         writes51++;
         if(v==(init51|0x4000u) && fault==3)return -1;
         if(v==(init51|0x4000u) && fault==4)return 0;
+        /* Error return after changing the bit still requires cleanup. */
+        if(v==(init51|0x4000u) && fault==14){r51=v;return -1;}
         if(v==init51 && fault==8)return -1;
         r51=v;
     }
@@ -94,12 +98,18 @@ int main(void){
     unchanged();
     reset(1);assert(k6_main(&api)==-5);unchanged();
     reset(2);assert(k6_main(&api)==-5);unchanged();
-    reset(3);assert(k6_main(&api)==-5);unchanged();
+    reset(3);assert(k6_main(&api)==-5 && writes51==2 &&
+                    r51==init51);unchanged();
     reset(4);assert(k6_main(&api)==0 && delay_count==0);unchanged();
     reset(5);assert(k6_main(&api)==-6);unchanged();
     reset(6);assert(k6_main(&api)==-2);unchanged();
     reset(7);assert(k6_main(&api)==-2);unchanged();
     reset(8);assert(k6_main(&api)==-7 && r33==0x9000);
+    reset(14);assert(k6_main(&api)==-5 && writes51==2);unchanged();
+    reset(15);assert(k6_main(&api)==-5 && writes33==2);unchanged();
+    /* These are a hardware safety transition, not operator abort. */
+    reset(9);assert(k6_main(&api)==-4 && cnt>=2);unchanged();
+    reset(10);assert(k6_main(&api)==-4 && cnt>=2);unchanged();
     reset(0);api.level=1;assert(k6_main(&api)==-3 && !writes33);unchanged();
     api.level=2;
     reset(0);chip=0x4819;assert(k6_main(&api)==-3 && !writes33);unchanged();

@@ -62,10 +62,15 @@ typedef struct k6_api {
   uint16_t abi, level;              /* KM_ABI, KM_LEVEL */
   void (*say)(const char *s);       /* a serial report line, "K6 MOD say <s>" (up to 60 chars) */
   uint32_t (*ticks)(void);          /* uptime in 100 us ticks, 16 bits: wraps every 6.5536 s */
-  /* level 2: the receiver. Receive only: fd_write refuses the registers that switch the
-     chip's state, power, PA and band GPIOs (0x30 0x33 0x36 0x37) and returns -1; tune is the
-     way to move. After the module returns, the radio goes back to its own frequency and
-     the pager's receive set-up. A module that uses these declares K6_MODULE_LEVEL 2. */
+  /* level 2: the receiver. Receive only: fd_write refuses the control
+     registers 0x30, 0x36, 0x37 and all non-GP0 changes in REG_33; the only
+     REG_33 bits that may change are GP0 output-enable-bar bit 8 and
+     GP0 output-value bit 0 (MOD_GP0_BITS=0x0101 in Aura). All other
+     GPIO bits, including RF band switches and the TX LED, stay fixed.
+     0x33 is restored by the firmware after module exit. A denied write
+     returns -1. tune is the receive-only way to move; after return the
+     radio restores its original frequency and RX setup.
+     A module using this receiver API declares K6_MODULE_LEVEL 2. */
   uint16_t (*fd_read)(uint8_t reg);             /* FD6818 register */
   int (*fd_write)(uint8_t reg, uint16_t value); /* 0, or -1 if refused */
   void (*delay_us)(uint32_t us);                /* busy wait */
