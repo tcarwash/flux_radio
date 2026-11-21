@@ -1,7 +1,8 @@
 # Mobilinkd Quansheng UV-K6 digital-mod research mapped to Flux FD6818B
 
-2026-11-21. **Source recovery and RX-only on-device audit**. This is not a
-Mobilinkd firmware port and **no RF was transmitted or firmware flashed**.
+2026-11-21. **Source recovery, RX-only audit, and later a bounded normal-FM
+RF smoke test**. This is not a Mobilinkd firmware port. No experimental
+MICIN waveform was transmitted, and **no firmware was flashed**.
 
 ## Do not confuse these two $30 radios
 
