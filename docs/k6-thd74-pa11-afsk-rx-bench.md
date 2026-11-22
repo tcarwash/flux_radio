@@ -577,6 +577,10 @@ corrected to the overall capture. It is still an *offline* prototype,
 not an interrupt-driven K6 receiver, a calibrated SNR metric, or an
 automatic claim of reliable packet reception on all signals.
 
+For the bounded, sample-indexed queue and the hardware feasibility gate
+before any continuous receiver claims, see
+[Flux receive PCM pipeline](k6-buffered-pcm-receiver.md).
+
 ## Next experiments
 
 1. Use repeated attended TH-D74 beacons, ideally with varying packet
