@@ -151,3 +151,59 @@ def test_exports_npz_and_native_rate_wav(tmp_path):
         assert wav.getnframes() == 120
         assert wav.getnchannels() == 1
     assert json.loads(out.with_suffix(".meta.json").read_text())["n"] == 120
+
+def capture_q8(n=72):
+    data=[160+(i%17) for i in range(n)]
+    rows=["d8 %04x%s"%(i,"".join(f"{s:02x}" for s in data[i:i+24]))
+          for i in range(0,n,24)]
+    return dict(ram=True,returned=True,result=n,reports=[
+        f"pa11pcm n={n} w=180 h=3 drop=128 q=7",
+        "pa11pcm r47=6140 r48=82df",
+        f"pa11pcm tick100us=90 lo={min(data)} hi={max(data)}",
+        *rows,f"pa11pcm end n={n}"]),data
+
+
+def test_full_packet_ram_module_is_rx_only_and_fits_envelope():
+    from modem import k6mod
+    path=ROOT/"c/k6/mod/pa11pcm_rf_monitor_full.c"
+    source=path.read_text()
+    assert "#define PA11_PCM_N 8192u" in source
+    assert "#define PA11_PCM_W 180u" in source
+    assert "#define PA11_PCM_8BIT 1" in source
+    assert "PA11_PCM_RF_TRIGGER 1" in source
+    assert "PA11_PCM_MONITOR 1" in source
+    for forbidden in ("api->tune(", "api->tx_on(", "api->tx_off(", "api->tx_pa("):
+        assert forbidden not in source
+    code,entry=k6mod.build(str(path))
+    assert entry==0 and k6mod.source_level(str(path))==2
+    assert len(code)+24<=4096
+
+
+def test_full_packet_8bit_pcm_parser_and_quantization(tmp_path):
+    report,expected=capture_q8()
+    values,meta=pcm.parse_capture(report)
+    assert values.tolist()==expected
+    assert meta["quant_shift_bits"]==7
+    assert meta["n"]==72
+    capture_path=tmp_path/"capture.json"
+    capture_path.write_text(json.dumps(report))
+    summary=pcm.export_capture(capture_path,tmp_path/"extended")
+    assert summary["quant_shift_bits"]==7
+    assert summary["n"]==72
+    with np.load(tmp_path/"extended.npz") as z:
+        assert z["samples"].tolist()==expected
+
+
+def test_8bit_pcm_parser_rejects_missing_or_mixed_rows():
+    report,_=capture_q8()
+    report["reports"][3]=report["reports"][3].replace("d8 ","d ")
+    with pytest.raises(ValueError):
+        pcm.parse_capture(report)
+    report,_=capture_q8()
+    report["reports"].pop(-2)
+    with pytest.raises(ValueError):
+        pcm.parse_capture(report)
+    report,_=capture_q8()
+    report["reports"][0]=report["reports"][0].replace("q=7","q=6")
+    with pytest.raises(ValueError):
+        pcm.parse_capture(report)

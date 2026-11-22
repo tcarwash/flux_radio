@@ -6,8 +6,9 @@ Bell 202/APRS beacon. Requires a live-serial cable-only RAM host image.
 Never keys TX, retunes, flashes firmware/SPI, or drives physical GPIO
 outside the RAM module's existing reversible PA11 receive sampler.
 
-The K6 audio clip is much shorter than an AX.25 packet. This tool
-reports 1200/2200-Hz energy ONLY: it is not an AX.25 decoder.
+Default mode captures a 58-ms tone probe. --full-packet selects a
+separate RAM-only ~0.9-s 8-bit PA11 monitor capture for AX.25 decoding.
+Frames are reported ONLY when CRC-valid, not inferred from tone energy.
 """
 from __future__ import annotations
 
@@ -27,8 +28,10 @@ from k6_pa11_pcm import export_capture
 from k6_port_lock import serial_lock
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
 PCM_SOURCE=ROOT/"c/k6/mod/pa11pcm_fast.c"
 PCM_RF_SOURCE=ROOT/"c/k6/mod/pa11pcm_rf_monitor.c"
+PCM_RF_LONG_SOURCE=ROOT/"c/k6/mod/pa11pcm_rf_monitor_full.c"
 
 
 def tone_profile(samples, fs):
@@ -54,14 +57,24 @@ def tone_profile(samples, fs):
                 max(float(np.max(a)),1e-12)/max(noise_mean,1e-12))),1),
             "integrated_power":round(float(np.sum(a)),1),
         }
-    return dict(
+    result=dict(
         samples=len(x),rate_hz=round(float(fs),2),
         rms_counts=round(float(np.std(x)),2),
         mark_1200=describe(mark,fm),
         space_2200=describe(space,fs_),
         strongest_audio_frequency_hz=round(float(fb[np.argmax(broad)]),1),
-        note="Frequency/energy evidence only; 58 ms is too short for AX.25.",
+        capture_seconds=round(float(len(x)/fs),4),
+        note=("Frequency/energy only; short sample cannot hold AX.25."
+              if len(x)/fs<.5 else
+              "Long sample; only CRC-valid AX.25 counts as a decoded frame."),
     )
+    if len(x)/fs>=.5:
+        from modem import aprs
+        frames=aprs.decode_any(x,fs,deemph=(.8,.9,.95,.98))
+        result["crc_valid_ax25_frames"]=len(frames)
+        result["frames"]=[dict(end_s=round(t,3),ax25=aprs.describe(frame))
+                          for t,frame in frames]
+    return result
 
 
 def ready(status, expected_hz):
@@ -89,16 +102,16 @@ def next_squelch_rise(link, deadline, poll_s):
     raise TimeoutError("No new squelch-open event within bounded capture window")
 
 
-def capture_once(link, serials, code, entry, out_dir, index):
+def capture_once(link, serials, code, entry, out_dir, index, expected_samples=1024):
     serials.advance_after(link.serial_watermark())
     serial=serials.next()
     if not 1<=serial<=0xffffffff:
         raise RuntimeError("RAM job serial exhausted")
     envelope=k6mod.image(code,entry,serial,None,level=2)
     print(f"RX event: executing bounded RAM-only PA11 capture, job={serial}",flush=True)
-    result=link.run_ram(envelope,timeout=30,
+    result=link.run_ram(envelope,timeout=45,
         on_report=lambda line: print("K6 "+line,flush=True) if line.startswith("pa11wait ") else None)
-    if not result["returned"] or result["result"]!=1024:
+    if not result["returned"] or result["result"]!=expected_samples:
         raise RuntimeError(f"PA11 capture failed, job={serial}; do NOT retry blindly: {result}")
     stem=out_dir/f"pa11-d74-{index:02d}"
     raw=stem.with_suffix(".json")
@@ -127,6 +140,8 @@ def main():
     p.add_argument("--trigger",choices=("rf","squelch"),default="rf",
                    help="rf: on-device RSSI trigger, avoids upload lag; squelch: legacy host trigger")
     p.add_argument("--captures",type=int,default=1)
+    p.add_argument("--full-packet",action="store_true",
+                   help="8192 8-bit K6 samples (~0.9 s) and CRC-verified AX.25 decode; requires RF trigger")
     p.add_argument("--out-dir",type=Path,required=True)
     args=p.parse_args()
     if not 1<=args.timeout<=180 or not .025<=args.poll<=.5 or not 1<=args.captures<=3:
@@ -134,7 +149,11 @@ def main():
     if args.out_dir.exists() and list(args.out_dir.glob("pa11-d74-*.json")):
         p.error("refusing to overwrite a previous capture")
     args.out_dir.mkdir(parents=True,exist_ok=True)
-    source=PCM_RF_SOURCE if args.trigger=="rf" else PCM_SOURCE
+    if args.full_packet and args.trigger!="rf":
+        p.error("--full-packet requires the on-device RF trigger")
+    source=(PCM_RF_LONG_SOURCE if args.full_packet else
+            PCM_RF_SOURCE if args.trigger=="rf" else PCM_SOURCE)
+    expected_samples=8192 if args.full_packet else 1024
     code,entry=k6mod.build(str(source))
     if k6mod.source_level(str(source))!=2:
         raise RuntimeError("Unexpected sample module API")
@@ -156,7 +175,8 @@ def main():
                 event=next_squelch_rise(link,deadline,args.poll)
                 print(f"SQUELCH OPEN: RSSI {event['rssi_dbm']} dBm; "
                       "starting RAM module",flush=True)
-            captures.append(capture_once(link,serials,code,entry,args.out_dir,index))
+            captures.append(capture_once(link,serials,code,entry,args.out_dir,index,
+                                         expected_samples=expected_samples))
             state=link.status()
             if state["transmitting"]:
                 raise RuntimeError("Unexpected K6 TX after receive capture")

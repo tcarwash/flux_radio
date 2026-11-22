@@ -71,3 +71,16 @@ def test_rejects_tx_during_monitoring(monkeypatch):
     monkeypatch.setattr(trigger.time,"sleep",lambda _:None)
     with pytest.raises(RuntimeError,match="TX detected"):
         next_squelch_rise(Fake(),trigger.time.monotonic()+1,.025)
+
+def test_long_8bit_pa11_pcm_decodes_only_crc_valid_synthetic_packet():
+    from modem import aprs
+    frame=aprs.frame("AG7SU-7","APRS",">Long K6 PA11 packet bench")
+    afsk,_=aprs.packet_audio([frame],fs=8000,pre_flags=24)
+    audio=np.rint(np.clip(170+55*afsk,0,253)).astype(np.uint8)
+    # 8,192 samples at 8 kHz represent a long continuous K6 recording.
+    audio=np.pad(audio,(200,8192-len(audio)-200),constant_values=170)
+    report=tone_profile(audio,8000)
+    assert report["samples"]==8192
+    assert report["capture_seconds"]==pytest.approx(1.024)
+    assert report["crc_valid_ax25_frames"]==1
+    assert report["frames"][0]["ax25"]=="AG7SU-7>APRS:>Long K6 PA11 packet bench"

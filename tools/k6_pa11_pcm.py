@@ -15,10 +15,11 @@ from pathlib import Path
 
 import numpy as np
 
-HEAD = re.compile(r"^pa11pcm n=(\d+) w=(\d+) h=(\d+) drop=(\d+)$")
+HEAD = re.compile(r"^pa11pcm n=(\d+) w=(\d+) h=(\d+) drop=(\d+)(?: q=(\d+))?$")
 REGS = re.compile(r"^pa11pcm r47=([a-f0-9]{4}) r48=([a-f0-9]{4})$")
 TIMES = re.compile(r"^pa11pcm tick100us=(\d+) lo=(\d+) hi=(\d+)$")
 ROW = re.compile(r"^d ([a-f0-9]{4})([a-f0-9]+)$")
+ROW8 = re.compile(r"^d8 ([a-f0-9]{4})([a-f0-9]+)$")
 
 
 def parse_capture(report: dict) -> tuple[np.ndarray, dict]:
@@ -37,7 +38,10 @@ def parse_capture(report: dict) -> tuple[np.ndarray, dict]:
     head, regs, times = HEAD.fullmatch(lines[0]), REGS.fullmatch(lines[1]), TIMES.fullmatch(lines[2])
     if not head or not regs or not times:
         raise ValueError("invalid PA11 capture header")
-    n, w, hold, drop = map(int, head.groups())
+    n, w, hold, drop = map(int, head.groups()[:4])
+    q = int(head.group(5) or 0)
+    if q not in (0,7) or (q==7 and w!=180):
+        raise ValueError("invalid PA11 quantization")
     ticks, low, high = map(int, times.groups())
     if n <= 0 or n > 8192 or w < 1 or w > 255 or not 1 <= hold <= 64:
         raise ValueError("unsupported sample configuration")
@@ -47,22 +51,24 @@ def parse_capture(report: dict) -> tuple[np.ndarray, dict]:
         raise ValueError("module did not complete the declared capture")
     values: list[int] = []
     for line in lines[3:-1]:
-        m = ROW.fullmatch(line)
-        if not m or len(m.group(2)) == 0 or len(m.group(2)) % 4:
+        m = (ROW8 if q else ROW).fullmatch(line)
+        width = 2 if q else 4
+        if not m or len(m.group(2)) == 0 or len(m.group(2)) % width:
             raise ValueError(f"malformed sample row: {line[:24]}")
         offset = int(m.group(1), 16)
         if offset != len(values):
             raise ValueError(f"out-of-order or missing sample data at {len(values)}: got {offset}")
-        values.extend(int(m.group(2)[i:i+4], 16) for i in range(0, len(m.group(2)), 4))
+        values.extend(int(m.group(2)[i:i+width], 16) for i in range(0, len(m.group(2)), width))
         if len(values) > n:
             raise ValueError("more samples than declared")
     if len(values) != n:
         raise ValueError(f"incomplete sample stream ({len(values)}/{n})")
     x = np.asarray(values, dtype=np.uint16)
-    if x.max() > w*w or (int(x.min()), int(x.max())) != (low, high):
+    if x.max() > ((w*w)>>q) or (int(x.min()), int(x.max())) != (low, high):
         raise ValueError("sample range inconsistent with capture metadata")
     rate = n * 10000.0 / ticks
     metadata = dict(n=n, turns=w, hold=hold, settling_samples=drop,
+                    quant_shift_bits=q,
                     measured_tick_100us=ticks, measured_sample_rate_hz=rate,
                     af47=int(regs.group(1), 16), af48=int(regs.group(2), 16),
                     min_counts=low, max_counts=high,

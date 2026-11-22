@@ -395,6 +395,62 @@ Next *attended* test can request --gain-db 20 (RTL tuner selects
 the CRC-verified result. Do not key the K6 or flash firmware. No
 further transmissions are necessary for this offline analysis.
 
+## New K6 full-packet PA11 RAM capture (compiled and host-tested)
+
+Previously, the K6 RF-triggered PA11 PCM module sampled only 1,024
+16-bit values at ~17.5 kHz, about 58 ms. It proves that the analog
+path is real but is fundamentally too short for a ~0.6-0.75 second
+APRS transmission.
+
+A new, **separate** receive-only module,
+c/k6/mod/pa11pcm_rf_monitor_full.c, now configures the same tested
+PA11 delta-sigma sampler to use:
+
+- 8,192 samples in scratch RAM (1 byte each, never SPI flash).
+- W=180 instead of W=90 (nominal sample rate ~8.75 kHz; sufficient
+  for both 1,200 Hz and 2,200 Hz Bell 202 tones).
+- A 7-bit right shift of raw 0..32,400 counter samples to 0..253
+  quantized 8-bit counts; lossless *byte* transmission of these
+  deliberately quantized counts with a new d8 row prefix.
+- A shorter 128-sample warmup (~15 ms) after monitor audio opens,
+  to preserve packet preamble; RSSI-trigger and automatic monitor
+  register/GPIO restoration are inherited unchanged.
+- 24 samples per bounded 55-character text line, spaced 8 ms,
+  emitted **after** all 8,192 samples have been collected.
+- An expected ~0.9-second continuous capture; host accepts rows
+  only if indexed, present in full, bounded, and complete.
+- An optional **CRC-verified** AX.25 decoder of the K6's own
+  recording, using the existing modem.aprs Bell 202 receiver.
+
+The old 58-ms module and 16-bit report framing remain available
+and pass their original tests. The long mode is selected by
+--full-packet in tools/k6_pa11_d74_trigger.py (requires --trigger rf).
+Example for a future *attended* experiment:
+
+    python3 tools/k6_pa11_d74_trigger.py --port /dev/ttyUSB0       --expected-hz 144390000 --trigger rf --full-packet       --captures 1 --out-dir ~/flux-bench/PA11_FULL_PACKET_NEXT
+
+No on-air packet has been captured with the **new** long module yet:
+the on-device RX timing and analog quality at W=180 must be tested.
+Until the K6 returns a real CRC-valid AX.25 frame, the module's
+packet reception is an unverified experiment.
+
+Safety and memory preflight: the long module compiles to 2,160
+bytes (+24-byte envelope), within the 4 KB RAM-image bound.
+A separate **read-only, no-GPIO, no-RF** RAM module was run on the
+physical K6 to check scratch arena availability; it returned
+10,656 free bytes for its 56-byte code. Using the same arena,
+the longer 2,160-byte module is expected to have approximately
+8,552 scratch bytes, enough for 8,192 samples with a 360-byte
+margin. This remains an estimate until the full module runs.
+After the scratch probe, the K6 was still idle on 144.390 MHz,
+not transmitting; there was no firmware flash or RF retune.
+
+The host full-packet decoder was independently tested with a
+synthetic CRC-valid AX.25 transmission quantized into an 8-bit
+8,192-sample buffer at 8 kHz; it recovered
+AG7SU-7>APRS with the correct payload. It is still important to
+separate synthetic viability from on-device success.
+
 ## Next step
 
 With physical TH-D74 beacon captures:
