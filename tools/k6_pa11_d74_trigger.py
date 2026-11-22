@@ -82,11 +82,9 @@ def tone_profile(samples, fs):
                                    hex=frame.hex(),decoder="PLL")
         sweep=find_flag_and_frames(x,fs)
         for frame in sweep["frames"]:
-            got.setdefault(frame["hex"],dict(ax25=frame["ax25"],
-                                               hex=frame["hex"],
-                                               decoder="symbol-clock-sweep",
-                                               baud=frame["baud"],
-                                               phase=frame["phase"]))
+            # Preserve verified frame boundaries from the symbol-clock
+            # path; the older adaptive PLL can still provide end_s.
+            got.setdefault(frame["hex"],frame)
         result["max_hdlc_flags"]=sweep["max_flag_count"]
         result["best_flag_baud"]=sweep["best_flag_baud"]
         result["crc_valid_ax25_frames"]=len(got)

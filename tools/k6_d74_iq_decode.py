@@ -189,12 +189,20 @@ def find_flag_and_frames(audio: np.ndarray, fs: int=AUDIO_FS) -> dict:
                 axis=1)))
             if flags>best[0]:best=(flags,baud,phase)
             if flags<2:continue
-            for f in aprs.hdlc_frames(tone):
-                got[f]=dict(baud=baud,phase=phase)
+            # Retain the actual bounded frame span, not just the bytes.
+            # Start/end are relative to this input audio window; callers
+            # decoding individual RF bursts must add that window's offset.
+            for first, last, valid, f in aprs.hdlc_spans(tone):
+                if valid:
+                    got.setdefault(f, dict(
+                        baud=baud, phase=phase,
+                        start_s=round((phase+first*per)/fs, 3),
+                        end_s=round((phase+last*per)/fs, 3)))
     return dict(max_flag_count=best[0],
                 best_flag_baud=best[1],best_flag_phase_samples=best[2],
                 frames=[dict(ax25=aprs.describe(f),hex=f.hex(),
-                             length_bytes=len(f),**param)
+                             length_bytes=len(f),decoder="symbol-clock-sweep",
+                             **param)
                         for f,param in got.items()])
 
 
@@ -227,8 +235,13 @@ def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
         local=find_flag_and_frames(segment,AUDIO_FS)
         local_frames={}
         for match in local["frames"]:
-            local_frames[match["hex"]]=match
-            got.setdefault(match["hex"],dict(**match,burst_id=burst_id))
+            # The burst-local decoder's timestamps are relative to its
+            # sliced audio; publish capture-global times instead.
+            absolute=dict(match,
+                          start_s=round(begin/AUDIO_FS+match["start_s"],3),
+                          end_s=round(begin/AUDIO_FS+match["end_s"],3))
+            local_frames[match["hex"]]=absolute
+            got.setdefault(match["hex"],dict(**absolute,burst_id=burst_id))
         for t,frame in aprs.decode_any(segment,AUDIO_FS,deemph=(.8,.9,.95,.98)):
             local_frames[frame.hex()]=dict(ax25=aprs.describe(frame),
                                            hex=frame.hex(),

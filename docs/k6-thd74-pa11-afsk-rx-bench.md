@@ -524,11 +524,56 @@ Archived full-packet recording:
 No firmware was flashed, no K6 transmission occurred, and no work
 was merged into main.
 
-## Next step
+## Replaying the confirmed packet entirely offline
 
-With physical TH-D74 beacon captures:
-1. Verify squelch event, PA11 RAW RMS and 1200/2200 Hz spectral peaks.
-2. Decode the longer RTL-SDR IQ through FM discriminator plus
-   Bell 202/HDLC AX.25 demod and verify the TH-D74 source callsign.
-3. Increase RAM recording capacity or implement a bounded streaming
-   receive pipeline before claiming full packet recovery from PA11.
+The 2026-11-21 raw capture can now be used as a **local-only**
+regression source. The replay command reads the *original unsigned
+sample counts* and their measured sample rate, not the separately
+normalised WAV. It calls the same two CRC-verified decoder paths
+as the live capture, with no serial connection or RF operation.
+
+```sh
+python3 tools/k6_pa11_replay.py \
+  ~/flux-bench/pa11-d74-afsk-20261121/k6-full-packet-03/pa11-d74-01.npz \
+  --expect-source AG7SU-7 \
+  --report ~/flux-bench/pa11-d74-afsk-20261121/k6-full-packet-03/replay-01.json
+```
+
+The original RAM-result `.json` file is also accepted as input;
+the replay validates ordered rows, bounds, timing and completeness
+before decoding. The report path is create-only, so repeat runs need
+a fresh name or can omit `--report`. Exit code 2 means the expected
+source was **not** present in a CRC-valid frame; HDLC flags or
+payload text containing the callsign do not satisfy the check.
+
+On the archived PA11 audio, replay recovered **1 CRC-valid frame**
+from **AG7SU-7**, 35 best HDLC flags and a 48-byte frame matching
+the original 2026-11-21 evidence. The decoded frame occupies
+roughly 0.172–0.500 s of the 0.920-s PA11 sample window. The
+RTL-SDR's simultaneous capture remains without a verified frame. The Mic-E payload may
+encode location; raw recordings are deliberately local and are
+**not included in the public tests or Git history**. Public unit
+tests use independently synthesised AX.25 frames and negative noise
+controls instead.
+
+## Next experiments
+
+1. Use repeated attended TH-D74 beacons, ideally with varying packet
+   sizes and known contents, to measure reliable CRC-valid packet
+   delivery. One recovered packet is proof of feasibility, **not** a
+   measured packet error rate or a production-ready decoder.
+2. Characterize symbol-clock variation and improve the lightweight
+   adaptive Bell 202 receiver. The fixed-baud search was required
+   on this real recording; the existing PLL missed the valid frame.
+3. The current 8,192-byte RAM capture is limited to about **0.92 s**
+   at the observed 8,904 Hz. A genuine ongoing receiver requires a
+   bounded buffered/interrupt-driven producer and consumer with
+   explicit overrun accounting and cooperative UI/serial scheduling.
+   The blocking foreground RAM sampler is not such a receiver.
+4. Independently calibrate the RTL-SDR frequency reference before
+   interpreting its assumed ~-10 kHz correction as a hardware fact.
+   Continue to treat the transmitting radios as nominally on
+   frequency for this bench.
+
+Neither the receive-only replay tool nor these results justify
+general firmware integration or unattended RF tests yet.
