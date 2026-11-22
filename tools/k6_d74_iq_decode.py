@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Offline, receive-only TH-D74 Bell 202/AX.25 IQ inspection.
+
+Re-centers the saved RTL-SDR RF burst on its measured channel, filters
+complex FM *before* phase discrimination, exports WAV, and attempts
+CRC-verified AX.25 decoding. An HDLC flag by itself is not a decoded
+APRS frame. No radio, SDR, network, or firmware access is performed.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+from scipy import signal
+import soundfile as sf
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from modem import aprs
+
+AUDIO_FS = 32000
+FLAG = np.array([0, 1, 1, 1, 1, 1, 1, 0], dtype=np.int8)
+
+
+def iq_from_u8(raw: np.ndarray) -> np.ndarray:
+    """Unsigned interleaved I,Q at 127.5 center -> complex baseband."""
+    if raw.dtype != np.uint8 or raw.ndim != 1 or len(raw) % 2:
+        raise ValueError("Expected even-length, flat, interleaved uint8 IQ")
+    return (raw[::2].astype(np.float32)-127.5 +
+            1j*(raw[1::2].astype(np.float32)-127.5)).astype(np.complex64)
+
+
+def estimate_offset(iq: np.ndarray, sample_rate: int,
+                    expected_offset_hz: float) -> dict:
+    """Find the strongest target-channel interval and its RF spectral center.
+
+    This is a *relative* SDR tuning correction, not proof of the radio's
+    actual transmit frequency or a calibrated frequency measurement.
+    """
+    span = max(8192, int(sample_rate // 8))
+    if len(iq) < 3*span:
+        raise ValueError("Need at least three 125-ms IQ windows")
+    best = (-1e3, 0)
+    for start in range(0, len(iq)-span+1, span):
+        f, density = signal.welch(iq[start:start+span],
+                                  fs=sample_rate, nperseg=8192,
+                                  return_onesided=False)
+        relative = np.abs(f - expected_offset_hz)
+        target = relative < 25000
+        bg = (relative > 35000) & (relative < 80000)
+        if not np.any(target) or not np.any(bg):
+            raise ValueError("Requested channel outside SDR spectrum")
+        excess_db = 10*np.log10(max(float(np.mean(density[target])), 1e-12) /
+                                max(float(np.median(density[bg])), 1e-12))
+        if excess_db > best[0]:
+            best = (float(excess_db),start)
+    if best[0] < 4.5:
+        raise ValueError(f"No trustworthy target-channel burst (maximum "
+                         f"{best[0]:.1f} dB above local noise)")
+    start = best[1]
+    f, spec = signal.welch(iq[start:start+span], fs=sample_rate,
+                           nperseg=min(65536,span),return_onesided=False)
+    relative = np.abs(f-expected_offset_hz)
+    target = relative < 23000
+    bg = (relative > 35000) & (relative < 80000)
+    floor = float(np.median(spec[bg]))
+    wt = np.maximum(spec[target]-floor,0.0)
+    if not np.sum(wt):
+        raise ValueError("No above-noise target RF samples")
+    tuned = float(np.dot(f[target],wt)/np.sum(wt))
+    return dict(measured_offset_hz=round(tuned,1),
+                expected_offset_hz=expected_offset_hz,
+                correction_hz=round(tuned-expected_offset_hz,1),
+                peak_relative_channel_db=round(best[0],2),
+                best_window_start_s=round(start/sample_rate,4))
+
+
+def fm_audio(iq: np.ndarray, sample_rate: int,
+             measured_offset_hz: float, lowpass_hz: float=5000.) -> np.ndarray:
+    """Complex channel filter -> FM discriminator -> AF bandpass."""
+    if sample_rate % AUDIO_FS:
+        raise ValueError("Sample rate must be an integer multiple of 32 kHz")
+    if not 3200 <= lowpass_hz <= 10000:
+        raise ValueError("Complex FM lowpass must be 3200..10000 Hz")
+    # Use double-precision oscillator phase to avoid precision loss over
+    # several million samples; cast to complex64 before decimation.
+    phase = np.remainder((-measured_offset_hz/sample_rate) *
+                         np.arange(len(iq),dtype=np.float64),1.0)
+    oscillator = np.exp(2j*np.pi*phase).astype(np.complex64)
+    shifted = iq*oscillator
+    del oscillator,phase
+    bb = signal.resample_poly(shifted,1,sample_rate//AUDIO_FS,
+                              window=("kaiser",8.6))
+    del shifted
+    sos = signal.butter(5,lowpass_hz,fs=AUDIO_FS,output="sos")
+    bb = signal.sosfiltfilt(sos,bb)
+    fm = np.angle(bb[1:]*np.conj(bb[:-1]))*(AUDIO_FS/(2*np.pi))
+    audio = signal.sosfiltfilt(
+        signal.butter(4,[250,2900],btype="bandpass",
+                      fs=AUDIO_FS,output="sos"),fm)
+    return np.asarray(audio,dtype=np.float32)
+
+
+def find_flag_and_frames(audio: np.ndarray, fs: int=AUDIO_FS) -> dict:
+    """Independent noncoherent Bell 202 tone hunt across bit-clock phases.
+
+    Output frames are accepted only with AX.25 FCS verification by
+    modem.aprs.hdlc_frames(). Flag counts are diagnostic, not frames.
+    """
+    t = np.arange(len(audio),dtype=np.float64)/fs
+    samples = max(8,int(round(fs/1200)))
+    corr=[]
+    for hz in (1200.0,2200.0):
+        z = audio*np.exp(-2j*np.pi*hz*t)
+        envelope = signal.fftconvolve(
+            z,np.ones(samples)/samples,mode="same")
+        corr.append(np.abs(envelope)**2)
+    soft=(corr[0]-corr[1])/(corr[0]+corr[1]+1e-12)
+    best=(0,1200,0)
+    got={}
+    for baud in (1195,1198,1200,1202,1205):
+        per=fs/baud
+        for phase in range(int(np.ceil(per))):
+            idx=(phase+np.arange(int((len(audio)-phase)/per))*per).astype(int)
+            tone=(soft[idx]>0).astype(np.int8)
+            line=(tone[1:]==tone[:-1]).astype(np.int8)
+            if len(line)<8:continue
+            flags = int(np.sum(np.all(
+                np.lib.stride_tricks.sliding_window_view(line,8)==FLAG,
+                axis=1)))
+            if flags>best[0]:best=(flags,baud,phase)
+            if flags<2:continue
+            for f in aprs.hdlc_frames(tone):
+                got[f]=dict(baud=baud,phase=phase)
+    return dict(max_flag_count=best[0],
+                best_flag_baud=best[1],best_flag_phase_samples=best[2],
+                frames=[dict(ax25=aprs.describe(f),hex=f.hex(),
+                             length_bytes=len(f),**param)
+                        for f,param in got.items()])
+
+
+def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
+              lowpass_hz: float=5000.) -> tuple[np.ndarray,dict]:
+    iq=iq_from_u8(raw)
+    tune=estimate_offset(iq,fs,aprs_hz-center_hz)
+    audio=fm_audio(iq,fs,tune["measured_offset_hz"],lowpass_hz)
+    # Other flat/de-emphasis paths reflect prior receiver bench models.
+    direct=aprs.decode_any(audio,AUDIO_FS,deemph=(.8,.9,.95,.98))
+    hunted=find_flag_and_frames(audio,AUDIO_FS)
+    got={str(f["hex"]):f for f in hunted["frames"]}
+    for time_s,frame in direct:
+        got[frame.hex()]=dict(ax25=aprs.describe(frame),hex=frame.hex(),
+                              length_bytes=len(frame),end_s=round(time_s,3),
+                              decoder="PLL")
+    frames=list(got.values())
+    result=dict(receive_only=True,sample_rate_hz=fs,
+                center_hz=center_hz,configured_target_hz=aprs_hz,
+                estimated_rf_hz=round(center_hz+tune["measured_offset_hz"],1),
+                **tune,
+                audio_sample_rate_hz=AUDIO_FS,
+                complex_lowpass_hz=lowpass_hz,
+                max_hdlc_flags=hunted["max_flag_count"],
+                best_flag_baud=hunted["best_flag_baud"],
+                best_flag_phase_samples=hunted["best_flag_phase_samples"],
+                crc_valid_ax25_frames=len(frames),frames=frames,
+                note="An estimated SDR tuning offset is not a radio "
+                     "frequency calibration; HDLC flags alone are "
+                     "NOT an AX.25 decode. Frames must pass CRC-16/X.25.")
+    return audio,result
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--iq",required=True,type=Path,
+                        help="RTL-SDR interleaved uint8 .npy capture")
+    parser.add_argument("--meta",type=Path,
+                        help="Capture metadata .json (default: IQ stem .json)")
+    parser.add_argument("--out-prefix",type=Path,required=True)
+    parser.add_argument("--complex-lowpass-hz",type=float,default=5000.)
+    args=parser.parse_args(argv)
+    metadata=json.loads((args.meta or args.iq.with_suffix(".json")).read_text())
+    out_wav=Path(str(args.out_prefix)+".wav")
+    out_json=Path(str(args.out_prefix)+".json")
+    if out_wav.exists() or out_json.exists():
+        parser.error("refusing to overwrite an existing decode result")
+    raw=np.load(args.iq,mmap_mode="r")
+    audio,result=decode_iq(
+        raw,int(metadata["sample_rate_hz"]),int(metadata["center_hz"]),
+        int(metadata["aprs_hz"]),args.complex_lowpass_hz)
+    args.out_prefix.parent.mkdir(parents=True,exist_ok=True)
+    peak=max(float(np.max(np.abs(audio))),1.0)
+    sf.write(out_wav,audio/peak,AUDIO_FS,subtype="FLOAT")
+    out_json.write_text(json.dumps(result,indent=2)+"\n")
+    print(json.dumps(result,indent=2))
+    if not result["frames"]:
+        print("No CRC-valid AX.25 frames; saved cleaned audio for further "
+              "analysis. No over-the-air callsign can be assigned.",file=sys.stderr)
+
+
+if __name__=="__main__":
+    main()

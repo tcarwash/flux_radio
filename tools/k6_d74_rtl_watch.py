@@ -47,15 +47,24 @@ def channel_energy_db(x,fs=FS,target_offset=TARGET_HZ-CENTER_HZ):
     return float(min(local_db,concentration_db))
 
 
+def nearest_tuner_gain(available_tenths, requested_db):
+    """Choose a *supported* RTL-SDR tuner gain in 0.1 dB units."""
+    if not available_tenths or not 0<=requested_db<=35:
+        raise ValueError("Requested gain must be 0..35 dB and tuner gains available")
+    return min(available_tenths,key=lambda g:abs(g-requested_db*10))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out-dir",type=Path,required=True)
     p.add_argument("--timeout",type=float,default=150)
     p.add_argument("--threshold-db",type=float,default=8)
     p.add_argument("--trace",action="store_true",help="print peak relative RF energy every 2 s while waiting")
+    p.add_argument("--gain-db",type=float,default=0.0,
+                   help="Manual RTL-SDR tuner gain, 0..35 dB (default 0; do not overload near TH-D74)")
     args=p.parse_args()
-    if not 1<=args.timeout<=180 or not 6<=args.threshold_db<=45:
-        p.error("timeout 1..180 seconds, threshold 6..45 dB")
+    if not 1<=args.timeout<=180 or not 6<=args.threshold_db<=45 or not 0<=args.gain_db<=35:
+        p.error("timeout 1..180 s, threshold 6..45 dB, gain 0..35 dB")
     args.out_dir.mkdir(parents=True,exist_ok=True)
     out=args.out_dir/"th-d74-144390-rf.npy"
     meta=args.out_dir/"th-d74-144390-rf.json"
@@ -72,6 +81,7 @@ def main():
     sr=fn("set_sample_rate",[C.c_void_p,C.c_uint32])
     mode=fn("set_tuner_gain_mode",[C.c_void_p,C.c_int])
     gain=fn("set_tuner_gain",[C.c_void_p,C.c_int])
+    gains=fn("get_tuner_gains",[C.c_void_p,C.POINTER(C.c_int)])
     reset=fn("reset_buffer",[C.c_void_p])
     read=fn("read_sync",[C.c_void_p,C.c_void_p,C.c_int,C.POINTER(C.c_int)])
     close=fn("close",[C.c_void_p])
@@ -79,12 +89,21 @@ def main():
     if op(C.byref(device),0):
         raise RuntimeError("RTL-SDR unavailable or busy")
     try:
+        count=gains(device,None)
+        if count<=0 or count>256:
+            raise RuntimeError(f"RTL-SDR tuner gains unavailable ({count})")
+        values=(C.c_int*count)()
+        reported=gains(device,values)
+        if reported<=0:
+            raise RuntimeError("RTL-SDR failed to enumerate tuner gains")
+        selected=nearest_tuner_gain(list(values)[:min(count,reported)],args.gain_db)
         for f,argv in ((tune,(device,CENTER_HZ)),(sr,(device,FS)),
-                       (mode,(device,1)),(gain,(device,0)),(reset,(device,))):
+                       (mode,(device,1)),(gain,(device,selected)),(reset,(device,))):
             err=f(*argv)
             if err:raise RuntimeError(f"{f.__name__} returned {err}")
         print(f"ARMED RTL-SDR: monitor {TARGET_HZ/1e6:.3f} MHz, centered "
-              f"{CENTER_HZ/1e6:.3f} MHz, 0 dB gain. Send TH-D74 BCN.",flush=True)
+              f"{CENTER_HZ/1e6:.3f} MHz, gain {selected/10:.1f} dB "
+              f"(requested {args.gain_db:.1f} dB). Send TH-D74 BCN.",flush=True)
         buf=C.create_string_buffer(CHUNK*2)
         got=C.c_int()
         ring=deque(maxlen=PRE_CHUNKS)
@@ -129,7 +148,8 @@ def main():
                     relative_trigger_db=trig["db"],
                     adc_clip_fraction=round(clip,6),
                     measured_relative_energy_max_db=round(float(max(measured)),1),
-                    gain_db_requested=0,receive_only=True,
+                    gain_db_requested=args.gain_db,
+                    gain_db_applied=selected/10,receive_only=True,
                     captured_at_utc=datetime.now(timezone.utc).isoformat(),
                     notes="Uncalibrated full RF IQ only, not AX.25 decode or attributed to any callsign")
         meta.write_text(json.dumps(result,indent=2)+"\n")

@@ -199,6 +199,66 @@ not register read-only. It never touches PTT, TX, tune, flash or
 base firmware. Start only when the operator can transmit immediately
 after the module says pa11wait armed: its window is 12 seconds.
 
+## Real TH-D74 beacon successfully recorded in parallel
+
+At 144.390 MHz, the physical K6 and RTL-SDR both recorded the same
+attended beacon. The on-device combined monitor capture reported
+RSSI floor 89, trigger 120, and postcapture 150. The chip's raw
+squelch status changed from 0x0201 at trigger to 0x0203 afterward.
+PA11 produced 1,024 audio samples at ~17,534 samples/s with 558.16
+detrended counts RMS: no longer the previous muted 5-count signal.
+Its 1,200 and 2,200 Hz regions were strongly above audio noise.
+The K6 returned to idle RX and normal muted audio afterward.
+
+The RTL-SDR independently detected the RF burst at 9.0 dB above
+its channel-energy reference (10.2 dB max) and saved 3.584 s of
+1,024,000 sample/s unsigned 8-bit complex IQ, zero ADC clipping.
+The original nominal-frequency FM demodulator recovered no
+CRC-valid AX.25 frame.
+
+Offline spectrum inspection showed the RF emission near a
+-260 kHz SDR baseband offset, not the -250 kHz assumed from the
+programmed 144.640 MHz center and 144.390 MHz target. A new offline
+tool, tools/k6_d74_iq_decode.py, chooses the strongest channel
+window, estimates the offset, rotates the RF baseband before
+decimation, **filters complex FM before phase discrimination**, and
+runs both the established PLL APRS decoder and independent Bell 202
+matched correlators (testing symbol timing near 1200 baud).
+
+On this captured burst, it estimated an offset of -260045.8 Hz,
+i.e. a **-10,045.8 Hz relative tuning correction**, and 12.05 dB
+peak channel contrast. This is *NOT* a calibrated measurement of
+the TH-D74 transmit frequency: oscillator or SDR configuration
+error could contribute. The improved recovered audio contains
+up to 62 HDLC-flag matches and convincing 1200/2200-Hz activity,
+but **ZERO CRC-valid AX.25 frames**. Do not attribute a callsign
+or claim successful packet decoding. Original IQ spanned only
+digital values 125 through 130 (six ADC codes) at 0 dB tuner
+gain, consistent with a weak digitized RF signal and potential
+hard-decision errors in the payload.
+
+The offline tool was separately validated on a synthetic AX.25
+packet with an intentionally shifted FM carrier (-10 kHz offset),
+quantized 8-bit IQ, and added noise. It recovered the expected
+AG7SU-7 to APRS payload with a CRC-valid frame. That gives a
+repeatable reference without uploading recorded user RF data
+into the source tree. No live transmission was needed for
+the offline work.
+
+Offline reproduction command:
+
+    python3 tools/k6_d74_iq_decode.py       --iq ~/flux-bench/pa11-d74-afsk-20261121/iq-onair-rf-monitor-01/th-d74-144390-rf.npy       --out-prefix ~/flux-bench/pa11-d74-afsk-20261121/new-decode
+
+It writes the cleaned 32 kHz WAV and a JSON diagnostic/CRC report.
+The RF IQ is not bundled into Git.
+
+For a future attended beacon, use an explicitly requested modest
+RTL-SDR gain, for example --gain-db 10, while keeping transmitter
+and receiver antennas well separated and checking zero ADC
+clipping. The gain CLI now selects a supported tuner step
+and records requested/applied values; its default remains 0 dB.
+Do not assume a gain increase alone guarantees AX.25 decoding.
+
 ## Next step
 
 With physical TH-D74 beacon captures:
