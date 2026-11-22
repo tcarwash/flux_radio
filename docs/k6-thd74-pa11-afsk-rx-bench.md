@@ -359,6 +359,42 @@ station above noise; a scan across all seven NOAA channels likewise
 showed none. It therefore did not calibrate the dongle, and does
 not contradict the operator's pragmatic APRS-only correction.
 
+## Burst-aware decoder and baseband quality inspection
+
+The offline IQ decoder now identifies discrete RF-energy bursts using
+125-ms windows, at least two adjacent windows over the nearby noise
+floor, and the **assumed -10 kHz** RTL-SDR offset. Each burst gets a
+separate reset of the Bell 202 symbol-clock search and CRC-verified
+frame decoding; metrics distinguish burst count, recovered HDLC flags,
+raw ADC amplitude, and CRC-valid AX.25 frames. Two RF bursts are
+**not** assumed to be a beacon and digipeat, or even from the same
+station.
+
+Real recordings reprocessed with the same decoder:
+
+| SDR gain | RF events | Event duration | RF contrast | IQ RMS/axis | CRC-valid |
+| --- | --- | --- | --- | --- | --- |
+| 0 dB | 1 | 0.625 s | 14.11 dB | 0.620 counts | 0 |
+| 8.7 dB | 2 | 0.750, 0.750 s | 17.06, 17.63 dB | 0.719, 0.746 counts | 0 |
+
+Both bursts from the higher-gain run are in the -260 kHz raw SDR
+baseband region and generate correctly spaced HDLC flag patterns,
+but **neither can be called a decoded frame**. The burst analysis
+does not invent a callsign, repeated path, or source attribution.
+
+The real IQ samples use only a few 8-bit ADC codes even at 8.7 dB
+gain. That suggests more RF gain might improve digitizer headroom,
+but *is not by itself proof of the failed decode's cause*: synthetic
+AX.25 packets with a half-count carrier amplitude, integer 8-bit
+quantization, and moderate additive noise **do pass** the same
+decoder's CRC check. RF interference, modulation/timing impairments,
+strong adjacent signals, or digital decoding errors remain possible.
+
+Next *attended* test can request --gain-db 20 (RTL tuner selects
+19.7 dB). Record SDR ADC clipping and power first, and then
+the CRC-verified result. Do not key the K6 or flash firmware. No
+further transmissions are necessary for this offline analysis.
+
 ## Next step
 
 With physical TH-D74 beacon captures:

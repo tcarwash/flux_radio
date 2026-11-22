@@ -10,7 +10,9 @@ from scipy import signal
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
-from k6_d74_iq_decode import decode_iq, iq_from_u8, estimate_offset
+from k6_d74_iq_decode import (
+    decode_iq, iq_from_u8, estimate_offset, identify_rf_bursts,
+)
 
 from modem import aprs
 
@@ -76,3 +78,42 @@ def test_uncorrected_mode_preserves_raw_offset_diagnostic():
     assert result["frequency_channel_mismatch"] is True
     assert result["estimated_rf_hz"] == pytest.approx(144380000,abs=400)
     assert any(f["hex"]==frame.hex() for f in result["frames"])
+
+def test_burst_segmentation_rejects_noise_and_separates_transmissions():
+    frame=aprs.frame("AG7SU-7","APRS",">Two synthetic RF events")
+    raw,fs=synthetic_fm_iq(frame)
+    quiet=np.tile(np.array([127,128],dtype=np.uint8),fs)
+    together=np.concatenate([raw,quiet,raw])
+    z=iq_from_u8(together)
+    bursts=identify_rf_bursts(z,fs,-80000)
+    assert len(bursts)==2
+    assert bursts[0]["end_s"] < bursts[1]["start_s"]
+    assert all(b["peak_channel_db"]>6 for b in bursts)
+    # Strong but short energy spikes (or pure random noise) do not count.
+    noise=np.random.default_rng(42).normal(size=2*fs)
+    bursts=identify_rf_bursts(noise.astype(np.complex64),fs,-80000)
+    assert bursts==[]
+
+
+def test_decoder_reports_burst_quality_without_inventing_callsigns():
+    frame=aprs.frame("AG7SU-7","APRS",">Burst quality synthetic test")
+    raw,fs=synthetic_fm_iq(frame)
+    _audio,result=decode_iq(raw,fs,144460000,144390000)
+    assert result["rf_burst_count"]==1
+    assert result["rf_bursts"][0]["peak_channel_db"]>5
+    assert result["rf_bursts"][0]["max_hdlc_flags"]>5
+    assert result["rf_bursts"][0]["crc_valid_ax25_frames"]>=1
+    assert result["crc_valid_ax25_frames"]>=1
+
+def test_two_distinct_synthetic_ax25_bursts_decode_independently():
+    first=aprs.frame("AG7SU-7","APRS",">first separated RF event")
+    second=aprs.frame("AG7SU-7","APRS",">second separated RF event")
+    raw_a,fs=synthetic_fm_iq(first)
+    raw_b,_=synthetic_fm_iq(second)
+    raw=np.concatenate([raw_a,np.tile([127,128],fs).astype(np.uint8),
+                        raw_b])
+    _audio,result=decode_iq(raw,fs,144460000,144390000)
+    assert result["rf_burst_count"]==2
+    assert all(b["crc_valid_ax25_frames"]>=1 for b in result["rf_bursts"])
+    found={entry["hex"] for entry in result["frames"]}
+    assert {first.hex(),second.hex()}<=found

@@ -81,6 +81,59 @@ def estimate_offset(iq: np.ndarray, sample_rate: int,
                 best_window_start_s=round(start/sample_rate,4))
 
 
+def identify_rf_bursts(iq: np.ndarray, sample_rate: int,
+                       expected_offset_hz: float, threshold_db: float=5.0) -> list[dict]:
+    """Locate *independent* RF-energy events near the assumed APRS channel.
+
+    An RF event is not necessarily an APRS transmission. Require at least
+    two adjacent 125-ms windows with elevated channel energy to reject
+    isolated spikes. Use an out-of-channel PSD floor, not a fixed ADC
+    threshold, so different tuner gains remain comparable.
+    """
+    win = max(8192, sample_rate//8)
+    if len(iq) < 2*win:
+        return []
+    f = np.fft.fftfreq(8192, 1/sample_rate)
+    distance=np.abs(f-expected_offset_hz)
+    target=distance<15000
+    background=(distance>32000)&(distance<65000)
+    if not np.any(target) or not np.any(background):
+        raise ValueError("Expected RF channel falls outside FFT spectrum")
+    contrast=[]
+    for start in range(0,len(iq)-win+1,win):
+        _f,px=signal.welch(iq[start:start+win],fs=sample_rate,
+                           nperseg=8192,return_onesided=False)
+        noise=max(float(np.median(px[background])),1e-15)
+        ratio=max(float(np.mean(px[target]))/noise,1e-12)
+        contrast.append(10*np.log10(ratio))
+    active=np.asarray(contrast)>=threshold_db
+    # Bridge a single weak 125-ms interval within a multiwindow burst.
+    for i in range(1,len(active)-1):
+        if active[i-1] and active[i+1]:
+            active[i]=True
+    groups=[]
+    i=0
+    while i<len(active):
+        if not active[i]:
+            i+=1
+            continue
+        j=i+1
+        while j<len(active) and active[j]:
+            j+=1
+        if j-i>=2:
+            region=iq[i*win:min(j*win,len(iq))]
+            # Same digitizer as RTL-SDR recordings: each axis is a
+            # centered unsigned 8-bit integer in single-count units.
+            spread=float(np.sqrt(np.mean(np.abs(region)**2)/2))
+            groups.append(dict(start_s=round(i*win/sample_rate,4),
+                               end_s=round(j*win/sample_rate,4),
+                               duration_s=round((j-i)*win/sample_rate,4),
+                               peak_channel_db=round(float(max(contrast[i:j])),2),
+                               iq_rms_counts_per_axis=round(spread,3)))
+        i=j
+    return groups
+
+
 def fm_audio(iq: np.ndarray, sample_rate: int,
              measured_offset_hz: float, lowpass_hz: float=5000.) -> np.ndarray:
     """Complex channel filter -> FM discriminator -> AF bandpass."""
@@ -155,6 +208,7 @@ def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
     # and each burst can be fine-centered by the actual measured RF.
     expected_raw_offset=aprs_hz-center_hz+sdr_offset_hz
     tune=estimate_offset(iq,fs,expected_raw_offset)
+    bursts=identify_rf_bursts(iq,fs,expected_raw_offset)
     audio=fm_audio(iq,fs,tune["measured_offset_hz"],lowpass_hz)
     # Other flat/de-emphasis paths reflect prior receiver bench models.
     direct=aprs.decode_any(audio,AUDIO_FS,deemph=(.8,.9,.95,.98))
@@ -164,6 +218,28 @@ def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
         got[frame.hex()]=dict(ax25=aprs.describe(frame),hex=frame.hex(),
                               length_bytes=len(frame),end_s=round(time_s,3),
                               decoder="PLL")
+    # Analyze each RF burst with a separately initialized symbol clock.
+    # This helps spot (but never assumes) repeats in the same capture.
+    for burst_id,burst in enumerate(bursts,1):
+        begin=max(0,int((burst["start_s"]-.125)*AUDIO_FS))
+        end=min(len(audio),int((burst["end_s"]+.125)*AUDIO_FS))
+        segment=audio[begin:end]
+        local=find_flag_and_frames(segment,AUDIO_FS)
+        local_frames={}
+        for match in local["frames"]:
+            local_frames[match["hex"]]=match
+            got.setdefault(match["hex"],dict(**match,burst_id=burst_id))
+        for t,frame in aprs.decode_any(segment,AUDIO_FS,deemph=(.8,.9,.95,.98)):
+            local_frames[frame.hex()]=dict(ax25=aprs.describe(frame),
+                                           hex=frame.hex(),
+                                           length_bytes=len(frame),
+                                           end_s=round(begin/AUDIO_FS+t,3),
+                                           decoder="PLL")
+            got.setdefault(frame.hex(),dict(**local_frames[frame.hex()],
+                                            burst_id=burst_id))
+        burst["max_hdlc_flags"]=local["max_flag_count"]
+        burst["best_flag_baud"]=local["best_flag_baud"]
+        burst["crc_valid_ax25_frames"]=len(local_frames)
     frames=list(got.values())
     result=dict(receive_only=True,sample_rate_hz=fs,
                 center_hz=center_hz,configured_target_hz=aprs_hz,
@@ -184,13 +260,16 @@ def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
                                 "of transmitter identity or SDR calibration."),
                 audio_sample_rate_hz=AUDIO_FS,
                 complex_lowpass_hz=lowpass_hz,
+                rf_burst_count=len(bursts),rf_bursts=bursts,
                 max_hdlc_flags=hunted["max_flag_count"],
                 best_flag_baud=hunted["best_flag_baud"],
                 best_flag_phase_samples=hunted["best_flag_phase_samples"],
                 crc_valid_ax25_frames=len(frames),frames=frames,
                 note="The assumed SDR offset is operator-selected, not an "
                      "independent calibration. HDLC flags alone are NOT "
-                     "an AX.25 decode. Frames must pass CRC-16/X.25.")
+                     "an AX.25 decode. Burst counts represent RF energy, "
+                     "not identified stations or digipeaters. Frames must "
+                     "pass CRC-16/X.25.")
     return audio,result
 
 
