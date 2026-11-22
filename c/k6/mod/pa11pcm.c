@@ -32,6 +32,13 @@
 #define PA11_RF_WAIT_MS 12000u
 #define PA11_RF_RISE_DB 10u
 
+#ifndef PA11_PCM_MONITOR
+#define PA11_PCM_MONITOR 0
+#endif
+#if PA11_PCM_MONITOR
+#include "pa11monitor.h"
+#endif
+
 
 static uint32_t rd(uint32_t a) { return *(volatile uint32_t *)(uintptr_t)a; }
 static void wr(uint32_t a, uint32_t v) { *(volatile uint32_t *)(uintptr_t)a = v; }
@@ -59,6 +66,9 @@ int k6_main(const k6_api_t *api) {
   uint32_t moder, ospeed, odr, spk, m_in, room=0, i, j;
   uint32_t t0, t1, lo=0xffffu, hi=0;
   uint16_t *samples;
+#if PA11_PCM_MONITOR
+  pa11mon_t saved_monitor;
+#endif
   pa11_t c={0,0,0,0};
   char line[64], *p;
   int ret=(int)N;
@@ -104,6 +114,9 @@ int k6_main(const k6_api_t *api) {
   odr=rd(GPIOA_ODR);
   spk=rd(GPIOB_ODR)&SPK;
   m_in=moder & ~(3u << (2 * PA11_PIN));
+#if PA11_PCM_MONITOR
+  if (pa11mon_open(api,&saved_monitor)<0) {ret=-9;goto done;}
+#endif
 
   p=put(line,"pa11pcm n="); p=dec(p,N);
   p=put(p," w="); p=dec(p,W);
@@ -130,10 +143,21 @@ int k6_main(const k6_api_t *api) {
     if (s>hi) hi=s;
   }
   t1=api->ticks();
+#if PA11_PCM_RF_TRIGGER
+  {
+    uint32_t r=((api->fd_read(0x67)&0x1ffu)>>1);
+    p=put(line,"pa11wait end rssi=");p=dec(p,r);
+    p=put(p," sq=");p=hex4(p,api->fd_read(0x0c));
+    *p=0;api->say(line);
+  }
+#endif
 done:
   wr(GPIOA_ODR,odr);
   wr(GPIOA_MODER,moder);
   wr(GPIOA_OSPEEDR,ospeed);
+#if PA11_PCM_MONITOR
+  pa11mon_restore(api,&saved_monitor);
+#endif
   if (spk) wr(GPIOB_BSRR,SPK); else wr(GPIOB_BRR,SPK);
   if (ret<0) { api->say("pa11pcm aborted"); return ret; }
 

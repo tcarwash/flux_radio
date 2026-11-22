@@ -28,7 +28,7 @@ from k6_port_lock import serial_lock
 
 ROOT=Path(__file__).resolve().parents[1]
 PCM_SOURCE=ROOT/"c/k6/mod/pa11pcm_fast.c"
-PCM_RF_SOURCE=ROOT/"c/k6/mod/pa11pcm_rf.c"
+PCM_RF_SOURCE=ROOT/"c/k6/mod/pa11pcm_rf_monitor.c"
 
 
 def tone_profile(samples, fs):

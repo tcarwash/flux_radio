@@ -170,6 +170,35 @@ returning -5 normally after 12 seconds. Following the run, the radio
 was still in idle FM RX on 144.390 MHz, not transmitting. This only
 validates safe arming/timeout, not actual AFSK or carrier triggering.
 
+## Verified RF trigger and monitor-audio workaround
+
+During the TH-D74 beacon the K6 RAM trigger reported floor=90 and
+a hit at RSSI=108 with squelch-status 0201. It captured 1,024 samples
+at 17,504 samples/sec, but REG_47=0x6040 selected muted AF, yielding
+only 5.25 RMS counts (quiet baseline). RF detection works; Bell 202
+audio and AX.25 remain unverified.
+
+A separate receive-only physical probe temporarily opened the
+FD6818B monitor AF routing (REG_47=0x6140), plus its four squelch
+registers, using the existing SURF recipe. PA11 quiet-channel
+hiss was 462.59 counts RMS while monitoring, up from 5.25 counts
+when muted. The module restored all five register values and
+GPIO on exit. A subsequent ordinary capture verified REG_47=0x6040
+and 5.38 counts RMS, with K6 still idle in RX.
+
+The new combined RAM module, pa11pcm_rf_monitor.c, triggers from
+RSSI, temporarily opens receiver FM monitor audio, captures PA11,
+reports end-of-capture RSSI/status, and restores all registers/GPIO.
+The TH-D74 trigger CLI defaults to this combined module in RF mode.
+42 host tests passed. The combined on-air path has not yet been
+tested with a second beacon.
+
+Note: this monitor variant temporarily WRITES five *receive-audio*
+and squelch registers; unlike the original passive sampler, it is
+not register read-only. It never touches PTT, TX, tune, flash or
+base firmware. Start only when the operator can transmit immediately
+after the module says pa11wait armed: its window is 12 seconds.
+
 ## Next step
 
 With physical TH-D74 beacon captures:

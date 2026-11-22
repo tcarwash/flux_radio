@@ -68,6 +68,32 @@ def test_rssi_triggered_module_builds_and_is_receive_only():
         assert forbidden not in text
 
 
+def test_combined_rssi_and_monitor_module_builds_and_restores():
+    from modem import k6mod
+    combined = ROOT / "c/k6/mod/pa11pcm_rf_monitor.c"
+    source = combined.read_text(encoding="utf-8")
+    assert "#define PA11_PCM_MONITOR 1" in source
+    assert "#define PA11_PCM_RF_TRIGGER 1" in source
+    code, entry = k6mod.build(str(combined))
+    assert entry == 0 and k6mod.source_level(str(combined)) == 2
+    assert len(code)+24 <= 4096
+    header = (ROOT/"c/k6/mod/pa11monitor.h").read_text(encoding="utf-8")
+    for reg in ("0x47", "0x4D", "0x4E", "0x4F", "0x78"):
+        assert header.count(f"api->fd_write({reg},") == 2
+    assert "pa11mon_restore(api,&saved_monitor)" in MODULE.read_text()
+
+
+def test_parser_keeps_post_capture_diagnostic():
+    report, expected = capture()
+    report["reports"].insert(-1, "pa11wait end rssi=101 sq=0201")
+    report["reports"].insert(0, "pa11wait armed floor=90 rise_db=10")
+    report["reports"].insert(1, "pa11wait hit rssi=110 sq=0201")
+    samples, meta=pcm.parse_capture(report)
+    assert samples.tolist()==expected
+    assert len(meta["trigger_reports"])==3
+    assert meta["trigger_reports"][-1].startswith("pa11wait end")
+
+
 def test_parser_keeps_rssi_trigger_diagnostics():
     report, expected = capture()
     report["reports"][:0] = [

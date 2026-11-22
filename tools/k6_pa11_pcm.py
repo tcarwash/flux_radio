@@ -30,10 +30,8 @@ def parse_capture(report: dict) -> tuple[np.ndarray, dict]:
         raise ValueError("missing complete module reports")
     # Optional receive-only, on-device trigger diagnostics are emitted
     # before PCM headers. Preserve them, do not confuse them with audio.
-    trigger_lines = []
-    while lines and lines[0].startswith("pa11wait "):
-        trigger_lines.append(lines[0])
-        lines = lines[1:]
+    trigger_lines = [line for line in lines if line.startswith("pa11wait ")]
+    lines = [line for line in lines if not line.startswith("pa11wait ")]
     if len(lines) < 5:
         raise ValueError("missing complete PCM after trigger")
     head, regs, times = HEAD.fullmatch(lines[0]), REGS.fullmatch(lines[1]), TIMES.fullmatch(lines[2])
