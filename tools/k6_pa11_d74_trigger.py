@@ -69,22 +69,32 @@ def tone_profile(samples, fs):
               "Long sample; only CRC-valid AX.25 counts as a decoded frame."),
     )
     if len(x)/fs>=.5:
-        from modem import aprs
+        from modem import aprs, bell202_clock
         from k6_d74_iq_decode import find_flag_and_frames
         # The adaptive PLL and independent symbol-clock/phase sweep are
         # complementary. On the first physical full-packet PA11 capture,
         # the PLL missed one CRC-valid AX.25 frame, while the phase sweep
         # recovered it. Never use HDLC flags alone as proof of a packet.
+        adaptive=bell202_clock.decode(x,fs)
         got={}
+        for hit in adaptive["frames"]:
+            frame=hit["frame"]
+            got[frame.hex()]=dict(
+                ax25=aprs.describe(frame),hex=frame.hex(),
+                decoder="adaptive-clock",start_s=hit["start_s"],
+                end_s=hit["end_s"],
+                acquisition_baud=hit["acquisition_baud"],
+                final_clock_baud=hit["final_clock_baud"])
         for t,frame in aprs.decode_any(x,fs,deemph=(.8,.9,.95,.98)):
-            got[frame.hex()]=dict(end_s=round(t,3),
-                                   ax25=aprs.describe(frame),
-                                   hex=frame.hex(),decoder="PLL")
+            got.setdefault(frame.hex(),dict(end_s=round(t,3),
+                    ax25=aprs.describe(frame),hex=frame.hex(),decoder="PLL"))
         sweep=find_flag_and_frames(x,fs)
         for frame in sweep["frames"]:
             # Preserve verified frame boundaries from the symbol-clock
             # path; the older adaptive PLL can still provide end_s.
             got.setdefault(frame["hex"],frame)
+        result["adaptive_acquisition_flags"]=adaptive["max_acquisition_flags"]
+        result["adaptive_candidates_tested"]=adaptive["candidates_tested"]
         result["max_hdlc_flags"]=sweep["max_flag_count"]
         result["best_flag_baud"]=sweep["best_flag_baud"]
         result["crc_valid_ax25_frames"]=len(got)

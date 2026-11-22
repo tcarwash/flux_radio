@@ -18,7 +18,7 @@ from scipy import signal
 import soundfile as sf
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from modem import aprs
+from modem import aprs, bell202_clock
 
 AUDIO_FS = 32000
 # Empirical APRS-bench assumption, NOT an independent SDR calibration.
@@ -234,6 +234,17 @@ def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
         segment=audio[begin:end]
         local=find_flag_and_frames(segment,AUDIO_FS)
         local_frames={}
+        adaptive=bell202_clock.decode(segment,AUDIO_FS)
+        for hit in adaptive["frames"]:
+            frame=hit["frame"]
+            absolute=dict(ax25=aprs.describe(frame),hex=frame.hex(),
+                length_bytes=len(frame),decoder="adaptive-clock",
+                acquisition_baud=hit["acquisition_baud"],
+                final_clock_baud=hit["final_clock_baud"],
+                start_s=round(begin/AUDIO_FS+hit["start_s"],3),
+                end_s=round(begin/AUDIO_FS+hit["end_s"],3))
+            local_frames[frame.hex()]=absolute
+            got.setdefault(frame.hex(),dict(**absolute,burst_id=burst_id))
         for match in local["frames"]:
             # The burst-local decoder's timestamps are relative to its
             # sliced audio; publish capture-global times instead.
@@ -250,6 +261,7 @@ def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
                                            decoder="PLL")
             got.setdefault(frame.hex(),dict(**local_frames[frame.hex()],
                                             burst_id=burst_id))
+        burst["adaptive_acquisition_flags"]=adaptive["max_acquisition_flags"]
         burst["max_hdlc_flags"]=local["max_flag_count"]
         burst["best_flag_baud"]=local["best_flag_baud"]
         burst["crc_valid_ax25_frames"]=len(local_frames)

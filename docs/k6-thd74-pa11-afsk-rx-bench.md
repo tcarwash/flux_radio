@@ -556,6 +556,27 @@ encode location; raw recordings are deliberately local and are
 tests use independently synthesised AX.25 frames and negative noise
 controls instead.
 
+## Flag-acquired adaptive Bell 202 decoder (host-side research)
+
+The fixed-baud symbol sweep demonstrated an important receiver gap:
+the older adaptive PLL missed the CRC-valid real K6 packet. A separate
+host-only decoder now acquires phase and baud from at least **six HDLC
+opening flags** within the first 220 ms of RF-triggered audio. It then
+tracks observed mark/space transition edges with bounded phase/rate
+corrections through the frame. Neither payload bytes nor a particular
+callsign are used for acquisition; AX.25 FCS remains mandatory.
+
+The archived AG7SU-7 packet now decodes via **adaptive-clock** rather
+than needing the exhaustive symbol-clock fallback, with a 0.172–0.499 s
+frame interval. Synthetic tests cover fixed 1,191–1,208 baud and
+linearly drifting 1,190→1,210 baud clocks, plus noise and flag-only
+negative controls. The existing PLL and symbol sweep are retained as
+independent backup decoders. For IQ recordings, this new path runs on
+individual isolated RF-burst audio windows so timestamps can be
+corrected to the overall capture. It is still an *offline* prototype,
+not an interrupt-driven K6 receiver, a calibrated SNR metric, or an
+automatic claim of reliable packet reception on all signals.
+
 ## Next experiments
 
 1. Use repeated attended TH-D74 beacons, ideally with varying packet
