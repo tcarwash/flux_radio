@@ -58,6 +58,8 @@ def test_synthetic_offset_afsk_yields_crc_valid_ax25():
     audio,result=decode_iq(raw,fs,144460000,144390000)
     assert len(audio)>24000
     assert result["correction_hz"]==pytest.approx(-10000,abs=400)
+    assert result["frequency_channel_mismatch"] is True
+    assert "adjacent-channel" in result["frequency_note"]
     assert result["max_hdlc_flags"]>=10
     assert result["crc_valid_ax25_frames"]>=1
     assert any(f["hex"]==frame.hex() for f in result["frames"])

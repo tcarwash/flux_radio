@@ -159,6 +159,15 @@ def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
                 center_hz=center_hz,configured_target_hz=aprs_hz,
                 estimated_rf_hz=round(center_hz+tune["measured_offset_hz"],1),
                 **tune,
+                frequency_channel_mismatch=abs(tune["correction_hz"])>=5000,
+                frequency_note=("Possible adjacent-channel signal, SDR oscillator "
+                                "offset, or transmitter tuning mismatch. "
+                                "Do NOT attribute this RF burst to the configured "
+                                "target without independently verifying both "
+                                "radio settings and frequency reference."
+                                if abs(tune["correction_hz"])>=5000 else
+                                "Within 5 kHz of nominal target; still not "
+                                "an independently calibrated frequency."),
                 audio_sample_rate_hz=AUDIO_FS,
                 complex_lowpass_hz=lowpass_hz,
                 max_hdlc_flags=hunted["max_flag_count"],

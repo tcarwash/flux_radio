@@ -259,6 +259,70 @@ clipping. The gain CLI now selects a supported tuner step
 and records requested/applied values; its default remains 0 dB.
 Do not assume a gain increase alone guarantees AX.25 decoding.
 
+## Second attended TH-D74 test — RTL-SDR gain 8.7 dB
+
+On 2026-11-21 evening local time, repeated the attended test
+using exactly the same 144.390 MHz K6 RX setup and the TH-D74
+BCN button. The SDR watcher was requested at 10 dB manual gain
+and selected the actual tuner-supported 8.7 dB step.
+
+The new K6 PA11 receive-only module recorded:
+
+- RF armed floor=89; RSSI trigger=120; postcapture RSSI=150
+- raw 0x0c status changed from 0x0200 to 0x0202
+- 1,024 PCM samples at 17,504.27 samples/s; 559.84 counts RMS
+- 1200-Hz-band peak 39.7 dB above highband noise; 2200-Hz-band
+  peak 36.1 dB above highband noise.
+
+The SDR independently recorded 3.584 s at 1.024 MS/s, 8.7 dB
+manual gain with zero ADC clipping. Its trigger was 8.6 dB
+and its maximum relative channel-energy contrast 11.9 dB.
+The offline decoder on this new IQ file reported:
+
+- frequency offset correction -10,092.8 Hz relative to
+  the configured 144.390 MHz target
+- maximum windowed RF channel contrast 15.45 dB (vs 12.05 dB
+  in the previous 0 dB gain recording)
+- 85 HDLC flag detections (vs 62 previously) at nominal 1200 baud
+- **zero CRC-valid AX.25 frames**, so no sender identification.
+
+Closer offline inspection of the new IQ shows **two** RF-active
+intervals in the same capture: approximately 0.625-1.375 s
+and 2.625-3.25 s. Energy-weighted carrier centers for
+0.72-1.15 s and 2.72-3.18 s were -260,207.2 Hz and
+-260,203.9 Hz relative to the 144.640 MHz SDR center,
+respectively. Each showed a run of HDLC-looking flags and a
+~378-symbol region between flags. Decoded data bits were NOT
+consistent enough to claim the two frames are duplicates.
+Possibilities include more than one local transmission, a
+digipeat, or receiver/clock errors; **none is established**.
+
+The ~10 kHz offset is especially important: the signal could
+be from the 144.380 MHz adjacent channel, OR the SDR's
+frequency reference could be miscalibrated, OR the TH-D74
+could be set to a different APRS data-band frequency.
+The signal cannot be attributed to the TH-D74 simply because
+it occurred near the attended beacon time. The offline
+decoder now explicitly marks >=5 kHz discrepancies as
+unverified channel mismatches rather than silently implying
+that they are normal SDR calibration.
+
+**Next experiment**: before generating more RF, verify the
+TH-D74's exact APRS data-band frequency, while independently
+checking RTL-SDR frequency calibration against a known
+stable carrier. For a subsequent attended capture, higher
+but measured tuner gain (e.g. request 15-20 dB with safe
+antenna separation and strict clipping checks) can improve
+the weakly quantized IQ, but gain alone cannot establish
+which transmitter produced these bursts. No further
+radio transmission or firmware flash was done in this
+offline analysis.
+
+Files stay on tyler-ldesktop and are not committed to Git:
+
+    ~/flux-bench/pa11-d74-afsk-20261121/onair-gain10-pa11-01/
+    ~/flux-bench/pa11-d74-afsk-20261121/iq-gain10-onair-01/
+
 ## Next step
 
 With physical TH-D74 beacon captures:
