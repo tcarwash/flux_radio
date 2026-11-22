@@ -57,10 +57,22 @@ def test_synthetic_offset_afsk_yields_crc_valid_ax25():
     raw,fs=synthetic_fm_iq(frame)
     audio,result=decode_iq(raw,fs,144460000,144390000)
     assert len(audio)>24000
-    assert result["correction_hz"]==pytest.approx(-10000,abs=400)
-    assert result["frequency_channel_mismatch"] is True
-    assert "adjacent-channel" in result["frequency_note"]
+    assert result["sdr_offset_hz_assumed"] == -10000
+    assert result["correction_hz"] == pytest.approx(0, abs=400)
+    assert result["frequency_channel_mismatch"] is False
+    assert result["estimated_rf_hz"] == pytest.approx(144390000,abs=400)
+    assert result["uncorrected_apparent_rf_hz"] == pytest.approx(144380000,abs=400)
     assert result["max_hdlc_flags"]>=10
     assert result["crc_valid_ax25_frames"]>=1
     assert any(f["hex"]==frame.hex() for f in result["frames"])
     assert any("AG7SU-7>APRS:" in f["ax25"] for f in result["frames"])
+
+def test_uncorrected_mode_preserves_raw_offset_diagnostic():
+    frame=aprs.frame("AG7SU-7","APRS",">IQ calibration control")
+    raw,fs=synthetic_fm_iq(frame)
+    _audio,result=decode_iq(raw,fs,144460000,144390000,sdr_offset_hz=0)
+    assert result["sdr_offset_hz_assumed"] == 0
+    assert result["correction_hz"] == pytest.approx(-10000,abs=400)
+    assert result["frequency_channel_mismatch"] is True
+    assert result["estimated_rf_hz"] == pytest.approx(144380000,abs=400)
+    assert any(f["hex"]==frame.hex() for f in result["frames"])

@@ -19,11 +19,16 @@ FS=1024000
 CHUNK=131072
 CENTER_HZ=144640000
 TARGET_HZ=144390000
+# Lab working assumption: the K6/TH-D74 are on frequency, the RTL-SDR
+# reports the same RF about 10 kHz low in its raw baseband spectrum.
+# This corrects DETECTION ONLY; the commanded tuner and saved IQ stay raw.
+# It is an empirical constant for this setup, not oscillator calibration.
+DEFAULT_SDR_OFFSET_HZ=-10000
 PRE_CHUNKS=6
 POST_CHUNKS=22
 
 
-def channel_energy_db(x,fs=FS,target_offset=TARGET_HZ-CENTER_HZ):
+def channel_energy_db(x,fs=FS,target_offset=TARGET_HZ-CENTER_HZ+DEFAULT_SDR_OFFSET_HZ):
     """Target-channel-to-adjacent-channel energy; not calibrated RSSI."""
     r=x.astype(np.float32).reshape(-1,2)
     z=(r[:,0]-127.5)+1j*(r[:,1]-127.5)
@@ -62,9 +67,11 @@ def main():
     p.add_argument("--trace",action="store_true",help="print peak relative RF energy every 2 s while waiting")
     p.add_argument("--gain-db",type=float,default=0.0,
                    help="Manual RTL-SDR tuner gain, 0..35 dB (default 0; do not overload near TH-D74)")
+    p.add_argument("--sdr-offset-hz",type=int,default=DEFAULT_SDR_OFFSET_HZ,
+                   help="Assumed raw SDR baseband error in Hz (default -10000; 0 disables compensation)")
     args=p.parse_args()
-    if not 1<=args.timeout<=180 or not 6<=args.threshold_db<=45 or not 0<=args.gain_db<=35:
-        p.error("timeout 1..180 s, threshold 6..45 dB, gain 0..35 dB")
+    if not 1<=args.timeout<=180 or not 6<=args.threshold_db<=45 or not 0<=args.gain_db<=35 or abs(args.sdr_offset_hz)>30000:
+        p.error("timeout 1..180 s, threshold 6..45 dB, gain 0..35 dB, SDR offset within +/-30000 Hz")
     args.out_dir.mkdir(parents=True,exist_ok=True)
     out=args.out_dir/"th-d74-144390-rf.npy"
     meta=args.out_dir/"th-d74-144390-rf.json"
@@ -101,9 +108,12 @@ def main():
                        (mode,(device,1)),(gain,(device,selected)),(reset,(device,))):
             err=f(*argv)
             if err:raise RuntimeError(f"{f.__name__} returned {err}")
+        observed_offset=TARGET_HZ-CENTER_HZ+args.sdr_offset_hz
         print(f"ARMED RTL-SDR: monitor {TARGET_HZ/1e6:.3f} MHz, centered "
               f"{CENTER_HZ/1e6:.3f} MHz, gain {selected/10:.1f} dB "
-              f"(requested {args.gain_db:.1f} dB). Send TH-D74 BCN.",flush=True)
+              f"(requested {args.gain_db:.1f} dB), assumed SDR offset "
+              f"{args.sdr_offset_hz:+d} Hz, detect at {observed_offset:+d} Hz "
+              f"baseband. Send TH-D74 BCN.",flush=True)
         buf=C.create_string_buffer(CHUNK*2)
         got=C.c_int()
         ring=deque(maxlen=PRE_CHUNKS)
@@ -119,7 +129,7 @@ def main():
             if got.value!=len(buf):
                 raise RuntimeError(f"Short SDR read {got.value}")
             iq=np.frombuffer(buf.raw,dtype=np.uint8).copy()
-            power=channel_energy_db(iq)
+            power=channel_energy_db(iq,target_offset=observed_offset)
             max_db=max(max_db,power)
             if args.trace and time.monotonic()>=next_trace:
                 print(f"Waiting: highest APRS-channel concentration {max_db:.1f} dB "
@@ -149,7 +159,10 @@ def main():
                     adc_clip_fraction=round(clip,6),
                     measured_relative_energy_max_db=round(float(max(measured)),1),
                     gain_db_requested=args.gain_db,
-                    gain_db_applied=selected/10,receive_only=True,
+                    gain_db_applied=selected/10,
+                    sdr_offset_hz_assumed=args.sdr_offset_hz,
+                    expected_observed_offset_hz=observed_offset,
+                    receive_only=True,
                     captured_at_utc=datetime.now(timezone.utc).isoformat(),
                     notes="Uncalibrated full RF IQ only, not AX.25 decode or attributed to any callsign")
         meta.write_text(json.dumps(result,indent=2)+"\n")

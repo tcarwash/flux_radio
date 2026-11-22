@@ -21,6 +21,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from modem import aprs
 
 AUDIO_FS = 32000
+# Empirical APRS-bench assumption, NOT an independent SDR calibration.
+# Radio nominal frequency remains the source of truth. Negative means
+# its carrier appears 10 kHz LOWER than nominal in raw RTL-SDR IQ.
+DEFAULT_SDR_OFFSET_HZ = -10000
 FLAG = np.array([0, 1, 1, 1, 1, 1, 1, 0], dtype=np.int8)
 
 
@@ -142,9 +146,15 @@ def find_flag_and_frames(audio: np.ndarray, fs: int=AUDIO_FS) -> dict:
 
 
 def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
-              lowpass_hz: float=5000.) -> tuple[np.ndarray,dict]:
+              lowpass_hz: float=5000.,
+              sdr_offset_hz: int=DEFAULT_SDR_OFFSET_HZ) -> tuple[np.ndarray,dict]:
+    if abs(sdr_offset_hz)>30000:
+        raise ValueError("SDR offset assumption must be within +/-30000 Hz")
     iq=iq_from_u8(raw)
-    tune=estimate_offset(iq,fs,aprs_hz-center_hz)
+    # Frequency search remains centered on the EXPECTED RAW IQ location,
+    # and each burst can be fine-centered by the actual measured RF.
+    expected_raw_offset=aprs_hz-center_hz+sdr_offset_hz
+    tune=estimate_offset(iq,fs,expected_raw_offset)
     audio=fm_audio(iq,fs,tune["measured_offset_hz"],lowpass_hz)
     # Other flat/de-emphasis paths reflect prior receiver bench models.
     direct=aprs.decode_any(audio,AUDIO_FS,deemph=(.8,.9,.95,.98))
@@ -157,26 +167,30 @@ def decode_iq(raw: np.ndarray, fs: int, center_hz: int, aprs_hz: int,
     frames=list(got.values())
     result=dict(receive_only=True,sample_rate_hz=fs,
                 center_hz=center_hz,configured_target_hz=aprs_hz,
-                estimated_rf_hz=round(center_hz+tune["measured_offset_hz"],1),
+                # The first value is the uncorrected number the SDR reports;
+                # the second is corrected under the operator's assumption.
+                uncorrected_apparent_rf_hz=round(center_hz+tune["measured_offset_hz"],1),
+                estimated_rf_hz=round(center_hz+tune["measured_offset_hz"]-sdr_offset_hz,1),
+                sdr_offset_hz_assumed=sdr_offset_hz,
                 **tune,
                 frequency_channel_mismatch=abs(tune["correction_hz"])>=5000,
-                frequency_note=("Possible adjacent-channel signal, SDR oscillator "
-                                "offset, or transmitter tuning mismatch. "
-                                "Do NOT attribute this RF burst to the configured "
-                                "target without independently verifying both "
-                                "radio settings and frequency reference."
+                frequency_note=("Residual frequency mismatch >5 kHz even after "
+                                "applying the assumed RTL-SDR offset. Check source "
+                                "and SDR independently if attribution is important."
                                 if abs(tune["correction_hz"])>=5000 else
-                                "Within 5 kHz of nominal target; still not "
-                                "an independently calibrated frequency."),
+                                "Carrier aligned with radio's nominal channel "
+                                "after applying a working, uncalibrated RTL-SDR "
+                                "frequency assumption. Not independent proof "
+                                "of transmitter identity or SDR calibration."),
                 audio_sample_rate_hz=AUDIO_FS,
                 complex_lowpass_hz=lowpass_hz,
                 max_hdlc_flags=hunted["max_flag_count"],
                 best_flag_baud=hunted["best_flag_baud"],
                 best_flag_phase_samples=hunted["best_flag_phase_samples"],
                 crc_valid_ax25_frames=len(frames),frames=frames,
-                note="An estimated SDR tuning offset is not a radio "
-                     "frequency calibration; HDLC flags alone are "
-                     "NOT an AX.25 decode. Frames must pass CRC-16/X.25.")
+                note="The assumed SDR offset is operator-selected, not an "
+                     "independent calibration. HDLC flags alone are NOT "
+                     "an AX.25 decode. Frames must pass CRC-16/X.25.")
     return audio,result
 
 
@@ -188,6 +202,9 @@ def main(argv=None):
                         help="Capture metadata .json (default: IQ stem .json)")
     parser.add_argument("--out-prefix",type=Path,required=True)
     parser.add_argument("--complex-lowpass-hz",type=float,default=5000.)
+    parser.add_argument("--sdr-offset-hz",type=int,default=None,
+                        help="Override assumed raw SDR offset in Hz; default -10000 "
+                             "unless capture metadata specifies another value; 0 disables")
     args=parser.parse_args(argv)
     metadata=json.loads((args.meta or args.iq.with_suffix(".json")).read_text())
     out_wav=Path(str(args.out_prefix)+".wav")
@@ -195,9 +212,12 @@ def main(argv=None):
     if out_wav.exists() or out_json.exists():
         parser.error("refusing to overwrite an existing decode result")
     raw=np.load(args.iq,mmap_mode="r")
+    assumed_offset=(args.sdr_offset_hz if args.sdr_offset_hz is not None else
+                    int(metadata.get("sdr_offset_hz_assumed",DEFAULT_SDR_OFFSET_HZ)))
     audio,result=decode_iq(
         raw,int(metadata["sample_rate_hz"]),int(metadata["center_hz"]),
-        int(metadata["aprs_hz"]),args.complex_lowpass_hz)
+        int(metadata["aprs_hz"]),args.complex_lowpass_hz,
+        sdr_offset_hz=assumed_offset)
     args.out_prefix.parent.mkdir(parents=True,exist_ok=True)
     peak=max(float(np.max(np.abs(audio))),1.0)
     sf.write(out_wav,audio/peak,AUDIO_FS,subtype="FLOAT")

@@ -323,6 +323,42 @@ Files stay on tyler-ldesktop and are not committed to Git:
     ~/flux-bench/pa11-d74-afsk-20261121/onair-gain10-pa11-01/
     ~/flux-bench/pa11-d74-afsk-20261121/iq-gain10-onair-01/
 
+## Operator-assumed RTL-SDR offset for follow-up APRS trials
+
+After confirming the TH-D74 APRS data band and K6 on 144.390 MHz,
+the operator elected to **assume both radios are on frequency** and
+treat the RTL-SDR's consistent ~10 kHz error as an empirical receiver
+frequency offset for this lab. This is deliberately a *working
+assumption*, not a measured oscillator calibration.
+
+- The RTL-SDR is still commanded to center at 144.640 MHz.
+- The 144.390-MHz beacon is searched at **-260 kHz raw IQ offset**
+  instead of -250 kHz (sdr_offset_hz_assumed=-10000).
+- The offline IQ decoder similarly uses nominal -250k minus 10k as
+  the center of its RF search, estimates any small *residual* offset,
+  and mixes the measured center to audio baseband.
+- Capture metadata records the signed assumed offset; the decoder
+  reports both raw uncorrected and assumption-corrected RF values.
+- The source radios are **not retuned**; raw IQ is **never modified**
+  in place; the K6 is **not flashed or keyed**.
+- --sdr-offset-hz 0 disables the assumption, and a signed
+  alternative can be specified for experimental comparisons.
+- It is a *fixed offset in Hz* only for the present APRS SDR
+  setup, not a validated PPM calibration applicable at other bands.
+
+Example future RTL watcher:
+
+    python3 tools/k6_d74_rtl_watch.py --gain-db 10       --out-dir ~/flux-bench/APRS_NEXT
+
+Then decode its raw IQ as before. Legacy IQ metadata without the
+new offset field defaults to -10000 in the decoder for consistency;
+use --sdr-offset-hz 0 to reproduce a fully uncompensated baseline.
+
+The NOAA 162.550 MHz check at 19.7 and 29.7 dB showed no usable
+station above noise; a scan across all seven NOAA channels likewise
+showed none. It therefore did not calibrate the dongle, and does
+not contradict the operator's pragmatic APRS-only correction.
+
 ## Next step
 
 With physical TH-D74 beacon captures:
