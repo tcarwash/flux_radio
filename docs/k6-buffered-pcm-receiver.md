@@ -116,11 +116,17 @@ A production design must also resolve:
 
 ## Next implementation gate
 
-Build an **isolated, receive-only GP0 DMA-to-PCM producer** with
-bounded runtime and diagnostics before claiming simultaneous operation.
-First measure scheduling, CPU idle, raw-ring overruns, audio
-continuity, and sample-rate stability on a verified compatible
-K6 firmware image. Only then join it to this sample-indexed consumer
-and repeat CRC-valid on-air tests with an attended authorized RF
-source. Until that hardware gate passes, this branch demonstrates
-safe loss accounting and offline decode, **not a resident decoder**.
+An initial **isolated, receive-only GP0 DMA-to-PCM RAM producer** is
+now implemented and compiles, with modeled-IF decoder tests and a
+strict sample-report parser. See [GP0 DMA PCM producer](k6-gp0-dma-pcm-producer.md)
+for its guarded, operator-attended hardware trial plan. It has **not**
+been executed on a physical radio and is still a bounded foreground
+capture, not a continuous/background service.
+
+Next measure raw-ring continuity, PCM quality, sample-rate stability,
+CPU budget and live resource restoration on a verified compatible
+K6 firmware image. Only then join a hardware producer to the
+sample-indexed consumer and repeat CRC-valid on-air tests with an
+attended authorized RF source. Until that hardware gate passes,
+this branch demonstrates safe loss accounting and offline decode,
+**not a resident decoder**.
