@@ -451,6 +451,31 @@ synthetic CRC-valid AX.25 transmission quantized into an 8-bit
 AG7SU-7>APRS with the correct payload. It is still important to
 separate synthetic viability from on-device success.
 
+## First live full-packet attempt: no RF trigger
+
+The first attended full-packet attempt armed both receivers: K6
+reported pa11wait armed floor=89 rise_db=10 and the RTL-SDR was
+configured for 19.7 dB gain with the assumed -10 kHz correction.
+After the operator sent the TH-D74 beacon, the K6 reported
+pa11wait timeout and returned result -5: **it did not capture
+any PCM**. The SDR reported a maximum channel contrast of only
+1.2 dB, well below its 8 dB threshold, and saved no IQ capture.
+This does **not** establish a long-capture or decoder defect:
+neither receiver confirmed any on-air carrier during its window.
+The K6 returned idle RX at 144.390 MHz, no TX.
+
+To reduce manual interaction latency, the *long* RAM module's
+on-device RSSI wait was extended from the original short module's
+12 s to **60 s**, with a corresponding **90 s** host-side RAM
+command timeout. The old 58 ms module retains the original
+12 s bounded wait. The longer wait remains RX-only and
+checks key-down to abort. No firmware flash was needed.
+
+For the next attended test, confirm the TH-D74 actually shows
+TX indication while BCN is pressed. Re-arm only when the operator
+is ready; capture integrity and full AX.25 decoding remain
+unverified on the physical K6.
+
 ## Next step
 
 With physical TH-D74 beacon captures:

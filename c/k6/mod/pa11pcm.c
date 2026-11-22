@@ -48,7 +48,9 @@
 #ifndef PA11_PCM_RF_TRIGGER
 #define PA11_PCM_RF_TRIGGER 0
 #endif
+#ifndef PA11_RF_WAIT_MS
 #define PA11_RF_WAIT_MS 12000u
+#endif
 #define PA11_RF_RISE_DB 10u
 
 #ifndef PA11_PCM_MONITOR

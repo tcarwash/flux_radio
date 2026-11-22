@@ -167,6 +167,7 @@ def test_full_packet_ram_module_is_rx_only_and_fits_envelope():
     from modem import k6mod
     path=ROOT/"c/k6/mod/pa11pcm_rf_monitor_full.c"
     source=path.read_text()
+    assert "#define PA11_RF_WAIT_MS 60000u" in source
     assert "#define PA11_PCM_N 8192u" in source
     assert "#define PA11_PCM_W 180u" in source
     assert "#define PA11_PCM_8BIT 1" in source

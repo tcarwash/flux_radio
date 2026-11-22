@@ -109,7 +109,7 @@ def capture_once(link, serials, code, entry, out_dir, index, expected_samples=10
         raise RuntimeError("RAM job serial exhausted")
     envelope=k6mod.image(code,entry,serial,None,level=2)
     print(f"RX event: executing bounded RAM-only PA11 capture, job={serial}",flush=True)
-    result=link.run_ram(envelope,timeout=45,
+    result=link.run_ram(envelope,timeout=90 if expected_samples==8192 else 45,
         on_report=lambda line: print("K6 "+line,flush=True) if line.startswith("pa11wait ") else None)
     if not result["returned"] or result["result"]!=expected_samples:
         raise RuntimeError(f"PA11 capture failed, job={serial}; do NOT retry blindly: {result}")
