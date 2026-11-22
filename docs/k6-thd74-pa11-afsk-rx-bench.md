@@ -28,8 +28,9 @@ energy and can later be used for full packet demodulation.
    transmitted over the air and may be digipeated.
 2. Set the TH-D74 to **low transmit power** and keep its antenna
    away from the nearby RTL SDR input.
-3. Once both scripts report ARMED, press **BCN (6)** once for a
-   manually sent APRS position packet. The Kenwood TH-D74 user
+3. Start the receiver experiments, then wait for the K6 to print
+   pa11wait armed before pressing BCN (6). This is a 12-second
+   bounded on-device listening window. The Kenwood TH-D74 user
    manual documents pressing BCN to send in Manual mode.
 
 ## On the development machine
@@ -47,10 +48,11 @@ cd /storage5/dev/flux-pa11-digital-audio
 python3 tools/k6_live.py --port /dev/ttyUSB0 status
 python3 tools/k6_live.py --port /dev/ttyUSB0 caps
 
-# Terminal 1: short K6 PA11 PCM burst on squelch-open edge.
+# Terminal 1: preloaded K6 RAM module waits on RF RSSI for 12 sec.
+# Press BCN immediately after the radio reports pa11wait armed.
 python3 tools/k6_pa11_d74_trigger.py \
   --port /dev/ttyUSB0 --expected-hz 144390000 \
-  --timeout 90 --captures 1 \
+  --trigger rf --timeout 90 --captures 1 \
   --out-dir ~/flux-bench/pa11-d74-afsk-20261121/new-pa11-trial
 
 # Terminal 2: optional full RF capture with independent RTL-SDR.
@@ -60,10 +62,18 @@ python3 tools/k6_d74_rtl_watch.py \
   --out-dir ~/flux-bench/pa11-d74-afsk-20261121/new-iq-trial
 ```
 
-Start the two terminals before pressing BCN. Each script is bounded,
-captures no more than one event, and refuses to overwrite old files.
-The K6 trigger checks its channel, checks the module API/cable-only
-capability, and refuses any TX state. It does not key the K6.
+Start the two terminals before pressing BCN, and wait for the
+device-originated pa11wait armed line (NOT the initial host preparation
+message). The preloaded RAM module monitors the FD6818B RSSI register,
+rather than waiting for software squelch or uploading after the beacon.
+It triggers on a 10 dB RSSI increase and then records audio after a
+3,072-sample settling period. The 12-second wait is bounded and
+physical-key abortable. On timeout, there is no PCM recording.
+The resulting RF trigger report also includes raw 0x0C squelch status;
+strong RSSI does not guarantee unmuted PA11 AF. Each script is bounded,
+captures at most one event, and refuses to overwrite files.
+The K6 checks the channel and guards against TX. It never keys the K6.
+The legacy --trigger squelch remains available for comparison.
 
 Outputs:
 - `pa11-d74-01.json` raw validated RAM module report
@@ -135,6 +145,30 @@ off-channel false positives and retuned to an 8-dB concentration threshold;
 with `--trace`, it reports the observed peak every two seconds. Still
 **no confirmed packet capture** until a controlled, identifiable beacon is
 received.
+
+## RSSI trigger redesign and safety check
+
+After the operator reported a substantial S-meter jump, the firmware
+was inspected: S-meter displays app.rssi_dbm() but live-status squelch
+uses a separately debounced app.rssi_open(). Thus a real carrier may
+move the meter without ever reaching the old host-side trigger.
+Additionally the host was uploading a RAM module after hearing
+the beacon; that can take longer than an APRS burst.
+
+New receive-only module: c/k6/mod/pa11pcm_rf.c. It is uploaded before
+transmission and uses read-only 0x67 RSSI samples. It establishes a
+16-sample quiet baseline, reports pa11wait armed, and polls locally
+at about 2 ms cadence for two consecutive readings at least 10 dB
+stronger. It waits at most 12 seconds, aborts if any key is held,
+does not write RF registers, and never keys or flashes the radio.
+On a trigger it records the existing 1,024-sample PA11 waveform
+and reports 0x0C status to diagnose an RF rise with a muted audio path.
+
+On actual FD6818B hardware, a quiet-channel check at 144.390 MHz
+reported pa11wait armed floor=89 rise_db=10 and then pa11wait timeout,
+returning -5 normally after 12 seconds. Following the run, the radio
+was still in idle FM RX on 144.390 MHz, not transmitting. This only
+validates safe arming/timeout, not actual AFSK or carrier triggering.
 
 ## Next step
 

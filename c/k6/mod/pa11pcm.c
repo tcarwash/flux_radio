@@ -24,6 +24,14 @@
 #endif
 #define DROP PA11_PCM_DROP
 #define PER_LINE 12u
+/* Optional RSSI-owned trigger. API 2 reads only 0x67 and 0x0c; no RF writes.
+   Activated by pa11pcm_rf.c, which is distinct from the original sampler. */
+#ifndef PA11_PCM_RF_TRIGGER
+#define PA11_PCM_RF_TRIGGER 0
+#endif
+#define PA11_RF_WAIT_MS 12000u
+#define PA11_RF_RISE_DB 10u
+
 
 static uint32_t rd(uint32_t a) { return *(volatile uint32_t *)(uintptr_t)a; }
 static void wr(uint32_t a, uint32_t v) { *(volatile uint32_t *)(uintptr_t)a = v; }
@@ -57,6 +65,40 @@ int k6_main(const k6_api_t *api) {
   if (api->abi != 1 || api->level < 2) return -3;
   samples=(uint16_t *)api->scratch(&room);
   if (!samples || room < N*2u) return -8;
+#if PA11_PCM_RF_TRIGGER
+  {
+    uint32_t floor_sum=0, floor, now, begun, rising=0, trigger=0;
+    uint16_t rssi=0;
+    /* Allow the tuner to settle and establish the *current* quiet
+       channel's RF floor. Do not press BCN until armed is printed. */
+    for (i=0;i<16;i++) {
+      if (api->key_down()) return -2;
+      floor_sum+=((api->fd_read(0x67)&0x1ffu)>>1);
+      api->delay_us(2500);
+    }
+    floor=floor_sum>>4;
+    p=put(line,"pa11wait armed floor=");p=dec(p,floor);
+    p=put(p," rise_db=");p=dec(p,PA11_RF_RISE_DB);
+    *p=0;api->say(line);
+    begun=api->ms();
+    /* Poll about every 2 ms inside the already-loaded module. The host
+       cannot miss a packet merely because an upload takes too long. */
+    for (;;) {
+      now=api->ms();
+      if (now-begun>=PA11_RF_WAIT_MS) break;
+      if (api->key_down()) {api->say("pa11wait aborted");return -2;}
+      rssi=(uint16_t)((api->fd_read(0x67)&0x1ffu)>>1);
+      if ((uint32_t)rssi>=floor+PA11_RF_RISE_DB) {
+        if (++rising>=2u) {trigger=1;break;}
+      } else rising=0;
+      api->delay_us(2000);
+    }
+    if (!trigger) {api->say("pa11wait timeout");return -5;}
+    p=put(line,"pa11wait hit rssi=");p=dec(p,rssi);
+    p=put(p," sq=");p=hex4(p,api->fd_read(0x0c));
+    *p=0;api->say(line);
+  }
+#endif
   moder=rd(GPIOA_MODER);
   ospeed=rd(GPIOA_OSPEEDR);
   odr=rd(GPIOA_ODR);

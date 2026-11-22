@@ -28,6 +28,14 @@ def parse_capture(report: dict) -> tuple[np.ndarray, dict]:
     lines = report.get("reports")
     if not isinstance(lines, list) or len(lines) < 5:
         raise ValueError("missing complete module reports")
+    # Optional receive-only, on-device trigger diagnostics are emitted
+    # before PCM headers. Preserve them, do not confuse them with audio.
+    trigger_lines = []
+    while lines and lines[0].startswith("pa11wait "):
+        trigger_lines.append(lines[0])
+        lines = lines[1:]
+    if len(lines) < 5:
+        raise ValueError("missing complete PCM after trigger")
     head, regs, times = HEAD.fullmatch(lines[0]), REGS.fullmatch(lines[1]), TIMES.fullmatch(lines[2])
     if not head or not regs or not times:
         raise ValueError("invalid PA11 capture header")
@@ -59,7 +67,8 @@ def parse_capture(report: dict) -> tuple[np.ndarray, dict]:
     metadata = dict(n=n, turns=w, hold=hold, settling_samples=drop,
                     measured_tick_100us=ticks, measured_sample_rate_hz=rate,
                     af47=int(regs.group(1), 16), af48=int(regs.group(2), 16),
-                    min_counts=low, max_counts=high)
+                    min_counts=low, max_counts=high,
+                    trigger_reports=trigger_lines)
     return x, metadata
 
 

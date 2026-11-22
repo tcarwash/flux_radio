@@ -28,6 +28,7 @@ from k6_port_lock import serial_lock
 
 ROOT=Path(__file__).resolve().parents[1]
 PCM_SOURCE=ROOT/"c/k6/mod/pa11pcm_fast.c"
+PCM_RF_SOURCE=ROOT/"c/k6/mod/pa11pcm_rf.c"
 
 
 def tone_profile(samples, fs):
@@ -95,7 +96,8 @@ def capture_once(link, serials, code, entry, out_dir, index):
         raise RuntimeError("RAM job serial exhausted")
     envelope=k6mod.image(code,entry,serial,None,level=2)
     print(f"RX event: executing bounded RAM-only PA11 capture, job={serial}",flush=True)
-    result=link.run_ram(envelope,timeout=25)
+    result=link.run_ram(envelope,timeout=30,
+        on_report=lambda line: print("K6 "+line,flush=True) if line.startswith("pa11wait ") else None)
     if not result["returned"] or result["result"]!=1024:
         raise RuntimeError(f"PA11 capture failed, job={serial}; do NOT retry blindly: {result}")
     stem=out_dir/f"pa11-d74-{index:02d}"
@@ -122,6 +124,8 @@ def main():
     p.add_argument("--timeout",type=float,default=90,
                    help="maximum seconds to wait for squelch event (max 180)")
     p.add_argument("--poll",type=float,default=0.06)
+    p.add_argument("--trigger",choices=("rf","squelch"),default="rf",
+                   help="rf: on-device RSSI trigger, avoids upload lag; squelch: legacy host trigger")
     p.add_argument("--captures",type=int,default=1)
     p.add_argument("--out-dir",type=Path,required=True)
     args=p.parse_args()
@@ -130,8 +134,9 @@ def main():
     if args.out_dir.exists() and list(args.out_dir.glob("pa11-d74-*.json")):
         p.error("refusing to overwrite a previous capture")
     args.out_dir.mkdir(parents=True,exist_ok=True)
-    code,entry=k6mod.build(str(PCM_SOURCE))
-    if k6mod.source_level(str(PCM_SOURCE))!=2:
+    source=PCM_RF_SOURCE if args.trigger=="rf" else PCM_SOURCE
+    code,entry=k6mod.build(str(source))
+    if k6mod.source_level(str(source))!=2:
         raise RuntimeError("Unexpected sample module API")
     with serial_lock(args.port), open_port(SimpleNamespace(port=args.port)) as port:
         link=LiveLink(port,timeout=1.5)
@@ -142,13 +147,15 @@ def main():
         ready(link.status(),args.expected_hz)
         serials=Serials()
         deadline=time.monotonic()+args.timeout
-        print(f"ARMED: K6 RX at {args.expected_hz/1e6:.3f} MHz; press BCN on "
-              "TH-D74 (1200-baud APRS) once per capture.",flush=True)
+        print(f"PREPARING: K6 RX at {args.expected_hz/1e6:.3f} MHz; "
+              f"trigger={args.trigger}. Wait for the 'K6 pa11wait armed' line "
+              "before transmitting when using RF mode.",flush=True)
         captures=[]
         for index in range(1,args.captures+1):
-            event=next_squelch_rise(link,deadline,args.poll)
-            print(f"SQUELCH OPEN: RSSI {event['rssi_dbm']} dBm; "
-                  "starting RAM module",flush=True)
+            if args.trigger=="squelch":
+                event=next_squelch_rise(link,deadline,args.poll)
+                print(f"SQUELCH OPEN: RSSI {event['rssi_dbm']} dBm; "
+                      "starting RAM module",flush=True)
             captures.append(capture_once(link,serials,code,entry,args.out_dir,index))
             state=link.status()
             if state["transmitting"]:

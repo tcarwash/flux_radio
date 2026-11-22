@@ -50,6 +50,35 @@ def test_source_receive_only_does_not_write_rf_or_start_tx():
     assert "wr(GPIOA_OSPEEDR,ospeed)" in source
 
 
+def test_rssi_triggered_module_builds_and_is_receive_only():
+    from modem import k6mod
+    source = ROOT / "c/k6/mod/pa11pcm_rf.c"
+    text = source.read_text(encoding="utf-8")
+    assert "PA11_PCM_RF_TRIGGER 1" in text
+    assert "PA11_PCM_DROP 3072u" in text
+    code, entry = k6mod.build(str(source))
+    assert entry == 0 and k6mod.source_level(str(source)) == 2
+    assert len(code)+24 <= 4096
+    sampler = MODULE.read_text(encoding="utf-8")
+    assert "pa11wait armed" in sampler and "pa11wait hit" in sampler
+    assert "PA11_RF_WAIT_MS 12000u" in sampler
+    for forbidden in ("api->fd_write(", "api->tune(", "api->tx_on(",
+                      "api->tx_pa(", "api->tx_off("):
+        assert forbidden not in sampler
+        assert forbidden not in text
+
+
+def test_parser_keeps_rssi_trigger_diagnostics():
+    report, expected = capture()
+    report["reports"][:0] = [
+        "pa11wait armed floor=89 rise_db=10",
+        "pa11wait hit rssi=116 sq=0002",
+    ]
+    samples, meta = pcm.parse_capture(report)
+    assert samples.tolist() == expected
+    assert meta["trigger_reports"] == report["reports"][:2]
+
+
 def test_parse_good_stream_and_timing():
     report, expected = capture()
     samples, meta = pcm.parse_capture(report)
