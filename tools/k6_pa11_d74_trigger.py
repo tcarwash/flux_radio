@@ -35,7 +35,7 @@ PCM_RF_LONG_SOURCE=ROOT/"c/k6/mod/pa11pcm_rf_monitor_full.c"
 
 
 def tone_profile(samples, fs):
-    """Uncalibrated two-tone energy and local spectral peaks, no BER claims."""
+    """Report tone evidence; for full packets, accept CRC-verified AX.25 only."""
     x=np.asarray(samples,dtype=np.float64)
     if x.size<256 or not 6000<float(fs)<192000:
         raise ValueError("invalid PCM")
@@ -70,10 +70,27 @@ def tone_profile(samples, fs):
     )
     if len(x)/fs>=.5:
         from modem import aprs
-        frames=aprs.decode_any(x,fs,deemph=(.8,.9,.95,.98))
-        result["crc_valid_ax25_frames"]=len(frames)
-        result["frames"]=[dict(end_s=round(t,3),ax25=aprs.describe(frame))
-                          for t,frame in frames]
+        from k6_d74_iq_decode import find_flag_and_frames
+        # The adaptive PLL and independent symbol-clock/phase sweep are
+        # complementary. On the first physical full-packet PA11 capture,
+        # the PLL missed one CRC-valid AX.25 frame, while the phase sweep
+        # recovered it. Never use HDLC flags alone as proof of a packet.
+        got={}
+        for t,frame in aprs.decode_any(x,fs,deemph=(.8,.9,.95,.98)):
+            got[frame.hex()]=dict(end_s=round(t,3),
+                                   ax25=aprs.describe(frame),
+                                   hex=frame.hex(),decoder="PLL")
+        sweep=find_flag_and_frames(x,fs)
+        for frame in sweep["frames"]:
+            got.setdefault(frame["hex"],dict(ax25=frame["ax25"],
+                                               hex=frame["hex"],
+                                               decoder="symbol-clock-sweep",
+                                               baud=frame["baud"],
+                                               phase=frame["phase"]))
+        result["max_hdlc_flags"]=sweep["max_flag_count"]
+        result["best_flag_baud"]=sweep["best_flag_baud"]
+        result["crc_valid_ax25_frames"]=len(got)
+        result["frames"]=list(got.values())
     return result
 
 

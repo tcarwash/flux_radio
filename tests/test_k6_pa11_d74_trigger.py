@@ -83,4 +83,6 @@ def test_long_8bit_pa11_pcm_decodes_only_crc_valid_synthetic_packet():
     assert report["samples"]==8192
     assert report["capture_seconds"]==pytest.approx(1.024)
     assert report["crc_valid_ax25_frames"]==1
+    assert report["max_hdlc_flags"]>=5
     assert report["frames"][0]["ax25"]=="AG7SU-7>APRS:>Long K6 PA11 packet bench"
+    assert report["frames"][0]["decoder"] in ("PLL","symbol-clock-sweep")

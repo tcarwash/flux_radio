@@ -476,6 +476,54 @@ TX indication while BCN is pressed. Re-arm only when the operator
 is ready; capture integrity and full AX.25 decoding remain
 unverified on the physical K6.
 
+## First complete CRC-valid AX.25 frame received on K6 PA11
+
+On the third attended long-capture attempt, the TH-D74 transmitted
+while both receivers were armed. K6 reported RSSI hit 120 from
+floor 91 and completed **8,192 8-bit samples at 8,904.35 samples/s**,
+or 0.920 seconds, with the monitor path and GPIO restored.
+
+The first version of the host capture tool used only the adaptive
+Bell 202 PLL; it reported zero valid frames. Offline replay of the
+*original PA11 sample counts*, however, found an actual **CRC-valid
+AX.25 frame** with the independent fixed-baud symbol-clock/phase
+search already used by the SDR IQ tool. It recovered:
+
+- Source **AG7SU-7**; destination **TUSXPP**; path **WIDE1-1,WIDE2-1**
+- 48 decoded bytes; trailing FCS bytes 11 17; independently
+  recomputed CRC-16/X.25 = 0x1711.
+- Payload begins with the APRS Mic-E backtick byte and includes
+  arbitrary binary/protocol text. Do not misinterpret this as ASCII
+  position text or invent a location.
+- Recovered with a 1202-baud candidate and phase 5 samples. Other
+  matched HDLC flags alone were not considered frames.
+
+The K6's initial tone measurements were also strong: 1200-Hz-region
+peak +46.9 dB and 2200-Hz-region peak +41.7 dB above the
+high-frequency noise reference, 15.96 ADC-count detrended RMS.
+The 0.92-second capture is the first empirically proven full-packet
+PA11 audio stream from the receive-only RAM module.
+
+The simultaneous RTL-SDR recorded 3.584 seconds at 19.7 dB gain
+with 0% ADC clipping and two RF bursts, near 33 dB relative
+channel contrast. Its default decoder found 81 HDLC flags but
+still zero CRC-valid frames; **the confirmed AX.25 frame came from
+the K6 audio, not the SDR**.
+
+The regular K6 full-packet capture tool now combines (deduplicated)
+CRC-valid frames from both decoder approaches. It reports decoder
+method, frame hex, APRS description, and the HDLC flag count
+separately so a failed PLL alone can no longer hide a valid packet.
+The original capture/telemetry files are preserved untouched.
+
+Archived full-packet recording:
+
+    ~/flux-bench/pa11-d74-afsk-20261121/k6-full-packet-03/
+    ~/flux-bench/pa11-d74-afsk-20261121/iq-gain20-full-pa11-03/
+
+No firmware was flashed, no K6 transmission occurred, and no work
+was merged into main.
+
 ## Next step
 
 With physical TH-D74 beacon captures:
