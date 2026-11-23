@@ -184,6 +184,21 @@ def test_v5_new_rf_replications_pass_and_restore(run):
     assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
     assert tx["new_test_code_sha256"]=="20ebac2ae1115f2739ce12937dffe9f83a3cbcdf8c15fb62ec96e63c1359560c"
 
+@pytest.mark.parametrize("run",("09","10"))
+def test_v6_100hz_captures_preserve_nonqualification_and_restore(run):
+    import hashlib,json
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/f"tx15g-gain-run{run}.npy"
+    if not iq.exists():pytest.skip("TX15G v6 RF capture not yet made")
+    r=json.loads((archive/f"tx15g-gain-run{run}-score-v6.json").read_text())
+    with iq.open("rb") as fp:assert hashlib.file_digest(fp,"sha256").hexdigest()==r["iq_sha256"]
+    assert not r["qualification"]["qualified"]
+    assert r["qualification"]["limits"]["max_zero_gain_leakage_fullscale"]==.10
+    tx=json.loads((archive/f"tx15g-gain-run{run}.json").read_text())["hardware_lab_transaction"]
+    assert tx["transmission_confirmed_by_firmware"]
+    assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
+    assert tx["new_test_code_sha256"]=="305e4068c2b0b1a569880f3fd35850cb0d6e35ddc0b860d7dbf3cfd44615cb02"
+
 def test_constant_rf_tone_does_not_pass_gain_modulation():
     f,mag=synthetic(responsive=False);r=analyze_f(f,mag)
     assert not r["qualification"]["qualified"]
