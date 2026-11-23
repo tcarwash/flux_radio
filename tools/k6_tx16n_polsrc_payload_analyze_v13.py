@@ -170,7 +170,8 @@ def main(argv=None):
     r=analyze_file(a.iq);a.out.parent.mkdir(parents=True,exist_ok=True)
     a.out.write_text(json.dumps(r,indent=2)+"\n")
     s=r["score"];q=r["qualification"]
-    print("TX16N",q["verdict"],s["decoded_ascii"],s["payload_bit_errors"],"errors / 40",
+    print("TX16N",q["verdict"],s["decoded_ascii"],s["payload_bit_errors"],
+          "errors /",s["payload_bits"],
           "period",round(s["preamble"]["period_s"]*1000,3),"ms")
     print("saved",a.out)
 if __name__=="__main__":main()
