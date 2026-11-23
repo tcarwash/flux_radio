@@ -83,6 +83,11 @@ def test_v2_physical_replay_if_saved(run):
     assert [m["intended_ascii"] for m in r["decode"]["messages"]]==[
         "SPEED","K6MOD","PIXEL"]
     assert len(r["qualification"]["three_rates_independent_verdicts"])==3
+    # Regression of the original precommitted rate-tier outcomes.
+    # This assertion was added AFTER the physical study and never
+    # changes the earlier qualification thresholds.
+    assert [m["bit_errors"] for m in r["decode"]["messages"]]==[0,9,16]
+    assert r["qualification"]["highest_zero_error_message_rate_bps"]==250
     h=json.loads(p.with_suffix(".json").read_text())["hardware_lab_transaction"]
     assert h["module_completion"]["result"]==120
     assert h["original_module_restored"] and h["original_radio_frequency_restored"]
