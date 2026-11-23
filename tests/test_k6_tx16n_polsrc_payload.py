@@ -592,3 +592,20 @@ def test_v20_long_preamble_2960us_capture_results(run,errors):
     assert tx["transmission_confirmed_by_firmware"] and tx["module_completion"]["result"]==64
     assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
     assert tx["new_test_code_sha256"]=="3f81667204d6c904861b6e5e79fa44f3a0c10710824be854473f4185f7cb696c"
+
+@pytest.mark.parametrize("run",("01","02"))
+def test_v21_long_preamble_2965us_payload_passes(run):
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/f"tx16n-n0call73-3165-longpre-run{run}.npy"
+    if not iq.exists():pytest.skip("TX16N v21 RF capture not yet made")
+    from k6_tx16n_polsrc_payload_analyze_v21 import analyze_file as analyze_v21
+    result=analyze_v21(iq)
+    frozen=json.loads((archive/f"tx16n-n0call73-3165-longpre-run{run}-score-v21.json").read_text())
+    assert frozen["iq_sha256"]==result["iq_sha256"]
+    assert frozen["qualification"]["qualified"] and result["qualification"]["qualified"]
+    assert result["score"]["decoded_ascii"]=="N0CALL73"
+    assert result["score"]["payload_bits"]==64 and result["score"]["payload_bit_errors"]==0
+    tx=json.loads((archive/f"tx16n-n0call73-3165-longpre-run{run}.json").read_text())["hardware_lab_transaction"]
+    assert tx["transmission_confirmed_by_firmware"] and tx["module_completion"]["result"]==64
+    assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
+    assert tx["new_test_code_sha256"]=="b7307d827e98f817b78d6d16c5a9a1497a5928172204e4b1ac94ebe35fd3aed9"
