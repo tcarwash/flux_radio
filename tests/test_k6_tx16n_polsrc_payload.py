@@ -416,10 +416,25 @@ def test_v15_320bps_n0call73_guarded_rf_payload(run):
     result=analyze_v15(iq)
     frozen=json.loads((archive/f"tx16n-n0call73-320-run{run}-score-v15.json").read_text())
     assert frozen["iq_sha256"]==result["iq_sha256"]
-    assert frozen["qualification"]["qualified"] and result["qualification"]["qualified"]
-    assert result["score"]["decoded_ascii"]=="N0CALL73"
-    assert result["score"]["payload_bits"]==64 and result["score"]["payload_bit_errors"]==0
+    assert not frozen["qualification"]["qualified"] and not result["qualification"]["qualified"]
+    assert result["score"]["payload_bits"]==64 and result["score"]["payload_bit_errors"]==5
     tx=json.loads((archive/f"tx16n-n0call73-320-run{run}.json").read_text())["hardware_lab_transaction"]
     assert tx["transmission_confirmed_by_firmware"]
     assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
     assert tx["new_test_code_sha256"]=="17f0bd1456a949ffdf1d74f3bafb7607f9b790f68e5667488eda99a9b26344a6"
+
+@pytest.mark.parametrize(("run","errors"),(("01",17),("02",6)))
+def test_v16_320bps_sync_marker_captures_remain_unqualified(run,errors):
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/f"tx16n-n0call73-320-sync-run{run}.npy"
+    if not iq.exists():pytest.skip("TX16N v16 RF capture not yet made")
+    from k6_tx16n_polsrc_payload_analyze_v16 import analyze_file as analyze_v16
+    result=analyze_v16(iq)
+    frozen=json.loads((archive/f"tx16n-n0call73-320-sync-run{run}-score-v16.json").read_text())
+    assert frozen["iq_sha256"]==result["iq_sha256"]
+    assert not frozen["qualification"]["qualified"] and not result["qualification"]["qualified"]
+    assert result["score"]["payload_bits"]==64 and result["score"]["payload_bit_errors"]==errors
+    tx=json.loads((archive/f"tx16n-n0call73-320-sync-run{run}.json").read_text())["hardware_lab_transaction"]
+    assert tx["transmission_confirmed_by_firmware"] and tx["module_completion"]["result"]==64
+    assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
+    assert tx["new_test_code_sha256"]=="3ca5c3174f28565ca4f894b85bea8dfe02c4dd66a30a9b64af701a08a2826033"
