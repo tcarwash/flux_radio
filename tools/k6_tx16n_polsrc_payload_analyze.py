@@ -7,10 +7,11 @@ import json
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import uniform_filter1d
 from scipy.signal import butter,sosfiltfilt
 
 from k6_tx_tone_rf_analyze import demod_raw,FS_PROC
-from k6_tx16a_subaudio_rf_analyze import FIRST_S,LAST_S,detect_pa_rise
+from k6_tx16a_subaudio_rf_analyze import FIRST_S,LAST_S
 from k6_tx16f_raw_dcs_rf_analyze import BAUD,bits,score_one_segment
 
 MESSAGE=b"MUSE!"
@@ -18,9 +19,9 @@ PAYLOAD_BITS=tuple((b>>i)&1 for b in MESSAGE for i in reversed(range(8)))
 PREAMBLE_BITS=tuple([1,0]*12)
 INTRO_S=.040
 PILOT_S=.200
-CONTROL_S=.100
+CONTROL_S=.240
 SYMBOL_US=2790
-PAYLOAD_SCHEDULE_S=.640
+PAYLOAD_SCHEDULE_S=1.200
 PERIOD_RANGE_S=(.0025,.0037)
 PHASE_RANGE_S=.012
 LIMITS={
@@ -32,6 +33,27 @@ LIMITS={
     "accepted_symbol_period_s":[.0028,.0036],
     "maximum_payload_bit_errors":0,
 }
+
+def detect_pa_rise(magnitude,*,fs=FS_PROC,origin=FIRST_S):
+    """TX16N-length PA interval detector; thresholds fixed by the protocol."""
+    magnitude=np.asarray(magnitude,dtype=float)
+    smooth=uniform_filter1d(magnitude,size=int(.006*fs))
+    noise=float(np.quantile(smooth[:int(.065*fs)],.90))
+    peak=float(np.quantile(smooth,.96))
+    if peak<max(1.5,noise*4):raise ValueError("no resolved RF carrier above SDR noise")
+    threshold=max(1.5,noise*4,peak*.18)
+    yes=(smooth>threshold).astype(np.int8)
+    integ=uniform_filter1d(yes.astype(float),size=max(1,int(.03*fs)))
+    indices=np.flatnonzero(integ>.92)
+    if len(indices)<int(.65*fs):raise ValueError("RF occupied interval too short")
+    first=max(0,int(indices[0]-.015*fs));last=min(len(magnitude)-1,int(indices[-1]+.015*fs))
+    length=(last-first)/fs
+    if not LIMITS["minimum_pa_duration_s"]<=length<1.8:
+        raise ValueError(f"RF interval outside frozen TX16N range: {length:.3f}s")
+    return dict(pa_rise_s=float(origin+first/fs),pa_fall_s=float(origin+last/fs),
+        pa_duration_s=float(length),noise_magnitude_p90=noise,
+        carrier_magnitude_p96=peak,ratio_carrier_to_noise=float(peak/max(noise,1e-6)),
+        magnitude_threshold=float(threshold))
 
 def _mean_at(y,t,center,width=.0008):
     m=(t>=center-width/2)&(t<center+width/2)
@@ -80,8 +102,8 @@ def score_f(f,pa_on,*,origin=FIRST_S,fs=FS_PROC):
     controls_start=pilot_b
     for i,b in enumerate((1,0,1,0)):
         # Center of each 100ms control, with wide margins against switching.
-        center=controls_start+i*(CONTROL_S+.00021)+.050
-        m=(t>=center-.020)&(t<center+.020)
+        center=controls_start+i*(CONTROL_S+.00021)+.120
+        m=(t>=center-.100)&(t<center+.100)
         ctr.append(dict(bit=b,center_s=float(center),mean_fm_hz=float(np.mean(y[m]))))
     zero=float(np.mean([r["mean_fm_hz"] for r in ctr if r["bit"]==0]))
     one=float(np.mean([r["mean_fm_hz"] for r in ctr if r["bit"]==1]))

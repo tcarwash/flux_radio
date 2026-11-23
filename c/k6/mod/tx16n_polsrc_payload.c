@@ -40,7 +40,7 @@
 #define DCS_INVERTED 0xA032u
 #define TX_LEASE_MS 1800u
 #define PILOT_US 200000u
-#define CONTROL_US 100000u
+#define CONTROL_US 240000u
 #define SYMBOL_US 2790u
 #define PREAMBLE_BITS 24u
 #define PAYLOAD_BITS 40u

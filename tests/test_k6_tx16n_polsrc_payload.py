@@ -38,7 +38,7 @@ def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,
     assert 0<len(code)<4096 and entry==0
     if rf:
         import hashlib
-        assert hashlib.sha256(code).hexdigest()=="7e7cdc8064c23ee1462a516d2f097c3ffaa38f6f754d17998b240203c985a6d2"
+        assert hashlib.sha256(code).hexdigest()=="b6651933b37a21a92d85e9ceff8ccec186970fa97f03c2d50a83ba12520627eb"
     tx={}
     ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
         rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
@@ -72,7 +72,7 @@ def test_source_is_inert_without_bench_macro():
 def synthetic(*,payload=True,controls=True,seed=16):
     rng=np.random.default_rng(seed);pa=.812
     from k6_tx16a_subaudio_rf_analyze import FIRST_S
-    t=FIRST_S+np.arange(int(1.1*FS_PROC))/FS_PROC
+    t=FIRST_S+np.arange(int(2.0*FS_PROC))/FS_PROC
     f=np.full(len(t),310.,dtype=float)
     # DCS023 training pilot, on its frozen scheduled interval.
     m=(t>=pa+.040)&(t<pa+.240)
@@ -81,10 +81,10 @@ def synthetic(*,payload=True,controls=True,seed=16):
     f[m]+=-540*bits(0x763813,"lsb")[indices]
     if controls:
         for i,b in enumerate((1,0,1,0)):
-            a=pa+.240+i*.10021
-            m=(t>=a)&(t<a+.100)
+            a=pa+.240+i*.24021
+            m=(t>=a)&(t<a+.240)
             f[m]+=600 if b else -600
-    start=pa+.641
+    start=pa+1.201
     for i,b in enumerate(PREAMBLE_BITS):
         a=start+i*.003
         m=(t>=a)&(t<a+.003)
