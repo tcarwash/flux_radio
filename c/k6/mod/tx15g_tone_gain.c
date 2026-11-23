@@ -96,11 +96,13 @@ int k6_main(const k6_api_t *api){
     if(api->tx_pa(1)!=0){ret=-12;goto done;}
 #endif
     for(i=0;i<N_EVENTS;i++){
-        uint16_t word=(uint16_t)(TONE_ENABLE|((uint16_t)GAIN[i]<<TONE_GAIN_SHIFT));
+        uint16_t word=GAIN[i] ?
+            (uint16_t)(TONE_ENABLE|((uint16_t)GAIN[i]<<TONE_GAIN_SHIFT)) : 0u;
         if(api->key_down()||api->fd_write(REG_TONE_GAIN,word)!=0){ret=-14;goto done;}
         if(wait_checked(api,EVENT_US)!=0){ret=-4;goto done;}
     }
-    if(api->fd_read(REG_TONE_GAIN)!=(uint16_t)(TONE_ENABLE|((uint16_t)GAIN[N_EVENTS-1]<<TONE_GAIN_SHIFT)) ||
+    if(api->fd_read(REG_TONE_GAIN)!=(GAIN[N_EVENTS-1] ?
+       (uint16_t)(TONE_ENABLE|((uint16_t)GAIN[N_EVENTS-1]<<TONE_GAIN_SHIFT)) : 0u) ||
        api->fd_read(REG_DEVIATION)!=old40){ret=-14;goto done;}
     if(write_verify(api,REG_TONE_GAIN,0)!=0||wait_checked(api,50000u)!=0){ret=-14;goto done;}
 done:

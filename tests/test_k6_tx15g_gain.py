@@ -32,14 +32,14 @@ def test_module_changes_only_tone_gain_and_restores(tmp_path,rf):
     assert 0<len(code)<4096 and entry==0
     if rf:
         import hashlib
-        assert hashlib.sha256(code).hexdigest()=="b68402270cabbd094eec99c08d8b3af9ed6cfe3d818c3f9b6816cd6e612a5fbd"
+        assert hashlib.sha256(code).hexdigest()=="a9c45f05378229325942ba448fcddfce04547dc68469a532b7676ed9b5473793"
     tx={};ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
         rx_hz=433500000,tx=tx,write_us=160,count=150_000_000)
     assert ret==48 and said[-1]=="tx15g 48 tone-gain events complete"
     assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
     assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==([0,1,0] if rf else [0,0])
     g=[v for r,v,t in tx["w"] if r==0x70]
-    expected=[0x8000]+[0x8000|(x<<8) for x in GAINS]+[0,0,0]
+    expected=[0x8000]+[(0 if x==0 else 0x8000|(x<<8)) for x in GAINS]+[0,0,0]
     assert g==expected
     assert [v for r,v,t in tx["w"] if r==0x71]==[11356,0]
     assert not any(r==0x40 for r,v,t in tx["w"])
@@ -105,3 +105,13 @@ def test_first_rf_capture_preserves_zero_gain_leakage_failure():
     assert not report["qualification"]["qualified"]
     assert report["qualification"]["heldout_normalized_rmse"]<.05
     assert report["qualification"]["zero_gain_leakage_fraction"]>.25
+
+def test_second_rf_capture_uses_disabled_word_and_frozen_transfer():
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/"tx15g-gain-run02.npy"
+    if not iq.exists():pytest.skip("TX15G v2 RF not yet captured")
+    from k6_tx15g_gain_analyze import analyze_file
+    r=analyze_file(iq)
+    assert r["qualification"]["qualified"],r["qualification"]
+    assert r["qualification"]["zero_gain_leakage_fraction"]<=.10
+    assert r["qualification"]["heldout_normalized_rmse"]<=.12
