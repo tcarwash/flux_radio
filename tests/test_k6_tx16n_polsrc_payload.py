@@ -112,19 +112,24 @@ def test_decoder_is_read_only_and_payload_does_not_train():
     assert MESSAGE==b"MUSE!" and len(PAYLOAD_BITS)==40
     assert LIMITS["maximum_payload_bit_errors"]==0
 
-@pytest.mark.parametrize("run",("01","02"))
+@pytest.mark.parametrize("run",("01","02","03"))
 def test_captured_rf_if_available(run):
     archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"
     p=archive/f"tx16n-muse-run{run}.npy"
     if not p.exists():pytest.skip("TX16N physical RF not captured")
-    if run=="01":
-        # Keep the v1 negative outcome stable as v2 changes the control schedule.
-        report=json.loads((archive/"tx16n-muse-run01-score-v1.json").read_text())
+    if run in ("01","02"):
+        # Keep frozen negative reports stable as subsequent source versions change.
+        report=json.loads((archive/f"tx16n-muse-run{run}-score-v1.json").read_text())
         with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
         assert digest==report["iq_sha256"]
         assert not report["qualification"]["qualified"]
-        assert report["score"]["payload_bit_errors"]==20
-        assert report["score"]["decoded_ascii"]=="....."
+        if run=="01":
+            assert report["score"]["payload_bit_errors"]==20
+            assert report["score"]["decoded_ascii"]=="....."
+        else:
+            assert report["score"]["payload_bit_errors"]==17
+            assert report["score"]["FM_level_separation_hz"]<50
+            assert report["score"]["preamble"]["period_s"]<.0028
     else:
         from k6_tx16n_polsrc_payload_analyze import analyze_file
         result=analyze_file(p)
