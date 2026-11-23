@@ -1,0 +1,112 @@
+# Flux K6 FD6818B — exhaustive TX waveform / modulation vector ledger
+
+**Created:** November 22, 2026 (Pacific; many RF archive stamps UTC 2026-11-23).
+**Scope:** UV-K6-derived Flux/BK4829 B-chip firmware, serial module API and physical PCB.
+**Objective:** distinguish all credible hardware paths to *useful digital
+modulation* from the much harder goal of **independently programmable
+arbitrary complex RF I/Q**.
+
+This is a living research register, not proof that every candidate
+has been attempted. Every candidate is defined by its B-chip
+entry point, actual observations, next falsifiable experiment,
+risk, and the remaining limitation. Negative results are retained.
+The physical “validated” state always means *the exact experiment
+observed*, never a claim that nearby modes also work.
+
+## Verification standard / evidence classes
+
+- **P: Physical transmitted RF captured**, unchanged accepted source,
+  independently scored with raw U8 SDR IQ and predeclared criteria.
+- **S: Strong source/document evidence**, correct B-driver register
+  semantics but not adequate live RF test.
+- **E: Cortex-M0 emulator plus synthetic receiver**, no live RF proof.
+- **N: Physical negative/inconclusive**, cannot promote to success
+  on register readback or emitted energy alone.
+- **H: Hardware or routing hypothesis**, needs PCB pad/connector
+  verification, hardware modification or dedicated source clock.
+- **X: External alternative**, more capable but not the existing
+  unmodified K6 RFIC.
+
+Every new physical experiment should include: exact source hash,
+chip ID / build check, original module and VFO status, hard TX
+lease, dummy-load condition, baseline SDR occupancy/overload,
+a frozen predeclared positive/negative test, raw RF IQ digest,
+FW run result, signed module backup, and readback restoration.
+No silent automatic retry, no unlocked on-air TX or blind SPI
+erasure. More destructive firmware/SPI work requires a tested
+boot-recovery pathway and a full dump before modification.
+
+## Independent modulation vectors and the state of evidence
+
+| ID | Proposed RF actuator | Evidence | Proven or limited capability | Next *separate* falsifiable physical test |
+|---|---|---|---|---|
+| TX-01 | Native analog voice MICIN ADC and FM modulator | S/E | Stock voice transmission; Flux API26 MICIN-enable is compiled. Physical isolated external source on shared serial/mic interface NOT verified | Reversible external MICIN pad/source, audio waveform + RF comparison, then test wide/deemphasis bypass |
+| TX-02 | GPIO/PWM microcontroller synthesized audio fed MICIN | H | PA11 currently feeds speaker DAC path, not proven MICIN loopback | Board test points, dual-ground safety, external isolated resistor/DAC and conducted RF |
+| TX-03 | Internal REG_70/71 audio-tone 1 | P | 502–2519 Hz real FM audio tones, 150/s updates, 144 heldout IDs, source-predicted RF phase | TX-15V oscillator reset/freeze/gain gating; demanded phase state and dual-tone |
+| TX-04 | REG_70/72 second oscillator / DTMF dual tone | S | B driver describes dual-tone/DTMF mode, but REG72 also used as native FSK baud and not validated live together | Separate muted native-FSK state, static dual-tone and simultaneous changing words, spectral compare |
+| TX-05 | REG_70 dynamic tone gain and oscillation enable | S/P | Static gain used in live TX-15; dynamic enable/phase effect is **not** established | TX-15V pause and restart oscillator phase control; verify carrier phase and settling |
+| TX-06 | REG_51/07 primary CTCSS FM oscillator | **P** | **Two live TX16A trials**: 67/100/151.4/203.5 Hz retune while one TX remains keyed, all five tones correct | TX-16B subaudio-gain ladder, TX-16D phase continuity and phase selection |
+| TX-07 | REG_07 tail CTCSS oscillator bank (separate 0x2000) | S | Stock 55Hz tail generation, bank routing; not independently dynamic TX-signed phase | Change bank while primary CTCSS transmits, measure actual phase and interaction |
+| TX-08 | REG_08 DCS Golay sequence, REG_51 polarity | S | Stock 134.4bps coded squelch; ordinary DCS data available, arbitrary online bitstream unproved | TX-16E custom DCS source words under one TXON and bit-exact SDR decode |
+| TX-09 | REG_51 CTCSS modulation gain [6:0] | **P** | **Two TX16B physical recordings:** gain 0 OFF, 8–64 produce 224–719Hz FM deviation at constant 100Hz tone and keyed RF PA; repeat gain32 ~0.04% | Model gain/noise bandwidth, very fast per-symbol ramps, phase/frequency interaction |
+| TX-10 | REG_70/71 + REG_51/07 simultaneous two-source FM | **P** | **Two TX16C physical RF runs**, high 1100Hz and low 100Hz on same RF, joint deviation within ~0.1% of solo for tested gains | Broader gain/deviation/phase/sum-bandwidth matrix, extreme tone separation |
+| TX-11 | Native REG_59/5F/72 binary FIFO FSK | P | Direct 4800bps binary chips; 300-symbol/s 8-FSK *information* from binary PDM, bit recovery; high ~107–171% archived complex IQ heldout EVM | Training-only phase-response model, direct 2FSK spectral/deviation and pilot-free payload |
+| TX-12 | B-chip undocumented native 4FSK/DMR transmit mode | S/N | DMR/4FSK code in available B path is **RX** DSP, not demonstrated 4-level *TX* FIFO | Trace actual TX hardware selectors in B vendor source, single-shot 4-level chip decoding if discovered |
+| TX-13 | REG_38/39 center-frequency PLL low-word writes | **N** | **Two TX17C physical captures**: readback changes ±50/100 words but RF carrier moves only ~±5 Hz while keyed; no immediate synthesizer DAC | TX-17D explicit RXON/TXON relatch with stable external clock and safety gating |
+| TX-14 | REG_3B/3C crystal offset/PLL reference trim | S/N | Older non-B static trim; no independently verified fast B-chip signed FM entry point | B-chip-only readback and low-power TX reference comparison with hard trim restore, then PLL phase settling |
+| TX-15 | REG_40 FM deviation scaling | S | Static deviation setting exists, dynamic gain and interaction not fully validated on B | Fixed tone plus timed REG40 gain ladder, check clipping, restore and spectral load |
+| TX-16 | REG_2B TX HPF/pre-emphasis/LPF bypass | S | Original FD6818 differences; B-chip configs exist but physical transfer not mapped | Isolated mic or RFIC tone generator sweeps with each filter/bypass flag, TX/RX attribution |
+| TX-17 | TX PA on/off gating (CW) | P | True CW keyed RF PA, bounded tail/attack; not a smooth amplitude phase DAC | PA transient spectral and phase-reset reference, low power conducted |
+| TX-18 | PA APC power/envelope word (polar AM part) | P/N | Measured hysteresis 70–80%, 48Hz high-side contrast ~95%, near91Hz ~40% retention; no reliable wideband envelope | Static linearization and independent, physically joint APC + FM source measured complex IQ |
+| TX-19 | REG_70/71 FM + APC simultaneous complex polar | E/N | Offline counterfactual fusion only, **no jointly transmitted polar RF proof**; prior remote safety gate blocked joint FSK/APC test | Single constrained safe joint capture with independent program clock and RF IQ EVM + spectrum |
+| TX-20 | TCXO/ref-input analog modulation, two-point FM | H | Unmapped B-chip oscillator pad and bias; risk to crystal PLL lock | PCB test-point/oscillator-power audit, isolated reversible tiny perturbation, protect spectrum |
+| TX-21 | I2S/MCBSP serial PCM into B-chip TX | S/H | Old non-B REG_04/75/76 may be **RX output only**; one GP0-to-MCU PB1 net, cannot assume TX ingress | B-specific transceiver direction map and digitally sampled TX RF trial after GPIO/I/O isolation |
+| TX-22 | Internal compander/VOX/DTMF/SELCALL and scrambling | S | Source controls voice level/data detection, possible alternative FM sources; most functions used as RX DSP not TX arbitrary waveforms | B-only source trace of TX hardware gain/scrambler and standalone modulated conducted test |
+| TX-23 | External DAC/audio module into MICIN or IF | X/H | Likely physically realizable with add-on and board access, frees baseband waveform choice; serial/mic jack clash needs alternate pads | Reversible daughterboard and calibrated IQ/spectral verification |
+| TX-24 | External I/Q downconverter, transverter, SDR gateway | X | Only clear conventional route to guaranteed arbitrary IQ if internal chip limits remain | Design 50-ohm low-power IF/IQ test point, filter, mixer, PA gating and regulatory compliance |
+
+## Chronological strong evidence (source of truth)
+
+- **TX-15S** [three recordings, source-generated FM and actual received complex-RF phase prediction](k6-tx15s-distributed-pilot-carrier-physical-20261122.md). Predictive coherence ~0.72–0.94 depending run; it is **source-constrained FM**, not general RF I/Q.
+- **TX-15T/U** [independent commanded retained phase displacement](k6-tx15u-independent-phase-steering-physical-20261122.md). Four fresh model-frozen prospective checks: **two A controls and two B pulses** pass; B03 predicted +93.8°, observed +90.1°; B04 +69.3° predicted, +74.5° observed. Initial TX15T control failed and remains documented.
+- **TX-16A** [live dynamically retuned CTCSS carrier](k6-tx16a-subaudio-physical-20261122.md). Two real RF recordings; exact correct 100/67/151.8/100/203.5Hz on air, REG07-only retune.
+- **TX-16C** [simultaneous audio + subaudio FM](k6-tx16c-two-generator-physical-20261122.md). Two real RF recordings; both 1100 and 100Hz coexist while keyed with joint/solo FM deviation ~0.999–1.001.
+- **TX-16B** [dynamic subaudio modulation gain](k6-tx16b-gain-physical-20261122.md). Two independently captured conducted RF runs with monotonic subaudio gain ladder and stable repeated gain32; gain64 ≈719 Hz recovered FM deviation at constant 100 Hz.
+- **TX-17C** separate main worktree physical report:
+  `/storage5/dev/flux-native-fsk-pdm/docs/k6-tx17c-direct-synth-physical-20261122.md` (two negative RF trials; parallel work not modified). Low word readback != frequency DAC.
+- **TX-20/TX-21** [APC-envelope evidence](k6-apc-fine-hysteresis-bandwidth.md) and [untransmitted polar composite](k6-polar-combined-iq-offline-20261122.md) — cannot claim simultaneous arbitrary RF-IQ.
+
+## Next experiment order
+
+1. **TX-16D/E** subaudio oscillator phase continuity, then arbitrary Golay/DCS symbol updates.
+2. **TX-15V** concurrent controlled audio-oscillator enable/gating phase resets; do not collide with its in-progress branch/module.
+3. **TX-16D/E** subaudio phase continuity then DCS digital bitstream control.
+4. **TX-17D** carrier synth forced relatch: RX/TX transition likely loses phase and cannot sustain symbol-rate coherent RF; test as negative/positive with bounded conducted RF, separately.
+5. **TX-11** B-chip native multilevel TX source evidence and TX-18 true PCM directionality, before undertaking invasive wiring.
+6. **TX-20/21** actual simultaneous APC + selected FM, but first measure RF-IQ and emission mask; physical RF/wiring/safety hard requirements must be met. No fake offline “complex IQ” success.
+7. **TX-12/13/14/23/24** digital baseband/MICIN and external RF board reverse-engineering; require physical board map and recoverability.
+
+## Implementation and remote-work conventions
+
+Current tested TX-16 research worktree:
+`/storage5/dev/flux-tx16-subaudio-modulation`,
+branch `research/tx16-subaudio-modulation`.
+Main TX-17C and TX-15V research is
+**active in another worktree**
+`/storage5/dev/flux-native-fsk-pdm`.
+Do not stage or modify their uncommitted files.
+Merge/cherry-pick only after they are committed and
+resolve the common roadmap updates intentionally.
+
+Raw RF archives, module backup, physical receipt and
+offline analysis JSON reside under
+`/home/tyler/flux-bench/tx-injection-20261122/tone-oscillator/`.
+They are outside Git and must not be casually overwritten
+or cleaned during other experimentation.
+
+**Confidence summary:** useful custom FM, binary FSK,
+pilot-conditioned RF phase stepping and the second CTCSS
+source are now physically demonstrated. True general
+complex-envelope/constellation-specified RF I/Q remains
+**unproved and likely to require new hardware** absent
+a completely different digital baseband ingress.

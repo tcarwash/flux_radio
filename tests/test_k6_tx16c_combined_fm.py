@@ -155,9 +155,17 @@ def test_source_is_not_unbounded_or_io_enabled():
         assert unsafe not in scorer
 
 
-def test_physical_combined_rf_capture_if_available():
-    p=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/tx16c-combined-run01.npy"
+@pytest.mark.parametrize("run",("01","02"))
+def test_physical_combined_rf_capture_if_available(run):
+    p=Path.home()/(
+        "flux-bench/tx-injection-20261122/tone-oscillator/"
+        f"tx16c-combined-run{run}.npy")
     if not p.exists():pytest.skip("TX16C physical combination not yet emitted")
     from k6_tx16c_combined_rf_analyze import analyze_file
     r=analyze_file(p)
     assert r["qualification"]["verdict"]=="simultaneous_independent_fm_confirmed",r
+    for key in ("high_deviation_joint_to_solo_ratios",
+                "low_deviation_joint_to_solo_ratios"):
+        assert all(.99 < v < 1.01 for v in r["qualification"][key])
+    assert r["qualification"]["all_enabled_tone_frequency_estimates_match"]
+    assert r["qualification"]["independent_gating_confirmed"]

@@ -82,10 +82,10 @@ def qualify(regions,pa):
     off=float(np.median([src[0],src[7]]))
     gain8=float(src[1])
     repeat32_ratio=float(abs(src[3]-src[6])/max((src[3]+src[6])/2,1e-7))
-    positive_steps=sum(
-        src[b] > src[a]*(1+.10)
+    positive_steps=int(sum(
+        bool(src[b] > src[a]*(1+.10))
         for a,b in ((1,2),(2,3),(3,4),(4,5))
-    )
+    ))
     mostly_monotone=all(
         src[b] >= src[a]*(1-LIMITS["allowed_nonmonotonic_slack_fraction"])
         for a,b in ((1,2),(2,3),(3,4),(4,5))

@@ -140,11 +140,17 @@ def test_offline_analyzer_never_controls_radio():
     assert LIMITS["minimum_top_to_bottom_gain_ratio"]==2.5
 
 
-def test_physical_riq_if_available():
+@pytest.mark.parametrize("run",("01","02"))
+def test_physical_riq_if_available(run):
     file=Path.home()/(
         "flux-bench/tx-injection-20261122/tone-oscillator/"
-        "tx16b-gain-run01.npy")
+        f"tx16b-gain-run{run}.npy")
     if not file.exists():pytest.skip("TX16B physical RF not yet captured")
     from k6_tx16b_gain_rf_analyze import analyze_file
     r=analyze_file(file)
-    assert r["qualification"]["verdict"]=="dynamic_ctcss_fm_gain_confirmed"
+    q=r["qualification"]
+    assert q["verdict"]=="dynamic_ctcss_fm_gain_confirmed"
+    assert q["gain32_duplicate_relative_difference"]<.001
+    assert q["gain64_over_gain8_deviation_ratio"]>3
+    assert q["distinct_steps_with_ten_percent_minimum"]==4
+    assert q["mostly_monotone"] and q["enabled_tone_frequency_correct"]
