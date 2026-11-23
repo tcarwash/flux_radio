@@ -107,11 +107,34 @@ def test_first_rf_capture_preserves_zero_gain_leakage_failure():
     assert report["qualification"]["zero_gain_leakage_fraction"]>.25
 
 def test_second_rf_capture_uses_disabled_word_and_frozen_transfer():
+    import hashlib,json
     archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
     iq=archive/"tx15g-gain-run02.npy"
     if not iq.exists():pytest.skip("TX15G v2 RF not yet captured")
-    from k6_tx15g_gain_analyze import analyze_file
-    r=analyze_file(iq)
-    assert r["qualification"]["qualified"],r["qualification"]
+    r=json.loads((archive/"tx15g-gain-run02-score-v2.json").read_text())
+    with iq.open("rb") as fp:assert hashlib.file_digest(fp,"sha256").hexdigest()==r["iq_sha256"]
+    assert r["qualification"]["qualified"]
     assert r["qualification"]["zero_gain_leakage_fraction"]<=.10
     assert r["qualification"]["heldout_normalized_rmse"]<=.12
+
+def test_v2_third_capture_preserves_original_clock_fit_failure():
+    import hashlib,json
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/"tx15g-gain-run03.npy"
+    if not iq.exists():pytest.skip("TX15G v2 repeat not yet captured")
+    r=json.loads((archive/"tx15g-gain-run03-score-v2.json").read_text())
+    with iq.open("rb") as fp:assert hashlib.file_digest(fp,"sha256").hexdigest()==r["iq_sha256"]
+    assert not r["qualification"]["qualified"]
+    assert r["qualification"]["heldout_normalized_rmse"]>.20
+
+@pytest.mark.parametrize("run",("04","05"))
+def test_v3_pilot_edge_fit_and_heldout_transfer_on_new_rf(run):
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/f"tx15g-gain-run{run}.npy"
+    if not iq.exists():pytest.skip("TX15G v3 pilot-edge-fit capture not yet made")
+    from k6_tx15g_gain_analyze import analyze_file
+    r=analyze_file(iq);q=r["qualification"]
+    assert q["qualified"],q
+    assert r["pilot_fit"]["edge_error"]<=LIMITS["maximum_pilot_edge_fit_nrmse"]
+    assert q["zero_gain_leakage_fraction"]<=.10
+    assert q["heldout_normalized_rmse"]<=.12

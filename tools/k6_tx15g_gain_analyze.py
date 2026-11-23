@@ -16,6 +16,7 @@ EVENT_S=.025
 TONE_HZ=1091.
 LIMITS={"min_pa_duration_s":1.20,"max_pa_duration_s":1.8,
         "minimum_pilot_gain_correlation":.90,
+        "maximum_pilot_edge_fit_nrmse":.12,
         "max_duplicate_gain60_relative_difference":.15,
         "max_holdout_nrmse_fullscale":.12,
         "max_holdout_absolute_error_fullscale":.22,
@@ -32,25 +33,56 @@ def _tone_envelope(y,t):
     return 2*np.abs(base)
 
 def _fit_pilot(envelope,t,pa_start):
+    # A center-only fit could not resolve clock drift when the smoothing
+    # window was shorter than a gain plateau. Fit the pilot's complete
+    # envelope edges against a piecewise gain template instead.
+    stride=16;ts=t[::stride];obs=envelope[::stride]
+    smooth_n=max(3,int(round(.015*FS_PROC/stride)))
+    roi=(ts>=pa_start-.025)&(ts<=pa_start+.055+len(PILOT)*.028)
+    ts=ts[roi];obs=obs[roi];gains=np.asarray(PILOT,float)
     best=None
-    # PA onset anchors timing; only the fixed first 16 gains select the
-    # small RF/firmware scheduling offset and source period.
-    for period in np.arange(.0245,.02701,.000025):
-        for offset in np.arange(-.003,.0101,.0001):
-            vals=np.array([np.interp(pa_start+offset+(i+.5)*period,t,envelope)
-                           for i in range(len(PILOT))])
-            corr=float(np.corrcoef(np.asarray(PILOT,float),vals)[0,1])
-            if not np.isfinite(corr):corr=0.
-            repeat_groups=[vals[np.asarray(PILOT)==g] for g in set(PILOT)
-                           if np.count_nonzero(np.asarray(PILOT)==g)>1]
-            scale=max(float(np.ptp(vals)),1e-9)
-            repeat_error=float(np.sqrt(np.mean([
-                np.mean((x-np.mean(x))**2) for x in repeat_groups]))/scale)
-            if (best is None or repeat_error<best["repeat_error"]-1e-8 or
-                (abs(repeat_error-best["repeat_error"])<=1e-8 and corr>best["correlation"])):
+
+    def evaluate(period,offset):
+        start=pa_start+offset
+        centers=start+(np.arange(len(PILOT))+.5)*period
+        vals=np.interp(centers,t,envelope)
+        mapping={float(g):float(np.mean(vals[gains==g])) for g in np.unique(gains)}
+        idx=np.floor((ts-start)/period).astype(int)
+        valid=(idx>=0)&(idx<len(PILOT))
+        expected=np.zeros(len(ts),float)
+        expected[valid]=np.asarray([mapping[float(PILOT[j])] for j in idx[valid]])
+        predicted=uniform_filter1d(expected,size=smooth_n)
+        core=valid&(ts>=start+.008)&(ts<start+len(PILOT)*period-.008)
+        scale=max(float(np.ptp(obs[core])),1e-9)
+        edge_error=float(np.sqrt(np.mean((predicted[core]-obs[core])**2))/scale)
+        repeat_groups=[vals[gains==g] for g in np.unique(gains)
+                       if np.count_nonzero(gains==g)>1]
+        repeat_error=float(np.sqrt(np.mean([
+            np.mean((x-np.mean(x))**2) for x in repeat_groups]))/
+            max(float(np.ptp(vals)),1e-9))
+        corr=float(np.corrcoef(gains,vals)[0,1])
+        if not np.isfinite(corr):corr=0.
+        return edge_error,repeat_error,corr,vals
+
+    for period in np.arange(.0245,.02701,.0001):
+        for offset in np.arange(-.020,.0251,.00025):
+            edge,repeat,corr,vals=evaluate(period,offset)
+            if corr<.50:continue
+            if best is None or edge<best["edge_error"]:
                 best=dict(period_s=float(period),offset_from_pa_s=float(offset),
-                          correlation=corr,repeat_error=repeat_error,
-                          pilot_amplitudes=vals)
+                          edge_error=edge,repeat_error=repeat,
+                          correlation=corr,pilot_amplitudes=vals)
+    coarse=best
+    for period in np.arange(max(.0245,coarse["period_s"]-.00015),
+                            min(.0270,coarse["period_s"]+.000151),.000005):
+        for offset in np.arange(max(-.020,coarse["offset_from_pa_s"]-.0005),
+                                min(.025,coarse["offset_from_pa_s"]+.000501),.000025):
+            edge,repeat,corr,vals=evaluate(period,offset)
+            if corr<.50:continue
+            if edge<best["edge_error"]:
+                best=dict(period_s=float(period),offset_from_pa_s=float(offset),
+                          edge_error=edge,repeat_error=repeat,
+                          correlation=corr,pilot_amplitudes=vals)
     return best
 
 def analyze_f(f,mag,*,origin=FIRST_S):
@@ -89,6 +121,7 @@ def analyze_f(f,mag,*,origin=FIRST_S):
             and pa["pa_duration_s"]>=LIMITS["min_pa_duration_s"]
             and pa["pa_duration_s"]<=LIMITS["max_pa_duration_s"]
             and fit["correlation"]>=LIMITS["minimum_pilot_gain_correlation"]
+            and fit["edge_error"]<=LIMITS["maximum_pilot_edge_fit_nrmse"]
             and fit["repeat_error"]<=.06
             and repeat<=LIMITS["max_duplicate_gain60_relative_difference"]
             and monotone and nrmse<=LIMITS["max_holdout_nrmse_fullscale"]
