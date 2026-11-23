@@ -38,11 +38,11 @@ def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,
     assert 0<len(code)<4096 and entry==0
     if rf:
         import hashlib
-        assert hashlib.sha256(code).hexdigest()=="e5472e664a250e3ed7b9e9a6a82999972e33b29f3b08b74d1d0ad7f5bc6f15e0"
+        assert hashlib.sha256(code).hexdigest()=="1e915b95dd99a6138391ec97775041c2d4c930678ea30d1df245fe1741eeab7b"
     tx={}
     ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
         rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
-    assert ret==40 and said[-1]=="tx16n MORE! 40bit polarity payload complete"
+    assert ret==40 and said[-1]=="tx16n QUICK 40bit polarity payload complete"
     assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
     assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==([0,1,0] if rf else [0,0])
     assert [v for r,v,t in tx["w"] if r==0x07]==[0x0ad7]
@@ -87,7 +87,7 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
             f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     start=pa+1.201
     for i,b in enumerate(PREAMBLE_BITS):
-        period=3.333e-3
+        period=3e-3
         a=start+i*period
         m=(t>=a)&(t<a+period)
         f[m]+=(-1 if reverse else 1)*(600 if b else -600)
@@ -101,24 +101,24 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
 def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
     from k6_tx16a_subaudio_rf_analyze import detect_pa_rise
     f,pa=synthetic();s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
-    assert s["decoded_ascii"]=="MORE!" and s["payload_bit_errors"]==0,q
-    assert q["qualified"] and abs(s["preamble"]["period_s"]-3.333e-3)<=.00005
+    assert s["decoded_ascii"]=="QUICK" and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and abs(s["preamble"]["period_s"]-3e-3)<=.00005
     f,pa=synthetic(payload=False);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
     assert s["payload_bit_errors"]>10 and not q["qualified"]
     # Hardware normal/inverted polarity is reversed relative to bit labels;
     # controls must resolve the preamble phase direction.
     f,pa=synthetic(reverse=True);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
-    assert s["decoded_ascii"]=="MORE!" and q["qualified"]
+    assert s["decoded_ascii"]=="QUICK" and q["qualified"]
 
 def test_decoder_is_read_only_and_payload_does_not_train():
     src=(ROOT/"tools/k6_tx16n_polsrc_payload_analyze.py").read_text()
     for bad in ("RtlCapture(","open_port(","import serial","fd_write(","run_module("):
         assert bad not in src
     assert "payload_training_excluded=True" in src
-    assert MESSAGE==b"MORE!" and len(PAYLOAD_BITS)==40
+    assert MESSAGE==b"QUICK" and len(PAYLOAD_BITS)==40
     assert LIMITS["maximum_payload_bit_errors"]==0
 
-@pytest.mark.parametrize("run",("01","02","03","04","05","06","07","08","09","10"))
+@pytest.mark.parametrize("run",("01","02","03","04","05","06","07","08","09","10","11","12"))
 def test_captured_rf_if_available(run):
     archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"
     if run in ("01","02","03"):
@@ -128,8 +128,10 @@ def test_captured_rf_if_available(run):
         p=archive/f"tx16n-slow-run{suffix}.npy"
     elif run in ("07","08"):
         p=archive/f"tx16n-fast-run{'01' if run=='07' else '02'}.npy"
-    else:
+    elif run in ("09","10"):
         p=archive/f"tx16n-more-run{'01' if run=='09' else '02'}.npy"
+    else:
+        p=archive/f"tx16n-quick-run{'01' if run=='11' else '02'}.npy"
     if not p.exists():pytest.skip("TX16N physical RF not captured")
     if run in ("01","02","03","04"):
         # Keep frozen negative reports stable as subsequent source versions change.
@@ -172,6 +174,13 @@ def test_captured_rf_if_available(run):
         assert digest==report["iq_sha256"]
         assert report["qualification"]["qualified"]
         assert report["score"]["decoded_ascii"]=="FAST!"
+        assert report["score"]["payload_bit_errors"]==0
+    elif run in ("09","10"):
+        report=json.loads((archive/f"tx16n-more-run{'01' if run=='09' else '02'}-score-v7.json").read_text())
+        with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
+        assert digest==report["iq_sha256"]
+        assert report["qualification"]["qualified"]
+        assert report["score"]["decoded_ascii"]=="MORE!"
         assert report["score"]["payload_bit_errors"]==0
     else:
         from k6_tx16n_polsrc_payload_analyze import analyze_file
