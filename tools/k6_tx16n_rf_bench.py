@@ -40,6 +40,7 @@ EXPECTED_CODE_SHA256={
     (2970,1,0,1):"4102582653f5cddb4caf480a8cf0e7855744b379aee4d563df6bc9817b51b412",
     (2945,1,0,1):"5b43ba2eaa57d73c84b672e6ee3de24acaae2762e06f63a9fcf524f1c7d49a34",
     (2960,1,0,1):"2c5919d2250fed4a283118af6957903b308c3a1f007011e217ea8e6afcc97c1c",
+    (2960,1,0,1,0,1):"3f81667204d6c904861b6e5e79fa44f3a0c10710824be854473f4185f7cb696c",
 }
 # A previously saved, trusted slot-30 envelope is retained in the bench
 # archive. Replay protection changes serial/MAC on every restoration, so
@@ -74,7 +75,7 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
         raise FileExistsError("original slot backup already exists; no overwrite")
     prefix.parent.mkdir(parents=True,exist_ok=True)
     source_text=source.read_text()
-    symbol_us=3050;postamble=0;payload_n0call=0;payload_n0call73=0;sync_train=0
+    symbol_us=3050;postamble=0;payload_n0call=0;payload_n0call73=0;sync_train=0;extended_preamble=0
     for line in source_text.splitlines():
         line=line.strip()
         if line.startswith("#define TX16N_SYMBOL_US "):
@@ -87,8 +88,12 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
             payload_n0call73=int(line.split()[2],0)
         if line.startswith("#define TX16N_SYNC_TRAIN "):
             sync_train=int(line.split()[2],0)
+        if line.startswith("#define TX16N_EXTENDED_PREAMBLE "):
+            extended_preamble=int(line.split()[2],0)
     source_profile=(symbol_us,postamble,payload_n0call,payload_n0call73)
-    if sync_train:
+    if extended_preamble:
+        source_profile=(*source_profile,0,extended_preamble)
+    elif sync_train:
         source_profile=(*source_profile,sync_train)
     if source_profile not in EXPECTED_CODE_SHA256:
         raise ValueError("unsupported TX16N timing/postamble source profile")
@@ -122,6 +127,7 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
         "requested_symbol_delay_us":symbol_us,
         "postamble_symbols":postamble,
         "known_sync_training_symbols":16 if sync_train else 0,
+        "preamble_symbols":48 if extended_preamble else 24,
         "payload_identifier":"N0CALL73" if payload_n0call73 else "N0CALL" if payload_n0call else "EAGER",
         "active_tx_watchdog_timeout_ms":watchdog_ms,
         "expected_module_result":expected_result,

@@ -58,7 +58,14 @@
 #ifndef TX16N_SYNC_TRAIN
 #define TX16N_SYNC_TRAIN 0
 #endif
+#ifndef TX16N_EXTENDED_PREAMBLE
+#define TX16N_EXTENDED_PREAMBLE 0
+#endif
+#if TX16N_EXTENDED_PREAMBLE
+#define PREAMBLE_BITS 48u
+#else
 #define PREAMBLE_BITS 24u
+#endif
 #if TX16N_PAYLOAD_N0CALL73
 #define PAYLOAD_BITS 64u
 #elif TX16N_PAYLOAD_N0CALL
@@ -128,7 +135,11 @@ int k6_main(const k6_api_t *api){
 #else
     static const uint8_t preamble[PREAMBLE_BITS]={
         1,0,1,0,1,0,1,0,1,0,1,0,
+        1,0,1,0,1,0,1,0,1,0,1,0,
+#if TX16N_EXTENDED_PREAMBLE
+        1,0,1,0,1,0,1,0,1,0,1,0,
         1,0,1,0,1,0,1,0,1,0,1,0
+#endif
     };
     static const uint8_t controls[4]={1,0,1,0};
     unsigned i;

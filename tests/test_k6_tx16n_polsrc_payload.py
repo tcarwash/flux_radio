@@ -25,6 +25,7 @@ SOURCE_N0CALL73_320_SYNC=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_320_sync_r
 SOURCE_N0CALL73_315=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_315_guard_rf.c"
 SOURCE_N0CALL73_3155=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_3155_guard_rf.c"
 SOURCE_N0CALL73_316=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_316_guard_rf.c"
+SOURCE_N0CALL73_316_LONGPRE=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_316_longpre_rf.c"
 INIT={0:0x4829,0x67:0x0080,0x07:0x61ce,0x08:0,0x51:0,
       0x52:0x0292,0x70:0,0x71:0}
 
@@ -153,6 +154,15 @@ def test_v19_midpoint_module_has_exact_source_hash():
     assert EXPECTED_CODE_SHA256[(2960,1,0,1)]==digest
 
 @need_clang
+def test_v20_long_preamble_module_has_exact_source_hash():
+    from k6_tx16n_rf_bench import EXPECTED_CODE_SHA256
+    code,entry=k6mod.build(str(SOURCE_N0CALL73_316_LONGPRE))
+    assert len(code)==1232 and entry==0 and k6mod.source_level(str(SOURCE_N0CALL73_316_LONGPRE))==3
+    digest=hashlib.sha256(code).hexdigest()
+    assert digest=="3f81667204d6c904861b6e5e79fa44f3a0c10710824be854473f4185f7cb696c"
+    assert EXPECTED_CODE_SHA256[(2960,1,0,1,0,1)]==digest
+
+@need_clang
 def test_v16_320bps_marker_precedes_heldout_payload_and_restores():
     from k6_tx16n_rf_bench import EXPECTED_CODE_SHA256
     from k6_tx16n_polsrc_payload_analyze_v16 import SYNC_BITS, PAYLOAD_BITS as BITS
@@ -185,7 +195,7 @@ def test_source_is_inert_without_bench_macro():
         rx_hz=433500000,tx=tx)
     assert ret==-9 and not tx.get("log")
 
-def synthetic(*,payload=True,controls=True,reverse=False,seed=16,bitseq=PAYLOAD_BITS,period_s=.00328):
+def synthetic(*,payload=True,controls=True,reverse=False,seed=16,bitseq=PAYLOAD_BITS,period_s=.00328,prebits=PREAMBLE_BITS):
     rng=np.random.default_rng(seed);pa=.812
     from k6_tx16a_subaudio_rf_analyze import FIRST_S
     t=FIRST_S+np.arange(int(2.0*FS_PROC))/FS_PROC
@@ -202,12 +212,12 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16,bitseq=PAYLOAD_
             f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     start=pa+1.201
     period=period_s
-    for i,b in enumerate(PREAMBLE_BITS):
+    for i,b in enumerate(prebits):
         a=start+i*period
         m=(t>=a)&(t<a+period)
         f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     for i,b in enumerate(bitseq):
-        a=start+(len(PREAMBLE_BITS)+i)*period
+        a=start+(len(prebits)+i)*period
         m=(t>=a)&(t<a+period)
         value=b if payload else 1-b
         f[m]+=(-1 if reverse else 1)*(600 if value else -600)
@@ -266,6 +276,15 @@ def test_synthetic_v19_midpoint_payload_decodes():
     f,pa=synthetic(bitseq=BITS,period_s=.00319);s=score_v19(f,pa);q=qualify_v19(s,{"pa_duration_s":.90})
     assert s["decoded_ascii"]==MSG.decode() and s["payload_bit_errors"]==0,q
     assert q["qualified"] and s["payload_bits"]==64 and s["payload_training_excluded"]
+
+def test_synthetic_v20_long_preamble_fine_clock_payload_decodes():
+    from k6_tx16n_polsrc_payload_analyze_v20 import (
+        MESSAGE as MSG,PAYLOAD_BITS as BITS,PREAMBLE_BITS as PRE48,
+        score_f as score_v20,qualify as qualify_v20)
+    f,pa=synthetic(bitseq=BITS,period_s=.00319,prebits=PRE48)
+    s=score_v20(f,pa);q=qualify_v20(s,{"pa_duration_s":.90})
+    assert s["decoded_ascii"]==MSG.decode() and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and len(PRE48)==48 and s["payload_training_excluded"]
 
 def test_v16_synthetic_near_payload_marker_trains_timing_without_data():
     from k6_tx16n_polsrc_payload_analyze_v16 import (
