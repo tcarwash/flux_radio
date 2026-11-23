@@ -38,11 +38,11 @@ def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,
     assert 0<len(code)<4096 and entry==0
     if rf:
         import hashlib
-        assert hashlib.sha256(code).hexdigest()=="4f05fe22c96b427b71cf2bf8c261245ec9678721eba702467a308f2aeaec6822"
+        assert hashlib.sha256(code).hexdigest()=="4b6fc3962e5053bfd09011d2e0011f4e074469e179d70a5be83a481499b872dd"
     tx={}
     ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
         rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
-    assert ret==40 and said[-1]=="tx16n SLOW! 40bit polarity payload complete"
+    assert ret==40 and said[-1]=="tx16n FAST! 40bit polarity payload complete"
     assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
     assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==([0,1,0] if rf else [0,0])
     assert [v for r,v,t in tx["w"] if r==0x07]==[0x0ad7]
@@ -87,12 +87,12 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
             f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     start=pa+1.201
     for i,b in enumerate(PREAMBLE_BITS):
-        a=start+i*.005
-        m=(t>=a)&(t<a+.005)
+        a=start+i*.004
+        m=(t>=a)&(t<a+.004)
         f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     for i,b in enumerate(PAYLOAD_BITS):
-        a=start+(len(PREAMBLE_BITS)+i)*.005
-        m=(t>=a)&(t<a+.005)
+        a=start+(len(PREAMBLE_BITS)+i)*.004
+        m=(t>=a)&(t<a+.004)
         value=b if payload else 1-b
         f[m]+=(-1 if reverse else 1)*(600 if value else -600)
     return f+rng.normal(0,18,len(t)),pa
@@ -100,34 +100,41 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
 def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
     from k6_tx16a_subaudio_rf_analyze import detect_pa_rise
     f,pa=synthetic();s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
-    assert s["decoded_ascii"]=="SLOW!" and s["payload_bit_errors"]==0,q
-    assert q["qualified"] and abs(s["preamble"]["period_s"]-.005)<=.00005
+    assert s["decoded_ascii"]=="FAST!" and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and abs(s["preamble"]["period_s"]-.004)<=.00005
     f,pa=synthetic(payload=False);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
     assert s["payload_bit_errors"]>10 and not q["qualified"]
     # Hardware normal/inverted polarity is reversed relative to bit labels;
     # controls must resolve the preamble phase direction.
     f,pa=synthetic(reverse=True);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
-    assert s["decoded_ascii"]=="SLOW!" and q["qualified"]
+    assert s["decoded_ascii"]=="FAST!" and q["qualified"]
 
 def test_decoder_is_read_only_and_payload_does_not_train():
     src=(ROOT/"tools/k6_tx16n_polsrc_payload_analyze.py").read_text()
     for bad in ("RtlCapture(","open_port(","import serial","fd_write(","run_module("):
         assert bad not in src
     assert "payload_training_excluded=True" in src
-    assert MESSAGE==b"SLOW!" and len(PAYLOAD_BITS)==40
+    assert MESSAGE==b"FAST!" and len(PAYLOAD_BITS)==40
     assert LIMITS["maximum_payload_bit_errors"]==0
 
-@pytest.mark.parametrize("run",("01","02","03","04","05","06"))
+@pytest.mark.parametrize("run",("01","02","03","04","05","06","07","08"))
 def test_captured_rf_if_available(run):
     archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"
-    p=(archive/f"tx16n-muse-run{run}.npy" if run in ("01","02","03") else
-       archive/f"tx16n-slow-run{'01' if run=='04' else ('02' if run=='05' else '03')}.npy")
+    if run in ("01","02","03"):
+        p=archive/f"tx16n-muse-run{run}.npy"
+    elif run in ("04","05","06"):
+        suffix={"04":"01","05":"02","06":"03"}[run]
+        p=archive/f"tx16n-slow-run{suffix}.npy"
+    else:
+        suffix={"07":"01","08":"02"}[run]
+        p=archive/f"tx16n-fast-run{suffix}.npy"
     if not p.exists():pytest.skip("TX16N physical RF not captured")
     if run in ("01","02","03","04"):
         # Keep frozen negative reports stable as subsequent source versions change.
-        version={"01":"v1","02":"v1","03":"v3","04":"v4"}[run]
+        version={"01":"v1","02":"v1","03":"v3","04":"v4","05":"v5","06":"v5"}[run]
         prefix="tx16n-muse" if run in ("01","02","03") else "tx16n-slow"
-        report=json.loads((archive/f"{prefix}-run{run if run!='04' else '01'}-score-{version}.json").read_text())
+        suffix={"01":"01","02":"02","03":"03","04":"01"}[run]
+        report=json.loads((archive/f"{prefix}-run{suffix}-score-{version}.json").read_text())
         with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
         assert digest==report["iq_sha256"]
         assert not report["qualification"]["qualified"]
@@ -145,13 +152,20 @@ def test_captured_rf_if_available(run):
                 assert abs(report["score"]["preamble"]["period_s"]-.003)<1e-6
                 assert report["qualification"]["controls_qualified"]
                 assert report["qualification"]["preamble_timing_qualified"]
-            else:
+            elif run=="04":
                 assert report["score"]["payload_bit_errors"]==23
                 assert report["qualification"]["controls_qualified"]
                 assert report["qualification"]["preamble_timing_qualified"]
                 assert report["score"]["decoded_bits"]=="0"+report["score"]["expected_bits"][:-1]
+    elif run in ("05","06"):
+        report=json.loads((archive/f"tx16n-slow-run{'02' if run=='05' else '03'}-score-v5.json").read_text())
+        with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
+        assert digest==report["iq_sha256"]
+        assert report["qualification"]["qualified"]
+        assert report["score"]["decoded_ascii"]=="SLOW!"
+        assert report["score"]["payload_bit_errors"]==0
     else:
         from k6_tx16n_polsrc_payload_analyze import analyze_file
         result=analyze_file(p)
         assert result["qualification"]["qualified"]
-        assert result["score"]["decoded_ascii"]=="SLOW!"
+        assert result["score"]["decoded_ascii"]=="FAST!"

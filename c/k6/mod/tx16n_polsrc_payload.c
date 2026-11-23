@@ -41,16 +41,16 @@
 #define TX_LEASE_MS 1800u
 #define PILOT_US 200000u
 #define CONTROL_US 240000u
-#define SYMBOL_US 4790u
+#define SYMBOL_US 3790u
 #define PREAMBLE_BITS 24u
 #define PAYLOAD_BITS 40u
 
 #if TX16N_BENCH_ENABLE
 static const uint8_t PAYLOAD[PAYLOAD_BITS]={
+    0,1,0,0,0,1,1,0, /* F */
+    0,1,0,0,0,0,0,1, /* A */
     0,1,0,1,0,0,1,1, /* S */
-    0,1,0,0,1,1,0,0, /* L */
-    0,1,0,0,1,1,1,1, /* O */
-    0,1,0,1,0,1,1,1, /* W */
+    0,1,0,1,0,1,0,0, /* T */
     0,0,1,0,0,0,0,1, /* ! */
 };
 static int put_verify(const k6_api_t *api,uint8_t reg,uint16_t value){
@@ -147,7 +147,7 @@ done:
         }
         api->tx_off();
     }
-    api->say(ret==PAYLOAD_BITS ? "tx16n SLOW! 40bit polarity payload complete" :
+    api->say(ret==PAYLOAD_BITS ? "tx16n FAST! 40bit polarity payload complete" :
                                  "tx16n abort; DCS TX released");
     return ret;
 #endif

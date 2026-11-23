@@ -14,15 +14,15 @@ from k6_tx_tone_rf_analyze import demod_raw,FS_PROC
 from k6_tx16a_subaudio_rf_analyze import FIRST_S,LAST_S
 from k6_tx16f_raw_dcs_rf_analyze import BAUD,bits,score_one_segment
 
-MESSAGE=b"SLOW!"
+MESSAGE=b"FAST!"
 PAYLOAD_BITS=tuple((b>>i)&1 for b in MESSAGE for i in reversed(range(8)))
 PREAMBLE_BITS=tuple([1,0]*12)
 INTRO_S=.040
 PILOT_S=.200
 CONTROL_S=.240
-SYMBOL_US=4790
+SYMBOL_US=3790
 PAYLOAD_SCHEDULE_S=1.200
-PERIOD_RANGE_S=(.0044,.0058)
+PERIOD_RANGE_S=(.0034,.0046)
 PHASE_RANGE_S=.012
 LIMITS={
     "minimum_pa_duration_s":.70,
@@ -30,7 +30,7 @@ LIMITS={
     "minimum_control_level_separation_hz":500.,
     "maximum_control_repeat_spread_fraction":.20,
     "minimum_preamble_correlation":.55,
-    "accepted_symbol_period_s":[.0048,.0054],
+    "accepted_symbol_period_s":[.0038,.0042],
     "maximum_payload_bit_errors":0,
 }
 
