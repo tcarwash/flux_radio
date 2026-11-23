@@ -112,6 +112,8 @@ int k6_main(const k6_api_t *api){
     if(raw_word(api,0x0813u,0x8763u)!=0 ||
        put_verify(api,REG_DCS_CTRL,DCS_NORMAL)!=0){ret=-14;goto done;}
     if(wait_checked(api,PILOT_US)!=0){ret=-4;goto done;}
+    /* The pilot overwrote REG08; restore the intended all-one raw source. */
+    if(raw_word(api,0x0FFFu,0x87FFu)!=0){ret=-14;goto done;}
     /* Long 1/0/1/0 source-level controls train threshold only. */
     for(i=0;i<4u;i++){
         if(put_verify(api,REG_DCS_CTRL,controls[i] ? DCS_NORMAL:DCS_INVERTED)!=0){

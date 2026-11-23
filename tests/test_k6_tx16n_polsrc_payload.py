@@ -38,7 +38,7 @@ def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,
     assert 0<len(code)<4096 and entry==0
     if rf:
         import hashlib
-        assert hashlib.sha256(code).hexdigest()=="b6651933b37a21a92d85e9ceff8ccec186970fa97f03c2d50a83ba12520627eb"
+        assert hashlib.sha256(code).hexdigest()=="800d4d8f3893bebe46a0513e0f21368c411e6782f4c5b8b59914925ddc56f2c5"
     tx={}
     ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
         rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
@@ -46,7 +46,8 @@ def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,
     assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
     assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==([0,1,0] if rf else [0,0])
     assert [v for r,v,t in tx["w"] if r==0x07]==[0x0ad7]
-    assert [v for r,v,t in tx["w"] if r==0x08]==[0x0fff,0x87ff,0x0813,0x8763]
+    assert [v for r,v,t in tx["w"] if r==0x08]==[
+        0x0fff,0x87ff,0x0813,0x8763,0x0fff,0x87ff]
     expected=[0,0x8032]+[0x8032 if b else 0xa032 for b in (1,0,1,0)]
     expected += [0x8032 if b else 0xa032 for b in PREAMBLE_BITS]
     expected += [0x8032 if b else 0xa032 for b in PAYLOAD_BITS]
