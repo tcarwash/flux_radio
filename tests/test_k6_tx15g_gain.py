@@ -14,6 +14,7 @@ from k6_tx16a_subaudio_rf_analyze import FIRST_S
 
 SOURCE=ROOT/"c/k6/mod/tx15g_tone_gain.c"
 SOURCE_50HZ=ROOT/"c/k6/mod/tx15g_tone_gain_50hz_rf.c"
+SOURCE_100HZ=ROOT/"c/k6/mod/tx15g_tone_gain_100hz_rf.c"
 INIT={0:0x4829,0x67:0x0080,0x07:0x61ce,0x51:0,0x52:0x0292,
       0x40:0x3516,0x70:0,0x71:0}
 
@@ -62,6 +63,20 @@ def test_50hz_build_and_execution_are_frozen(tmp_path):
     assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==[0,1,0]
     assert [v for r,v,t in tx["w"] if r==0x70]==[0x8000]+[
         0 if x==0 else 0x8000|(x<<8) for x in GAINS]+[0,0,0]
+    assert not any(r==0x40 for r,v,t in tx["w"])
+    assert all(after[r]==INIT[r] for r in (0x07,0x40,0x51,0x52,0x70,0x71))
+
+@need_clang
+def test_100hz_build_and_execution_are_frozen(tmp_path):
+    code,entry=k6mod.build(str(SOURCE_100HZ))
+    import hashlib
+    assert hashlib.sha256(code).hexdigest()=="305e4068c2b0b1a569880f3fd35850cb0d6e35ddc0b860d7dbf3cfd44615cb02"
+    assert entry==0 and k6mod.source_level(str(SOURCE_100HZ))==3
+    tx={};ret,said,after,writes=run(dict(INIT),src=str(SOURCE_100HZ),level=3,
+        rx_hz=433500000,tx=tx,write_us=160,count=150_000_000)
+    assert ret==48 and said[-1]=="tx15g 48 tone-gain events complete"
+    assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
+    assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==[0,1,0]
     assert not any(r==0x40 for r,v,t in tx["w"])
     assert all(after[r]==INIT[r] for r in (0x07,0x40,0x51,0x52,0x70,0x71))
 
@@ -127,6 +142,20 @@ def test_v5_protocol_aligned_scorer_qualifies_same_synthetic_vector():
         f[m]+=g*9*np.sin(2*np.pi*1091*t[m])
     r=analyze_v5(f,mag)
     assert r["qualification"]["qualified"],r["qualification"]
+    assert r["rf_amplitude_control_demonstrated"] is False
+
+def test_v6_100hz_convolved_pilot_model_recovers_clock_and_holdout():
+    from k6_tx15g_gain_analyze_v6 import analyze_f as analyze_v6,GAINS as GAIN_V6
+    t=FIRST_S+np.arange(round(2.0*FS_PROC))/FS_PROC;onset=.81
+    rng=np.random.default_rng(3);f=np.full(len(t),220.,float)+rng.normal(0,2,len(t))
+    mag=np.full(len(t),.1);mag[(t>=onset)&(t<onset+.54)]=4.
+    for i,g in enumerate(GAIN_V6):
+        m=(t>=onset+i*.0102)&(t<onset+(i+1)*.0102)
+        f[m]+=(10+g*8)*np.sin(2*np.pi*1091*t[m])
+    r=analyze_v6(f,mag)
+    assert r["qualification"]["qualified"],r["qualification"]
+    assert abs(r["pilot_fit"]["period_s"]-.0102)<.00005
+    assert r["qualification"]["heldout_normalized_rmse"]<.04
     assert r["rf_amplitude_control_demonstrated"] is False
 
 def test_run06_preserves_v4_failure_and_documents_scoring_discrepancy():

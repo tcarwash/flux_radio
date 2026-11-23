@@ -33,6 +33,7 @@ SLOT=30
 EXPECTED_CODE_SHA256={
     25000:"a9c45f05378229325942ba448fcddfce04547dc68469a532b7676ed9b5473793",
     20000:"20ebac2ae1115f2739ce12937dffe9f83a3cbcdf8c15fb62ec96e63c1359560c",
+    10000:"305e4068c2b0b1a569880f3fd35850cb0d6e35ddc0b860d7dbf3cfd44615cb02",
 }
 # A previously saved, trusted slot-30 envelope is retained in the bench
 # archive. Replay protection changes serial/MAC on every restoration, so
