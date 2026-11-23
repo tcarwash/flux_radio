@@ -47,7 +47,7 @@ boot-recovery pathway and a full dump before modification.
 | TX-05 | REG_70 dynamic gain and output gate | **P** | Parallel TX15V live RF: oscillator **continues phase during gated OFF** (0.246°/0.022° recovered audio-phase error); TX15W: seven gain codes 8–80 give **848–4070 Hz** recovered deviation at 1091Hz, preserved audio-phase in 85-ms windows | TX-15X fast gain updates 50/150Hz, distinguish actual RF carrier IQ from audio-phase; independently commanded phase states |
 | TX-06 | REG_51/07 primary CTCSS FM oscillator | **P** | **Two live TX16A trials**: 67/100/151.4/203.5 Hz retune while one TX remains keyed, all five tones correct | TX-16B subaudio-gain ladder, TX-16D phase continuity and phase selection |
 | TX-07 | REG_07 tail CTCSS oscillator bank (separate 0x2000) | S | Stock 55Hz tail generation, bank routing; not independently dynamic TX-signed phase | Change bank while primary CTCSS transmits, measure actual phase and interaction |
-| TX-08 | REG_08 DCS Golay sequence, REG_51 polarity | S | Stock 134.4bps coded squelch; ordinary DCS data available, arbitrary online bitstream unproved | TX-16E custom DCS source words under one TXON and bit-exact SDR decode |
+| TX-08 | REG_08 DCS Golay codeword, REG_51 polarity | **P** | **Two TX16E v2 physical RF captures**: all three heldout code+polarity changes correctly decoded at 134.4 bits/s; 023/025 standard DCS words switch under one TXON. REG07/08 writes accepted but read back zero in PA-off hardware diagnostic | **TX16F** nonstandard raw 23-bit patterns: test whether silicon enforces Golay or simply serializes provided bits |
 | TX-09 | REG_51 CTCSS modulation gain [6:0] | **P** | **Two TX16B physical recordings:** gain 0 OFF, 8–64 produce 224–719Hz FM deviation at constant 100Hz tone and keyed RF PA; repeat gain32 ~0.04% | Model gain/noise bandwidth, very fast per-symbol ramps, phase/frequency interaction |
 | TX-10 | REG_70/71 + REG_51/07 simultaneous two-source FM | **P** | **Two TX16C physical RF runs**, high 1100Hz and low 100Hz on same RF, joint deviation within ~0.1% of solo for tested gains | Broader gain/deviation/phase/sum-bandwidth matrix, extreme tone separation |
 | TX-11 | Native REG_59/5F/72 binary FIFO FSK | P | Direct 4800bps binary chips; 300-symbol/s 8-FSK *information* from binary PDM, bit recovery; high ~107–171% archived complex IQ heldout EVM | Training-only phase-response model, direct 2FSK spectral/deviation and pilot-free payload |
@@ -72,6 +72,8 @@ boot-recovery pathway and a full dump before modification.
 - **TX-16A** [live dynamically retuned CTCSS carrier](k6-tx16a-subaudio-physical-20261122.md). Two real RF recordings; exact correct 100/67/151.8/100/203.5Hz on air, REG07-only retune.
 - **TX-16C** [simultaneous audio + subaudio FM](k6-tx16c-two-generator-physical-20261122.md). Two real RF recordings; both 1100 and 100Hz coexist while keyed with joint/solo FM deviation ~0.999–1.001.
 - **TX-16B** [dynamic subaudio modulation gain](k6-tx16b-gain-physical-20261122.md). Two independently captured conducted RF runs with monotonic subaudio gain ladder and stable repeated gain32; gain64 ≈719 Hz recovered FM deviation at constant 100 Hz.
+- **TX-16D** [CTCSS phase gating inconclusive](k6-tx16d-ctcss-phase-physical-20261122.md). Two real captures with extremely repeatable relative phases (≤0.05° cross-run) but free-run/freeze/reset models ALL fail locked ≤30° criterion; requires new phase/transition model, not a fabricated pass.
+- **TX-16E v2** [live DCS codeword and polarity](k6-tx16e-dcs-physical-20261122.md). Two separate actual 134.4bps DCS RF recordings: 3/3 heldout 023/025/inverted states decoded in each. Before v2, a PA-off diagnostic established REG07/08 readback zero despite successful writes.
 - **TX-15V/TX-15W** concurrent main worktree physical reports: `/storage5/dev/flux-native-fsk-pdm/docs/k6-tx15v-gate-phase-physical-20261122.md` (REG70 output gating keeps tone oscillator free-running), and `/storage5/dev/flux-native-fsk-pdm/docs/k6-tx15w-gain-physical-20261122.md` (REG70 85-ms gain ladder keeps recovered audio phase and provides monotonic frequency-deviation levels). Both are *FM/audio* observations, not general RF carrier IQ DAC.
 - **TX-17C** separate main worktree physical report:
   `/storage5/dev/flux-native-fsk-pdm/docs/k6-tx17c-direct-synth-physical-20261122.md` (two negative RF trials; parallel work not modified). Low word readback != frequency DAC.
@@ -79,9 +81,9 @@ boot-recovery pathway and a full dump before modification.
 
 ## Next experiment order
 
-1. **TX-16D/E** subaudio oscillator phase continuity, then arbitrary Golay/DCS symbol updates.
+1. **TX-16F** raw, non-Golay 23-bit DCS serial words; TX-16D2 deterministic subaudio phase-model refinement with real measured gate timing.
 2. **TX-15V** concurrent controlled audio-oscillator enable/gating phase resets; do not collide with its in-progress branch/module.
-3. **TX-16D/E** subaudio phase continuity then DCS digital bitstream control.
+3. **TX-16D2/TX-16F** CTCSS gate-phase timing/phase model then arbitrary raw DCS words (standard 023/025 already physically passed).
 4. **TX-17D** carrier synth forced relatch: RX/TX transition likely loses phase and cannot sustain symbol-rate coherent RF; test as negative/positive with bounded conducted RF, separately.
 5. **TX-11** B-chip native multilevel TX source evidence and TX-18 true PCM directionality, before undertaking invasive wiring.
 6. **TX-20/21** actual simultaneous APC + selected FM, but first measure RF-IQ and emission mask; physical RF/wiring/safety hard requirements must be met. No fake offline “complex IQ” success.

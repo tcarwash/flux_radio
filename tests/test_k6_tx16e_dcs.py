@@ -199,3 +199,9 @@ def test_optional_revised_DCS_RF_capture(run):
     r=analyze_file(path)
     assert r["source_rf_iq_sha256"]
     assert r["qualification"]["dcs_source_RF_energy_present"]
+    assert r["qualification"]["verdict"]=="dcs_codeword_and_polarity_updates_verified"
+    assert r["qualification"]["heldout_codeword_and_polarity_correct"]==3
+    assert r["bitstream"]["pilot_learned_source_convention"]["order"]=="lsb"
+    assert r["bitstream"]["pilot_learned_source_convention"]["sign"]==-1
+    assert all(state["best_code_and_polarity_correct"]
+               for state in r["bitstream"]["states"])
