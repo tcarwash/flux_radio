@@ -1,0 +1,120 @@
+"""TX16N one-register polarity-FM 40-bit held-out payload tests."""
+from pathlib import Path
+import sys
+
+import numpy as np
+import pytest
+from scipy.signal import butter,sosfiltfilt
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(ROOT),str(ROOT/"tests"),str(ROOT/"tools")]
+from modem import k6mod
+from test_k6_i2s import run,need_clang
+from k6_tx16n_polsrc_payload_analyze import (
+    MESSAGE,PAYLOAD_BITS,PREAMBLE_BITS,FS_PROC,score_f,qualify,LIMITS,
+)
+
+SOURCE=ROOT/"c/k6/mod/tx16n_polsrc_payload.c"
+INIT={0:0x4829,0x67:0x0080,0x07:0x61ce,0x08:0,0x51:0,
+      0x52:0x0292,0x70:0,0x71:0}
+
+def wrapper(tmp_path,rf=False,fixture=True,watchdog=True):
+    p=tmp_path/f"tx16n-{rf}-{fixture}-{watchdog}.c"
+    p.write_text("#define K6_MODULE_LEVEL 3\n#define TX16N_BENCH_ENABLE 1\n"+
+        f"#define TX16N_RF_ENABLE {int(rf)}\n"+
+        f"#define TX16N_FIXTURE_ACK {int(fixture)}\n"+
+        f"#define TX16N_WATCHDOG_ACK {int(watchdog)}\n"+
+        "#define TX16N_HZ 433500000u\n"+
+        f'#include "{SOURCE}"\n')
+    return p
+
+@need_clang
+@pytest.mark.parametrize("rf",[False,True])
+def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,rf):
+    p=wrapper(tmp_path,rf=rf)
+    code,entry=k6mod.build(str(p))
+    assert 0<len(code)<4096 and entry==0
+    if rf:
+        import hashlib
+        assert hashlib.sha256(code).hexdigest()=="7e7cdc8064c23ee1462a516d2f097c3ffaa38f6f754d17998b240203c985a6d2"
+    tx={}
+    ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
+        rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
+    assert ret==40 and said[-1]=="tx16n MUSE! 40bit polarity payload complete"
+    assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
+    assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==([0,1,0] if rf else [0,0])
+    assert [v for r,v,t in tx["w"] if r==0x07]==[0x0ad7]
+    assert [v for r,v,t in tx["w"] if r==0x08]==[0x0fff,0x87ff,0x0813,0x8763]
+    expected=[0,0x8032]+[0x8032 if b else 0xa032 for b in (1,0,1,0)]
+    expected += [0x8032 if b else 0xa032 for b in PREAMBLE_BITS]
+    expected += [0x8032 if b else 0xa032 for b in PAYLOAD_BITS]
+    expected += [0,0,0]
+    assert [v for r,v,t in tx["w"] if r==0x51]==expected
+    assert tx["log"][-1][2]<1_800_000
+    assert all(r not in (0x30,0x33,0x36,0x37,0x38,0x39,0x40,0x5f)
+               for r,v,t in tx["w"])
+    for r in (0x51,0x52,0x70,0x71):assert after[r]==INIT[r]
+
+@need_clang
+@pytest.mark.parametrize("fixture,watchdog",[(False,True),(True,False),(False,False)])
+def test_rf_compile_requires_fixture_and_watchdog(tmp_path,fixture,watchdog):
+    with pytest.raises(Exception):k6mod.build(str(wrapper(tmp_path,rf=True,fixture=fixture,watchdog=watchdog)))
+
+@need_clang
+def test_source_is_inert_without_bench_macro():
+    tx={}
+    ret,said,_,_=run(dict(INIT),src=str(SOURCE),level=3,
+        rx_hz=433500000,tx=tx)
+    assert ret==-9 and not tx.get("log")
+
+def synthetic(*,payload=True,controls=True,seed=16):
+    rng=np.random.default_rng(seed);pa=.812
+    from k6_tx16a_subaudio_rf_analyze import FIRST_S
+    t=FIRST_S+np.arange(int(1.1*FS_PROC))/FS_PROC
+    f=np.full(len(t),310.,dtype=float)
+    # DCS023 training pilot, on its frozen scheduled interval.
+    m=(t>=pa+.040)&(t<pa+.240)
+    from k6_tx16f_raw_dcs_rf_analyze import bits
+    indices=np.floor((t[m]*134.4+11.5)%23).astype(int)
+    f[m]+=-540*bits(0x763813,"lsb")[indices]
+    if controls:
+        for i,b in enumerate((1,0,1,0)):
+            a=pa+.240+i*.10021
+            m=(t>=a)&(t<a+.100)
+            f[m]+=600 if b else -600
+    start=pa+.641
+    for i,b in enumerate(PREAMBLE_BITS):
+        a=start+i*.003
+        m=(t>=a)&(t<a+.003)
+        f[m]+=600 if b else -600
+    for i,b in enumerate(PAYLOAD_BITS):
+        a=start+(len(PREAMBLE_BITS)+i)*.003
+        m=(t>=a)&(t<a+.003)
+        value=b if payload else 1-b
+        f[m]+=600 if value else -600
+    return f+rng.normal(0,18,len(t)),pa
+
+def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
+    from k6_tx16a_subaudio_rf_analyze import detect_pa_rise
+    f,pa=synthetic();s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
+    assert s["decoded_ascii"]=="MUSE!" and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and abs(s["preamble"]["period_s"]-.003)<=.00005
+    f,pa=synthetic(payload=False);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
+    assert s["payload_bit_errors"]>10 and not q["qualified"]
+
+def test_decoder_is_read_only_and_payload_does_not_train():
+    src=(ROOT/"tools/k6_tx16n_polsrc_payload_analyze.py").read_text()
+    for bad in ("RtlCapture(","open_port(","import serial","fd_write(","run_module("):
+        assert bad not in src
+    assert "payload_training_excluded=True" in src
+    assert MESSAGE==b"MUSE!" and len(PAYLOAD_BITS)==40
+    assert LIMITS["maximum_payload_bit_errors"]==0
+
+@pytest.mark.parametrize("run",("01","02"))
+def test_captured_rf_if_available(run):
+    p=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"/f"tx16n-muse-run{run}.npy"
+    if not p.exists():pytest.skip("TX16N physical RF not captured")
+    from k6_tx16n_polsrc_payload_analyze import analyze_file
+    result=analyze_file(p)
+    assert result["qualification"]["qualified"]
+    assert result["score"]["decoded_ascii"]=="MUSE!"
