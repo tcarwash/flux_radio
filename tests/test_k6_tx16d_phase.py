@@ -175,4 +175,18 @@ def test_physical_capture_if_exists(run):
     from k6_tx16d_ctcss_phase_analyze import analyze_file
     scored=analyze_file(path)
     assert scored["raw_iq_sha256"]
-    assert scored["gate_phase"]["qualified_model_separation"]
+    assert scored["gate_phase"]["on_off_ratio"]>8
+    # The two physical runs disqualified the three frozen phase models.
+    # This is a regression that preserves the negative/inconclusive
+    # result; it must not silently promote the nearest model to success.
+    assert not scored["gate_phase"]["qualified_model_separation"]
+    assert scored["gate_phase"]["selected_phase_model"]=="undetermined"
+    other=Path.home()/(
+        "flux-bench/tx-injection-20261122/tone-oscillator/"
+        "tx16d-phase-run01-phase-v1.json")
+    if other.exists():
+        import json
+        reference=json.loads(other.read_text())["gate_phase"]
+        for model in ("free_running","frozen_during_off","reset_on_enable"):
+            assert abs(reference["candidate_models"][model]["heldout_phase_rms_deg"]-
+                       scored["gate_phase"]["candidate_models"][model]["heldout_phase_rms_deg"])<.15
