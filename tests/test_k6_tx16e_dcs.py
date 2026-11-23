@@ -169,13 +169,32 @@ def test_scorer_has_no_radio_or_SDR_device_access():
     assert len(EXPECT)==4
 
 
+def test_first_physical_capture_aborted_before_PA_without_carrier():
+    # First attempted TX16E used a non-scalar readback assumption and
+    # correctly failed before PA, returning -14. Preserve that negative.
+    p=Path.home()/(
+        "flux-bench/tx-injection-20261122/tone-oscillator/"
+        "tx16e-dcs-run01.npy")
+    if not p.exists(): pytest.skip("first TX16E probe has not run")
+    from k6_tx_tone_rf_analyze import demod_raw
+    from k6_tx16a_subaudio_rf_analyze import detect_pa_rise
+    import json
+    fm,mag=demod_raw(p,early_s=FIRST_S,late_s=2.55)
+    with pytest.raises(ValueError,match="no resolved conducted RF carrier"):
+        detect_pa_rise(mag)
+    hw=json.loads(p.with_suffix(".json").read_text())["hardware_lab_transaction"]
+    assert hw["module_completion"]["result"]==-14
+    assert not hw["transmission_confirmed_by_firmware"]
+    assert hw["original_module_restored"] and hw["original_radio_frequency_restored"]
+
+
 @pytest.mark.parametrize("run",("01","02"))
-def test_optional_actual_DCS_RF_capture(run):
+def test_optional_revised_DCS_RF_capture(run):
     path=Path.home()/(
         "flux-bench/tx-injection-20261122/tone-oscillator/"
-        f"tx16e-dcs-run{run}.npy"
+        f"tx16e-dcs-v2-run{run}.npy"
     )
-    if not path.exists(): pytest.skip("TX16E physical IQ not yet present")
+    if not path.exists(): pytest.skip("revised TX16E RF trial not yet present")
     from k6_tx16e_dcs_rf_analyze import analyze_file
     r=analyze_file(path)
     assert r["source_rf_iq_sha256"]
