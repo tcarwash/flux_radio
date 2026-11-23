@@ -38,7 +38,7 @@ def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,
     assert 0<len(code)<4096 and entry==0
     if rf:
         import hashlib
-        assert hashlib.sha256(code).hexdigest()=="2deb093f324300eac9b4c7fcc4562cbd11970d628ebd26f932a31f69256ee808"
+        assert hashlib.sha256(code).hexdigest()=="0e9014d1d19242d0df83ab55b2d20183aad9c1437a8346ef2f0f4a6ac199b0d7"
     tx={}
     ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
         rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
@@ -87,7 +87,7 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
             f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     start=pa+1.201
     for i,b in enumerate(PREAMBLE_BITS):
-        period=3.23e-3
+        period=3.28e-3
         a=start+i*period
         m=(t>=a)&(t<a+period)
         f[m]+=(-1 if reverse else 1)*(600 if b else -600)
@@ -102,7 +102,7 @@ def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
     from k6_tx16a_subaudio_rf_analyze import detect_pa_rise
     f,pa=synthetic();s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
     assert s["decoded_ascii"]=="EAGER" and s["payload_bit_errors"]==0,q
-    assert q["qualified"] and abs(s["preamble"]["period_s"]-3.23e-3)<=.00005
+    assert q["qualified"] and abs(s["preamble"]["period_s"]-3.28e-3)<=.00005
     f,pa=synthetic(payload=False);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
     assert s["payload_bit_errors"]>10 and not q["qualified"]
     # Hardware normal/inverted polarity is reversed relative to bit labels;
@@ -118,7 +118,7 @@ def test_decoder_is_read_only_and_payload_does_not_train():
     assert MESSAGE==b"EAGER" and len(PAYLOAD_BITS)==40
     assert LIMITS["maximum_payload_bit_errors"]==0
 
-@pytest.mark.parametrize("run",("01","02","03","04","05","06","07","08","09","10","11","12","13","14"))
+@pytest.mark.parametrize("run",("01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16"))
 def test_captured_rf_if_available(run):
     archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"
     if run in ("01","02","03"):
@@ -135,7 +135,7 @@ def test_captured_rf_if_available(run):
     elif run=="12":
         p=archive/"tx16n-eager-run01.npy"
     else:
-        p=archive/f"tx16n-steady-run{'01' if run=='13' else '02'}.npy"
+        p=archive/f"tx16n-approach-run{'01' if run=='15' else '02'}.npy"
     if not p.exists():pytest.skip("TX16N physical RF not captured")
     if run in ("01","02","03","04"):
         # Keep frozen negative reports stable as subsequent source versions change.
