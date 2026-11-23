@@ -202,6 +202,15 @@ def test_captured_rf_if_available(run):
         assert report["score"]["payload_bit_errors"]==7
         assert report["qualification"]["controls_qualified"]
         assert report["qualification"]["preamble_timing_qualified"]
+    elif run in ("13","14"):
+        report=json.loads((archive/f"tx16n-steady-run{'01' if run=='13' else '02'}-score-v10.json").read_text())
+        with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
+        assert digest==report["iq_sha256"]
+        assert not report["qualification"]["qualified"]
+        assert report["score"]["decoded_ascii"]=="EAGES"
+        assert report["score"]["payload_bit_errors"]==1
+        assert report["qualification"]["controls_qualified"]
+        assert report["qualification"]["preamble_timing_qualified"]
     else:
         from k6_tx16n_polsrc_payload_analyze import analyze_file
         result=analyze_file(p)
