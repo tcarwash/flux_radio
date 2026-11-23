@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline TX16N held-out SLOW! payload scorer; opens saved IQ only."""
+"""Offline TX16N held-out MORE! payload scorer; opens saved IQ only."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -14,15 +14,15 @@ from k6_tx_tone_rf_analyze import demod_raw,FS_PROC
 from k6_tx16a_subaudio_rf_analyze import FIRST_S,LAST_S
 from k6_tx16f_raw_dcs_rf_analyze import BAUD,bits,score_one_segment
 
-MESSAGE=b"FAST!"
+MESSAGE=b"MORE!"
 PAYLOAD_BITS=tuple((b>>i)&1 for b in MESSAGE for i in reversed(range(8)))
 PREAMBLE_BITS=tuple([1,0]*12)
 INTRO_S=.040
 PILOT_S=.200
 CONTROL_S=.240
-SYMBOL_US=3790
+SYMBOL_US=3123
 PAYLOAD_SCHEDULE_S=1.200
-PERIOD_RANGE_S=(.0034,.0046)
+PERIOD_RANGE_S=(.0028,.0039)
 PHASE_RANGE_S=.012
 LIMITS={
     "minimum_pa_duration_s":.70,
@@ -30,7 +30,7 @@ LIMITS={
     "minimum_control_level_separation_hz":500.,
     "maximum_control_repeat_spread_fraction":.20,
     "minimum_preamble_correlation":.55,
-    "accepted_symbol_period_s":[.0038,.0042],
+    "accepted_symbol_period_s":[.00315,.00350],
     "maximum_payload_bit_errors":0,
 }
 
@@ -146,7 +146,7 @@ def qualify(score,pa):
     carrier=pa["pa_duration_s"]>=c["minimum_pa_duration_s"]
     exact=s["exact_message"] and s["payload_bit_errors"]==0
     ok=bool(controls and pilot and timing and carrier and exact)
-    return dict(verdict="SLOW_40bit_payload_recovered_via_REG51_polarity_FM" if ok else
+    return dict(verdict="40bit_payload_recovered_via_REG51_polarity_FM" if ok else
         ("RF_levels_and_timing_verified_payload_unqualified" if controls and timing and carrier else
          "no_qualified_TX16N_RF_payload"),qualified=ok,
         exact_message_recovered=bool(exact),payload_bits_correct=40-s["payload_bit_errors"],
