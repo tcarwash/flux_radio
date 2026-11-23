@@ -113,16 +113,17 @@ def test_decoder_is_read_only_and_payload_does_not_train():
     assert MESSAGE==b"SLOW!" and len(PAYLOAD_BITS)==40
     assert LIMITS["maximum_payload_bit_errors"]==0
 
-@pytest.mark.parametrize("run",("01","02","03","04","05"))
+@pytest.mark.parametrize("run",("01","02","03","04","05","06"))
 def test_captured_rf_if_available(run):
     archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"
     p=(archive/f"tx16n-muse-run{run}.npy" if run in ("01","02","03") else
-       archive/f"tx16n-slow-run{'01' if run=='04' else '02'}.npy")
+       archive/f"tx16n-slow-run{'01' if run=='04' else ('02' if run=='05' else '03')}.npy")
     if not p.exists():pytest.skip("TX16N physical RF not captured")
-    if run in ("01","02","03"):
+    if run in ("01","02","03","04"):
         # Keep frozen negative reports stable as subsequent source versions change.
-        version={"01":"v1","02":"v1","03":"v3"}[run]
-        report=json.loads((archive/f"tx16n-muse-run{run}-score-{version}.json").read_text())
+        version={"01":"v1","02":"v1","03":"v3","04":"v4"}[run]
+        prefix="tx16n-muse" if run in ("01","02","03") else "tx16n-slow"
+        report=json.loads((archive/f"{prefix}-run{run if run!='04' else '01'}-score-{version}.json").read_text())
         with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
         assert digest==report["iq_sha256"]
         assert not report["qualification"]["qualified"]
@@ -134,11 +135,17 @@ def test_captured_rf_if_available(run):
             assert report["score"]["FM_level_separation_hz"]<50
             assert report["score"]["preamble"]["period_s"]<.0028
         else:
-            assert report["score"]["payload_bit_errors"]==20
-            assert report["score"]["FM_level_separation_hz"]>1200
-            assert abs(report["score"]["preamble"]["period_s"]-.003)<1e-6
-            assert report["qualification"]["controls_qualified"]
-            assert report["qualification"]["preamble_timing_qualified"]
+            if run=="03":
+                assert report["score"]["payload_bit_errors"]==20
+                assert report["score"]["FM_level_separation_hz"]>1200
+                assert abs(report["score"]["preamble"]["period_s"]-.003)<1e-6
+                assert report["qualification"]["controls_qualified"]
+                assert report["qualification"]["preamble_timing_qualified"]
+            else:
+                assert report["score"]["payload_bit_errors"]==23
+                assert report["qualification"]["controls_qualified"]
+                assert report["qualification"]["preamble_timing_qualified"]
+                assert report["score"]["decoded_bits"]=="0"+report["score"]["expected_bits"][:-1]
     else:
         from k6_tx16n_polsrc_payload_analyze import analyze_file
         result=analyze_file(p)
