@@ -55,6 +55,9 @@
 #ifndef TX16N_PAYLOAD_N0CALL73
 #define TX16N_PAYLOAD_N0CALL73 0
 #endif
+#ifndef TX16N_SYNC_TRAIN
+#define TX16N_SYNC_TRAIN 0
+#endif
 #define PREAMBLE_BITS 24u
 #if TX16N_PAYLOAD_N0CALL73
 #define PAYLOAD_BITS 64u
@@ -169,6 +172,15 @@ int k6_main(const k6_api_t *api){
     for(i=0;i<PREAMBLE_BITS;i++){
         if(symbol(api,preamble[i],TX16N_SYMBOL_US)!=0){ret=-14;goto done;}
     }
+#if TX16N_SYNC_TRAIN
+    /* Known timing-only marker immediately before the held-out payload. */
+    {
+        static const uint8_t sync[16]={1,1,0,1,0,1,0,1,1,0,0,1,0,0,1,0};
+        for(i=0;i<16u;i++){
+            if(symbol(api,sync[i],TX16N_SYMBOL_US)!=0){ret=-14;goto done;}
+        }
+    }
+#endif
     /* The chosen payload gets no per-symbol readback or receiver tuning. */
     for(i=0;i<PAYLOAD_BITS;i++){
         if(symbol(api,PAYLOAD[i],TX16N_SYMBOL_US)!=0){ret=-14;goto done;}

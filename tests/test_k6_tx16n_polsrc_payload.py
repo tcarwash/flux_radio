@@ -21,6 +21,7 @@ SOURCE_310_GUARD=ROOT/"c/k6/mod/tx16n_polsrc_payload_310_guard_rf.c"
 SOURCE_N0CALL=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call_310_guard_rf.c"
 SOURCE_N0CALL73=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_310_guard_rf.c"
 SOURCE_N0CALL73_320=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_320_guard_rf.c"
+SOURCE_N0CALL73_320_SYNC=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_320_sync_rf.c"
 INIT={0:0x4829,0x67:0x0080,0x07:0x61ce,0x08:0,0x51:0,
       0x52:0x0292,0x70:0,0x71:0}
 
@@ -122,6 +123,27 @@ def test_320bps_n0call73_guard_module_has_exact_source_hash():
     assert EXPECTED_CODE_SHA256[(2915,1,0,1)]==hashlib.sha256(code).hexdigest()
 
 @need_clang
+def test_v16_320bps_marker_precedes_heldout_payload_and_restores():
+    from k6_tx16n_rf_bench import EXPECTED_CODE_SHA256
+    from k6_tx16n_polsrc_payload_analyze_v16 import SYNC_BITS, PAYLOAD_BITS as BITS
+    code,entry=k6mod.build(str(SOURCE_N0CALL73_320_SYNC))
+    assert len(code)==1252 and entry==0
+    digest=hashlib.sha256(code).hexdigest()
+    assert digest=="3ca5c3174f28565ca4f894b85bea8dfe02c4dd66a30a9b64af701a08a2826033"
+    assert EXPECTED_CODE_SHA256[(2915,1,0,1,1)]==digest
+    tx={};ret,said,after,_=run(dict(INIT),src=str(SOURCE_N0CALL73_320_SYNC),level=3,
+        rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
+    assert ret==64 and "N0CALL73" in said[-1]
+    expected=[0,0x8032]+[0x8032 if b else 0xa032 for b in (1,0,1,0)]
+    expected += [0x8032 if b else 0xa032 for b in PREAMBLE_BITS]
+    expected += [0x8032 if b else 0xa032 for b in SYNC_BITS]
+    expected += [0x8032 if b else 0xa032 for b in BITS]
+    expected += [0x8032,0,0,0]
+    assert [v for r,v,t in tx["w"] if r==0x51]==expected
+    assert tx["log"][-1][2]<1_800_000
+    assert all(after[r]==INIT[r] for r in (0x51,0x52,0x70,0x71))
+
+@need_clang
 @pytest.mark.parametrize("fixture,watchdog",[(False,True),(True,False),(False,False)])
 def test_rf_compile_requires_fixture_and_watchdog(tmp_path,fixture,watchdog):
     with pytest.raises(Exception):k6mod.build(str(wrapper(tmp_path,rf=True,fixture=fixture,watchdog=watchdog)))
@@ -193,6 +215,29 @@ def test_synthetic_320bps_eight_character_payload_decodes():
     f,pa=synthetic(bitseq=BITS,period_s=.00315);s=score_v15(f,pa);q=qualify_v15(s,{"pa_duration_s":.90})
     assert s["decoded_ascii"]==N0CALL73.decode() and s["payload_bit_errors"]==0,q
     assert q["qualified"] and abs(s["preamble"]["period_s"]-.00315)<=.00005
+
+def test_v16_synthetic_near_payload_marker_trains_timing_without_data():
+    from k6_tx16n_polsrc_payload_analyze_v16 import (
+        PAYLOAD_BITS as BITS,SYNC_BITS,score_f as score_v16,qualify as qualify_v16)
+    from k6_tx16a_subaudio_rf_analyze import FIRST_S
+    rng=np.random.default_rng(20261123);pa=.812;period=.00315
+    t=FIRST_S+np.arange(int(2*FS_PROC))/FS_PROC
+    f=np.full(len(t),310.)
+    from k6_tx16f_raw_dcs_rf_analyze import bits as dcs_bits
+    m=(t>=pa+.040)&(t<pa+.240)
+    indices=np.floor((t[m]*134.4+11.5)%23).astype(int)
+    f[m]+=-540*dcs_bits(0x763813,"lsb")[indices]
+    for i,b in enumerate((1,0,1,0)):
+        a=pa+.240+i*.24021;m=(t>=a)&(t<a+.240)
+        f[m]+=600 if b else -600
+    start=pa+1.201
+    for i,b in enumerate(PREAMBLE_BITS+SYNC_BITS+tuple(BITS)):
+        a=start+i*period;m=(t>=a)&(t<a+period)
+        f[m]+=600 if b else -600
+    f+=rng.normal(0,18,len(t))
+    s=score_v16(f,pa);q=qualify_v16(s,{"pa_duration_s":1.0})
+    assert s["decoded_ascii"]=="N0CALL73" and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and s["payload_training_excluded"]
 
 def test_decoder_is_read_only_and_payload_does_not_train():
     src=(ROOT/"tools/k6_tx16n_polsrc_payload_analyze.py").read_text()
