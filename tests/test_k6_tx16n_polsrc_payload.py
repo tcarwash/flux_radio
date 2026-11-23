@@ -23,6 +23,7 @@ SOURCE_N0CALL73=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_310_guard_rf.c"
 SOURCE_N0CALL73_320=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_320_guard_rf.c"
 SOURCE_N0CALL73_320_SYNC=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_320_sync_rf.c"
 SOURCE_N0CALL73_315=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_315_guard_rf.c"
+SOURCE_N0CALL73_3155=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call73_3155_guard_rf.c"
 INIT={0:0x4829,0x67:0x0080,0x07:0x61ce,0x08:0,0x51:0,
       0x52:0x0292,0x70:0,0x71:0}
 
@@ -133,6 +134,15 @@ def test_v17_intermediate_rate_module_has_exact_source_hash():
     assert EXPECTED_CODE_SHA256[(2970,1,0,1)]==digest
 
 @need_clang
+def test_v18_boundary_module_has_exact_source_hash():
+    from k6_tx16n_rf_bench import EXPECTED_CODE_SHA256
+    code,entry=k6mod.build(str(SOURCE_N0CALL73_3155))
+    assert len(code)==1208 and entry==0 and k6mod.source_level(str(SOURCE_N0CALL73_3155))==3
+    digest=hashlib.sha256(code).hexdigest()
+    assert digest=="5b43ba2eaa57d73c84b672e6ee3de24acaae2762e06f63a9fcf524f1c7d49a34"
+    assert EXPECTED_CODE_SHA256[(2945,1,0,1)]==digest
+
+@need_clang
 def test_v16_320bps_marker_precedes_heldout_payload_and_restores():
     from k6_tx16n_rf_bench import EXPECTED_CODE_SHA256
     from k6_tx16n_polsrc_payload_analyze_v16 import SYNC_BITS, PAYLOAD_BITS as BITS
@@ -230,6 +240,13 @@ def test_synthetic_v17_intermediate_rate_payload_decodes():
     from k6_tx16n_polsrc_payload_analyze_v17 import (
         MESSAGE as MSG,PAYLOAD_BITS as BITS,score_f as score_v17,qualify as qualify_v17)
     f,pa=synthetic(bitseq=BITS,period_s=.00320);s=score_v17(f,pa);q=qualify_v17(s,{"pa_duration_s":.90})
+    assert s["decoded_ascii"]==MSG.decode() and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and s["payload_bits"]==64 and s["payload_training_excluded"]
+
+def test_synthetic_v18_boundary_payload_decodes():
+    from k6_tx16n_polsrc_payload_analyze_v18 import (
+        MESSAGE as MSG,PAYLOAD_BITS as BITS,score_f as score_v18,qualify as qualify_v18)
+    f,pa=synthetic(bitseq=BITS,period_s=.00318);s=score_v18(f,pa);q=qualify_v18(s,{"pa_duration_s":.90})
     assert s["decoded_ascii"]==MSG.decode() and s["payload_bit_errors"]==0,q
     assert q["qualified"] and s["payload_bits"]==64 and s["payload_training_excluded"]
 
