@@ -38,11 +38,11 @@ def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,
     assert 0<len(code)<4096 and entry==0
     if rf:
         import hashlib
-        assert hashlib.sha256(code).hexdigest()=="800d4d8f3893bebe46a0513e0f21368c411e6782f4c5b8b59914925ddc56f2c5"
+        assert hashlib.sha256(code).hexdigest()=="4f05fe22c96b427b71cf2bf8c261245ec9678721eba702467a308f2aeaec6822"
     tx={}
     ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
         rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
-    assert ret==40 and said[-1]=="tx16n MUSE! 40bit polarity payload complete"
+    assert ret==40 and said[-1]=="tx16n SLOW! 40bit polarity payload complete"
     assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
     assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==([0,1,0] if rf else [0,0])
     assert [v for r,v,t in tx["w"] if r==0x07]==[0x0ad7]
@@ -87,12 +87,12 @@ def synthetic(*,payload=True,controls=True,seed=16):
             f[m]+=600 if b else -600
     start=pa+1.201
     for i,b in enumerate(PREAMBLE_BITS):
-        a=start+i*.003
-        m=(t>=a)&(t<a+.003)
+        a=start+i*.005
+        m=(t>=a)&(t<a+.005)
         f[m]+=600 if b else -600
     for i,b in enumerate(PAYLOAD_BITS):
-        a=start+(len(PREAMBLE_BITS)+i)*.003
-        m=(t>=a)&(t<a+.003)
+        a=start+(len(PREAMBLE_BITS)+i)*.005
+        m=(t>=a)&(t<a+.005)
         value=b if payload else 1-b
         f[m]+=600 if value else -600
     return f+rng.normal(0,18,len(t)),pa
@@ -100,8 +100,8 @@ def synthetic(*,payload=True,controls=True,seed=16):
 def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
     from k6_tx16a_subaudio_rf_analyze import detect_pa_rise
     f,pa=synthetic();s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
-    assert s["decoded_ascii"]=="MUSE!" and s["payload_bit_errors"]==0,q
-    assert q["qualified"] and abs(s["preamble"]["period_s"]-.003)<=.00005
+    assert s["decoded_ascii"]=="SLOW!" and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and abs(s["preamble"]["period_s"]-.005)<=.00005
     f,pa=synthetic(payload=False);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
     assert s["payload_bit_errors"]>10 and not q["qualified"]
 
@@ -110,13 +110,14 @@ def test_decoder_is_read_only_and_payload_does_not_train():
     for bad in ("RtlCapture(","open_port(","import serial","fd_write(","run_module("):
         assert bad not in src
     assert "payload_training_excluded=True" in src
-    assert MESSAGE==b"MUSE!" and len(PAYLOAD_BITS)==40
+    assert MESSAGE==b"SLOW!" and len(PAYLOAD_BITS)==40
     assert LIMITS["maximum_payload_bit_errors"]==0
 
-@pytest.mark.parametrize("run",("01","02","03","04"))
+@pytest.mark.parametrize("run",("01","02","03","04","05"))
 def test_captured_rf_if_available(run):
     archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"
-    p=archive/f"tx16n-muse-run{run}.npy"
+    p=(archive/f"tx16n-muse-run{run}.npy" if run in ("01","02","03") else
+       archive/f"tx16n-slow-run{'01' if run=='04' else '02'}.npy")
     if not p.exists():pytest.skip("TX16N physical RF not captured")
     if run in ("01","02","03"):
         # Keep frozen negative reports stable as subsequent source versions change.
@@ -142,4 +143,4 @@ def test_captured_rf_if_available(run):
         from k6_tx16n_polsrc_payload_analyze import analyze_file
         result=analyze_file(p)
         assert result["qualification"]["qualified"]
-        assert result["score"]["decoded_ascii"]=="MUSE!"
+        assert result["score"]["decoded_ascii"]=="SLOW!"
