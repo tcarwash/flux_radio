@@ -97,9 +97,11 @@ def test_48bit_n0call_guard_module_sends_each_heldout_bit_once():
 @need_clang
 def test_64bit_n0call73_guard_module_sends_each_heldout_bit_once():
     from k6_tx16n_polsrc_payload_analyze_v14 import PAYLOAD_BITS as N0CALL73_BITS
+    from k6_tx16n_rf_bench import EXPECTED_CODE_SHA256
     code,entry=k6mod.build(str(SOURCE_N0CALL73))
     assert len(code)==1208 and entry==0
     assert hashlib.sha256(code).hexdigest()=="8ed9c4321f5ec12035811ec9865e4d659d12967201e9aac84b1144678bfb50a4"
+    assert EXPECTED_CODE_SHA256[(3020,1,0,1)]==hashlib.sha256(code).hexdigest()
     tx={};ret,said,after,writes=run(dict(INIT),src=str(SOURCE_N0CALL73),level=3,
         rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
     assert ret==64 and said[-1]=="tx16n N0CALL73 64bit polarity payload complete"
