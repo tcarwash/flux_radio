@@ -94,3 +94,14 @@ def test_analyzer_is_offline_only_and_holdout_is_fixed():
         assert bad not in text
     assert len(PILOT)==16 and len(HOLDOUT)==32 and len(GAINS)==48
     assert LIMITS["max_holdout_nrmse_fullscale"]==.12
+
+def test_first_rf_capture_preserves_zero_gain_leakage_failure():
+    import hashlib,json
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/"tx15g-gain-run01.npy"
+    if not iq.exists():pytest.skip("TX15G RF not yet captured")
+    report=json.loads((archive/"tx15g-gain-run01-score-v1.json").read_text())
+    with iq.open("rb") as fp:assert hashlib.file_digest(fp,"sha256").hexdigest()==report["iq_sha256"]
+    assert not report["qualification"]["qualified"]
+    assert report["qualification"]["heldout_normalized_rmse"]<.05
+    assert report["qualification"]["zero_gain_leakage_fraction"]>.25
