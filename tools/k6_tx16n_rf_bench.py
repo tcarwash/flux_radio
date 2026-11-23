@@ -30,7 +30,10 @@ EXPECTED_BUILD="95d6b260d4122287"
 LAB_HZ=433_500_000
 INITIAL_HZ=144_390_000
 SLOT=30
-EXPECTED_CODE_SHA256="0e9014d1d19242d0df83ab55b2d20183aad9c1437a8346ef2f0f4a6ac199b0d7"
+EXPECTED_CODE_SHA256={
+    (3050,0):"0e9014d1d19242d0df83ab55b2d20183aad9c1437a8346ef2f0f4a6ac199b0d7",
+    (3020,1):"316171474eb530de1606662b987c9c5aaa856e17835ace94368d2bc2ecc9de17",
+}
 # A previously saved, trusted slot-30 envelope is retained in the bench
 # archive. Replay protection changes serial/MAC on every restoration, so
 # compare its signed executable bytes to the current live slot exactly.
@@ -64,6 +67,16 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
         raise FileExistsError("original slot backup already exists; no overwrite")
     prefix.parent.mkdir(parents=True,exist_ok=True)
     source_text=source.read_text()
+    symbol_us=3050;postamble=0
+    for line in source_text.splitlines():
+        line=line.strip()
+        if line.startswith("#define TX16N_SYMBOL_US "):
+            symbol_us=int(line.split()[2].rstrip("uU"))
+        if line.startswith("#define TX16N_POSTAMBLE "):
+            postamble=int(line.split()[2],0)
+    source_profile=(symbol_us,postamble)
+    if source_profile not in EXPECTED_CODE_SHA256:
+        raise ValueError("unsupported TX16N timing/postamble source profile")
     required=(
               "#define TX16N_BENCH_ENABLE 1",
               "#define TX16N_RF_ENABLE 1",
@@ -76,7 +89,7 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
     test_code,entry=k6mod.build(str(source))
     if (not 0<len(test_code)<4096 or entry!=0 or
         k6mod.source_level(str(source)) != 3 or
-        hashlib.sha256(test_code).hexdigest() != EXPECTED_CODE_SHA256):
+        hashlib.sha256(test_code).hexdigest() != EXPECTED_CODE_SHA256[source_profile]):
         # Do not run any other native module as part of this RF bench.
         raise ValueError("RF source differs from exact emulator-tested TX-16N code")
     report={
@@ -88,6 +101,8 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
         "original_radio_frequency_restored":False,
         "expected_firmware_build_id":EXPECTED_BUILD,
         "new_test_code_sha256":hashlib.sha256(test_code).hexdigest(),
+        "requested_symbol_delay_us":symbol_us,
+        "postamble_symbols":postamble,
         "active_tx_watchdog_timeout_ms":watchdog_ms,
         "expected_module_result":expected_result,
         "no_automatic_retry":True,

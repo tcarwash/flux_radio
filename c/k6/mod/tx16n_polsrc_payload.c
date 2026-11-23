@@ -2,8 +2,10 @@
  *
  * REG08 remains the all-one DCS word. Each symbol changes only REG51
  * between normal (1) and inverted (0). The 24-symbol alternating preamble
- * uses a 3050us requested dwell. TX16M measured ~210us per polarity
- * write/check, predicting a 3.280ms (305 bit/s) actual symbol period.
+ * uses a configurable requested dwell (default 3050us). TX16M measured
+ * ~210us per polarity write/check. The separately frozen v12 wrapper uses
+ * 3020us and one trailing stop symbol to probe the repeated 310bps final-bit
+ * error without changing the 40-bit EAGER payload or its receiver.
  *
  * Default inert. RF build requires explicit fixture/watchdog ACK macros.
  * Conducted 433.500MHz only; no MCU flash, SPI erase, MICIN, PLL, or FSK.
@@ -41,7 +43,12 @@
 #define TX_LEASE_MS 1800u
 #define PILOT_US 200000u
 #define CONTROL_US 240000u
-#define SYMBOL_US 3050u
+#ifndef TX16N_SYMBOL_US
+#define TX16N_SYMBOL_US 3050u
+#endif
+#ifndef TX16N_POSTAMBLE
+#define TX16N_POSTAMBLE 0
+#endif
 #define PREAMBLE_BITS 24u
 #define PAYLOAD_BITS 40u
 
@@ -123,15 +130,19 @@ int k6_main(const k6_api_t *api){
     }
     /* Timing is fitted from this known, held-out 24-symbol preamble. */
     for(i=0;i<PREAMBLE_BITS;i++){
-        if(symbol(api,preamble[i],SYMBOL_US)!=0){ret=-14;goto done;}
+        if(symbol(api,preamble[i],TX16N_SYMBOL_US)!=0){ret=-14;goto done;}
     }
     /* The chosen payload gets no per-symbol readback or receiver tuning. */
     for(i=0;i<PAYLOAD_BITS;i++){
-        if(symbol(api,PAYLOAD[i],SYMBOL_US)!=0){ret=-14;goto done;}
+        if(symbol(api,PAYLOAD[i],TX16N_SYMBOL_US)!=0){ret=-14;goto done;}
     }
     if(api->fd_read(REG_DCS_CTRL)!=(PAYLOAD[PAYLOAD_BITS-1] ? DCS_NORMAL:DCS_INVERTED)){
         ret=-14;goto done;
     }
+#if TX16N_POSTAMBLE
+    /* Keep the PA keyed for one known stop symbol after the held-out payload. */
+    if(symbol(api,1u,TX16N_SYMBOL_US)!=0){ret=-14;goto done;}
+#endif
     if(put_verify(api,REG_DCS_CTRL,0)!=0){ret=-14;goto done;}
     if(wait_checked(api,60000u)!=0){ret=-4;goto done;}
 done:
