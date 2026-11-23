@@ -117,6 +117,30 @@ def test_v4_50hz_scorer_qualifies_a_timing_offset_and_predicts_holdout():
     assert LIMITS_V4["accepted_event_period_s"]==[.019,.0215]
     assert r["rf_amplitude_control_demonstrated"] is False
 
+def test_v5_protocol_aligned_scorer_qualifies_same_synthetic_vector():
+    from k6_tx15g_gain_analyze_v5 import analyze_f as analyze_v5,GAINS as GAIN_V5
+    t=FIRST_S+np.arange(round(2.2*FS_PROC))/FS_PROC;onset=.81
+    rng=np.random.default_rng(122);f=np.full(len(t),220.,float)+rng.normal(0,4,len(t))
+    mag=np.full(len(t),.1);mag[(t>=onset)&(t<onset+1.02)]=5.
+    for i,g in enumerate(GAIN_V5):
+        m=(t>=onset+i*.0202)&(t<onset+(i+1)*.0202)
+        f[m]+=g*9*np.sin(2*np.pi*1091*t[m])
+    r=analyze_v5(f,mag)
+    assert r["qualification"]["qualified"],r["qualification"]
+    assert r["rf_amplitude_control_demonstrated"] is False
+
+def test_run06_preserves_v4_failure_and_documents_scoring_discrepancy():
+    import json
+    report=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/tx15g-gain-run06-score-v4.json"
+    if not report.exists():pytest.skip("TX15G v4 RF not yet captured")
+    r=json.loads(report.read_text());q=r["qualification"]
+    assert not q["qualified"]
+    assert r["pilot_fit"]["repeat_error"]>.06
+    assert q["gain60_repeat_relative_difference"]<.15
+    assert q["heldout_normalized_rmse"]<.12
+    assert q["heldout_max_abs_error_fullscale"]<.22
+    assert q["zero_gain_leakage_fraction"]<.10
+
 def test_constant_rf_tone_does_not_pass_gain_modulation():
     f,mag=synthetic(responsive=False);r=analyze_f(f,mag)
     assert not r["qualification"]["qualified"]
