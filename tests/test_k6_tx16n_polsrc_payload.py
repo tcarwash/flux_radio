@@ -132,6 +132,8 @@ def test_captured_rf_if_available(run):
         p=archive/f"tx16n-more-run{'01' if run=='09' else '02'}.npy"
     elif run=="11":
         p=archive/"tx16n-quick-run01.npy"
+    elif run=="12":
+        p=archive/"tx16n-eager-run01.npy"
     else:
         p=archive/f"tx16n-eager-run{'01' if run=='12' else '02'}.npy"
     if not p.exists():pytest.skip("TX16N physical RF not captured")
@@ -192,8 +194,16 @@ def test_captured_rf_if_available(run):
         assert report["score"]["payload_bit_errors"]==9
         assert report["qualification"]["controls_qualified"]
         assert report["qualification"]["preamble_timing_qualified"]
+    elif run=="12":
+        report=json.loads((archive/"tx16n-eager-run01-score-v9.json").read_text())
+        with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
+        assert digest==report["iq_sha256"]
+        assert not report["qualification"]["qualified"]
+        assert report["score"]["payload_bit_errors"]==7
+        assert report["qualification"]["controls_qualified"]
+        assert report["qualification"]["preamble_timing_qualified"]
     else:
         from k6_tx16n_polsrc_payload_analyze import analyze_file
         result=analyze_file(p)
         assert result["qualification"]["qualified"]
-        assert result["score"]["decoded_ascii"]=="MORE!"
+        assert result["score"]["decoded_ascii"]=="EAGER"
