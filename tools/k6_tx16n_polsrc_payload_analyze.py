@@ -20,9 +20,9 @@ PREAMBLE_BITS=tuple([1,0]*12)
 INTRO_S=.040
 PILOT_S=.200
 CONTROL_S=.240
-SYMBOL_US=2915
+SYMBOL_US=3020
 PAYLOAD_SCHEDULE_S=1.200
-PERIOD_RANGE_S=(.0027,.0035)
+PERIOD_RANGE_S=(.0029,.0036)
 PHASE_RANGE_S=.012
 LIMITS={
     "minimum_pa_duration_s":.70,
@@ -30,7 +30,7 @@ LIMITS={
     "minimum_control_level_separation_hz":500.,
     "maximum_control_repeat_spread_fraction":.20,
     "minimum_preamble_correlation":.55,
-    "accepted_symbol_period_s":[.00295,.00330],
+    "accepted_symbol_period_s":[.00305,.00340],
     "maximum_payload_bit_errors":0,
 }
 

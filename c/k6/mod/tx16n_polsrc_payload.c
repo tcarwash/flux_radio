@@ -2,8 +2,8 @@
  *
  * REG08 remains the all-one DCS word. Each symbol changes only REG51
  * between normal (1) and inverted (0). The 24-symbol alternating preamble
- * uses a 2915us requested dwell. TX16M measured ~210us per polarity
- * write/check, predicting a 3.125ms (320 bit/s) actual symbol period.
+ * uses a 3020us requested dwell. TX16M measured ~210us per polarity
+ * write/check, predicting a 3.230ms (310 bit/s) actual symbol period.
  *
  * Default inert. RF build requires explicit fixture/watchdog ACK macros.
  * Conducted 433.500MHz only; no MCU flash, SPI erase, MICIN, PLL, or FSK.
@@ -41,7 +41,7 @@
 #define TX_LEASE_MS 1800u
 #define PILOT_US 200000u
 #define CONTROL_US 240000u
-#define SYMBOL_US 2915u
+#define SYMBOL_US 3020u
 #define PREAMBLE_BITS 24u
 #define PAYLOAD_BITS 40u
 
