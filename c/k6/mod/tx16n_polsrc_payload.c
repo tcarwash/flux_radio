@@ -52,15 +52,32 @@
 #ifndef TX16N_PAYLOAD_N0CALL
 #define TX16N_PAYLOAD_N0CALL 0
 #endif
+#ifndef TX16N_PAYLOAD_N0CALL73
+#define TX16N_PAYLOAD_N0CALL73 0
+#endif
 #define PREAMBLE_BITS 24u
-#if TX16N_PAYLOAD_N0CALL
+#if TX16N_PAYLOAD_N0CALL73
+#define PAYLOAD_BITS 64u
+#elif TX16N_PAYLOAD_N0CALL
 #define PAYLOAD_BITS 48u
 #else
 #define PAYLOAD_BITS 40u
 #endif
 
 #if TX16N_BENCH_ENABLE
-#if TX16N_PAYLOAD_N0CALL
+#if TX16N_PAYLOAD_N0CALL73
+static const uint8_t PAYLOAD[PAYLOAD_BITS]={
+    0,1,0,0,1,1,1,0, /* N */
+    0,0,1,1,0,0,0,0, /* 0 */
+    0,1,0,0,0,0,1,1, /* C */
+    0,1,0,0,0,0,0,1, /* A */
+    0,1,0,0,1,1,0,0, /* L */
+    0,1,0,0,1,1,0,0, /* L */
+    0,0,1,1,0,1,1,1, /* 7 */
+    0,0,1,1,0,0,1,1, /* 3 */
+};
+#define COMPLETE_MESSAGE "tx16n N0CALL73 64bit polarity payload complete"
+#elif TX16N_PAYLOAD_N0CALL
 static const uint8_t PAYLOAD[PAYLOAD_BITS]={
     0,1,0,0,1,1,1,0, /* N */
     0,0,1,1,0,0,0,0, /* 0 */
