@@ -162,5 +162,17 @@ def test_real_multirate_RF_when_available(run):
     if not p.exists():pytest.skip("TX16K physical capture not yet acquired")
     from k6_tx16k_multirate_binary_analyze import analyze_file
     s=analyze_file(p)
-    assert s["source_iq_sha256"]
+    import hashlib,json
+    assert s["source_iq_sha256"]==hashlib.sha256(p.read_bytes()).hexdigest()
     assert s["RF"]["pa_duration_s"]>=1.45
+    assert s["qualification"]["highest_zero_error_message_rate_bps"]==200
+    assert [(m["intended_ascii"],m["bit_errors"],m["decoded_exact"])
+            for m in s["decode"]["messages"]]==[
+                ("HELLO",0,True),("RADIO",0,True),("FLUX!",0,True)]
+    assert all(x["zero_error_qualified"] for x in
+               s["qualification"]["three_rates_independent_verdicts"])
+    receipt=json.loads(p.with_suffix(".json").read_text())["hardware_lab_transaction"]
+    assert receipt["module_completion"]["result"]==120
+    assert receipt["transmission_confirmed_by_firmware"]
+    assert receipt["original_module_restored"]
+    assert receipt["original_radio_frequency_restored"]
