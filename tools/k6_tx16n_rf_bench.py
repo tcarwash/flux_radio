@@ -30,7 +30,7 @@ EXPECTED_BUILD="95d6b260d4122287"
 LAB_HZ=433_500_000
 INITIAL_HZ=144_390_000
 SLOT=30
-EXPECTED_CODE_SHA256="1e915b95dd99a6138391ec97775041c2d4c930678ea30d1df245fe1741eeab7b"
+EXPECTED_CODE_SHA256="5e455bee9beb500afca58cfba663b8bf0198cedd964df34a99c301c861cac875"
 # A previously saved, trusted slot-30 envelope is retained in the bench
 # archive. Replay protection changes serial/MAC on every restoration, so
 # compare its signed executable bytes to the current live slot exactly.

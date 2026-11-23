@@ -2,8 +2,8 @@
  *
  * REG08 remains the all-one DCS word. Each symbol changes only REG51
  * between normal (1) and inverted (0). The 24-symbol alternating preamble
- * uses a 2790us requested dwell. TX16M measured ~210us per polarity
- * write/check, predicting a 3.000ms (333 bit/s) actual symbol period.
+ * uses a 2915us requested dwell. TX16M measured ~210us per polarity
+ * write/check, predicting a 3.125ms (320 bit/s) actual symbol period.
  *
  * Default inert. RF build requires explicit fixture/watchdog ACK macros.
  * Conducted 433.500MHz only; no MCU flash, SPI erase, MICIN, PLL, or FSK.
@@ -41,17 +41,17 @@
 #define TX_LEASE_MS 1800u
 #define PILOT_US 200000u
 #define CONTROL_US 240000u
-#define SYMBOL_US 2790u
+#define SYMBOL_US 2915u
 #define PREAMBLE_BITS 24u
 #define PAYLOAD_BITS 40u
 
 #if TX16N_BENCH_ENABLE
 static const uint8_t PAYLOAD[PAYLOAD_BITS]={
-    0,1,0,1,0,0,0,1, /* Q */
-    0,1,0,1,0,1,0,1, /* U */
-    0,1,0,0,1,0,0,1, /* I */
-    0,1,0,0,0,0,1,1, /* C */
-    0,1,0,0,1,0,1,1, /* K */
+    0,1,0,0,0,1,0,1, /* E */
+    0,1,0,0,0,0,0,1, /* A */
+    0,1,0,0,0,1,1,1, /* G */
+    0,1,0,0,0,1,0,1, /* E */
+    0,1,0,1,0,0,1,0, /* R */
 };
 static int put_verify(const k6_api_t *api,uint8_t reg,uint16_t value){
     return api->fd_write(reg,value)==0 && api->fd_read(reg)==value ? 0:-1;
@@ -147,7 +147,7 @@ done:
         }
         api->tx_off();
     }
-    api->say(ret==PAYLOAD_BITS ? "tx16n QUICK 40bit polarity payload complete" :
+    api->say(ret==PAYLOAD_BITS ? "tx16n EAGER 40bit polarity payload complete" :
                                  "tx16n abort; DCS TX released");
     return ret;
 #endif

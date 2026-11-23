@@ -38,11 +38,11 @@ def test_exact_payload_uses_single_reg51_write_per_symbol_and_restores(tmp_path,
     assert 0<len(code)<4096 and entry==0
     if rf:
         import hashlib
-        assert hashlib.sha256(code).hexdigest()=="1e915b95dd99a6138391ec97775041c2d4c930678ea30d1df245fe1741eeab7b"
+        assert hashlib.sha256(code).hexdigest()=="5e455bee9beb500afca58cfba663b8bf0198cedd964df34a99c301c861cac875"
     tx={}
     ret,said,after,writes=run(dict(INIT),src=str(p),level=3,
         rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
-    assert ret==40 and said[-1]=="tx16n QUICK 40bit polarity payload complete"
+    assert ret==40 and said[-1]=="tx16n EAGER 40bit polarity payload complete"
     assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
     assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==([0,1,0] if rf else [0,0])
     assert [v for r,v,t in tx["w"] if r==0x07]==[0x0ad7]
@@ -87,7 +87,7 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
             f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     start=pa+1.201
     for i,b in enumerate(PREAMBLE_BITS):
-        period=3e-3
+        period=3.125e-3
         a=start+i*period
         m=(t>=a)&(t<a+period)
         f[m]+=(-1 if reverse else 1)*(600 if b else -600)
@@ -101,21 +101,21 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
 def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
     from k6_tx16a_subaudio_rf_analyze import detect_pa_rise
     f,pa=synthetic();s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
-    assert s["decoded_ascii"]=="QUICK" and s["payload_bit_errors"]==0,q
-    assert q["qualified"] and abs(s["preamble"]["period_s"]-3e-3)<=.00005
+    assert s["decoded_ascii"]=="EAGER" and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and abs(s["preamble"]["period_s"]-3.125e-3)<=.00005
     f,pa=synthetic(payload=False);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
     assert s["payload_bit_errors"]>10 and not q["qualified"]
     # Hardware normal/inverted polarity is reversed relative to bit labels;
     # controls must resolve the preamble phase direction.
     f,pa=synthetic(reverse=True);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
-    assert s["decoded_ascii"]=="QUICK" and q["qualified"]
+    assert s["decoded_ascii"]=="EAGER" and q["qualified"]
 
 def test_decoder_is_read_only_and_payload_does_not_train():
     src=(ROOT/"tools/k6_tx16n_polsrc_payload_analyze.py").read_text()
     for bad in ("RtlCapture(","open_port(","import serial","fd_write(","run_module("):
         assert bad not in src
     assert "payload_training_excluded=True" in src
-    assert MESSAGE==b"QUICK" and len(PAYLOAD_BITS)==40
+    assert MESSAGE==b"EAGER" and len(PAYLOAD_BITS)==40
     assert LIMITS["maximum_payload_bit_errors"]==0
 
 @pytest.mark.parametrize("run",("01","02","03","04","05","06","07","08","09","10","11","12","13"))

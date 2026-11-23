@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline TX16N held-out QUICK payload scorer; opens saved IQ only."""
+"""Offline TX16N held-out EAGER payload scorer; opens saved IQ only."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -14,15 +14,15 @@ from k6_tx_tone_rf_analyze import demod_raw,FS_PROC
 from k6_tx16a_subaudio_rf_analyze import FIRST_S,LAST_S
 from k6_tx16f_raw_dcs_rf_analyze import BAUD,bits,score_one_segment
 
-MESSAGE=b"QUICK"
+MESSAGE=b"EAGER"
 PAYLOAD_BITS=tuple((b>>i)&1 for b in MESSAGE for i in reversed(range(8)))
 PREAMBLE_BITS=tuple([1,0]*12)
 INTRO_S=.040
 PILOT_S=.200
 CONTROL_S=.240
-SYMBOL_US=2790
+SYMBOL_US=2915
 PAYLOAD_SCHEDULE_S=1.200
-PERIOD_RANGE_S=(.0025,.0035)
+PERIOD_RANGE_S=(.0027,.0035)
 PHASE_RANGE_S=.012
 LIMITS={
     "minimum_pa_duration_s":.70,
@@ -30,7 +30,7 @@ LIMITS={
     "minimum_control_level_separation_hz":500.,
     "maximum_control_repeat_spread_fraction":.20,
     "minimum_preamble_correlation":.55,
-    "accepted_symbol_period_s":[.00280,.00320],
+    "accepted_symbol_period_s":[.00295,.00330],
     "maximum_payload_bit_errors":0,
 }
 
