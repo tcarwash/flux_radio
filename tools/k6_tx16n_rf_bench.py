@@ -31,8 +31,9 @@ LAB_HZ=433_500_000
 INITIAL_HZ=144_390_000
 SLOT=30
 EXPECTED_CODE_SHA256={
-    (3050,0):"0e9014d1d19242d0df83ab55b2d20183aad9c1437a8346ef2f0f4a6ac199b0d7",
-    (3020,1):"316171474eb530de1606662b987c9c5aaa856e17835ace94368d2bc2ecc9de17",
+    (3050,0,0):"0e9014d1d19242d0df83ab55b2d20183aad9c1437a8346ef2f0f4a6ac199b0d7",
+    (3020,1,0):"316171474eb530de1606662b987c9c5aaa856e17835ace94368d2bc2ecc9de17",
+    (3020,1,1):"b17d25c217de553c5cff3f1c83fd2e181120b1c42b6de668e05d5f1ca7b888a1",
 }
 # A previously saved, trusted slot-30 envelope is retained in the bench
 # archive. Replay protection changes serial/MAC on every restoration, so
@@ -67,16 +68,20 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
         raise FileExistsError("original slot backup already exists; no overwrite")
     prefix.parent.mkdir(parents=True,exist_ok=True)
     source_text=source.read_text()
-    symbol_us=3050;postamble=0
+    symbol_us=3050;postamble=0;payload_n0call=0
     for line in source_text.splitlines():
         line=line.strip()
         if line.startswith("#define TX16N_SYMBOL_US "):
             symbol_us=int(line.split()[2].rstrip("uU"))
         if line.startswith("#define TX16N_POSTAMBLE "):
             postamble=int(line.split()[2],0)
-    source_profile=(symbol_us,postamble)
+        if line.startswith("#define TX16N_PAYLOAD_N0CALL "):
+            payload_n0call=int(line.split()[2],0)
+    source_profile=(symbol_us,postamble,payload_n0call)
     if source_profile not in EXPECTED_CODE_SHA256:
         raise ValueError("unsupported TX16N timing/postamble source profile")
+    if expected_result!=(48 if payload_n0call else 40):
+        raise ValueError("expected module result does not match selected payload length")
     required=(
               "#define TX16N_BENCH_ENABLE 1",
               "#define TX16N_RF_ENABLE 1",
@@ -103,6 +108,7 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
         "new_test_code_sha256":hashlib.sha256(test_code).hexdigest(),
         "requested_symbol_delay_us":symbol_us,
         "postamble_symbols":postamble,
+        "payload_identifier":"N0CALL" if payload_n0call else "EAGER",
         "active_tx_watchdog_timeout_ms":watchdog_ms,
         "expected_module_result":expected_result,
         "no_automatic_retry":True,
@@ -270,7 +276,7 @@ def main():
     p.add_argument("--enabled-source",required=True,type=Path)
     p.add_argument("--slot-backup",required=True,type=Path)
     p.add_argument("--dummy-load-confirmed",action="store_true")
-    p.add_argument("--expected-result",type=int,choices=(40,),default=40)
+    p.add_argument("--expected-result",type=int,choices=(40,48),default=40)
     p.add_argument("--experiment",default="Flux TX16N MUSE! selected payload via REG51 polarity FM")
     p.add_argument("--watchdog-ms",type=int,choices=(1800,),default=1800)
     args=p.parse_args()

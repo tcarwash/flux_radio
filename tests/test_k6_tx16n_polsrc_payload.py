@@ -18,6 +18,7 @@ from k6_tx16n_polsrc_payload_analyze import (
 
 SOURCE=ROOT/"c/k6/mod/tx16n_polsrc_payload.c"
 SOURCE_310_GUARD=ROOT/"c/k6/mod/tx16n_polsrc_payload_310_guard_rf.c"
+SOURCE_N0CALL=ROOT/"c/k6/mod/tx16n_polsrc_payload_n0call_310_guard_rf.c"
 INIT={0:0x4829,0x67:0x0080,0x07:0x61ce,0x08:0,0x51:0,
       0x52:0x0292,0x70:0,0x71:0}
 
@@ -77,6 +78,22 @@ def test_310bps_guard_variant_keeps_payload_and_adds_one_stop_symbol():
     assert tx["log"][-1][2]<1_800_000
 
 @need_clang
+def test_48bit_n0call_guard_module_sends_each_heldout_bit_once():
+    from k6_tx16n_polsrc_payload_analyze_v13 import PAYLOAD_BITS as N0CALL_BITS
+    code,entry=k6mod.build(str(SOURCE_N0CALL))
+    assert len(code)==1190 and entry==0
+    assert hashlib.sha256(code).hexdigest()=="b17d25c217de553c5cff3f1c83fd2e181120b1c42b6de668e05d5f1ca7b888a1"
+    tx={};ret,said,after,writes=run(dict(INIT),src=str(SOURCE_N0CALL),level=3,
+        rx_hz=433500000,tx=tx,write_us=150,count=150_000_000)
+    assert ret==48 and said[-1]=="tx16n N0CALL 48bit polarity payload complete"
+    expected=[0,0x8032]+[0x8032 if b else 0xa032 for b in (1,0,1,0)]
+    expected += [0x8032 if b else 0xa032 for b in PREAMBLE_BITS]
+    expected += [0x8032 if b else 0xa032 for b in N0CALL_BITS]
+    expected += [0x8032,0,0,0]
+    assert [v for r,v,t in tx["w"] if r==0x51]==expected
+    assert all(after[r]==INIT[r] for r in (0x51,0x52,0x70,0x71))
+
+@need_clang
 @pytest.mark.parametrize("fixture,watchdog",[(False,True),(True,False),(False,False)])
 def test_rf_compile_requires_fixture_and_watchdog(tmp_path,fixture,watchdog):
     with pytest.raises(Exception):k6mod.build(str(wrapper(tmp_path,rf=True,fixture=fixture,watchdog=watchdog)))
@@ -88,7 +105,7 @@ def test_source_is_inert_without_bench_macro():
         rx_hz=433500000,tx=tx)
     assert ret==-9 and not tx.get("log")
 
-def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
+def synthetic(*,payload=True,controls=True,reverse=False,seed=16,bitseq=PAYLOAD_BITS):
     rng=np.random.default_rng(seed);pa=.812
     from k6_tx16a_subaudio_rf_analyze import FIRST_S
     t=FIRST_S+np.arange(int(2.0*FS_PROC))/FS_PROC
@@ -109,7 +126,7 @@ def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
         a=start+i*period
         m=(t>=a)&(t<a+period)
         f[m]+=(-1 if reverse else 1)*(600 if b else -600)
-    for i,b in enumerate(PAYLOAD_BITS):
+    for i,b in enumerate(bitseq):
         a=start+(len(PREAMBLE_BITS)+i)*period
         m=(t>=a)&(t<a+period)
         value=b if payload else 1-b
@@ -127,6 +144,13 @@ def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
     # controls must resolve the preamble phase direction.
     f,pa=synthetic(reverse=True);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
     assert s["decoded_ascii"]=="EAGER" and q["qualified"]
+
+def test_synthetic_six_character_payload_decodes_without_training_on_data():
+    from k6_tx16n_polsrc_payload_analyze_v13 import (
+        MESSAGE as N0CALL,PAYLOAD_BITS as N0CALL_BITS,score_f as score_v13,qualify as qualify_v13)
+    f,pa=synthetic(bitseq=N0CALL_BITS);s=score_v13(f,pa);q=qualify_v13(s,{"pa_duration_s":.90})
+    assert s["decoded_ascii"]==N0CALL.decode() and s["payload_bit_errors"]==0,q
+    assert q["qualified"] and s["payload_training_excluded"]
 
 def test_decoder_is_read_only_and_payload_does_not_train():
     src=(ROOT/"tools/k6_tx16n_polsrc_payload_analyze.py").read_text()
@@ -261,3 +285,20 @@ def test_v12_310bps_guarded_rf_payload(run):
     assert tx["transmission_confirmed_by_firmware"]
     assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
     assert tx["new_test_code_sha256"]=="316171474eb530de1606662b987c9c5aaa856e17835ace94368d2bc2ecc9de17"
+
+@pytest.mark.parametrize("run",("01","02"))
+def test_v13_n0call_48bit_guarded_rf_payload(run):
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/f"tx16n-n0call-run{run}.npy"
+    if not iq.exists():pytest.skip("TX16N v13 RF capture not yet made")
+    from k6_tx16n_polsrc_payload_analyze_v13 import analyze_file as analyze_v13
+    result=analyze_v13(iq)
+    frozen=json.loads((archive/f"tx16n-n0call-run{run}-score-v13.json").read_text())
+    assert frozen["iq_sha256"]==result["iq_sha256"]
+    assert frozen["qualification"]["qualified"] and result["qualification"]["qualified"]
+    assert result["score"]["decoded_ascii"]=="N0CALL"
+    assert result["score"]["payload_bits"]==48 and result["score"]["payload_bit_errors"]==0
+    tx=json.loads((archive/f"tx16n-n0call-run{run}.json").read_text())["hardware_lab_transaction"]
+    assert tx["transmission_confirmed_by_firmware"]
+    assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
+    assert tx["new_test_code_sha256"]=="b17d25c217de553c5cff3f1c83fd2e181120b1c42b6de668e05d5f1ca7b888a1"

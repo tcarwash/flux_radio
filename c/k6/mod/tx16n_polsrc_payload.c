@@ -49,10 +49,28 @@
 #ifndef TX16N_POSTAMBLE
 #define TX16N_POSTAMBLE 0
 #endif
+#ifndef TX16N_PAYLOAD_N0CALL
+#define TX16N_PAYLOAD_N0CALL 0
+#endif
 #define PREAMBLE_BITS 24u
+#if TX16N_PAYLOAD_N0CALL
+#define PAYLOAD_BITS 48u
+#else
 #define PAYLOAD_BITS 40u
+#endif
 
 #if TX16N_BENCH_ENABLE
+#if TX16N_PAYLOAD_N0CALL
+static const uint8_t PAYLOAD[PAYLOAD_BITS]={
+    0,1,0,0,1,1,1,0, /* N */
+    0,0,1,1,0,0,0,0, /* 0 */
+    0,1,0,0,0,0,1,1, /* C */
+    0,1,0,0,0,0,0,1, /* A */
+    0,1,0,0,1,1,0,0, /* L */
+    0,1,0,0,1,1,0,0, /* L */
+};
+#define COMPLETE_MESSAGE "tx16n N0CALL 48bit polarity payload complete"
+#else
 static const uint8_t PAYLOAD[PAYLOAD_BITS]={
     0,1,0,0,0,1,0,1, /* E */
     0,1,0,0,0,0,0,1, /* A */
@@ -60,6 +78,8 @@ static const uint8_t PAYLOAD[PAYLOAD_BITS]={
     0,1,0,0,0,1,0,1, /* E */
     0,1,0,1,0,0,1,0, /* R */
 };
+#define COMPLETE_MESSAGE "tx16n EAGER 40bit polarity payload complete"
+#endif
 static int put_verify(const k6_api_t *api,uint8_t reg,uint16_t value){
     return api->fd_write(reg,value)==0 && api->fd_read(reg)==value ? 0:-1;
 }
@@ -158,7 +178,7 @@ done:
         }
         api->tx_off();
     }
-    api->say(ret==PAYLOAD_BITS ? "tx16n EAGER 40bit polarity payload complete" :
+    api->say(ret==PAYLOAD_BITS ? COMPLETE_MESSAGE :
                                  "tx16n abort; DCS TX released");
     return ret;
 #endif
