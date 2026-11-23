@@ -84,6 +84,7 @@ boot-recovery pathway and a full dump before modification.
 - **TX16N v21** [2965 μs long-preamble trial](k6-tx16n-run-v21-2965-long-preamble-physical-20261123.md). Two independent captures recovered the full 64-bit `N0CALL73` payload, both with a 3.185 ms fine-grid preamble fit. This is the fastest setting passing twice so far; 2960 μs remains mixed.
 - **TX16N v22** [2962 μs long-preamble trial](k6-tx16n-run-v22-2962-long-preamble-physical-20261123.md). One capture was 64/64 and the other 62/64, both with a 3.180 ms fit. It remains unqualified; 2965 μs is still the fastest repeatable point.
 - **TX16N v23** [2964 μs long-preamble trial](k6-tx16n-run-v23-2964-long-preamble-physical-20261123.md). Two captures recovered 61/64 and 62/64 with the same 3.180 ms fitted period; recurring payload errors at indices 24 and 52 leave this point unqualified. 2965 μs remains the fastest repeatable exact payload. This is binary FM only.
+- **TX16M** [single-register DCS polarity waveform bandwidth](k6-tx16m-polsrc-physical-20261123.md). Two independent captures verify stable opposite deviation and alternating FM through a 2.5-ms requested dwell (about 2.71 ms RF-implied). The 1.25-ms stage is exploratory/attenuated. This is a spectral toggle test, not chosen-payload BER; the next discriminator is new held-out payload data or a different modulation actuator.
 - **TX-16A** [live dynamically retuned CTCSS carrier](k6-tx16a-subaudio-physical-20261122.md). Two real RF recordings; exact correct 100/67/151.8/100/203.5Hz on air, REG07-only retune.
 - **TX-16C** [simultaneous audio + subaudio FM](k6-tx16c-two-generator-physical-20261122.md). Two real RF recordings; both 1100 and 100Hz coexist while keyed with joint/solo FM deviation ~0.999–1.001.
 - **TX-16B** [dynamic subaudio modulation gain](k6-tx16b-gain-physical-20261122.md). Two independently captured conducted RF runs with monotonic subaudio gain ladder and stable repeated gain32; gain64 ≈719 Hz recovered FM deviation at constant 100 Hz.
@@ -101,13 +102,11 @@ boot-recovery pathway and a full dump before modification.
 
 ## Next experiment order
 
-1. **TX-16M** test fast DCS polarity REG51[13] toggles with all-one REG08, compare deviation and timing to TX16L; TX-16D2 deterministic CTCSS phase-model timing.
-2. **TX-15V** concurrent controlled audio-oscillator enable/gating phase resets; do not collide with its in-progress branch/module.
-3. **TX-16D2/TX-16I** CTCSS gate-phase model, then arbitrary chosen low-rate bit patterns and measured bit error rate, separating periodic raw-word control from continuous user payload.
-4. **TX-17D** carrier synth forced relatch: RX/TX transition likely loses phase and cannot sustain symbol-rate coherent RF; test as negative/positive with bounded conducted RF, separately.
-5. **TX-11** B-chip native multilevel TX source evidence and TX-18 true PCM directionality, before undertaking invasive wiring.
-6. **TX-20/21** actual simultaneous APC + selected FM, but first measure RF-IQ and emission mask; physical RF/wiring/safety hard requirements must be met. No fake offline “complex IQ” success.
-7. **TX-12/13/14/23/24** digital baseband/MICIN and external RF board reverse-engineering; require physical board map and recoverability.
+1. **FSK-09S-A/B** B-chip-specific FIFO/status source audit and status-only headroom observation; never read destructive REG5F or refill without a qualified headroom signal.
+2. **TX-17D** carrier-synth forced relatch, first as a bounded single retune with settle/phase-loss measurement; no symbol-rate claim unless RF-on continuity and PLL settling are observed.
+3. **TX-16D2/TX-16I** CTCSS gate-phase model and arbitrary chosen low-rate patterns, keeping source timing and receiver training separate.
+4. **TX-20/21** jointly transmitted APC plus selected FM after single-actuator phase, envelope and spectrum measurement.
+5. **TX-11/TX-18/TX-23/24** native multilevel TX-source and external digital-baseband/MICIN/IQ routes, requiring B-specific direction maps and recoverable wiring.
 
 ## Implementation and remote-work conventions
 
