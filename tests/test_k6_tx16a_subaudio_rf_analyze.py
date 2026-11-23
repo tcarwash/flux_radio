@@ -88,13 +88,17 @@ def test_posthoc_radio_source_cannot_be_accessed_by_analyzer():
     assert PREDECLARED_LIMITS["min_correct_enabled_windows"]==4
 
 
-def test_real_rf_capture_when_available():
+@pytest.mark.parametrize("run",("01","02"))
+def test_real_rf_capture_when_available(run):
     p=Path.home()/(
         "flux-bench/tx-injection-20261122/tone-oscillator/"
-        "tx16a-subaudio-run01.npy"
+        f"tx16a-subaudio-run{run}.npy"
     )
     if not p.exists():pytest.skip("TX16A physical trial has not been performed")
     from k6_tx16a_subaudio_rf_analyze import analyze_file
     r=analyze_file(p)
     assert r["qualification"]["verdict"]=="immediate_retune_confirmed",r
     assert r["carrier"]["pa_duration_s"]<1.8
+    assert r["qualification"]["correctly_classified_enabled_regions"]==5
+    assert r["qualification"]["direct_reg07_unchanged_reg51_regions_2_3_4_correct"]
+    assert r["qualification"]["on_to_off_low_frequency_deviation_ratio"]>100
