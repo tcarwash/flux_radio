@@ -557,3 +557,19 @@ def test_v19_2960us_midpoint_captures_remain_unqualified(run,errors):
     assert tx["transmission_confirmed_by_firmware"] and tx["module_completion"]["result"]==64
     assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
     assert tx["new_test_code_sha256"]=="2c5919d2250fed4a283118af6957903b308c3a1f007011e217ea8e6afcc97c1c"
+
+@pytest.mark.parametrize(("run","errors"),(("01",0),("02",3)))
+def test_v20_long_preamble_2960us_capture_results(run,errors):
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator"
+    iq=archive/f"tx16n-n0call73-316-longpre-run{run}.npy"
+    if not iq.exists():pytest.skip("TX16N v20 RF capture not yet made")
+    from k6_tx16n_polsrc_payload_analyze_v20 import analyze_file as analyze_v20
+    result=analyze_v20(iq)
+    frozen=json.loads((archive/f"tx16n-n0call73-316-longpre-run{run}-score-v20.json").read_text())
+    assert frozen["iq_sha256"]==result["iq_sha256"]
+    assert result["score"]["payload_bits"]==64 and result["score"]["payload_bit_errors"]==errors
+    assert result["qualification"]["qualified"]==(errors==0)
+    tx=json.loads((archive/f"tx16n-n0call73-316-longpre-run{run}.json").read_text())["hardware_lab_transaction"]
+    assert tx["transmission_confirmed_by_firmware"] and tx["module_completion"]["result"]==64
+    assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
+    assert tx["new_test_code_sha256"]=="3f81667204d6c904861b6e5e79fa44f3a0c10710824be854473f4185f7cb696c"
