@@ -60,10 +60,10 @@ def _mean_at(y,t,center,width=.0008):
     if int(m.sum())<12:raise ValueError("insufficient RF samples in symbol window")
     return float(np.mean(y[m]))
 
-def _find_preamble(y,t,expected):
+def _find_preamble(y,t,expected,polarity):
     offsets=np.arange(-PHASE_RANGE_S,PHASE_RANGE_S+.00005,.0001)
     periods=np.arange(PERIOD_RANGE_S[0],PERIOD_RANGE_S[1]+.000025,.00005)
-    signs=np.asarray(PREAMBLE_BITS,dtype=float)*2-1
+    signs=(np.asarray(PREAMBLE_BITS,dtype=float)*2-1)*polarity
     best=None
     for period in periods:
         centers=expected+offsets[:,None]+(np.arange(len(signs))+.5)[None,:]*period
@@ -111,7 +111,9 @@ def score_f(f,pa_on,*,origin=FIRST_S,fs=FS_PROC):
     rep0=abs(ctr[1]["mean_fm_hz"]-ctr[3]["mean_fm_hz"])
     rep1=abs(ctr[0]["mean_fm_hz"]-ctr[2]["mean_fm_hz"])
     spread=max(rep0,rep1)/max(abs(delta),1e-9)
-    pre=_find_preamble(y,t,pa_on+PAYLOAD_SCHEDULE_S)
+    # The control levels resolve which signal sign represents source bit 1.
+    pre=_find_preamble(y,t,pa_on+PAYLOAD_SCHEDULE_S,1. if delta>0 else -1.)
+    pre["training_polarity_sign"]=1. if delta>0 else -1.
     payload=[]
     for i,expected in enumerate(PAYLOAD_BITS):
         center=pre["start_s"]+(len(PREAMBLE_BITS)+i+.5)*pre["period_s"]
@@ -144,7 +146,7 @@ def qualify(score,pa):
     carrier=pa["pa_duration_s"]>=c["minimum_pa_duration_s"]
     exact=s["exact_message"] and s["payload_bit_errors"]==0
     ok=bool(controls and pilot and timing and carrier and exact)
-    return dict(verdict="MUSE_40bit_payload_recovered_via_REG51_polarity_FM" if ok else
+    return dict(verdict="SLOW_40bit_payload_recovered_via_REG51_polarity_FM" if ok else
         ("RF_levels_and_timing_verified_payload_unqualified" if controls and timing and carrier else
          "no_qualified_TX16N_RF_payload"),qualified=ok,
         exact_message_recovered=bool(exact),payload_bits_correct=40-s["payload_bit_errors"],

@@ -70,7 +70,7 @@ def test_source_is_inert_without_bench_macro():
         rx_hz=433500000,tx=tx)
     assert ret==-9 and not tx.get("log")
 
-def synthetic(*,payload=True,controls=True,seed=16):
+def synthetic(*,payload=True,controls=True,reverse=False,seed=16):
     rng=np.random.default_rng(seed);pa=.812
     from k6_tx16a_subaudio_rf_analyze import FIRST_S
     t=FIRST_S+np.arange(int(2.0*FS_PROC))/FS_PROC
@@ -84,17 +84,17 @@ def synthetic(*,payload=True,controls=True,seed=16):
         for i,b in enumerate((1,0,1,0)):
             a=pa+.240+i*.24021
             m=(t>=a)&(t<a+.240)
-            f[m]+=600 if b else -600
+            f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     start=pa+1.201
     for i,b in enumerate(PREAMBLE_BITS):
         a=start+i*.005
         m=(t>=a)&(t<a+.005)
-        f[m]+=600 if b else -600
+        f[m]+=(-1 if reverse else 1)*(600 if b else -600)
     for i,b in enumerate(PAYLOAD_BITS):
         a=start+(len(PREAMBLE_BITS)+i)*.005
         m=(t>=a)&(t<a+.005)
         value=b if payload else 1-b
-        f[m]+=600 if value else -600
+        f[m]+=(-1 if reverse else 1)*(600 if value else -600)
     return f+rng.normal(0,18,len(t)),pa
 
 def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
@@ -104,6 +104,10 @@ def test_synthetic_heldout_payload_decodes_and_wrong_payload_fails():
     assert q["qualified"] and abs(s["preamble"]["period_s"]-.005)<=.00005
     f,pa=synthetic(payload=False);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
     assert s["payload_bit_errors"]>10 and not q["qualified"]
+    # Hardware normal/inverted polarity is reversed relative to bit labels;
+    # controls must resolve the preamble phase direction.
+    f,pa=synthetic(reverse=True);s=score_f(f,pa);q=qualify(s,{"pa_duration_s":.84})
+    assert s["decoded_ascii"]=="SLOW!" and q["qualified"]
 
 def test_decoder_is_read_only_and_payload_does_not_train():
     src=(ROOT/"tools/k6_tx16n_polsrc_payload_analyze.py").read_text()
