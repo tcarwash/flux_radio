@@ -252,8 +252,12 @@ def test_v12_310bps_guarded_rf_payload(run):
     if not iq.exists():pytest.skip("TX16N v12 RF capture not yet made")
     from k6_tx16n_polsrc_payload_analyze_v12 import analyze_file as analyze_v12
     result=analyze_v12(iq)
+    frozen=json.loads((archive/f"tx16n-guard-run{run}-score-v12.json").read_text())
+    assert frozen["iq_sha256"]==result["iq_sha256"]
+    assert frozen["qualification"]["qualified"]
     assert result["qualification"]["qualified"],result["qualification"]
     assert result["score"]["decoded_ascii"]=="EAGER"
     tx=json.loads((archive/f"tx16n-guard-run{run}.json").read_text())["hardware_lab_transaction"]
     assert tx["transmission_confirmed_by_firmware"]
     assert tx["original_module_restored"] and tx["original_radio_frequency_restored"]
+    assert tx["new_test_code_sha256"]=="316171474eb530de1606662b987c9c5aaa856e17835ace94368d2bc2ecc9de17"
