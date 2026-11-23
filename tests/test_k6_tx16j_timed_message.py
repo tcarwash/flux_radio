@@ -160,8 +160,12 @@ def test_actual_rf_if_captured(run):
         f"tx16j-radio40-run{run}.npy"
     )
     if not p.exists():pytest.skip("prospective TX16J message RF not captured")
-    from k6_tx16j_binary_message_analyze import analyze_file
+    from k6_tx16j_timed_message_analyze import analyze_file
     a=analyze_file(p)
     assert a["iq_sha256"]
-    # Even an unsuccessful 0/1 word transfer is a valid physical result.
     assert a["rf"]["pa_duration_s"]>=1.46
+    assert a["message_decode"]["decoded_message_hex"]=="524144494f"
+    assert a["message_decode"]["payload_bit_errors"]==0
+    assert a["message_decode"]["decoded_bytes_exact"]
+    assert a["qualification"]["exact_message_recovered"]
+    assert a["qualification"]["payload_bits_correct"]==40
