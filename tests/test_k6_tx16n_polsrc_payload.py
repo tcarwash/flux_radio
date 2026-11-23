@@ -118,7 +118,7 @@ def test_decoder_is_read_only_and_payload_does_not_train():
     assert MESSAGE==b"QUICK" and len(PAYLOAD_BITS)==40
     assert LIMITS["maximum_payload_bit_errors"]==0
 
-@pytest.mark.parametrize("run",("01","02","03","04","05","06","07","08","09","10","11","12"))
+@pytest.mark.parametrize("run",("01","02","03","04","05","06","07","08","09","10","11","12","13"))
 def test_captured_rf_if_available(run):
     archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"
     if run in ("01","02","03"):
@@ -130,8 +130,10 @@ def test_captured_rf_if_available(run):
         p=archive/f"tx16n-fast-run{'01' if run=='07' else '02'}.npy"
     elif run in ("09","10"):
         p=archive/f"tx16n-more-run{'01' if run=='09' else '02'}.npy"
+    elif run=="11":
+        p=archive/"tx16n-quick-run01.npy"
     else:
-        p=archive/f"tx16n-quick-run{'01' if run=='11' else '02'}.npy"
+        p=archive/f"tx16n-eager-run{'01' if run=='12' else '02'}.npy"
     if not p.exists():pytest.skip("TX16N physical RF not captured")
     if run in ("01","02","03","04"):
         # Keep frozen negative reports stable as subsequent source versions change.
@@ -182,6 +184,14 @@ def test_captured_rf_if_available(run):
         assert report["qualification"]["qualified"]
         assert report["score"]["decoded_ascii"]=="MORE!"
         assert report["score"]["payload_bit_errors"]==0
+    elif run=="11":
+        report=json.loads((archive/"tx16n-quick-run01-score-v8.json").read_text())
+        with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
+        assert digest==report["iq_sha256"]
+        assert not report["qualification"]["qualified"]
+        assert report["score"]["payload_bit_errors"]==9
+        assert report["qualification"]["controls_qualified"]
+        assert report["qualification"]["preamble_timing_qualified"]
     else:
         from k6_tx16n_polsrc_payload_analyze import analyze_file
         result=analyze_file(p)
