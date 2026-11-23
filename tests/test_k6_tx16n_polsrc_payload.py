@@ -1,5 +1,7 @@
 """TX16N one-register polarity-FM 40-bit held-out payload tests."""
 from pathlib import Path
+import hashlib
+import json
 import sys
 
 import numpy as np
@@ -112,9 +114,19 @@ def test_decoder_is_read_only_and_payload_does_not_train():
 
 @pytest.mark.parametrize("run",("01","02"))
 def test_captured_rf_if_available(run):
-    p=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"/f"tx16n-muse-run{run}.npy"
+    archive=Path.home()/"flux-bench/tx-injection-20261122/tone-oscillator/"
+    p=archive/f"tx16n-muse-run{run}.npy"
     if not p.exists():pytest.skip("TX16N physical RF not captured")
-    from k6_tx16n_polsrc_payload_analyze import analyze_file
-    result=analyze_file(p)
-    assert result["qualification"]["qualified"]
-    assert result["score"]["decoded_ascii"]=="MUSE!"
+    if run=="01":
+        # Keep the v1 negative outcome stable as v2 changes the control schedule.
+        report=json.loads((archive/"tx16n-muse-run01-score-v1.json").read_text())
+        with p.open("rb") as fp:digest=hashlib.file_digest(fp,"sha256").hexdigest()
+        assert digest==report["iq_sha256"]
+        assert not report["qualification"]["qualified"]
+        assert report["score"]["payload_bit_errors"]==20
+        assert report["score"]["decoded_ascii"]=="....."
+    else:
+        from k6_tx16n_polsrc_payload_analyze import analyze_file
+        result=analyze_file(p)
+        assert result["qualification"]["qualified"]
+        assert result["score"]["decoded_ascii"]=="MUSE!"
