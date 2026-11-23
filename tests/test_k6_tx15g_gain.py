@@ -13,16 +13,18 @@ from k6_tx_tone_rf_analyze import FS_PROC
 from k6_tx16a_subaudio_rf_analyze import FIRST_S
 
 SOURCE=ROOT/"c/k6/mod/tx15g_tone_gain.c"
+SOURCE_50HZ=ROOT/"c/k6/mod/tx15g_tone_gain_50hz_rf.c"
 INIT={0:0x4829,0x67:0x0080,0x07:0x61ce,0x51:0,0x52:0x0292,
       0x40:0x3516,0x70:0,0x71:0}
 
-def wrapper(tmp_path,rf=False,fixture=True,watchdog=True):
+def wrapper(tmp_path,rf=False,fixture=True,watchdog=True,event_us=25000):
     p=tmp_path/f"tx15g-{rf}-{fixture}-{watchdog}.c"
     p.write_text("#define TX15G_BENCH_ENABLE 1\n"+
         f"#define TX15G_RF_ENABLE {int(rf)}\n"+
         f"#define TX15G_FIXTURE_ACK {int(fixture)}\n"+
         f"#define TX15G_WATCHDOG_ACK {int(watchdog)}\n"+
-        "#define TX15G_HZ 433500000u\n"+f'#include "{SOURCE}"\n')
+        "#define TX15G_HZ 433500000u\n"+
+        f"#define TX15G_EVENT_US {event_us}u\n"+f'#include "{SOURCE}"\n')
     return p
 
 @need_clang
@@ -46,6 +48,21 @@ def test_module_changes_only_tone_gain_and_restores(tmp_path,rf):
     assert all(r not in (0x30,0x33,0x36,0x37,0x38,0x39,0x5f) for r,v,t in tx["w"])
     for r in (0x07,0x40,0x51,0x52,0x70,0x71):assert after[r]==INIT[r]
     assert tx["log"][-1][2]<1_800_000
+
+@need_clang
+def test_50hz_build_and_execution_are_frozen(tmp_path):
+    code,entry=k6mod.build(str(SOURCE_50HZ))
+    import hashlib
+    assert hashlib.sha256(code).hexdigest()=="20ebac2ae1115f2739ce12937dffe9f83a3cbcdf8c15fb62ec96e63c1359560c"
+    tx={};ret,said,after,writes=run(dict(INIT),src=str(SOURCE_50HZ),level=3,
+        rx_hz=433500000,tx=tx,write_us=160,count=150_000_000)
+    assert ret==48 and said[-1]=="tx15g 48 tone-gain events complete"
+    assert tx["log"][0][:2]==("tx_on",1800) and tx["log"][-1][0]=="tx_off"
+    assert [x[1] for x in tx["log"] if x[0]=="tx_pa"]==[0,1,0]
+    assert [v for r,v,t in tx["w"] if r==0x70]==[0x8000]+[
+        0 if x==0 else 0x8000|(x<<8) for x in GAINS]+[0,0,0]
+    assert not any(r==0x40 for r,v,t in tx["w"])
+    assert all(after[r]==INIT[r] for r in (0x07,0x40,0x51,0x52,0x70,0x71))
 
 @need_clang
 @pytest.mark.parametrize("fixture,watchdog",[(False,True),(True,False),(False,False)])
@@ -82,6 +99,21 @@ def test_synthetic_gain_vector_fit_uses_pilot_and_predicts_heldout():
     assert r["qualification"]["qualified"],r["qualification"]
     assert abs(r["pilot_fit"]["period_s"]-.0252)<=.0001
     assert r["qualification"]["heldout_normalized_rmse"]<.03
+    assert r["rf_amplitude_control_demonstrated"] is False
+
+def test_v4_50hz_scorer_qualifies_a_timing_offset_and_predicts_holdout():
+    from k6_tx15g_gain_analyze_v4 import analyze_f as analyze_v4,GAINS as GAIN_V4,LIMITS as LIMITS_V4
+    t=FIRST_S+np.arange(round(2.2*FS_PROC))/FS_PROC;onset=.81
+    rng=np.random.default_rng(122);f=np.full(len(t),220.,float)+rng.normal(0,4,len(t))
+    mag=np.full(len(t),.1);mag[(t>=onset)&(t<onset+1.02)]=5.
+    for i,g in enumerate(GAIN_V4):
+        m=(t>=onset+i*.0202)&(t<onset+(i+1)*.0202)
+        f[m]+=g*9*np.sin(2*np.pi*1091*t[m])
+    r=analyze_v4(f,mag)
+    assert r["qualification"]["qualified"],r["qualification"]
+    assert abs(r["pilot_fit"]["period_s"]-.0202)<=.0001
+    assert r["qualification"]["heldout_normalized_rmse"]<.03
+    assert LIMITS_V4["accepted_event_period_s"]==[.019,.0215]
     assert r["rf_amplitude_control_demonstrated"] is False
 
 def test_constant_rf_tone_does_not_pass_gain_modulation():

@@ -30,7 +30,10 @@ EXPECTED_BUILD="95d6b260d4122287"
 LAB_HZ=433_500_000
 INITIAL_HZ=144_390_000
 SLOT=30
-EXPECTED_CODE_SHA256="a9c45f05378229325942ba448fcddfce04547dc68469a532b7676ed9b5473793"
+EXPECTED_CODE_SHA256={
+    25000:"a9c45f05378229325942ba448fcddfce04547dc68469a532b7676ed9b5473793",
+    20000:"20ebac2ae1115f2739ce12937dffe9f83a3cbcdf8c15fb62ec96e63c1359560c",
+}
 # A previously saved, trusted slot-30 envelope is retained in the bench
 # archive. Replay protection changes serial/MAC on every restoration, so
 # compare its signed executable bytes to the current live slot exactly.
@@ -64,6 +67,13 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
         raise FileExistsError("original slot backup already exists; no overwrite")
     prefix.parent.mkdir(parents=True,exist_ok=True)
     source_text=source.read_text()
+    event_lines=[line.strip() for line in source_text.splitlines()
+                 if line.strip().startswith("#define TX15G_EVENT_US ")]
+    if len(event_lines)>1:
+        raise ValueError("ambiguous TX15G event period")
+    event_us=25000 if not event_lines else int(event_lines[0].split()[2].rstrip("uU"))
+    if event_us not in EXPECTED_CODE_SHA256:
+        raise ValueError("TX15G event period has no frozen RF code hash")
     required=(
               "#define TX15G_BENCH_ENABLE 1",
               "#define TX15G_RF_ENABLE 1",
@@ -76,7 +86,7 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
     test_code,entry=k6mod.build(str(source))
     if (not 0<len(test_code)<4096 or entry!=0 or
         k6mod.source_level(str(source)) != 3 or
-        hashlib.sha256(test_code).hexdigest() != EXPECTED_CODE_SHA256):
+        hashlib.sha256(test_code).hexdigest() != EXPECTED_CODE_SHA256[event_us]):
         # Do not run any other native module as part of this RF bench.
         raise ValueError("RF source differs from exact emulator-tested TX-15G code")
     report={
@@ -88,6 +98,7 @@ def run_transaction(port_path: str, prefix: Path, source: Path,
         "original_radio_frequency_restored":False,
         "expected_firmware_build_id":EXPECTED_BUILD,
         "new_test_code_sha256":hashlib.sha256(test_code).hexdigest(),
+        "tone_gain_event_period_us":event_us,
         "active_tx_watchdog_timeout_ms":watchdog_ms,
         "expected_module_result":expected_result,
         "no_automatic_retry":True,

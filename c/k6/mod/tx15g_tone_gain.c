@@ -42,7 +42,9 @@
 #define TONE_ENABLE 0x8000u
 #define TONE_GAIN_SHIFT 8u
 #define N_EVENTS 48u
-#define EVENT_US 25000u
+#ifndef TX15G_EVENT_US
+#define TX15G_EVENT_US 25000u
+#endif
 #define TX_LEASE_MS 1800u
 
 #if TX15G_BENCH_ENABLE
@@ -99,7 +101,7 @@ int k6_main(const k6_api_t *api){
         uint16_t word=GAIN[i] ?
             (uint16_t)(TONE_ENABLE|((uint16_t)GAIN[i]<<TONE_GAIN_SHIFT)) : 0u;
         if(api->key_down()||api->fd_write(REG_TONE_GAIN,word)!=0){ret=-14;goto done;}
-        if(wait_checked(api,EVENT_US)!=0){ret=-4;goto done;}
+        if(wait_checked(api,TX15G_EVENT_US)!=0){ret=-4;goto done;}
     }
     if(api->fd_read(REG_TONE_GAIN)!=(GAIN[N_EVENTS-1] ?
        (uint16_t)(TONE_ENABLE|((uint16_t)GAIN[N_EVENTS-1]<<TONE_GAIN_SHIFT)) : 0u) ||
