@@ -53,6 +53,7 @@ def test_module_changes_only_tone_gain_and_restores(tmp_path,rf):
 def test_50hz_build_and_execution_are_frozen(tmp_path):
     code,entry=k6mod.build(str(SOURCE_50HZ))
     import hashlib
+    assert k6mod.source_level(str(SOURCE_50HZ))==3
     assert hashlib.sha256(code).hexdigest()=="20ebac2ae1115f2739ce12937dffe9f83a3cbcdf8c15fb62ec96e63c1359560c"
     tx={};ret,said,after,writes=run(dict(INIT),src=str(SOURCE_50HZ),level=3,
         rx_hz=433500000,tx=tx,write_us=160,count=150_000_000)

@@ -1,4 +1,5 @@
 /* Frozen TX-15G v4 conducted-RF configuration: 50 gain writes per second. */
+#define K6_MODULE_LEVEL 3
 #define TX15G_BENCH_ENABLE 1
 #define TX15G_RF_ENABLE 1
 #define TX15G_FIXTURE_ACK 1
