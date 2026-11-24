@@ -9,7 +9,8 @@ from modem import k6mod
 from k6_user_store_migrate import compact,BASE,END
 from sim.k6emu.__main__ import TIM17, SYSCFG_CFGR1, RAM_BASE, FLASH_BASE
 ROOT=Path(__file__).resolve().parents[1]
-def test_live_mix_compiled(simulated_radio,tmp_path):
+@pytest.mark.parametrize("old_layout",[False,True])
+def test_live_mix_compiled(simulated_radio,tmp_path,old_layout):
     """Real installed encoder + host resource reads during guarded TX.
     Inject timed synthetic PCM into the actual host ring (the ISR is tested
     separately above) and model completion on the RFIC bus. Not RF evidence."""
@@ -26,7 +27,14 @@ def test_live_mix_compiled(simulated_radio,tmp_path):
     with TemporaryDirectory() as d:
         Path(d,'sotto_slim_context.inc').write_text(adapt((FIXED/'sotto_fx_slim.c').read_text()))
         flags=[*k6mod.CFLAGS,'-I'+d,'-I'+str(FIXED),'-I'+str(ROOT/'c/k6/mod'),'-isystem',str(FIXED/'cm4/inc'),'-DSOTTO_V36','-DSOTTO_PITCH_THIRD','-DFX_NARROW_MUL','-DSOTTO_HOST_RESOURCES','-DSOTTO_DIAG_HOLD_MS=50u','-Wno-unused-function','-Wno-unused-const-variable','-Wno-unused-variable']
-        code,entry=k6mod.build(str(ROOT/'c/k6/mod/sotto_mix_diag.c'),cflags=flags)
+        path=ROOT/'c/k6/mod/sotto_mix_diag.c'
+        if old_layout:
+            # Rebuild the original crashed source: the 758-byte mix_t
+            # previously put 32-bit encoder state at address 2 mod 4.
+            old=path.read_text().replace('scratch+MIX_ENCODER_OFF','scratch+sizeof(*s)')
+            old=old.replace('    if(((uintptr_t)e & (_Alignof(slim_enc_t)-1u))!=0u)return -3;','')
+            path=Path(d,'unaligned.c');path.write_text(old)
+        code,entry=k6mod.build(str(path),cflags=flags)
         assert len(code)+24<=10240
     so=tmp_path/"tables.so"
     subprocess.run(["cc","-shared","-fPIC",str(FIXED/"fx_tables.c"),"-o",str(so)],check=True)
@@ -41,6 +49,17 @@ def test_live_mix_compiled(simulated_radio,tmp_path):
     env=k6mod.image(code,entry,123,None,level=29,lib=24)
     b.flash_data[BASE:END]=compact({14:deck,24:env})[0]
     before=bytes(b.flash_data)
+    # Hardware Cortex-M0 raises HardFault on unaligned word access.
+    # Unicorn's default CPU model permits it, so enforce the architecture
+    # explicitly inside the scratch area. This caught the real layout bug.
+    bad_word_accesses=[]
+    arena_start=0x20001678+len(code)
+    arena_end=0x20001678+14400
+    def strict_alignment(uc,access,addr,size,value,_):
+        if size==4 and addr&3:
+            bad_word_accesses.append((access,addr,size))
+    b.uc.hook_add(u.UC_HOOK_MEM_READ|u.UC_HOOK_MEM_WRITE,strict_alignment,
+                  begin=arena_start,end=arena_end-1)
     sym={}
     for row in subprocess.check_output(["llvm-nm","-S","-C",elf],text=True).splitlines():
         parts=row.split(None,3)
@@ -101,7 +120,11 @@ def test_live_mix_compiled(simulated_radio,tmp_path):
         if b"K6 MOD ret=" in bytes(b.uart_tx):break
     else:pytest.fail("integrated module did not return")
     log=bytes(b.uart_tx)
-    print(log[-600:],len(frames),samples,sent_held)
+    print(log[-600:],len(frames),samples,sent_held, 'misaligned_words',bad_word_accesses[:5])
+    if old_layout:
+        assert bad_word_accesses, "Old layout must demonstrate misaligned word access"
+        return
+    assert not bad_word_accesses, "Cortex-M0 would HardFault on misaligned access"
     assert b"K6 MOD ret=77 " in log and sent_held>0 and len(frames)==1 and samples>=80
     plain=[bytes(x^y for x,y in zip(p[:64],pager.pn9(64))) for p in frames]
     assert all(pager.crc16_ccitt(p[:62])==int.from_bytes(p[62:],"big") for p in plain)

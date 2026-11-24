@@ -10,12 +10,18 @@
 #include "sotto_slim_context.inc"
 #include "../../fixed/fx_tables.c"
 #include "sotto_live_engine.h"
-K6_MODULE_NAME("DV MIX");
+K6_MODULE_NAME("DV MIX2");
 typedef struct {
     sl_pcm_t pcm;
     uint16_t words[33];
     uint8_t bytes[48];
 } mix_t;
+/* mix_t is 758 bytes on the Cortex-M0. The Sotto encoder contains
+ * int32_t fields and MUST NOT start at scratch+758 (2 mod 4).
+ * Align the offset, not merely the input scratch address. */
+#define MIX_ENCODER_OFF ((sizeof(mix_t) + _Alignof(slim_enc_t)-1u) & ~(_Alignof(slim_enc_t)-1u))
+_Static_assert(_Alignof(slim_enc_t)==4u, "Requalify Sotto encoder alignment");
+_Static_assert(MIX_ENCODER_OFF % _Alignof(slim_enc_t)==0u, "Encoder must be aligned");
 static void hex4(char *p,unsigned v){
     static const char d[]="0123456789ABCDEF";
     for(unsigned i=0;i<4;i++)p[i]=d[(v>>(12-4*i))&15u];
@@ -27,7 +33,7 @@ static void hex4(char *p,unsigned v){
 static int display(const k6_api_t *a,const char *state,unsigned blocks,unsigned max_ms,int code){
     char line[7];unsigned t;
     a->tx_off();
-    a->lcd_text(0,"SOTTO DV MIX");a->lcd_text(1,state);
+    a->lcd_text(0,"SOTTO DV MIX2");a->lcd_text(1,state);
     line[0]='B';line[1]='=';hex4(line+2,blocks);a->lcd_text(2,line);
     line[0]='T';line[1]='=';hex4(line+2,max_ms);a->lcd_text(3,line);
     a->lcd_flush();t=a->ms();
@@ -38,18 +44,21 @@ int k6_main(const k6_api_t *a){
     unsigned room=0,blocks=0,frames=0,peak=0;
     uint8_t *scratch=a->scratch(&room);
     mix_t *s=(mix_t*)scratch;
-    slim_enc_t *e=(slim_enc_t*)(scratch+sizeof(*s));
+    slim_enc_t *e=(slim_enc_t*)(scratch+MIX_ENCODER_OFF);
     sotto_io_t io;
     uint8_t six[6];
     uint32_t t,started=0,last_progress=0;
     unsigned ack=0;
     const char *why="WAIT PTT";
     int code=-2,r;
-    if(!a||a->level<29||!scratch||((uintptr_t)scratch&3u)||room<sizeof(*s)+slim_enc_bytes())return -3;
+    if(!a||a->level<29||!scratch||((uintptr_t)scratch&3u)||room<MIX_ENCODER_OFF+slim_enc_bytes())return -3;
+    /* Make an alignment regression return safely even in emulators that
+     * incorrectly permit Cortex-M0 misaligned 32-bit loads/stores. */
+    if(((uintptr_t)e & (_Alignof(slim_enc_t)-1u))!=0u)return -3;
     if(a->fd_read(0)!=0x4829||sio_init(&io,a))return display(a,"TABLES FAILED",0,0,-4);
     slim_enc_init(e);e->io=&io;
     s->pcm.produced=s->pcm.consumed=s->pcm.offset=s->pcm.lost=0;
-    a->lcd_text(0,"SOTTO DV MIX");a->lcd_text(1,"HOLD PTT 2 SEC");a->lcd_flush();
+    a->lcd_text(0,"SOTTO DV MIX2");a->lcd_text(1,"HOLD PTT 2 SEC");a->lcd_flush();
     t=a->ms();
     while(a->ms()-t<15000u){
         r=a->mic_stream(3,0,0);
