@@ -1,0 +1,111 @@
+"""Compiled firmware API29 Sotto voice-while-FSK integration test.
+The host emulator models RFIC completion and paced PCM, not measured on-air RF.
+"""
+import os,struct,subprocess
+from pathlib import Path
+import pytest
+from test_k6_capability_sim import simulated_radio
+from modem import k6mod
+from k6_user_store_migrate import compact,BASE,END
+from sim.k6emu.__main__ import TIM17, SYSCFG_CFGR1, RAM_BASE, FLASH_BASE
+ROOT=Path(__file__).resolve().parents[1]
+def test_live_mix_compiled(simulated_radio,tmp_path):
+    """Real installed encoder + host resource reads during guarded TX.
+    Inject timed synthetic PCM into the actual host ring (the ISR is tested
+    separately above) and model completion on the RFIC bus. Not RF evidence."""
+    from tools.k6_sotto_module import adapt
+    from tests.test_k6_sotto_module import artifacts as _artifacts
+    from tools.k6_sotto_ivf_deck import build_deck,SLIM_CELLS
+    from modem import pager
+    import ctypes,zlib
+    from tools.k6_sotto_module import FIXED
+    image=os.getenv("K6_SIM_ASYNC_IMAGE");elf=os.getenv("K6_SIM_ASYNC_ELF")
+    if not image or not elf:pytest.skip("set API29 image and ELF")
+    from tempfile import TemporaryDirectory
+    from tools.k6_sotto_module import FIXED
+    with TemporaryDirectory() as d:
+        Path(d,'sotto_slim_context.inc').write_text(adapt((FIXED/'sotto_fx_slim.c').read_text()))
+        flags=[*k6mod.CFLAGS,'-I'+d,'-I'+str(FIXED),'-I'+str(ROOT/'c/k6/mod'),'-isystem',str(FIXED/'cm4/inc'),'-DSOTTO_V36','-DSOTTO_PITCH_THIRD','-DFX_NARROW_MUL','-DSOTTO_HOST_RESOURCES','-DSOTTO_DIAG_HOLD_MS=50u','-Wno-unused-function','-Wno-unused-const-variable','-Wno-unused-variable']
+        code,entry=k6mod.build(str(ROOT/'c/k6/mod/sotto_mix_diag.c'),cflags=flags)
+        assert len(code)+24<=10240
+    so=tmp_path/"tables.so"
+    subprocess.run(["cc","-shared","-fPIC",str(FIXED/"fx_tables.c"),"-o",str(so)],check=True)
+    c=ctypes.CDLL(str(so))
+    table=b"".join(bytes((ctypes.c_char*n).in_dll(c,f"fx_cb{i}")) for i,n in enumerate((10240,10240,5120,5120)))
+    h=bytearray(32);struct.pack_into("<4sHHI",h,0,b"K6CB",1,20,len(table))
+    h[12:17]=bytes([4,9,9,8,8]);struct.pack_into("<I",h,24,zlib.crc32(table));struct.pack_into("<I",h,28,zlib.crc32(h[:28]))
+    deck=k6mod.image(build_deck(SLIM_CELLS.read_text()),0,1,None,level=5,lib=14,cards=True)
+    port=simulated_radio(Path(image).read_bytes(),cable_only=True);b=port.board;u=b.ucmod
+    b.fd_regs[0]=0x4829
+    b.flash_data[0x100000:0x100000+len(h)+len(table)]=bytes(h)+table
+    env=k6mod.image(code,entry,123,None,level=29,lib=24)
+    b.flash_data[BASE:END]=compact({14:deck,24:env})[0]
+    before=bytes(b.flash_data)
+    sym={}
+    for row in subprocess.check_output(["llvm-nm","-S","-C",elf],text=True).splitlines():
+        parts=row.split(None,3)
+        if len(parts)==4:sym[parts[3]]=int(parts[0],16)
+    v=RAM_BASE+4*38
+    oldvec=bytes(b.uc.mem_read(v,4))
+    def alias(uc,access,addr,size,value,data):
+        if b.regs.get(SYSCFG_CFGR1,0)&3==3:uc.mem_write(addr-RAM_BASE,value.to_bytes(size,"little"))
+    b.uc.hook_add(u.UC_HOOK_MEM_WRITE,alias,begin=v,end=v+3)
+    b.set_gpio("A",10,1);b.uc.mem_write(sym["aura::app::pager::PENDING_LIB_SLOT"],b"\x18")
+    # Keep PTT released through preflight; then emulate the operator.
+    first=None;capture=None;released=False;samples=0
+    frames=[];fifo=[];rf_deadline=None;sent_held=0
+    oldpins=b._fd_pin_change
+    def pins(prev,new):
+        nonlocal rf_deadline,sent_held
+        n=len(b.fd_writes);before_read=b.fd_read_mode
+        oldpins(prev,new)
+        if len(b.fd_writes)>n:
+            reg,val=b.fd_writes[-1]
+            if reg==0x02:b.fd_regs[0x0c]=0
+            if reg==0x59 and val==0x80f8:fifo.clear()
+            if reg==0x5f:fifo.append(val)
+            if reg==0x59 and val==0x08f8:
+                assert len(fifo)==33 and fifo[-1]==0xa55a
+                frames.append(struct.pack("<33H",*fifo))
+                sent_held+=not released
+                rf_deadline=b.cycles+152*96000
+            if reg==0x59 and val==0x00f8:rf_deadline=None
+        if not before_read and b.fd_read_mode and b.fd_read_addr==0x0c and rf_deadline is not None and b.cycles>=rf_deadline:
+            b.fd_regs[0x0c]=1
+    b._fd_pin_change=pins
+    oldirq=b._service_uart_irq
+    def irq():
+        nonlocal first,capture,released,samples
+        oldirq()
+        if first is None and b"K6 MOD run serial=" in bytes(b.uart_tx):first=b.cycles
+        if first is not None and capture is None and b.cycles-first>=20*96000:b.set_gpio("A",10,0)
+        ring=int.from_bytes(b.uc.mem_read(sym["aura::hal::pcm_capture::RING"],4),"little")
+        if ring and capture is None:capture=b.cycles
+        if ring and capture is not None:
+            # Inject one 10ms block whenever the prior block was consumed,
+            # with a minimum 10ms model cadence. This intentionally models
+            # the producer interface, not real-time scheduling/CPU margin.
+            p,c,o,l=bytes(b.uc.mem_read(ring+640,4))
+            if samples<125 and p==c and b.cycles-capture>=(samples+1)*10*96000:
+                pcm=[]
+                for i in range(80):
+                    j=(samples*80+i)%40;pcm.append((min(j,40-j)-10)*(400+(samples%8)*20))
+                b.uc.mem_write(ring+160*(p&3),struct.pack("<80h",*pcm))
+                b.uc.mem_write(ring+640,bytes([(p+1)&255,c,0,l]))
+                samples+=1
+
+    b._service_uart_irq=irq
+    for _ in range(1700):
+        b.run(200000)
+        assert not b.fault,b.fault
+        if b"K6 MOD ret=" in bytes(b.uart_tx):break
+    else:pytest.fail("integrated module did not return")
+    log=bytes(b.uart_tx)
+    print(log[-600:],len(frames),samples,sent_held)
+    assert b"K6 MOD ret=77 " in log and sent_held>0 and len(frames)==1 and samples>=80
+    plain=[bytes(x^y for x,y in zip(p[:64],pager.pn9(64))) for p in frames]
+    assert all(pager.crc16_ccitt(p[:62])==int.from_bytes(p[62:],"big") for p in plain)
+    assert plain[0][0]==0xa9 and plain[0][1]==112 and plain[0][5]==8
+    assert b.uc.mem_read(v,4)==oldvec and b.nvic_enabled&(1<<22)==0
+    assert b.fd_regs.get(0x36,0)&0x80==0
+    assert bytes(b.flash_data)==before
