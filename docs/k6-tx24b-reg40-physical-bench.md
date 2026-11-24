@@ -1,0 +1,117 @@
+# TX24B REG40 physical bench (BOUNDED_TX) — supervisor-owned execution only
+
+Candidate author note (offline): this document describes the vetted
+procedure. No transmission was performed from this session; there are no
+serial/USB/SDR devices here. Physical execution belongs exclusively to an
+independent supervisor with a fresh bounded one-shot manifest.
+
+## Objective
+
+Issue #26, class BOUNDED_TX: two bounded native 4800-baud FSK bursts with
+REG40 fixed for each entire burst, at the single permitted conducted bench
+frequency, dummy-loaded, with an independent SDR sync scorer and exact
+restoration. No mid-frame register writing. No re-transmit on fail.
+
+## Fixed bounds
+
+- Frequency: 433500000 Hz only (`--frequency-hz` must equal exactly that;
+  the harness rejects anything else before any hardware access).
+- Firmware TX watchdog: max 1900 ms (`--max-tx-ms <= 1900`; firmware constant
+  `TX24B_MAX_TX_MS=1900u` in `c/k6/mod/tx24b_fsk_reg40_probe.c`, armed via
+  `tx_on(TX24B_MAX_TX_MS)`, so the firmware itself de-keys within 1900 ms
+  even if the host disconnects).
+- Bursts: exactly two; each holds one 16-bit REG40 deviation word fixed for
+  its entire burst (defaults `0x3516`, `0x3540`, both from the vetted
+  per-frame set). REG40 is written only between fully stopped finite FIFO
+  frames, never during a frame, never inside in-flight FIFO refill or the
+  status-poll loop.
+- Fixture: conducted dummy load at 433.500 MHz plus a separately
+  acknowledged exclusive bench lease plus a queue-lease acknowledgement
+  (`--dummy-load-confirmed`, `--operator-lease-confirmed`,
+  `--queue-lease-acknowledged`); any missing gate fails closed.
+- Scoring: the independent SDR scorer uses public sync correlation only
+  (`sync_corr >= 0.90`, zero marker errors per burst); payload bits are never
+  used to locate or pass a burst. Bursts are scored independently; one burst
+  failing fails the run and is never re-transmitted. Physical scores derive
+  only from captured SDR IQ plus firmware confirmation
+  (`score_from_sdr_observation`); synthetic fixture scores are never
+  reported as real RF success, and incomplete SDR evidence never qualifies.
+
+## Mandatory one-shot CLI (supervisor stages)
+
+`tools/k6_tx24b_bench.py` is inert by default (no hardware on import or on
+a bare run). The supervisor calls each stage exactly:
+
+- `--preflight-only`: offline source/ABI/compiled-code check of the frozen
+  probe plus the armed wrapper (`c/k6/mod/tx24b_fsk_reg40_armed.c`), with
+  source SHA256 recorded. Contacts no radio. A missing toolchain or API is
+  reported as `compiled_ok: False` with a named blocker, never as success.
+- `--run --prefix ABS_PATH --dummy-load-confirmed
+  --operator-lease-confirmed --queue-lease-acknowledged
+  --frequency-hz 433500000 --max-tx-ms 1900`: the one actual supervised
+  hardware experiment on `/dev/ttyUSB0` (firmware build
+  `339e08a2b77c7679`, API29): live `module_capabilities()` with
+  `key=None` (cable-only), fresh module serial, exact packed-slot backup
+  (slot sizes capped at 16,384 B), single watchdog-bounded module run,
+  independent SDR capture/scoring, exact slot + VFO restoration, de-key on
+  every failure. Refuses overwrite, refuses a non-canonical port, and never
+  retries. Without `--prefix` or any gate it refuses before touching hardware.
+- `--verify-only --prefix ABS_PATH`: read-only exact packed module/VFO
+  hashes and TX-off check. No mutation, no RF, no tuning.
+
+Legacy `--offline` still validates the bounds, builds the two-burst plan,
+scores synthetic bursts once, verifies the restored snapshot, and prints a
+receipt with `transmissions: 0`. It is an offline dry-run only and is never
+used as RF evidence.
+
+## Firmware safety summary
+
+- `TX24B_BENCH_ENABLE 0` / `TX24B_RF_ENABLE 0` by default: `k6_main` reports
+  `tx24b inert` and returns without touching RF.
+- Gated RF build requires bench + fixture + watchdog ACKs or it fails to
+  compile (`#error` guards); fixed `TX24B_HZ 433500000u` or it fails to
+  compile. The armed wrapper opts in read-only; the probe itself is unchanged.
+- `send_one` ordering (statically enforced by test): REG40 set and read back
+  before the FIFO fill; after the fill starts only the required `R_FIFO`
+  initial fill and the single `0x08F8` frame-start write occur; the `for(;;)`
+  status-poll loop performs zero register writes.
+- Preflight: exact bench frequency, idle state, operator-safe interlocks,
+  channel-clear RSSI check, FSK-mode check.
+- Cleanup (timed): `tx_pa(0)`, exact snapshot restore in reverse order with
+  read-back verification (`ret=-16` on any mismatch), then `tx_off()`.
+- Single attempt: any error aborts with `no retry; verify restore`.
+
+## Test repair note (this session)
+
+`test_no_midframe_register_write_in_firmware` was over-broad: it rejected
+every `putw` after the FIFO loop began, which also banned the required
+FIFO initial fill and frame-start writes. It now asserts the exact safety
+property instead — REG40 present before the fill, no `DEVIATION` after the
+fill starts, no `R_GAIN`/`R_BAUD` drift, and zero `putw` inside the poll
+loop — matching the proven M0 invariant (no REG40 change between `08F8`
+frame-start and the next `00F8` stop). New tests additionally pin the
+mandatory stage flags, the three-gate + prefix refusal, the offline-only
+preflight, the read-only verify path, the 16,384 B packed-slot cap, and the
+no-synthetic-PASS rule.
+
+## Supervisor physical checklist
+
+1. Confirm dummy load and exclusive + queue leases; choose a fresh `--prefix`.
+2. Run `--preflight-only`; stop if source/API unsupported or `compiled_ok`
+   is false.
+3. Run `--run` with all three gates at 433.500 MHz / <=1900 ms (one shot).
+4. The harness scores once from captured SDR evidence; on any fail it stops
+   (no re-transmit). `provisional_rf_qualification` stays false pending the
+   supervisor's independent review of the saved `.npy` + receipt.
+5. Run `--verify-only`; separately compare SHA256 of all original populated
+   packed KUL2 slots and original VFOs; confirm TX-off and archive receipts.
+
+## Blockers in this session
+
+- No hardware, serial, SDR, or network access available (by task restriction);
+  physical execution not attempted and no success claimed.
+- `c/k6/mod/tx24b_fsk_reg40_probe.c` left unchanged (already satisfies the
+  watchdog, inert-default, FIFO-fill, and restore contract above).
+- Real-RF enrollment still needs the supervisor's dummy load, leases, build
+  `339e08a2b77c7679` radio, and SDR chain; until then the candidate stays
+  out of hardware enrollment.
