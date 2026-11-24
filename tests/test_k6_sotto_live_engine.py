@@ -115,6 +115,35 @@ def test_overrun(native):
     for i in range(320):assert l.sample(s,i)==0
     assert l.sample(s,320)<0 and l.get(s,10)==1
     assert l.tick(s)<0 and l.get(s,5)==1
+def test_paced_pcm_with_30ms_foreground_stalls(native):
+    """The 4 x 10ms capture ring tolerates short encoder stalls without loss.
+
+    A worst observed physical encoder invocation was 23ms; model repeated
+    30ms foreground pauses, followed by catch-up before the next PCM block.
+    The timer's 10ms producer cadence is modeled independently of RF ACKs.
+    """
+    l=native;s=C.create_string_buffer(l.size());assert l.init(s,11)==0
+    blocks=1600
+    for block in range(blocks):
+        for i in range(80):
+            assert l.sample(s,(block*80+i)&0xffff)==0
+        if block%160 in (40,41,42):
+            continue
+        # Catch up after the 30ms pause while the producer is still bounded.
+        for _ in range(4 if block%160==43 else 1):
+            assert l.tick(s)==0
+    assert l.release(s)==0
+    for _ in range(400):
+        r=l.tick(s)
+        assert r>=0
+        if r==1:break
+    else:pytest.fail("paced stream did not finish")
+    assert l.get(s,0)==blocks
+    assert l.get(s,1)==blocks//4+1
+    assert l.get(s,2)==l.get(s,3)
+    assert [l.get(s,i) for i in (4,5,6,7,10)]==[1,0,1,3,0]
+
+
 def test_thumb(tmp_path,native):
     pytest.importorskip("unicorn");pytest.importorskip("capstone")
     src=tmp_path/"s.c";src.write_text(SRC)

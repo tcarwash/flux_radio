@@ -11,6 +11,9 @@ typedef struct {
     int16_t pcm[SL_PCM_BLOCKS][SL_PCM_SAMPLES];
     volatile uint8_t produced, consumed, offset, lost;
 } sl_pcm_t;
+/* API29 samples directly into this exact memory layout from TIM17 IRQ.
+ * Fail at compile time if an innocent refactor would corrupt the host ABI. */
+_Static_assert(sizeof(sl_pcm_t)==644u, "API29 microphone ring must be 644 bytes");
 /* Single-core Cortex-M0, naturally aligned byte counters. Publish samples
  * before making a block visible; do not reuse it until encode returns. */
 static inline void sl_barrier(void){__asm volatile("" ::: "memory");}
@@ -34,6 +37,9 @@ typedef struct {
     sl_pcm_t mic;
     uint8_t frame[6], pending, inflight, flushes, phase, codec_done;
 } sl_engine_t;
+/* The installed live module lays a 4-byte-aligned Sotto encoder after this
+ * state. Guard against the scratch+758 fault seen in the DV MIX diagnostic. */
+_Static_assert(sizeof(sl_engine_t)%4u==0u, "Live engine must preserve encoder alignment");
 /* start: 0 accepted (FIFO owns a copy or uses stable peek until poll);
  * poll: 0 busy, 1 observed completion, <0 failed. Never fake an ACK.
  * encode/flush: 0 no frame, 1 frame, <0 fatal. stop_capture and abort
