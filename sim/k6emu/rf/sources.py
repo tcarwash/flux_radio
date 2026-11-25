@@ -331,6 +331,25 @@ def open_source(spec, *, rate=None, center_hz=None, gain=None, dbm_offset=None, 
         raise ValueError("RF center must be positive and finite")
     if dbm_offset is not None and not math.isfinite(dbm_offset):
         raise ValueError("RF dBm offset must be finite")
+    if spec.startswith("rfsim:"):
+        from rfsim.soapyfang import RfSimSource
+        config=json.loads(spec[6:])
+        if not isinstance(config,dict) or not isinstance(config.get("source"),str):
+            raise ValueError("rfsim: needs a JSON object with source")
+        if config["source"].startswith("rfsim:"):
+            raise ValueError("nested RFSim sources are unsupported")
+        inner=open_source(config["source"], rate=rate,center_hz=center_hz,
+                          gain=gain,dbm_offset=dbm_offset,loop=loop)
+        try:
+            return RfSimSource(inner,profile=config.get("profile","fixed"),
+                               duration_s=config.get("duration_s",120),
+                               seed=config.get("seed",0),
+                               snr_db=config.get("snr_db"),
+                               noise_bw_hz=config.get("noise_bw_hz",25000),
+                               signal_power=config.get("signal_power"))
+        except BaseException:
+            inner.close()
+            raise
     if spec.startswith(("npy:", "npy-u8:")):
         if rate is None or center_hz is None or gain is not None:
             raise ValueError("NPY requires --rf-rate and --rf-center; gain does not apply")
@@ -350,4 +369,4 @@ def open_source(spec, *, rate=None, center_hz=None, gain=None, dbm_offset=None, 
             raise ValueError("--rf-loop applies only to recording replay")
         return SoapySource(spec[6:], rate=rate or 2_400_000, center_hz=center_hz or 440_850_000,
                            gain=gain, dbm_offset=dbm_offset)
-    raise ValueError("RF source must be synthetic, sigmf:PATH, npy:PATH, npy-u8:PATH or soapy:ARGS")
+    raise ValueError("RF source must be synthetic, sigmf:PATH, npy:PATH, npy-u8:PATH, soapy:ARGS or rfsim:JSON")
