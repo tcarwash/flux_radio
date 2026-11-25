@@ -20,8 +20,10 @@
  *   5. 20-step 2.5 ms alternating +60/-60 edge-rate probe (50 ms)
  *   6. 60 ms carrier-only shutdown guard
  *
- * Restore contract (verified postflight): REG_51 (0x51), REG_08 words,
- * REG_52, REG_70, REG_71, VFO (rx_hz), TX/PA off.
+ * Restore contract (verified postflight): REG_51 (0x51), REG_08 word
+ * (R_DCS_WORD, saved to old08 before the 0x0FFF/0x87FF writes and
+ * restored on every exit path), REG_52, REG_70, REG_71, VFO (rx_hz),
+ * TX/PA off.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -189,7 +191,7 @@ int k6_main(const k6_api_t *api) {
     api->say("tx27 inert; offline bench build required");
     return -9;
 #else
-    uint16_t old51 = 0u, old52 = 0u, old70 = 0u, old71 = 0u;
+    uint16_t old51 = 0u, old52 = 0u, old70 = 0u, old71 = 0u, old08 = 0u;
     uint32_t old_hz = 0u;
     int8_t pilot[22];
     tx27_clk_t clk;
@@ -214,11 +216,14 @@ int k6_main(const k6_api_t *api) {
     /* Low power: PA off unless an RF-enabled bench build explicitly allows it. */
     if (api->tx_pa(0) != 0) { ret = -12; goto done; }
 
-    /* Snapshot original state for exact restore. */
+    /* Snapshot original state for exact restore (REG08 included: the
+     * sequence below writes R_DCS_WORD twice, so the original word must
+     * be saved before the first write and restored on every exit path). */
     old51 = api->fd_read(R_DCS_CTRL);
     old52 = api->fd_read(R_SUB_TH);
     old70 = api->fd_read(R_TONE_G);
     old71 = api->fd_read(R_TONE_F);
+    old08 = api->fd_read(R_DCS_WORD);
     snap = 1;
     if (old51 != 0u) { ret = -13; goto done; }
 
@@ -306,6 +311,7 @@ done:
         (void)api->tx_pa(0);
         if (snap) {
             if (put_verify(api, R_DCS_CTRL, 0u) != 0) ret = -15;
+            if (put_verify(api, R_DCS_WORD, old08) != 0) ret = -15;
             if (put_verify(api, R_SUB_TH, old52) != 0) ret = -15;
             if (put_verify(api, R_TONE_G, old70) != 0) ret = -15;
             if (put_verify(api, R_TONE_F, old71) != 0) ret = -15;
@@ -317,6 +323,7 @@ done:
     if (ret == 22) {
         if (api->rx_hz() != old_hz ||
             api->fd_read(R_DCS_CTRL) != old51 ||
+            api->fd_read(R_DCS_WORD) != old08 ||
             api->fd_read(R_SUB_TH) != old52 ||
             api->fd_read(R_TONE_G) != old70 ||
             api->fd_read(R_TONE_F) != old71 ||
@@ -338,6 +345,7 @@ done:
     } else {
         api->say("tx27 abort; RX restored");
     }
+    if (ret == 22) return 22;
     return ret;
 #endif
 }
