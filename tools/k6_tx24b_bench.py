@@ -308,7 +308,8 @@ def fingerprint_envelope(img: bytes, slot: int) -> dict:
 def _sdr_burst_sync_estimates(raw, quiet: dict) -> tuple[list[float], list[int]]:
     """Fail-closed sync observation: no validated native-4800 FSK demod here.
 
-    The named blind-recovery helpers are absent from this offline snapshot,
+    The named blind-recovery helpers (find_frames/select_guarded,
+    encode_control, fsk_guard33 path) are absent from this offline snapshot,
     so no PSD peak or modulated-looking capture is ever mapped to sync.
 
     summarize_raw_iq reports an uncalibrated PSD peak only (its own

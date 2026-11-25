@@ -142,6 +142,33 @@ refusal, the offline-only preflight, the read-only verify path, the
   entry to `k6mod.image`. New tests pin both properties, including a
   non-flat capture with a faked 35 dB PSD peak that must still fail.
 
+## Repair round 4 (bounded review, no functional change)
+
+- Re-checked the reported blockers against the frozen source: the old
+  `test_no_midframe_register_write_in_firmware` log banned every `putw`
+  after the FIFO loop began, which also banned the required `R_FIFO`
+  initial fill and the single `0x08F8` frame-start write. The current test
+  keeps the safety property (REG40 before the fill, no `DEVIATION` after
+  the fill starts, no `R_GAIN`/`R_BAUD` drift, zero `putw` in the `for(;;)`
+  poll loop, `R_DEVIATION < FIFO-fill < tx_pa(1) < 0x08F8`, no `DEVIATION`
+  after `tx_pa(1)`) while explicitly requiring the `R_FIFO` fill. No
+  weakening was introduced.
+- `--run` remains a real supervisor-owned experiment (`LiveLink`,
+  `mutate_library`, `run_module` on `/dev/ttyUSB0`, `RtlCapture` via
+  `ctypes` `librtlsdr`, never `shutil.which("rtl_sdr")`, never a stub
+  print). Because this snapshot ships no validated blind native-4800 FSK
+  frame demodulator, `_sdr_burst_sync_estimates` still returns explicit
+  incomplete evidence and the physical path still ends as `SDR sync
+  evidence incomplete: no PASS claimed, no retry` with the raw `.npy`
+  archived for independent supervisor scoring. That refusal is the honest
+  hardware-enrollment blocker, not a defect to bypass with synthetic
+  scores.
+- Note: `c/k6/mod/tx24b_fsk_reg40_armed.c` header comment still says
+  "8-frame"; the functional frame count comes from the included probe
+  (`TX24B_FRAME_COUNT 2u`, return 66) and the armed macros are exact, so
+  the comment is stale but harmless and left untouched (outside repair
+  scope).
+
 ## Supervisor physical checklist
 
 1. Confirm dummy load and exclusive + queue leases; choose a fresh `--prefix`.
