@@ -486,6 +486,7 @@ def cmd_run(args):
     port = args.port or DEFAULT_PORT
     manifest = {"stage": "A-RX-only", "mode": "run", "port": port,
                 "module_source": str(MODULE_SRC), "module_slot": TEMP_SLOT,
+                "chip_id": hex(args.chip_id),
                 "leases": {"dummy_load": True, "operator": True, "queue": True},
                 "bounds": {"max_tx_ms": args.max_tx_ms,
                            "frequency_hz": args.frequency_hz,
@@ -542,6 +543,15 @@ def cmd_run(args):
                 if TEMP_SLOT in directory:
                     raise ValueError(f"temporary slot {TEMP_SLOT} occupied; must be empty")
                 manifest["slot_empty_before"] = True
+                manifest["library_directory_before"] = {
+                    str(s): list(v) for s, v in directory.items()}
+                manifest["library_inventory_sha256"] = hashlib.sha256(
+                    json.dumps(manifest["library_directory_before"],
+                               sort_keys=True).encode()).hexdigest()
+                head = link.library_read(TEMP_SLOT, 16)
+                manifest["slot30_head_before"] = head.hex()
+                if head != b"\xff" * 16:
+                    raise ValueError("temporary slot 30 not erased; must be empty")
                 watermark = link.serial_watermark()
                 if watermark >= 0xFFFFFFFD:
                     raise ValueError("module replay watermark near exhaustion")
@@ -584,6 +594,14 @@ def cmd_run(args):
                     manifest["slot_empty_after"] = TEMP_SLOT not in after
                     if not manifest["slot_empty_after"]:
                         raise ValueError("slot 30 still allocated after erase")
+                    manifest["library_directory_after"] = {
+                        str(s): list(v) for s, v in after.items()}
+                    manifest["library_inventory_restored"] = (
+                        manifest["library_directory_after"]
+                        == manifest["library_directory_before"])
+                    if not manifest["library_inventory_restored"]:
+                        raise ValueError("packed library inventory differs after "
+                                         "erase; original state unproven")
                     final = link.status()
                     manifest["final_status"] = final
                     manifest["final_vfos"] = _vfo_signature(final)
@@ -639,7 +657,10 @@ def score_offline_text(say_lines, return_code, chip_id=0x4829):
     try:
         a, b = parse_say_lines(say_lines)
     except ValueError as exc:
-        return {"outcome": "INVALID", "detail": f"unparsable report: {exc}"}
+        return {"outcome": "INVALID", "detail": f"unparsable report: {exc}",
+                "expected_observation": (
+                    "REG51A == REG51B (exact hex); either 0000 or nonzero counts as a "
+                    "completed baseline, nonzero explicitly NORMAL per hypothesis")}
     verdict = classify(a, b, return_code, chip_id)
     verdict["expected_observation"] = (
         "REG51A == REG51B (exact hex); either 0000 or nonzero counts as a "

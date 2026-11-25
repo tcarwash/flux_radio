@@ -58,6 +58,14 @@ SDR capture/scoring path, so a real ambient witness was added
 (`capture_sdr_ambient` via Python `rtlsdr`, `score_sdr_samples` /
 `score_sdr_file`, `--sdr-capture` / `--sdr-iq`); it is honestly labeled
 `AMBIENT_ONLY`, never claims an RF PASS, and fails closed without an SDR.
+Third repair: `--run` now logs the assumed `--chip-id` word in the
+manifest, proves slot 30 erased with an independent 16-byte `0xFF`
+readback (not just the directory listing), and snapshots the full packed
+KUL2 library inventory before install and after erase
+(`library_directory_before/after`, `library_inventory_sha256`,
+`library_inventory_restored`), so "original-slot full hash restore" is a
+checked manifest claim. The offline `score_offline_text` INVALID branch
+now carries the same `expected_observation` as `score_offline`.
 
 ## Independent SDR witness (ambient only, never an RF PASS)
 
