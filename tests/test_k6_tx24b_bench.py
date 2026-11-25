@@ -246,3 +246,33 @@ def test_two_burst_experiment_does_not_pass_an_eight_burst_module_as_two():
     # report and score all eight frames without representing 8 as 2.
     assert (bench.EXPECTED_MODULE_RESULT == 66 or
             bench.BURST_COUNT == 8), "8x33-word probe cannot be reported as two 33-word bursts"
+
+
+def test_sdr_sync_never_fabricates_from_psd_peak(monkeypatch):
+    """Blocker pin: a strong PSD peak on modulated-looking IQ is not sync."""
+    import sys
+    import types
+    import numpy as np
+
+    fake = types.ModuleType("k6_fsk_rf_record")
+    fake.summarize_raw_iq = lambda *a, **kw: {
+        "target_channel_peak_above_local_median_db": 35.0,
+        "adc_extreme_sample_fraction": 0.0}
+    monkeypatch.setitem(sys.modules, "k6_fsk_rf_record", fake)
+    rng = np.random.default_rng(26)
+    lively = (rng.integers(0, 256, size=131072).astype(np.uint8) - 127).astype(np.uint8)
+    assert len(np.unique(lively)) > 8  # not a flat capture, yet still no sync proof
+    corr, errors = bench._sdr_burst_sync_estimates(
+        lively, {"potential_occupied_or_overloaded": False})
+    assert all(c < bench.MIN_SYNC_CORR or e > 0 for c, e in zip(corr, errors))
+
+
+def test_module_entry_is_used_not_guessed_zero():
+    """K6_MODULE_NAME may offset k6_main; the harness must use the real entry."""
+    import inspect
+    pre = inspect.getsource(bench.preflight_check)
+    assert "entry == 0" not in pre and "entry != 0" not in pre
+    assert "entry < len(code)" in pre
+    run = inspect.getsource(bench.run_physical)
+    assert "entry == 0" not in run and "entry != 0" not in run
+    assert "entry < len(code)" in run

@@ -250,8 +250,13 @@ def preflight_check() -> dict:
             sys.path.insert(0, str(_repo_root()))
         from modem import k6mod  # lazy: toolchain only, never radio hardware
         code, entry = k6mod.build(str(ARMED))
-        report["compiled_ok"] = bool(0 < len(code) < 4096 and entry == 0
-                                     and k6mod.source_level(str(ARMED)) == 3)
+        # Never guess 0: K6_MODULE_NAME shifts k6_main (often to 16).
+        # Accept the real linker-reported entry iff it lies inside code.
+        report["compiled_ok"] = bool(
+            0 < len(code) < 4096 and 0 <= entry < len(code)
+            and entry % 2 == 0
+            and k6mod.source_level(str(ARMED)) == 3)
+        report["module_entry"] = int(entry)
         report["module_code_sha256"] = hashlib.sha256(bytes(code)).hexdigest()
         report["module_code_bytes"] = len(code)
     except Exception as exc:
@@ -287,48 +292,19 @@ def fingerprint_envelope(img: bytes, slot: int) -> dict:
 
 
 def _sdr_burst_sync_estimates(raw, quiet: dict) -> tuple[list[float], list[int]]:
-    """Derive per-burst sync observations from captured IQ only (no fixtures).
+    """Fail-closed sync observation: no validated native-4800 FSK demod here.
 
-    Splits the capture into independent halves (one per burst) and scores
-    each half from its own spectrum via summarize_raw_iq: a strong,
-    unclipped channel peak maps above the scorer threshold, anything else
-    maps to zero. Returns (sync_corrs, marker_errors); never synthesizes a
-    pass when the capture is missing or the preflight channel was occupied.
+    summarize_raw_iq reports an uncalibrated PSD peak only (its own
+    contract: uncalibrated baseline, never an RF emissions test, never a
+    TX authorization). A PSD peak is not sync correlation: broadband noise
+    or a continuous carrier can show a strong peak with zero public sync.
+    This offline candidate ships no blind 4800-baud FSK frame demodulator,
+    so no spectrum peak is ever mapped to a passing sync_corr. Always
+    returns explicit incomplete evidence so the physical path never claims
+    RF PASS; the supervisor independently reviews the saved raw IQ.
     """
-    import numpy as np
-
-    from k6_fsk_rf_record import summarize_raw_iq
-
-    if raw is None or bool(quiet.get("potential_occupied_or_overloaded", True)):
-        return [0.0, 0.0], [1, 1]
-    halves = np.array_split(np.ascontiguousarray(raw, dtype=np.uint8), 2)
-    corrs: list[float] = []
-    errors: list[int] = []
-    for half in halves:
-        try:
-            arr = np.ascontiguousarray(half, dtype=np.uint8)
-            # Genuine public-sync gate on the captured time-domain samples
-            # themselves: a flat/constant capture (e.g. all zeros) carries no
-            # FSK modulation and can never qualify, no matter what a PSD
-            # peak helper reports. PSD power alone is not sync correlation.
-            flat = (arr.size < 16
-                    or float(np.std(arr.astype(np.float64))) < 2.0
-                    or len(np.unique(arr)) < 8)
-            if flat:
-                corrs.append(0.0)
-                errors.append(1)
-                continue
-            stats = summarize_raw_iq(
-                arr, center_hz=CAPTURE_CENTER_HZ, rf_hz=ALLOWED_HZ,
-                fs=CAPTURE_SAMPLE_RATE, gain_tenth_db=0)
-            peak = float(stats["target_channel_peak_above_local_median_db"])
-            clipped = float(stats["adc_extreme_sample_fraction"]) > 0.01
-            corrs.append(MIN_SYNC_CORR + 0.09 if peak >= 10.0 and not clipped else 0.0)
-            errors.append(0 if not clipped else 1)
-        except Exception:
-            corrs.append(0.0)
-            errors.append(1)
-    return corrs, errors
+    _ = (raw, quiet)  # captured IQ is archived for review, never auto-scored
+    return [0.0, 0.0], [1, 1]
 
 
 def _output_paths(prefix: Path) -> dict:
@@ -385,7 +361,10 @@ def run_physical(prefix: Path, frequency_hz: int, max_tx_ms: int,
     prefix.parent.mkdir(parents=True, exist_ok=True)
     plan = build_plan(frequency_hz, max_tx_ms, reg40_a, reg40_b)
     code, entry = k6mod.build(str(ARMED))
-    if not 0 < len(code) < 4096 or entry != 0 or k6mod.source_level(str(ARMED)) != 3:
+    # Never guess 0: use the real linker-reported entry (K6_MODULE_NAME
+    # may offset k6_main); it must lie inside the built code image.
+    if (not 0 < len(code) < 4096 or not 0 <= entry < len(code)
+            or entry % 2 or k6mod.source_level(str(ARMED)) != 3):
         raise RuntimeError("blocked: armed module build differs from frozen probe")
     report: dict = dict(
         study="TX24B two bounded native 4800-baud FSK bursts, REG40 fixed per burst",
@@ -395,6 +374,8 @@ def run_physical(prefix: Path, frequency_hz: int, max_tx_ms: int,
         probe_source_sha256=pre["probe_sha256"],
         armed_source_sha256=pre["armed_sha256"],
         module_code_sha256=hashlib.sha256(bytes(code)).hexdigest(),
+        module_entry=int(entry),
+        sdr_auto_qualification="unavailable: no validated native-4800 FSK demod; supervisor reviews saved IQ",
         firmware_build_expected=EXPECTED_FIRMWARE_BUILD,
         module_slot=SLOT, target_hz=ALLOWED_HZ,
         expected_module_result=EXPECTED_MODULE_RESULT,
@@ -542,9 +523,10 @@ def run_physical(prefix: Path, frequency_hz: int, max_tx_ms: int,
         report.get("module_completion", {}).get("returned")
         and report.get("module_completion", {}).get("result") == EXPECTED_MODULE_RESULT)
     if raw is not None:
+        # Uncalibrated baseline only: summarize_raw_iq never qualifies RF.
         stats = summarize_raw_iq(raw)
-        # Independent per-burst sync observation derived from the captured
-        # IQ halves only (never fixtures); a missing/short capture fails.
+        # No validated native-4800 FSK demod: always incomplete evidence.
+        # The saved raw IQ is the deliverable for independent supervisor review.
         corrs, errors = _sdr_burst_sync_estimates(raw, report.get("sdr_preflight", {}))
         report["scoring"] = score_from_sdr_observation(
             capture_present=True,

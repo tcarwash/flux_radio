@@ -92,10 +92,30 @@ FIFO initial fill and frame-start writes. It now asserts the exact safety
 property instead — REG40 present before the fill, no `DEVIATION` after the
 fill starts, no `R_GAIN`/`R_BAUD` drift, and zero `putw` inside the poll
 loop — matching the proven M0 invariant (no REG40 change between `08F8`
-frame-start and the next `00F8` stop). New tests additionally pin the
-mandatory stage flags, the three-gate + prefix refusal, the offline-only
-preflight, the read-only verify path, the 16,384 B packed-slot cap, and the
-no-synthetic-PASS rule.
+frame-start and the next `00F8` stop). The FIFO `R_FIFO` initial fill and
+the single `0x08F8` frame-start write remain explicitly required. New tests
+additionally pin the mandatory stage flags, the three-gate + prefix
+refusal, the offline-only preflight, the read-only verify path, the
+16,384 B packed-slot cap, and the no-synthetic-PASS rule.
+
+## Repair round 2 (blocker: PSD peak is not sync; entry must not guess 0)
+
+- Refused fabrication removed: `_sdr_burst_sync_estimates` no longer maps
+  any `summarize_raw_iq` channel peak to a passing `sync_corr`. That helper
+  is uncalibrated by contract (never an RF emissions test, never a TX
+  authorization), and broadband noise or a continuous carrier can show a
+  strong peak with zero public sync. The helper now returns explicit
+  incomplete evidence (`0.0` / error) for every capture; the physical path
+  therefore never auto-claims RF PASS. The saved raw `.npy` plus the
+  uncalibrated baseline summary are the deliverables for independent
+  supervisor review. `score_from_sdr_observation` stays pure: it only scores
+  supervisor-supplied observations and still fails closed on missing data.
+- Real entry used: `preflight_check` and `run_physical` no longer pin
+  `entry == 0`. `K6_MODULE_NAME` may offset `k6_main` (often to 16), so both
+  stages accept the real `k6mod.build()` entry iff `0 <= entry < len(code)`
+  with even alignment, record it as `module_entry`, and pass that same
+  entry to `k6mod.image`. New tests pin both properties, including a
+  non-flat capture with a faked 35 dB PSD peak that must still fail.
 
 ## Supervisor physical checklist
 
@@ -122,3 +142,8 @@ no-synthetic-PASS rule.
 - Real-RF enrollment still needs the supervisor's dummy load, leases, build
   `339e08a2b77c7679` radio, and SDR chain; until then the candidate stays
   out of hardware enrollment.
+- Automated RF qualification remains unavailable by design: no validated
+  blind native-4800 FSK frame demodulator ships in this offline candidate,
+  so even a successful firmware run ends as `SDR sync evidence incomplete`
+  pending the supervisor's independent scoring of the saved IQ. That is the
+  honest blocker, stated here instead of a faked run.
