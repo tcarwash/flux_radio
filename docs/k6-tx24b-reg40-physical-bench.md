@@ -66,6 +66,9 @@ used as RF evidence.
 
 ## Firmware safety summary
 
+- Two finite 33-word frames (one per burst, `TX24B_FRAME_COUNT 2u`,
+  firmware return 66), each holding its REG40 word fixed for the entire
+  burst (`0x3516`, `0x3540`).
 - `TX24B_BENCH_ENABLE 0` / `TX24B_RF_ENABLE 0` by default: `k6_main` reports
   `tx24b inert` and returns without touching RF.
 - Gated RF build requires bench + fixture + watchdog ACKs or it fails to
@@ -110,8 +113,12 @@ no-synthetic-PASS rule.
 
 - No hardware, serial, SDR, or network access available (by task restriction);
   physical execution not attempted and no success claimed.
-- `c/k6/mod/tx24b_fsk_reg40_probe.c` left unchanged (already satisfies the
-  watchdog, inert-default, FIFO-fill, and restore contract above).
+- `c/k6/mod/tx24b_fsk_reg40_probe.c` narrowed from eight per-frame
+  deviations to exactly two bursts (`TX24B_FRAME_COUNT 2u`, return 66) so
+  the module result matches the two scored bursts; SDR scorer now gates on
+  raw time-domain modulation (flat captures fail even with a strong PSD
+  peak); VFO baseline corrected to live A433.500/B144.390; empty-slot30
+  baselines are now really erased (`remove=True` + `mutate_library`).
 - Real-RF enrollment still needs the supervisor's dummy load, leases, build
   `339e08a2b77c7679` radio, and SDR chain; until then the candidate stays
   out of hardware enrollment.

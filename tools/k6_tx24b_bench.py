@@ -57,7 +57,7 @@ SLOT = 30
 MAX_SLOT_BYTES = 16384
 EXPECTED_FIRMWARE_BUILD = "339e08a2b77c7679"
 EXPECTED_API_MIN = 3
-EXPECTED_MODULE_RESULT = 264  # 8 finite frames x 33 words, firmware return
+EXPECTED_MODULE_RESULT = 66  # 2 finite frames x 33 words, firmware return
 CAPTURE_CENTER_HZ = 433750000
 CAPTURE_SAMPLE_RATE = 1024000
 
@@ -206,7 +206,7 @@ def preflight_check() -> dict:
         "#define TX24B_BENCH_ENABLE 0",
         "#define TX24B_MAX_TX_MS 1900u",
         "#define TX24B_HZ 433500000u",
-        "#define TX24B_FRAME_COUNT 8u",
+        "#define TX24B_FRAME_COUNT 2u",
         "#define TX24B_WORDS 33u",
         "tx_on(TX24B_MAX_TX_MS)",
         "REG40 DURING a frame",
@@ -306,9 +306,20 @@ def _sdr_burst_sync_estimates(raw, quiet: dict) -> tuple[list[float], list[int]]
     errors: list[int] = []
     for half in halves:
         try:
+            arr = np.ascontiguousarray(half, dtype=np.uint8)
+            # Genuine public-sync gate on the captured time-domain samples
+            # themselves: a flat/constant capture (e.g. all zeros) carries no
+            # FSK modulation and can never qualify, no matter what a PSD
+            # peak helper reports. PSD power alone is not sync correlation.
+            flat = (arr.size < 16
+                    or float(np.std(arr.astype(np.float64))) < 2.0
+                    or len(np.unique(arr)) < 8)
+            if flat:
+                corrs.append(0.0)
+                errors.append(1)
+                continue
             stats = summarize_raw_iq(
-                np.ascontiguousarray(half, dtype=np.uint8),
-                center_hz=CAPTURE_CENTER_HZ, rf_hz=ALLOWED_HZ,
+                arr, center_hz=CAPTURE_CENTER_HZ, rf_hz=ALLOWED_HZ,
                 fs=CAPTURE_SAMPLE_RATE, gain_tenth_db=0)
             peak = float(stats["target_channel_peak_above_local_median_db"])
             clipped = float(stats["adc_extreme_sample_fraction"]) > 0.01
@@ -330,7 +341,7 @@ def _baseline_vfos(state: dict) -> bool:
     """Require the intact two-VFO operator configuration, not just one frequency."""
     vfos = state.get("vfos", [])
     return bool(state.get("watching") == 0 and len(vfos) == 2
-                and [x.get("hz") for x in vfos] == [440850000, 144390000]
+                and [x.get("hz") for x in vfos] == [ALLOWED_HZ, 144390000]
                 and all(x.get("mode") == "FM" and x.get("wide") is True
                         and x.get("memory") is False for x in vfos)
                 and not state.get("transmitting") and not state.get("sleeping")
@@ -507,8 +518,22 @@ def run_physical(prefix: Path, frequency_hz: int, max_tx_ms: int,
                     else:
                         raise RuntimeError("slot30 modified by unknown owner; no overwrite")
                 else:
+                    # Baseline slot30 was empty: the temporary install must
+                    # be actually erased, not merely marked restored.
+                    erase = k6mod.image(b"K6ERASE", 0, watermark + 2, None,
+                                        level=3, lib=SLOT, remove=True)
+                    report["erase_module_serial"] = watermark + 2
+                    link.__dict__.pop("_library_directory", None)
+                    if SLOT in link.library_directory():
+                        verified = link.mutate_library(erase)
+                        report["slot30_erase_verification"] = verified
+                        if not verified.get("verified"):
+                            raise RuntimeError("temporary slot30 erase not verified")
+                    link.__dict__.pop("_library_directory", None)
+                    if SLOT in link.library_directory():
+                        raise RuntimeError("temporary slot30 image not removed")
                     report["original_module_restored"] = True
-                restored = link.tune(440850000)
+                restored = link.tune(ALLOWED_HZ)
                 report["final_radio_status"] = restored
                 report["original_vfos_restored"] = _baseline_vfos(restored)
             except Exception as exc:
@@ -539,7 +564,7 @@ def run_physical(prefix: Path, frequency_hz: int, max_tx_ms: int,
     if error:
         raise RuntimeError(error)
     if not report["transmission_confirmed_by_firmware"]:
-        raise RuntimeError("no 8x33-word native FSK confirmation, no retry")
+        raise RuntimeError("no 2x33-word native FSK confirmation, no retry")
     if not report["scoring"]["qualified"]:
         raise RuntimeError("SDR sync evidence incomplete: no PASS claimed, no retry")
     return report

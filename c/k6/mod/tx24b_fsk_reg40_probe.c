@@ -4,9 +4,10 @@
  * Default is INERT. Offline-only until a separately approved exclusive
  * queue/bench lease and canonical nonblocking Flux serial lock. The
  * source never writes REG40 DURING a frame and never touches in-flight
- * FIFO occupancy/refill. Eight 33-word finite frames: same 32-word
+ * FIFO occupancy/refill. Two 33-word finite frames: same 32-word
  * unwhitened known FSK pattern (long +/- runs), last word 0xA55A
  * sacrificial guard for the independently observed 0x00F8 leading word.
+ * Exactly two bursts (one frame each), REG40 fixed for each entire burst.
  *
  * This tests native-FSK coexistence, not 4FSK, phase IQ, 2 bits/symbol,
  * or symbol-rate REG40 updates. 433.500MHz conducted dummy load only.
@@ -37,7 +38,7 @@
 #error "TX24B fixed conducted fixture is 433.500MHz only"
 #endif
 #define TX24B_ID 0x4829u
-#define TX24B_FRAME_COUNT 8u
+#define TX24B_FRAME_COUNT 2u
 #define TX24B_WORDS 33u
 #define TX24B_GAIN_CODE 21u
 #define TX24B_BAUD_WORD 0xc194u
@@ -67,8 +68,7 @@
  * All other amplitudes are prospective holdout values.
  */
 static const uint16_t deviation_words[TX24B_FRAME_COUNT] = {
-  0x3516u,0x3540u,0x3516u,0x3580u,
-  0x3516u,0x3500u,0x3540u,0x3580u
+  0x3516u,0x3540u
 };
 static const uint8_t snapshot_regs[] = {
   TX24B_R_MODE,TX24B_R_CTRL,TX24B_R_PREAMBLE,
@@ -186,7 +186,7 @@ done:
     a->tx_off();
   }
   if(ret==(int)(TX24B_FRAME_COUNT*TX24B_WORDS))
-    a->say("tx24b: eight known 33-word FSK frames; restored");
+    a->say("tx24b: two known 33-word FSK frames; restored");
   else
     a->say("tx24b abort: no retry; verify restore");
   return ret;

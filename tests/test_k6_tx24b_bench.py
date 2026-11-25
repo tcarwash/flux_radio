@@ -202,3 +202,47 @@ def test_packed_slot_size_cap():
     assert len(img) == size + 24
     with pytest.raises(ValueError, match="exceeds"):
         bench.fingerprint_envelope(img, 30)
+
+
+def test_power_peak_without_a_public_sync_is_not_fsk_qualification(monkeypatch):
+    """Broadband noise / continuous carrier can have a strong PSD peak."""
+    import sys
+    import types
+    import numpy as np
+
+    # Deliberately make the old PSD helper report strong signal with zero
+    # clipping. This is not evidence of the required public sync.
+    fake=types.ModuleType("k6_fsk_rf_record")
+    fake.summarize_raw_iq=lambda *a,**kw:{
+        "target_channel_peak_above_local_median_db":35.0,
+        "adc_extreme_sample_fraction":0.0}
+    monkeypatch.setitem(sys.modules,"k6_fsk_rf_record",fake)
+    noise=np.zeros(8192,dtype=np.uint8)
+    corr,errors=bench._sdr_burst_sync_estimates(
+        noise,{"potential_occupied_or_overloaded":False})
+    assert all(c < bench.MIN_SYNC_CORR or e > 0
+               for c,e in zip(corr,errors)), "PSD alone is not sync correlation"
+
+
+def test_current_original_vfos_are_accepted_not_hardcoded_stale_memory():
+    live={"watching":0,"vfos":[
+        {"hz":433500000,"mode":"FM","wide":True,"memory":False},
+        {"hz":144390000,"mode":"FM","wide":True,"memory":False}
+    ],"transmitting":False,"sleeping":False,"standby_idle":True}
+    assert bench._baseline_vfos(live), "actual live 2026-11-24 baseline is A433.500/B144.390"
+
+
+def test_empty_slot30_must_be_erased_after_temporary_install():
+    import inspect
+    src=inspect.getsource(bench.run_physical)
+    # An empty baseline is not restored until temporary installed code is
+    # actually erased. Merely marking original_module_restored=True is false.
+    assert ("remove=True" in src or "erase_module(" in src or
+            "remove_library_slot(" in src), "temporary slot30 image not removed"
+
+
+def test_two_burst_experiment_does_not_pass_an_eight_burst_module_as_two():
+    # Either target exactly two bursts with a new finite module, OR
+    # report and score all eight frames without representing 8 as 2.
+    assert (bench.EXPECTED_MODULE_RESULT == 66 or
+            bench.BURST_COUNT == 8), "8x33-word probe cannot be reported as two 33-word bursts"
