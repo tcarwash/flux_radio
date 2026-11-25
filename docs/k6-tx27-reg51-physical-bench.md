@@ -23,8 +23,13 @@ independent SDR.
   The supervisor alone compiles the armed build with explicit `-D` flags for
   `TX27_BENCH_ENABLE=1`, `TX27_RF_ENABLE=1`, `TX27_FIXTURE_ACK=1`,
   `TX27_WATCHDOG_ACK=1`.
-- REG08 is saved (`old08`) before the `0x0FFF`/`0x87FF` writes, restored on
-  every exit path, and verified postflight alongside REG51/REG52/REG70/REG71.
+- Idle REG51/REG52/REG70/REG71/REG08 (`old08`) are snapshotted BEFORE
+  `tx_on`, ahead of the `0x0FFF`/`0x87FF` writes. Cleanup dekeys first
+  (`tx_pa(0)`, `tx_off`), polls `R_STATE` bit 1 clear for at most 50 ms,
+  then restores the word/registers (CTRL last); each restore failure sets
+  a bit in the `tx27 abort; RX restored f=` mask while the return stays
+  `-15`, and the postflight re-verifies REG51/REG08/REG52/REG70/REG71,
+  VFO, and TX/PA off.
 - RX-only paths are untouched: this probe never widens receive-path write
   permissions; level-2 `fd_write` refusals on state/PA registers still hold.
 
@@ -47,7 +52,9 @@ independent SDR.
    `prefix/iq.npy` is used as-is instead; otherwise the harness tries the
    Python `rtlsdr` package, then ctypes `librtlsdr.so.0` as proven in
    `tools/k6_rf_matrix_capture.py`, then the `rtl_sdr` binary as a last
-   resort — the binary is never a hard requirement), runs the module once
+   resort — the binary is never a hard requirement, and an open/launch
+   failure of one backend falls through to the next instead of aborting),
+   runs the module once
    (expects exactly `22` plus a `tx27 ok` report; inert `-9` or any
    busy/restore mismatch FAILs), stops/converts the capture, scores the
    9-step signed staircase via FM instantaneous-frequency derivative (sign

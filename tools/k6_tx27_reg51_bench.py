@@ -417,7 +417,8 @@ class SdrCapture:
                 except Exception:
                     pass
         except Exception as exc:
-            raise BenchError(f"RF not qualified: Python rtlsdr open failed: {exc}")
+            self._capture_error = [exc]
+            return False
         stop = threading.Event()
         chunks: list = []
         errors: list = []
@@ -536,7 +537,14 @@ class SdrCapture:
                 [rtlsdr, "-f", str(self.hz), "-s", str(int(self.fs)),
                  "-n", str(n), str(self.raw_path)])
         except Exception as exc:
-            raise BenchError(f"RF not qualified: rtl_sdr launch failed: {exc}")
+            self._capture_error = [exc]
+            try:
+                if self.raw_path is not None:
+                    self.raw_path.unlink()
+            except OSError:
+                pass
+            self.raw_path = None
+            return False
         self.backend = "rtl_sdr"
         return True
 

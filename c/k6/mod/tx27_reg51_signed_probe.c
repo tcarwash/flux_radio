@@ -198,6 +198,7 @@ int k6_main(const k6_api_t *api) {
     uint32_t t_next, wr_cyc = 0u, writes = 0u, late = 0u;
     unsigned i;
     int keyed = 0, snap = 0, clk_active = 0, ret = 22;
+    unsigned fail = 0u;
 
     /* Fail closed: wrong VFO, keyed state, key held, or power switch. */
     if (api->rx_hz() != TX27_HZ || (api->fd_read(R_STATE) & 2u) || !safe(api)) {
@@ -208,17 +209,13 @@ int k6_main(const k6_api_t *api) {
     if (!safe(api) || !free_channel(api)) return -7;
 
     build_pilot(pilot);
+
+    /* Snapshot original idle state BEFORE keying: the true restore baseline
+     * (REG08 included: the sequence below writes R_DCS_WORD twice, so the
+     * original word must be saved before the first write and restored on
+     * every exit path). Refusing a nonzero REG51 before key-up avoids a
+     * needless TX cycle. */
     old_hz = api->rx_hz();
-
-    /* Firmware-level finite TX: lease bounds on-air time even if host drops. */
-    if (api->tx_on(LEASE_MS) != 0) return -5;
-    keyed = 1;
-    /* Low power: PA off unless an RF-enabled bench build explicitly allows it. */
-    if (api->tx_pa(0) != 0) { ret = -12; goto done; }
-
-    /* Snapshot original state for exact restore (REG08 included: the
-     * sequence below writes R_DCS_WORD twice, so the original word must
-     * be saved before the first write and restored on every exit path). */
     old51 = api->fd_read(R_DCS_CTRL);
     old52 = api->fd_read(R_SUB_TH);
     old70 = api->fd_read(R_TONE_G);
@@ -226,6 +223,12 @@ int k6_main(const k6_api_t *api) {
     old08 = api->fd_read(R_DCS_WORD);
     snap = 1;
     if (old51 != 0u) { ret = -13; goto done; }
+
+    /* Firmware-level finite TX: lease bounds on-air time even if host drops. */
+    if (api->tx_on(LEASE_MS) != 0) return -5;
+    keyed = 1;
+    /* Low power: PA off unless an RF-enabled bench build explicitly allows it. */
+    if (api->tx_pa(0) != 0) { ret = -12; goto done; }
 
     /* Silence audio tones; constant all-ones raw DCS word for DC polarity. */
     if (put_verify(api, R_TONE_G, 0u) != 0 ||
@@ -305,19 +308,27 @@ int k6_main(const k6_api_t *api) {
     ret = 22;
 
 done:
-    /* Timed cleanup on every path: stop clock, PA off, restore, key down. */
+    /* Timed cleanup on every path: stop clock, dekey first, then restore
+     * the idle registers, so tx_off side effects cannot break verification.
+     * The DCS word is restored before the final CTRL write; CTRL stays last
+     * because the sequence drives it throughout. */
     if (clk_active) clk_stop(&clk);
     if (keyed) {
         (void)api->tx_pa(0);
-        if (snap) {
-            if (put_verify(api, R_DCS_CTRL, 0u) != 0) ret = -15;
-            if (put_verify(api, R_DCS_WORD, old08) != 0) ret = -15;
-            if (put_verify(api, R_SUB_TH, old52) != 0) ret = -15;
-            if (put_verify(api, R_TONE_G, old70) != 0) ret = -15;
-            if (put_verify(api, R_TONE_F, old71) != 0) ret = -15;
-            if (put_verify(api, R_DCS_CTRL, old51) != 0) ret = -15;
-        }
         api->tx_off();
+        /* Bounded dekey settle: the core may clear STATE asynchronously;
+         * poll briefly (at most 50 ms) before restore and postflight. */
+        for (i = 0u; i < 50u; i++) {
+            if (!(api->fd_read(R_STATE) & 2u)) break;
+            api->delay_us(1000u);
+        }
+        if (snap) {
+            if (put_verify(api, R_DCS_WORD, old08) != 0) { ret = -15; fail |= 1u; }
+            if (put_verify(api, R_SUB_TH, old52) != 0) { ret = -15; fail |= 2u; }
+            if (put_verify(api, R_TONE_G, old70) != 0) { ret = -15; fail |= 4u; }
+            if (put_verify(api, R_TONE_F, old71) != 0) { ret = -15; fail |= 8u; }
+            if (put_verify(api, R_DCS_CTRL, old51) != 0) { ret = -15; fail |= 16u; }
+        }
     }
     /* Explicit postflight verification: RX restored, TX/PA off. */
     if (ret == 22) {
@@ -343,7 +354,11 @@ done:
             api->say(msg);
         }
     } else {
-        api->say("tx27 abort; RX restored");
+        char fmsg[60], *q = fmsg;
+        q = put_s(q, "tx27 abort; RX restored f=");
+        q = put_u(q, fail);
+        *q = '\0';
+        api->say(fmsg);
     }
     if (ret == 22) return 22;
     return ret;

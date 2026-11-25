@@ -308,3 +308,45 @@ def test_verify_only_accepts_consistent_saved_state_offline(tmp_path, monkeypatc
     monkeypatch.setattr(k6_port_lock, "serial_lock", _no_radio)
     assert bench.main(["--verify-only", "--prefix", str(tmp_path)]) == 0
     assert "SAVED-ONLY-PASS" in capsys.readouterr().out
+
+
+def test_firmware_snapshots_idle_state_before_keyup():
+    src = Path(__file__).resolve().parents[1] / "c" / "k6" / "mod" / "tx27_reg51_signed_probe.c"
+    text = src.read_text(encoding="utf-8")
+    assert text.index("old08 = api->fd_read(R_DCS_WORD)") < text.index("api->tx_on(LEASE_MS)")
+
+
+def test_firmware_restores_registers_after_dekey_with_settle_poll():
+    src = Path(__file__).resolve().parents[1] / "c" / "k6" / "mod" / "tx27_reg51_signed_probe.c"
+    text = src.read_text(encoding="utf-8")
+    assert text.index("api->tx_off()") < text.index("put_verify(api, R_DCS_WORD, old08)")
+    assert text.count("fd_read(R_STATE)") >= 3
+    assert "delay_us(1000u)" in text
+
+
+def test_sdr_pyrtlsdr_open_failure_falls_through(tmp_path, monkeypatch):
+    import sys
+    import types
+    fake = types.ModuleType("rtlsdr")
+
+    class _NoDevice:
+        def __init__(self, *args, **kwargs):
+            raise OSError("no SDR in offline sandbox")
+
+    fake.RtlSdr = _NoDevice
+    monkeypatch.setitem(sys.modules, "rtlsdr", fake)
+    cap = bench.SdrCapture(tmp_path, 433500000)
+    assert cap._start_pyrtlsdr() is False
+
+
+def test_sdr_binary_launch_failure_falls_through(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+    monkeypatch.setattr(shutil, "which", lambda *args, **kwargs: "/usr/bin/rtl_sdr")
+
+    def _no_launch(*args, **kwargs):
+        raise OSError("no SDR in offline sandbox")
+
+    monkeypatch.setattr(subprocess, "Popen", _no_launch)
+    cap = bench.SdrCapture(tmp_path, 433500000)
+    assert cap._start_binary() is False
