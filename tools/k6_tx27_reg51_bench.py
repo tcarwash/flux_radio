@@ -368,15 +368,18 @@ def supervisor_iq_path(prefix: Path) -> Optional[Path]:
 
 
 class SdrCapture:
-    """Concurrent RTL-SDR IQ capture spanning exactly one module run.
+    """Concurrent independent-SDR IQ capture spanning exactly one module run.
 
     A blocking pre/post capture can never contain the ~725 ms on-air
-    sequence, so the child rtl_sdr process is started BEFORE the module
+    sequence, so the live SDR capture is started BEFORE the module
     launch (after the library install) and stopped right after completion:
     the transmission falls inside the capture window. A supervisor-provided
-    prefix/iq.npy is used as-is as the supervisor's own evidence. Missing
-    tool AND missing evidence is a fail-closed RF-not-qualified refusal;
-    synthetic fixture data is never generated.
+    prefix/iq.npy is used as-is as the supervisor's own evidence. Backend
+    order is Python ``rtlsdr`` package, ctypes ``librtlsdr`` (proven in
+    tools/k6_rf_matrix_capture.py), then the ``rtl_sdr`` binary; the binary
+    is a last resort and is never a hard requirement. Missing backend AND
+    missing evidence is a fail-closed RF-not-qualified refusal; synthetic
+    fixture data is never generated.
     """
 
     def __init__(self, prefix: Path, hz: int, seconds: float = 10.0,
@@ -388,19 +391,144 @@ class SdrCapture:
         self.proc: Any = None
         self.raw_path: Optional[Path] = None
         self.evidence: Optional[Path] = None
+        self.backend: str = "none"
+        self._thread: Any = None
+        self._stop: Any = None
+        self._chunks: Any = None
+        self._capture_error: Any = None
+        self._sdr_handle: Any = None
 
-    def start(self) -> Optional[Path]:
-        """Begin capture. Returns the supervisor evidence path, or None for live."""
-        existing = supervisor_iq_path(self.prefix)
-        if existing is not None:
-            self.evidence = existing
-            return existing
+    def _start_pyrtlsdr(self) -> bool:
+        """Threaded capture via the Python rtlsdr package. Returns True on success."""
+        try:
+            from rtlsdr import RtlSdr  # type: ignore
+        except Exception:
+            return False
+        import threading
+        try:
+            sdr = RtlSdr()
+            sdr.sample_rate = self.fs
+            sdr.center_freq = self.hz
+            try:
+                sdr.gain = 0
+            except Exception:
+                try:
+                    sdr.set_agc(True)
+                except Exception:
+                    pass
+        except Exception as exc:
+            raise BenchError(f"RF not qualified: Python rtlsdr open failed: {exc}")
+        stop = threading.Event()
+        chunks: list = []
+        errors: list = []
+        want = int(self.fs * self.seconds)
+
+        def _run() -> None:
+            got = 0
+            try:
+                while not stop.is_set() and got < want:
+                    n = min(262144, want - got)
+                    try:
+                        block = sdr.read_samples(n)
+                    except Exception as exc:
+                        errors.append(exc)
+                        break
+                    chunks.append(block)
+                    got += len(block)
+            finally:
+                try:
+                    sdr.close()
+                except Exception:
+                    pass
+
+        thread = threading.Thread(target=_run, daemon=True)
+        thread.start()
+        self.backend = "pyrtlsdr"
+        self._thread = thread
+        self._stop = stop
+        self._chunks = chunks
+        self._capture_error = errors
+        self._sdr_handle = sdr
+        return True
+
+    def _start_librtlsdr(self) -> bool:
+        """Threaded capture via ctypes librtlsdr (no rtl_sdr binary)."""
+        import threading
+        try:
+            import ctypes as _ctypes
+            if self.fs != int(self.fs):
+                return False
+            lib = _ctypes.CDLL("librtlsdr.so.0")
+            dev = _ctypes.c_void_p()
+            lib.rtlsdr_open.argtypes = [_ctypes.POINTER(_ctypes.c_void_p), _ctypes.c_uint32]
+            lib.rtlsdr_set_center_freq.argtypes = [_ctypes.c_void_p, _ctypes.c_uint32]
+            lib.rtlsdr_set_sample_rate.argtypes = [_ctypes.c_void_p, _ctypes.c_uint32]
+            lib.rtlsdr_set_tuner_gain_mode.argtypes = [_ctypes.c_void_p, _ctypes.c_int]
+            lib.rtlsdr_set_tuner_gain.argtypes = [_ctypes.c_void_p, _ctypes.c_int]
+            lib.rtlsdr_reset_buffer.argtypes = [_ctypes.c_void_p]
+            lib.rtlsdr_read_sync.argtypes = [_ctypes.c_void_p, _ctypes.c_void_p,
+                                             _ctypes.c_int, _ctypes.POINTER(_ctypes.c_int)]
+            lib.rtlsdr_close.argtypes = [_ctypes.c_void_p]
+            if lib.rtlsdr_open(_ctypes.byref(dev), 0) != 0:
+                return False
+            ok = (lib.rtlsdr_set_center_freq(dev, _ctypes.c_uint32(self.hz)) == 0
+                  and lib.rtlsdr_set_sample_rate(dev, _ctypes.c_uint32(int(self.fs))) == 0
+                  and lib.rtlsdr_set_tuner_gain_mode(dev, 1) == 0
+                  and lib.rtlsdr_set_tuner_gain(dev, 0) == 0
+                  and lib.rtlsdr_reset_buffer(dev) == 0)
+            if not ok:
+                try:
+                    lib.rtlsdr_close(dev)
+                except Exception:
+                    pass
+                return False
+        except Exception:
+            return False
+        stop = threading.Event()
+        chunks: list = []
+        errors: list = []
+
+        def _run() -> None:
+            import ctypes as _c2
+            try:
+                buf = _c2.create_string_buffer(262144)
+                got = _c2.c_int()
+                target_blocks = max(1, int(self.seconds * self.fs / 262144) + 1)
+                for _ in range(target_blocks):
+                    if stop.is_set():
+                        break
+                    rc = lib.rtlsdr_read_sync(dev, buf, len(buf), _c2.byref(got))
+                    if rc != 0:
+                        errors.append(RuntimeError(f"rtlsdr_read_sync rc={rc}"))
+                        break
+                    if got.value > 0:
+                        import numpy as _np
+                        chunks.append(_np.frombuffer(
+                            buf.raw[:got.value], dtype=_np.uint8).copy())
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                try:
+                    lib.rtlsdr_close(dev)
+                except Exception:
+                    pass
+
+        thread = threading.Thread(target=_run, daemon=True)
+        thread.start()
+        self.backend = "librtlsdr"
+        self._thread = thread
+        self._stop = stop
+        self._chunks = chunks
+        self._capture_error = errors
+        return True
+
+    def _start_binary(self) -> bool:
+        """Child rtl_sdr binary capture. Last resort; False when unavailable."""
         import shutil
         import subprocess
         rtlsdr = shutil.which("rtl_sdr")
         if rtlsdr is None:
-            raise BenchError(
-                "RF not qualified: no rtl_sdr tool and no prefix/iq.npy independent capture")
+            return False
         self.raw_path = self.prefix / "iq.raw"
         n = int(self.fs * self.seconds)
         try:
@@ -409,12 +537,80 @@ class SdrCapture:
                  "-n", str(n), str(self.raw_path)])
         except Exception as exc:
             raise BenchError(f"RF not qualified: rtl_sdr launch failed: {exc}")
-        return None
+        self.backend = "rtl_sdr"
+        return True
+
+    def start(self) -> Optional[Path]:
+        """Begin capture. Returns the supervisor evidence path, or None for live."""
+        existing = supervisor_iq_path(self.prefix)
+        if existing is not None:
+            self.evidence = existing
+            self.backend = "supervisor-evidence"
+            return existing
+        try:
+            self.prefix.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        if self._start_pyrtlsdr():
+            return None
+        if self._start_librtlsdr():
+            return None
+        if self._start_binary():
+            return None
+        raise BenchError(
+            "RF not qualified: no independent SDR capture available "
+            "(tried supervisor prefix/iq.npy, Python rtlsdr, librtlsdr.so.0, "
+            "rtl_sdr binary); supply prefix/iq.npy or install an SDR backend")
+
+    def _finish_threaded(self) -> Path:
+        """Join a pyrtlsdr/librtlsdr thread and persist prefix/iq.npy."""
+        import numpy as np
+        thread, self._thread = self._thread, None
+        stop, self._stop = self._stop, None
+        try:
+            if stop is not None:
+                try:
+                    stop.set()
+                except Exception:
+                    pass
+            if thread is not None:
+                thread.join(timeout=15.0)
+                if thread.is_alive():
+                    raise BenchError(
+                        "RF not qualified: SDR thread did not stop inside its window")
+            if self._capture_error:
+                raise BenchError(
+                    f"RF not qualified: SDR capture error: {self._capture_error[0]}")
+            chunks = self._chunks or []
+            if self.backend == "pyrtlsdr":
+                if not chunks:
+                    raise BenchError("RF not qualified: empty Python rtlsdr capture")
+                iq = np.concatenate(
+                    [np.asarray(c, dtype=np.complex128).ravel() for c in chunks])
+            else:
+                if not chunks:
+                    raise BenchError("RF not qualified: empty librtlsdr capture")
+                data = np.concatenate(
+                    [np.asarray(c, dtype=np.uint8).ravel() for c in chunks])
+                if data.size < 2048 or data.size % 2:
+                    raise BenchError("RF not qualified: short/odd librtlsdr capture")
+                iq = ((data.astype(np.float64)[0::2] - 127.4)
+                      + 1j * (data.astype(np.float64)[1::2] - 127.4))
+            if iq.size < 1024:
+                raise BenchError("RF not qualified: truncated SDR capture")
+            out = self.prefix / "iq.npy"
+            np.save(str(out), iq)
+            return out
+        finally:
+            self._chunks = None
+            self._capture_error = None
 
     def finish(self) -> Path:
         """Stop a live capture, convert raw bytes to prefix/iq.npy, return it."""
         if self.evidence is not None:
             return self.evidence
+        if self.backend in ("pyrtlsdr", "librtlsdr"):
+            return self._finish_threaded()
         import numpy as np
         proc, self.proc = self.proc, None
         try:
@@ -451,11 +647,14 @@ class SdrCapture:
                 pass
 
     def capture_sdr_iq_note(self) -> str:
-        """Human-readable capture mode: supervisor evidence vs live child."""
-        return "supervisor-evidence" if self.evidence is not None else "live-rtl_sdr"
+        """Human-readable capture mode: supervisor evidence vs live backend."""
+        if self.evidence is not None:
+            return "supervisor-evidence"
+        return {"pyrtlsdr": "live-pyrtlsdr", "librtlsdr": "live-librtlsdr",
+                "rtl_sdr": "live-rtl_sdr"}.get(self.backend, "live-sdr")
 
     def abort(self) -> None:
-        """Best-effort child shutdown after a failed run; never raises."""
+        """Best-effort capture shutdown after a failed run; never raises."""
         proc, self.proc = self.proc, None
         if proc is not None:
             try:
@@ -466,11 +665,25 @@ class SdrCapture:
                 proc.wait(timeout=5.0)
             except Exception:
                 pass
+        thread, self._thread = self._thread, None
+        stop, self._stop = self._stop, None
+        if stop is not None:
+            try:
+                stop.set()
+            except Exception:
+                pass
+        if thread is not None:
+            try:
+                thread.join(timeout=5.0)
+            except Exception:
+                pass
         try:
             if self.raw_path is not None and self.evidence is None:
                 self.raw_path.unlink()
         except OSError:
             pass
+        self._chunks = None
+        self._capture_error = None
 
 
 def _snapshot_live(link: Any) -> Dict[str, Any]:
@@ -562,6 +775,11 @@ def do_run(args: argparse.Namespace) -> int:
                 level = 3
             if level != 3:
                 raise BenchError(f"probe API level {level} != 3")
+            api_max = caps.get("module_api_max")
+            if not isinstance(api_max, int) or api_max < level:
+                raise BenchError(
+                    f"firmware module_api_max {api_max!r} < probe minimum {level}; "
+                    "dedicated radio must support the probe API level")
             before = _snapshot_live(link)
             report["before"] = before
             if str(TEMP_SLOT) in before["blobs"]:

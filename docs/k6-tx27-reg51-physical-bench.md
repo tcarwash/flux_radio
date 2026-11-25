@@ -32,9 +32,9 @@ independent SDR.
 
 1. Fit dummy load, park VFOs (A 433.500 FM wide / B 144.390 FM wide), start
    independent RTL-SDR capture. Enrolled radio: `/dev/ttyUSB0`, installed
-   build `339e08a2b77c7679`, protocol 5, API29, cable-only (`key=None`),
-   temporary slot 30 empty, 31 original populated packed KUL2 slots (each
-   at most 16384 bytes).
+   build `339e08a2b77c7679`, protocol 5, API29, cable-only (`key=None`)
+   with `module_api_max >= 3` (probe minimum), temporary slot 30 empty,
+   31 original populated packed KUL2 slots (each at most 16384 bytes).
 2. Independently review this doc + frozen source, then preflight (no radio):
    `python3 tools/k6_tx27_reg51_bench.py --preflight-only`.
 3. Attended, run the single shot:
@@ -44,11 +44,15 @@ independent SDR.
    installs the armed probe into slot 30 with a fresh serial and real
    `k6mod.build()` entry, starts the RTL-SDR child capture so the ~725 ms
    on-air sequence falls inside the capture window (a supervisor-provided
-   `prefix/iq.npy` is used as-is instead), runs the module once (expects
-   exactly `22` plus a `tx27 ok` report; inert `-9` or any busy/restore
-   mismatch FAILs), stops/converts the capture, scores the 9-step signed
-   staircase via FM instantaneous-frequency derivative (sign + ordering;
-   unknown/zero-dim or prepacked-fixture IQ is RF-not-qualified),
+   `prefix/iq.npy` is used as-is instead; otherwise the harness tries the
+   Python `rtlsdr` package, then ctypes `librtlsdr.so.0` as proven in
+   `tools/k6_rf_matrix_capture.py`, then the `rtl_sdr` binary as a last
+   resort — the binary is never a hard requirement), runs the module once
+   (expects exactly `22` plus a `tx27 ok` report; inert `-9` or any
+   busy/restore mismatch FAILs), stops/converts the capture, scores the
+   9-step signed staircase via FM instantaneous-frequency derivative (sign
+   + ordering; unknown/zero-dim or prepacked-fixture IQ is
+   RF-not-qualified),
    independently erases slot 30, then verifies all original hashes, VFO/mode,
    and TX off. Every failure path stops the capture child, records TX state,
    and erases slot 30 once with a fresh serial only if the install had
@@ -68,3 +72,7 @@ independent SDR.
 - No serial/USB devices are exposed in this sandbox and no shell tool is
   available, so no physical run was attempted or claimed. Physical execution
   is blocked pending an independent supervisor run on the enrolled radio.
+  The supervisor host must provide one independent SDR backend (Python
+  `rtlsdr`, `librtlsdr.so.0`, or the `rtl_sdr` binary) or a pre-captured
+  `prefix/iq.npy`; without any of these the harness fails closed with
+  RF-not-qualified and no PASS is claimed.

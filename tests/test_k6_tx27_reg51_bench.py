@@ -271,6 +271,32 @@ def test_verify_only_rejects_vfo_change(tmp_path):
     assert bench.main(["--verify-only", "--prefix", str(tmp_path)]) != 0
 
 
+def test_sdr_start_tries_python_backends_before_binary(tmp_path):
+    import inspect
+    src = inspect.getsource(bench.SdrCapture.start)
+    assert "supervisor_iq_path" in src
+    assert "_start_pyrtlsdr" in src
+    assert "_start_librtlsdr" in src
+    assert "_start_binary" in src
+    assert 'no rtl_sdr tool and no prefix/iq.npy' not in src
+
+
+def test_sdr_start_without_any_backend_fails_closed(tmp_path, monkeypatch):
+    cap = bench.SdrCapture(tmp_path, 433500000)
+    monkeypatch.setattr(cap, "_start_pyrtlsdr", lambda: False)
+    monkeypatch.setattr(cap, "_start_librtlsdr", lambda: False)
+    monkeypatch.setattr(cap, "_start_binary", lambda: False)
+    with pytest.raises(bench.BenchError, match="RF not qualified"):
+        cap.start()
+
+
+def test_sdr_threaded_abort_never_raises(tmp_path):
+    cap = bench.SdrCapture(tmp_path, 433500000)
+    cap.abort()
+    cap.backend = "pyrtlsdr"
+    cap.abort()
+
+
 def test_verify_only_accepts_consistent_saved_state_offline(tmp_path, monkeypatch, capsys):
     (tmp_path / "report.json").write_text(
         json.dumps(_saved_report()), encoding="utf-8")
