@@ -60,6 +60,30 @@ def test_preflight_offline_touches_no_radio():
     assert h.main(["--preflight-only"]) == 0
 
 
+def test_sdr_center_offset_convention():
+    # Blind scoring mixes by rf_offset_hz; the carrier must land at baseband.
+    # Convention (matches tools/k6_whisper8_iq default and its synthetic
+    # carrier at -250 kHz): center ABOVE the bench carrier, offset -250000,
+    # so offset == FREQ_HZ - center. A center below the carrier with a
+    # negative offset would push the carrier to +500 kHz where the 32 kHz
+    # low-pass removes it and real hardware could never score PASS.
+    text = Path(h.__file__).read_text()
+    assert "sdr.center_freq = FREQ_HZ + 250000" in text
+    assert "rf_offset_hz=-250000" in text
+    assert "sdr.center_freq = FREQ_HZ - 250000" not in text
+
+
+def test_run_refuses_fast_without_sdr_driver(tmp_path):
+    # Fail-closed before touching the radio when the SDR driver is missing:
+    # still code 2, never a synthetic PASS, and the blocker names the driver.
+    rc = h.main(["--run", "--prefix", str(tmp_path),
+                 "--dummy-load-confirmed", "--operator-lease-confirmed",
+                 "--queue-lease-acknowledged",
+                 "--frequency-hz", "433500000", "--max-tx-ms", "1800"])
+    assert rc == 2
+    assert not (tmp_path / "whisper8_run.json").exists()
+
+
 def test_verify_only_needs_complete_evidence(tmp_path):
     assert h.main(["--verify-only", "--prefix", str(tmp_path)]) == 2
     (tmp_path / "whisper8_run.json").write_text(json.dumps({

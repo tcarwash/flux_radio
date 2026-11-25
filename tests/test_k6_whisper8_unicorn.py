@@ -35,7 +35,11 @@ ARM_DEFS = {"W8_BENCH_ENABLE": 1, "W8_RF_ENABLE": 1,
 
 
 def build_armed():
-    """Compile SRC with armed -D flags via a wrapper (k6mod.build takes no defs)."""
+    """Compile SRC with armed -D flags via a wrapper (k6mod.build takes no defs).
+
+    Returns the real (code, entry): the caller passes entry to the emulator
+    and never guesses 0 (K6_MODULE_NAME may offset k6_main to 16).
+    """
     from modem import k6mod
     with tempfile.TemporaryDirectory() as d:
         w = os.path.join(d, "w.c")
@@ -43,7 +47,9 @@ def build_armed():
             for k in sorted(ARM_DEFS):
                 f.write(f"#define {k} {ARM_DEFS[k]}\n")
             f.write(f'#include "{SRC}"\n')
-        return k6mod.build(w)
+        code, entry = k6mod.build(w)
+    assert isinstance(entry, int) and entry >= 0 and not entry & 1, entry
+    return code, entry
 
 
 def run_armed(**kw):

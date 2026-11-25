@@ -172,7 +172,14 @@ def _capture_iq_seconds(seconds, sample_rate=1024000):
     sdr = RtlSdr()
     try:
         sdr.sample_rate = sample_rate
-        sdr.center_freq = FREQ_HZ - 250000
+        # Carrier-offset convention (matches tools/k6_whisper8_iq default
+        # rf_offset_hz=-250000 and the synthetic fixture_iq carrier at
+        # -250 kHz): the SDR is centered 250 kHz ABOVE the bench carrier so
+        # offset = FREQ_HZ - center = -250000. A center BELOW the carrier
+        # would need +250000 here; mismatched signs push the carrier to
+        # +500 kHz where the 32 kHz low-pass removes it and blind scoring
+        # can never PASS on real hardware.
+        sdr.center_freq = FREQ_HZ + 250000
         sdr.gain = "auto"
         n = int(seconds * sample_rate)
         out = sdr.read_samples(n)
@@ -231,6 +238,17 @@ def do_run(args) -> int:
         level = _k6mod.source_level(str(SRC))
     except Exception as exc:  # noqa: BLE001
         return _refuse(f"armed probe build failed: {exc}")
+    # Fail fast before touching the radio: without the Python rtlsdr driver
+    # no independent IQ can exist, so no bounded TX could ever score RF PASS.
+    # (The concurrent capture below still re-checks; a mid-run SDR failure
+    # refuses the same way after postflight restore.)
+    try:
+        import rtlsdr  # noqa: F401
+    except Exception as exc:  # noqa: BLE001
+        return _refuse(f"SDR unavailable: Python rtlsdr not importable ({exc}); "
+                       "attach an RTL-SDR and install its Python driver "
+                       "before any --run can claim RF PASS; "
+                       "no RF PASS without independent IQ")
     try:
         with serial_lock(PORT):
             with open_port(_NS(port=PORT)) as port:

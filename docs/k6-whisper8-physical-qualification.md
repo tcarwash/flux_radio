@@ -97,3 +97,33 @@ run still required (no radio touched in this repair session).**
   `allow_higher_api=True` plus an explicit `returned` completion check;
   added a regression test for the flag. Offline `--run` still refuses 2
   here (no radio/SDR in this sandbox).
+- Repair in this session (offline, no shell, no radio): two further
+  fail-closed defects fixed without weakening any test.
+  (a) SDR center/offset sign mismatch: the bench centered the SDR 250 kHz
+  BELOW the bench carrier while scoring with `rf_offset_hz=-250000`,
+  which mixes the real carrier to +500 kHz where the scorer's 32 kHz
+  low-pass removes it, so live hardware could never score RF PASS even
+  with a perfect TX. Fixed to center 250 kHz ABOVE
+  (`FREQ_HZ + 250000`, offset `-250000 == FREQ_HZ - center`), matching the
+  `tools/k6_whisper8_iq` default and its synthetic carrier at -250 kHz;
+  added `test_sdr_center_offset_convention` regression.
+  (b) Needless TX without a scorer: `--run` used to install and key the
+  module before discovering the rtlsdr driver was missing. Added a
+  fail-fast rtlsdr import check after the armed build and before any
+  serial open/install/TX; it refuses 2 with the same precise
+  `SDR unavailable: Python rtlsdr not importable ... no RF PASS without
+  independent IQ` blocker and writes no evidence file
+  (`test_run_refuses_fast_without_sdr_driver`).
+  (c) Unicorn `build_armed()` now asserts the real entry contract
+  (`int, >= 0, even`) instead of returning it unchecked.
+  Blocker remains: device-isolated sandbox (no USB/serial/SDR, no shell
+  in this repair session, so the four offline targets were not re-run
+  here). Expected offline results: `--preflight-only` at fixed defaults
+  green; off-bench freq/cap refused 2; `--run` with full leases refuses 2
+  naming the missing rtlsdr driver; `--verify-only` needs complete
+  evidence. The supervisor must run
+  `tests/test_k6_whisper8_hardware_bench.py`,
+  `tests/test_k6_whisper8_unicorn.py`, `tests/test_k6_whisper8.py`,
+  `tests/test_k6_whisper8_iq.py` and confirm the Unicorn gate green
+  (observed FD6818B regs/timers/abort/complete restore), else refuse
+  hardware promotion. No tests weakened, no synthetic PASS added.
