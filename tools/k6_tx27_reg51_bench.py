@@ -19,11 +19,15 @@ explicitly; this process never auto-continues):
       and TX-off check, no mutation and no RF.
 
 Safety: fixed 433.500 MHz only, 1..1900 ms watchdog, one shot, dummy load +
-independent RTL-SDR IQ capture scored through an FM instantaneous-frequency
-derivative 9-step staircase (sign + ordering), never spectrum-peak or
-synthetic fixture scores. No resends/retries: one install, one run, one
-erase. Every failure path dekeys (module tx_pa(0)/tx_off) and restores
-REG51/REG08/VFO/slots; inert result -9 or any busy/restore mismatch FAILs.
+independent RTL-SDR IQ capture running CONCURRENTLY across the module run,
+scored through an FM instantaneous-frequency derivative 9-step staircase
+(sign + ordering), never spectrum-peak or synthetic fixture scores.
+No resends/retries: one install, one run, one erase. Every failure path
+best-effort dekeys and cleans up (child capture stopped, TX state observed,
+temporary slot erased once with a fresh serial only if the install had
+committed) while the firmware itself dekeys (module tx_pa(0)/tx_off) and
+restores REG51/REG08/VFO/slots; inert result -9 or any busy/restore
+mismatch FAILs.
 
 SPDX-License-Identifier: MIT
 """
@@ -85,6 +89,20 @@ def check_budget_fits(max_tx_ms: int, budget_ms: float = SEQUENCE_BUDGET_MS) -> 
             f"sequence budget {budget_ms:.1f} ms exceeds {WATCHDOG_MAX_MS} ms watchdog"
         )
     return budget_ms
+
+
+def check_vfo_pair(vfos: Any) -> list:
+    """Require the enrolled bench pair: A 433.500 FM wide / B 144.390 FM wide."""
+    if not isinstance(vfos, list) or len(vfos) != 2:
+        raise BenchError(f"VFO pair unreadable: {vfos!r}")
+    for got, exp_hz, name in ((vfos[0], VFO_A_HZ, "A"), (vfos[1], VFO_B_HZ, "B")):
+        if not isinstance(got, dict) or got.get("hz") != exp_hz:
+            raise BenchError(
+                f"VFO {name} is {got!r}: enrolled bench pair is A{VFO_A_HZ}/B{VFO_B_HZ}")
+        if got.get("mode") != "FM" or not got.get("wide"):
+            raise BenchError(
+                f"VFO {name} must be FM wide for the bench, got {got!r}")
+    return vfos
 
 
 def reg51_signed(code: int) -> int:
@@ -338,42 +356,121 @@ def score_captured_iq(iq: Any, fs: float) -> Dict[str, Any]:
     return score_staircase_fm(fm, float(fs))
 
 
-def capture_sdr_iq(prefix: Path, hz: int, seconds: float = 3.0, fs: float = 1024000.0) -> Path:
-    """Capture independent RTL-SDR IQ evidence into prefix/ (supervisor-owned RF).
+def supervisor_iq_path(prefix: Path) -> Optional[Path]:
+    """Supervisor-owned pre-captured IQ evidence (used as-is, never re-captured)."""
+    cand = prefix / "iq.npy"
+    try:
+        if cand.is_file() and cand.stat().st_size > 0:
+            return cand
+    except OSError:
+        return None
+    return None
 
-    Uses an actually installed rtl_sdr tool; missing hardware/tool is a
-    fail-closed RF-not-qualified refusal, never synthetic fixture data.
-    A pre-existing independently captured prefix/iq.npy is accepted as the
-    supervisor's own evidence instead of re-capturing.
+
+class SdrCapture:
+    """Concurrent RTL-SDR IQ capture spanning exactly one module run.
+
+    A blocking pre/post capture can never contain the ~725 ms on-air
+    sequence, so the child rtl_sdr process is started BEFORE the module
+    launch (after the library install) and stopped right after completion:
+    the transmission falls inside the capture window. A supervisor-provided
+    prefix/iq.npy is used as-is as the supervisor's own evidence. Missing
+    tool AND missing evidence is a fail-closed RF-not-qualified refusal;
+    synthetic fixture data is never generated.
     """
-    import shutil
-    import subprocess
-    existing = prefix / "iq.npy"
-    if existing.is_file() and existing.stat().st_size > 0:
-        return existing
-    rtlsdr = shutil.which("rtl_sdr")
-    if rtlsdr is None:
-        raise BenchError("RF not qualified: no rtl_sdr tool and no prefix/iq.npy independent capture")
-    out = prefix / "iq.raw"
-    n = int(fs * seconds)
-    try:
-        subprocess.run([rtlsdr, "-f", str(int(hz)), "-s", str(int(fs)),
-                        "-n", str(n), str(out)], check=True, timeout=seconds + 30)
-    except Exception as exc:
-        raise BenchError(f"RF not qualified: rtl_sdr capture failed: {exc}")
-    try:
-        import numpy as np
-        raw = np.fromfile(str(out), dtype=np.uint8)
-        if raw.size < 2048 or raw.size % 2:
-            raise BenchError("RF not qualified: short/odd rtl_sdr capture")
-        iq = (raw.astype(np.float64)[0::2] - 127.4) + 1j * (raw.astype(np.float64)[1::2] - 127.4)
-        np.save(str(existing), iq)
-    finally:
+
+    def __init__(self, prefix: Path, hz: int, seconds: float = 10.0,
+                 fs: float = 1024000.0) -> None:
+        self.prefix = Path(prefix)
+        self.hz = int(hz)
+        self.seconds = float(seconds)
+        self.fs = float(fs)
+        self.proc: Any = None
+        self.raw_path: Optional[Path] = None
+        self.evidence: Optional[Path] = None
+
+    def start(self) -> Optional[Path]:
+        """Begin capture. Returns the supervisor evidence path, or None for live."""
+        existing = supervisor_iq_path(self.prefix)
+        if existing is not None:
+            self.evidence = existing
+            return existing
+        import shutil
+        import subprocess
+        rtlsdr = shutil.which("rtl_sdr")
+        if rtlsdr is None:
+            raise BenchError(
+                "RF not qualified: no rtl_sdr tool and no prefix/iq.npy independent capture")
+        self.raw_path = self.prefix / "iq.raw"
+        n = int(self.fs * self.seconds)
         try:
-            out.unlink()
+            self.proc = subprocess.Popen(
+                [rtlsdr, "-f", str(self.hz), "-s", str(int(self.fs)),
+                 "-n", str(n), str(self.raw_path)])
+        except Exception as exc:
+            raise BenchError(f"RF not qualified: rtl_sdr launch failed: {exc}")
+        return None
+
+    def finish(self) -> Path:
+        """Stop a live capture, convert raw bytes to prefix/iq.npy, return it."""
+        if self.evidence is not None:
+            return self.evidence
+        import numpy as np
+        proc, self.proc = self.proc, None
+        try:
+            if proc is None:
+                raise BenchError("RF not qualified: SDR capture was never started")
+            try:
+                proc.wait(timeout=self.seconds + 30.0)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                raise BenchError(
+                    "RF not qualified: rtl_sdr capture did not complete inside its window")
+            if proc.returncode != 0:
+                raise BenchError(
+                    f"RF not qualified: rtl_sdr exited with status {proc.returncode}")
+            raw = self.raw_path
+            if raw is None:
+                raise BenchError("RF not qualified: SDR capture has no raw output")
+            data = np.fromfile(str(raw), dtype=np.uint8)
+            if data.size < 2048 or data.size % 2:
+                raise BenchError("RF not qualified: short/odd rtl_sdr capture")
+            iq = ((data.astype(np.float64)[0::2] - 127.4)
+                  + 1j * (data.astype(np.float64)[1::2] - 127.4))
+            out = self.prefix / "iq.npy"
+            np.save(str(out), iq)
+            return out
+        finally:
+            try:
+                if self.raw_path is not None:
+                    self.raw_path.unlink()
+            except OSError:
+                pass
+
+    def capture_sdr_iq_note(self) -> str:
+        """Human-readable capture mode: supervisor evidence vs live child."""
+        return "supervisor-evidence" if self.evidence is not None else "live-rtl_sdr"
+
+    def abort(self) -> None:
+        """Best-effort child shutdown after a failed run; never raises."""
+        proc, self.proc = self.proc, None
+        if proc is not None:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=5.0)
+            except Exception:
+                pass
+        try:
+            if self.raw_path is not None and self.evidence is None:
+                self.raw_path.unlink()
         except OSError:
             pass
-    return existing
 
 
 def _snapshot_live(link: Any) -> Dict[str, Any]:
@@ -435,6 +532,9 @@ def do_run(args: argparse.Namespace) -> int:
     report: Dict[str, Any] = {"stage": "run", "manifest": manifest.as_dict(),
                               "port": PORT, "slot": TEMP_SLOT}
     link = None
+    serials = None
+    sdr: Optional[SdrCapture] = None
+    committed = False
     port = SimpleNamespace(port=PORT)
     try:
         with serial_lock(PORT), open_port(port) as raw:
@@ -469,10 +569,8 @@ def do_run(args: argparse.Namespace) -> int:
             st = before["status"]
             if st.get("transmitting"):
                 raise BenchError("radio transmitting before run; return to standby")
-            vfos = st.get("vfos", [])
+            vfos = check_vfo_pair(st.get("vfos"))
             report["vfos_before"] = vfos
-            if vfos and (vfos[0].get("hz") != VFO_A_HZ or vfos[1].get("hz") != VFO_B_HZ):
-                raise BenchError("VFOs are not the enrolled bench pair A433.500/B144.390")
 
             # Armed build: supervisor-owned -D flags only; on-disk stays inert.
             import tempfile
@@ -494,9 +592,14 @@ def do_run(args: argparse.Namespace) -> int:
             report["install_verified"] = installed
             if not installed.get("verified"):
                 raise BenchError("library install readback did not verify; no retry")
+            committed = True
 
-            iq_path = capture_sdr_iq(prefix, args.frequency_hz)
-            report["iq_path"] = str(iq_path)
+            # Concurrent SDR capture spans the single module launch, so the
+            # ~725 ms on-air sequence falls inside the capture window.
+            sdr = SdrCapture(prefix, args.frequency_hz)
+            sdr.start()
+            report["iq_supervisor_evidence"] = sdr.evidence is not None
+            report["iq_mode"] = sdr.capture_sdr_iq_note()
             result = link.run_module(TEMP_SLOT, timeout=30.0, allow_higher_api=True,
                                      on_report=lambda line: report.setdefault("reports", []).append(line))
             report["module_result"] = result
@@ -507,16 +610,17 @@ def do_run(args: argparse.Namespace) -> int:
 
             try:
                 import numpy as np
+                iq_path = sdr.finish()
+                report["iq_path"] = str(iq_path)
                 iq = np.load(str(iq_path))
-                fs = 1024000.0
-                sdr = score_captured_iq(iq, fs)
+                scored = score_captured_iq(iq, sdr.fs)
             except BenchError:
                 raise
             except Exception as exc:
                 raise BenchError(f"RF not qualified: cannot score IQ: {exc}")
-            report["sdr"] = sdr
-            if not sdr.get("pass"):
-                raise BenchError(f"RF not qualified: {sdr.get('reason')}")
+            report["sdr"] = scored
+            if not scored.get("pass"):
+                raise BenchError(f"RF not qualified: {scored.get('reason')}")
 
             # Independently erase temporary slot30 with a fresh serial (one shot).
             serial2 = serials.next()
@@ -535,6 +639,7 @@ def do_run(args: argparse.Namespace) -> int:
                     raise BenchError(f"original packed slot {slot} changed; restore failed")
             if after["status"].get("vfos") != before["status"].get("vfos"):
                 raise BenchError("VFO/mode not restored")
+            check_vfo_pair(after["status"].get("vfos"))
             if after["status"].get("transmitting"):
                 raise BenchError("TX still on after run; dekey failed")
             report["verdict"] = "PASS"
@@ -544,13 +649,8 @@ def do_run(args: argparse.Namespace) -> int:
     except BenchError as exc:
         report["verdict"] = "FAIL"
         report["error"] = str(exc)
+        _fail_closed_cleanup(link, serials, sdr, committed, report)
         try:
-            if link is not None:
-                try:
-                    st = link.status()
-                    report["tx_after_error"] = {"transmitting": st.get("transmitting")}
-                except Exception:
-                    pass
             (prefix / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         except Exception:
             pass
@@ -559,12 +659,59 @@ def do_run(args: argparse.Namespace) -> int:
     except Exception as exc:
         report["verdict"] = "FAIL"
         report["error"] = f"{type(exc).__name__}: {exc}"
+        _fail_closed_cleanup(link, serials, sdr, committed, report)
         try:
             (prefix / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         except Exception:
             pass
         print(f"refused: {report['error']}", file=sys.stderr)
         return 2
+
+
+def _fail_closed_cleanup(link: Any, serials: Any, sdr: Optional[SdrCapture],
+                         committed: bool, report: Dict[str, Any]) -> None:
+    """Best-effort post-failure hygiene. Never raises, never retries.
+
+    Stops a running child SDR capture, observes (not commands) TX state, and
+    performs at most one fresh-serial erase of the temporary slot — only when
+    the install had committed — so the radio returns toward its enrolled
+    state. The firmware lease and the module's own timed cleanup own the
+    actual dekey; this harness only observes and restores the slot.
+    """
+    if sdr is not None:
+        try:
+            sdr.abort()
+            report["sdr_aborted"] = True
+        except Exception:
+            pass
+    if link is None:
+        return
+    try:
+        st = link.status()
+        report["tx_after_error"] = {"transmitting": st.get("transmitting")}
+    except Exception as exc:
+        report["tx_after_error"] = {"unknown": f"{type(exc).__name__}: {exc}"}
+    if not committed or serials is None:
+        return
+    try:
+        from modem import k6mod as _k6mod
+    except Exception:
+        try:
+            sys.path.insert(0, str(_repo_root()))
+            from modem import k6mod as _k6mod
+        except Exception as exc:
+            report["cleanup"] = {"erase": f"skipped: {exc}"}
+            return
+    try:
+        serials.advance_after(link.serial_watermark())
+        serial = serials.next()
+        erase = _k6mod.image(b"K6ERASE", 0, serial, None, level=1,
+                             lib=TEMP_SLOT, remove=True)
+        erased = link.mutate_library(erase)
+        report["cleanup"] = {"erase_serial": serial,
+                             "erase_verified": bool(erased.get("verified"))}
+    except Exception as exc:
+        report["cleanup"] = {"erase": f"failed: {type(exc).__name__}: {exc}"}
 
 
 def do_verify(args: argparse.Namespace) -> int:
@@ -600,6 +747,18 @@ def do_verify(args: argparse.Namespace) -> int:
     if not report.get("sdr", {}).get("pass"):
         print("refused: saved SDR evidence did not PASS", file=sys.stderr)
         return 2
+    after_status = report.get("after", {}).get("status", {})
+    if after_status.get("transmitting"):
+        print("refused: saved post-state shows TX still on; dekey failed", file=sys.stderr)
+        return 2
+    if after_status.get("vfos") != report.get("before", {}).get("status", {}).get("vfos"):
+        print("refused: saved post-state VFO/mode differs from pre-run snapshot", file=sys.stderr)
+        return 2
+    try:
+        check_vfo_pair(after_status.get("vfos"))
+    except BenchError as exc:
+        print(f"refused: saved post-state VFO pair not enrolled: {exc}", file=sys.stderr)
+        return 2
     # Optional live read-only re-check when the radio is reachable; never mutate.
     try:
         from types import SimpleNamespace
@@ -618,6 +777,11 @@ def do_verify(args: argparse.Namespace) -> int:
                 return 2
             if live["status"].get("transmitting"):
                 print("refused: live TX on; verify FAILs", file=sys.stderr)
+                return 2
+            try:
+                check_vfo_pair(live["status"].get("vfos"))
+            except BenchError as exc:
+                print(f"refused: live VFO pair not enrolled: {exc}", file=sys.stderr)
                 return 2
             print(json.dumps({"stage": "verify-only", "live": True, "verdict": "PASS",
                               "slots": len(live["blobs"])}, indent=2))

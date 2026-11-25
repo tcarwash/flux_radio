@@ -40,13 +40,19 @@ independent SDR.
 3. Attended, run the single shot:
    `python3 tools/k6_tx27_reg51_bench.py --run --prefix ABS_PATH --dummy-load-confirmed --operator-lease-confirmed --queue-lease-acknowledged --frequency-hz 433500000 --max-tx-ms 1900`.
    The harness snapshots per-original-slot packed hashes (compares blobs, not
-   the raw bank SHA), installs the armed probe into slot 30 with a fresh
-   serial and real `k6mod.build()` entry, captures IQ, runs the module once
-   (expects exactly `22` plus a `tx27 ok` report; inert `-9` or any
-   busy/restore mismatch FAILs), scores the 9-step signed staircase via FM
-   instantaneous-frequency derivative (sign + ordering; unknown/zero-dim or
-   prepacked-fixture IQ is RF-not-qualified), independently erases slot 30,
-   then verifies all original hashes, VFO/mode, and TX off.
+   the raw bank SHA), requires VFO A 433.500 FM wide / B 144.390 FM wide,
+   installs the armed probe into slot 30 with a fresh serial and real
+   `k6mod.build()` entry, starts the RTL-SDR child capture so the ~725 ms
+   on-air sequence falls inside the capture window (a supervisor-provided
+   `prefix/iq.npy` is used as-is instead), runs the module once (expects
+   exactly `22` plus a `tx27 ok` report; inert `-9` or any busy/restore
+   mismatch FAILs), stops/converts the capture, scores the 9-step signed
+   staircase via FM instantaneous-frequency derivative (sign + ordering;
+   unknown/zero-dim or prepacked-fixture IQ is RF-not-qualified),
+   independently erases slot 30, then verifies all original hashes, VFO/mode,
+   and TX off. Every failure path stops the capture child, records TX state,
+   and erases slot 30 once with a fresh serial only if the install had
+   committed — never a retry of the failed operation.
 4. Read-only re-check (no mutation, no RF):
    `python3 tools/k6_tx27_reg51_bench.py --verify-only --prefix ABS_PATH`.
 

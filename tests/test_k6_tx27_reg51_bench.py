@@ -186,3 +186,99 @@ def test_sdr_scoring_accepts_clean_synthetic_staircase():
     res = bench.score_staircase_fm(fm, fs)
     assert res["pass"] is True
     assert res["monotonic"] is True
+
+
+def _fm_for(order, fs=20000.0, hz_per_code=12.0):
+    import numpy as np
+    segs = [np.zeros(int(0.05 * fs))]
+    for code in order:
+        segs.append(np.full(int(0.045 * fs), code * hz_per_code))
+    segs.append(np.zeros(int(0.20 * fs)))
+    return np.concatenate(segs)
+
+
+def test_sdr_scoring_rejects_reordered_or_inverted_staircase():
+    good = (60, 40, 20, 0, -20, -40, -60, 60, -60)
+    assert bench.score_staircase_fm(_fm_for(good), 20000.0)["pass"] is True
+    reordered = (60, -40, 20, 0, -20, 40, -60, 60, -60)
+    assert bench.score_staircase_fm(_fm_for(reordered), 20000.0)["pass"] is False
+    inverted = tuple(-c for c in good)
+    assert bench.score_staircase_fm(_fm_for(inverted), 20000.0)["pass"] is False
+
+
+def test_vfo_pair_requires_enrolled_fm_wide():
+    good = [{"hz": 433500000, "mode": "FM", "wide": True},
+            {"hz": 144390000, "mode": "FM", "wide": True}]
+    assert bench.check_vfo_pair(good) == good
+    bads = [
+        [{"hz": 433500000, "mode": "FM", "wide": True}],
+        [{"hz": 433500000, "mode": "FM", "wide": False},
+         {"hz": 144390000, "mode": "FM", "wide": True}],
+        [{"hz": 433500000, "mode": "AM", "wide": True},
+         {"hz": 144390000, "mode": "FM", "wide": True}],
+        [{"hz": 440850000, "mode": "FM", "wide": True},
+         {"hz": 144390000, "mode": "FM", "wide": True}],
+        [{"hz": 433500000, "mode": "FM"},
+         {"hz": 144390000, "mode": "FM", "wide": True}],
+        "not-a-pair",
+    ]
+    for bad in bads:
+        with pytest.raises(bench.BenchError):
+            bench.check_vfo_pair(bad)
+
+
+def test_sdr_capture_prefers_supervisor_evidence_offline(tmp_path):
+    import numpy as np
+    iq = np.arange(2048, dtype=np.float64) + 1j * np.arange(2048, dtype=np.float64)
+    np.save(str(tmp_path / "iq.npy"), iq)
+    cap = bench.SdrCapture(tmp_path, 433500000)
+    assert cap.start() == tmp_path / "iq.npy"
+    assert cap.finish() == tmp_path / "iq.npy"
+    assert cap.capture_sdr_iq_note() == "supervisor-evidence"
+    cap.abort()
+
+
+def test_supervisor_iq_absent_without_evidence(tmp_path):
+    assert bench.supervisor_iq_path(tmp_path) is None
+
+
+def _saved_report(*, transmitting=False, vfos_after=None):
+    pair = [{"hz": 433500000, "mode": "FM", "wide": True},
+            {"hz": 144390000, "mode": "FM", "wide": True}]
+    after_vfos = pair if vfos_after is None else vfos_after
+    return {
+        "verdict": "PASS",
+        "module_result": {"result": 22, "reports": ["tx27 ok w=53 late=0 pa=1"]},
+        "reports": [],
+        "before": {"status": {"transmitting": False, "vfos": pair}, "blobs": {}},
+        "after": {"status": {"transmitting": transmitting, "vfos": after_vfos},
+                  "blobs": {}},
+        "sdr": {"pass": True},
+    }
+
+
+def test_verify_only_rejects_tx_left_on(tmp_path):
+    (tmp_path / "report.json").write_text(
+        json.dumps(_saved_report(transmitting=True)), encoding="utf-8")
+    assert bench.main(["--verify-only", "--prefix", str(tmp_path)]) != 0
+
+
+def test_verify_only_rejects_vfo_change(tmp_path):
+    moved = [{"hz": 433500000, "mode": "FM", "wide": True},
+             {"hz": 144390001, "mode": "FM", "wide": True}]
+    (tmp_path / "report.json").write_text(
+        json.dumps(_saved_report(vfos_after=moved)), encoding="utf-8")
+    assert bench.main(["--verify-only", "--prefix", str(tmp_path)]) != 0
+
+
+def test_verify_only_accepts_consistent_saved_state_offline(tmp_path, monkeypatch, capsys):
+    (tmp_path / "report.json").write_text(
+        json.dumps(_saved_report()), encoding="utf-8")
+    import k6_port_lock
+
+    def _no_radio(*args, **kwargs):
+        raise RuntimeError("no radio in offline sandbox")
+
+    monkeypatch.setattr(k6_port_lock, "serial_lock", _no_radio)
+    assert bench.main(["--verify-only", "--prefix", str(tmp_path)]) == 0
+    assert "SAVED-ONLY-PASS" in capsys.readouterr().out
