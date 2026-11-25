@@ -323,7 +323,12 @@ def do_run(args) -> int:
                 cap.start()
                 result = None
                 try:
-                    result = link.run_module(TEMP_SLOT, timeout=30.0)
+                    # Level-3 probe: the firmware refuses the launch
+                    # (error 2 "Unsupported command, address or
+                    # frequency") unless the higher-API flag is
+                    # explicitly set, as in tools/k6_live.py run.
+                    result = link.run_module(
+                        TEMP_SLOT, timeout=30.0, allow_higher_api=True)
                 except Exception as exc:  # noqa: BLE001
                     result = {"error": str(exc)}
                 finally:
@@ -371,6 +376,10 @@ def do_run(args) -> int:
                 if err is not None:
                     return _refuse(f"module run failed: {err}; "
                                    f"TX-off={tx_off} hashes={hashes_ok} VFO={vfo_ok}")
+                if not (isinstance(result, dict) and result.get("returned")):
+                    return _refuse("module did not execute to completion "
+                                   "(no returned completion); "
+                                   "no RF PASS claimed")
                 if ret != 32:
                     return _refuse(f"module returned {ret!r}, need 32; "
                                    "no RF PASS claimed")

@@ -89,3 +89,11 @@ run still required (no radio touched in this repair session).**
   must run the four offline targets and confirm the Unicorn gate green
   (observed FD6818B regs/timers/abort/complete restore), else refuse
   hardware promotion.
+- Repair in this session (offline, read-only tools only): root-caused
+  `Physical run failed: REFUSED: module run failed: Unsupported command,
+  address or frequency`. The bench launched the K6_MODULE_LEVEL 3 probe
+  without `allow_higher_api=True`, which the firmware refuses with live
+  error 2 (see `tools/k6_live.py` run path). Fixed to pass
+  `allow_higher_api=True` plus an explicit `returned` completion check;
+  added a regression test for the flag. Offline `--run` still refuses 2
+  here (no radio/SDR in this sandbox).

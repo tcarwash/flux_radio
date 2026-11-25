@@ -48,6 +48,14 @@ def test_run_needs_prefix_and_all_leases(tmp_path):
                    "--queue-lease-acknowledged"]) == 2
 
 
+def test_run_requests_higher_api_launch():
+    # Level-3 probe: firmware refuses the launch (error 2
+    # "Unsupported command, address or frequency") without it.
+    text = Path(h.__file__).read_text()
+    assert "allow_higher_api=True" in text
+    assert "run_module(TEMP_SLOT, timeout=30.0)" not in text
+
+
 def test_preflight_offline_touches_no_radio():
     assert h.main(["--preflight-only"]) == 0
 
