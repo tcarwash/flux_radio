@@ -16,9 +16,11 @@ Safety contract (enforced in code, not prose):
   disconnects. This harness never relaxes that bound.
 - REG40 fixed for each entire burst: the plan carries exactly two bursts,
   each with one REG40 value held constant; no mid-frame register writing
-  (firmware writes REG40 only between fully stopped finite FIFO frames,
-  never between 08F8 frame-start and the next 00F8 stop, never inside the
-  FIFO refill or the status-poll loop).
+  (firmware writes REG40 only between fully stopped finite FIFO frames
+  with PA dekeyed, never between 08F8 frame-start and the next 00F8 stop,
+  never inside the FIFO refill or the status-poll loop, and never after
+  that burst's PA activation: each burst keys PA only after its REG40/FIFO
+  setup and dekeys before the next burst).
 - No re-transmit on fail: one attempt only; a failed burst is reported,
   never retried.
 - Exact restoration: postflight verification compares the restored snapshot
@@ -236,6 +238,18 @@ def preflight_check() -> dict:
         raise RuntimeError("stop: source/API unsupported: REG40 written after fill starts")
     if "putw" in fifo.split("for(;;)")[1]:
         raise RuntimeError("stop: source/API unsupported: register write inside poll loop")
+    # Per-burst PA gating: REG40 + FIFO fill with PA off; PA keyed only after
+    # the fill, dekeyed before the next burst. No REG40 after PA activation.
+    if "tx_pa(1)" not in send_one:
+        raise RuntimeError("stop: source/API unsupported: per-burst PA gating missing")
+    if not (send_one.index("R_DEVIATION") < send_one.index("TX24B_WORDS;i++")
+            < send_one.index("tx_pa(1)") < send_one.index("0x08f8u")):
+        raise RuntimeError("stop: source/API unsupported: REG40/PA/frame ordering violated")
+    if "DEVIATION" in send_one.split("tx_pa(1)")[1]:
+        raise RuntimeError("stop: source/API unsupported: REG40 written after PA activation")
+    k6_pre_loop = probe_text.split("int k6_main")[1].split("for(frame=0")[0]
+    if "tx_pa(1)" in k6_pre_loop:
+        raise RuntimeError("stop: source/API unsupported: PA held across bursts")
     report: dict = {
         "study": "TX24B two bounded native 4800-baud FSK bursts, REG40 fixed per burst",
         "frequency_hz": ALLOWED_HZ,

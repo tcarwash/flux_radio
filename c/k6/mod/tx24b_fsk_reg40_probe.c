@@ -8,6 +8,10 @@
  * unwhitened known FSK pattern (long +/- runs), last word 0xA55A
  * sacrificial guard for the independently observed 0x00F8 leading word.
  * Exactly two bursts (one frame each), REG40 fixed for each entire burst.
+ * PA is dekeyed while REG40 is written: each burst writes its REG40 word
+ * and fills its FIFO with PA off, keys PA only after that setup, starts
+ * the single 08F8 frame, then dekeys before the next burst, so no REG40
+ * write ever occurs after PA activation.
  *
  * This tests native-FSK coexistence, not 4FSK, phase IQ, 2 bits/symbol,
  * or symbol-rate REG40 updates. 433.500MHz conducted dummy load only.
@@ -98,8 +102,11 @@ static uint16_t known_word(uint32_t i) {
 static int send_one(const k6_api_t *a,uint32_t frame) {
   uint32_t i,start;
   int r;
-  /* Only change REG40 between completely stopped finite FIFO frames.
-   * Never write REG70 or REG72 after source FSK initialization.
+  /* Only change REG40 between completely stopped finite FIFO frames with
+   * PA dekeyed. Never write REG70 or REG72 after source FSK initialization.
+   * PA is keyed only after this burst's REG40 write and FIFO fill, and is
+   * dekeyed again before returning, so no REG40 write occurs after PA
+   * activation within or across bursts.
    */
   if((r=putw(a,TX24B_R_CTRL,0x00f8u))!=0)return r;
   if((r=putw(a,TX24B_R_IRQ,0u))!=0)return r;
@@ -112,12 +119,25 @@ static int send_one(const k6_api_t *a,uint32_t frame) {
     if(!is_safe(a))return -4;
     if((r=putw(a,TX24B_R_FIFO,known_word(i)))!=0)return r;
   }
-  if((r=putw(a,TX24B_R_CTRL,0x08f8u))!=0)return r;
+  if(TX24B_RF_ENABLE && a->tx_pa(1)!=0)return -4;
+  if((r=putw(a,TX24B_R_CTRL,0x08f8u))!=0){
+    if(TX24B_RF_ENABLE)(void)a->tx_pa(0);
+    return r;
+  }
   start=a->ms();
   for(;;) {
-    if(!is_safe(a))return -4;
-    if(a->fd_read(TX24B_R_STATUS)&1u)return (int)TX24B_WORDS;
-    if((uint32_t)(a->ms()-start)>TX24B_FRAME_TIMEOUT_MS)return -15;
+    if(!is_safe(a)){
+      if(TX24B_RF_ENABLE)(void)a->tx_pa(0);
+      return -4;
+    }
+    if(a->fd_read(TX24B_R_STATUS)&1u){
+      if(TX24B_RF_ENABLE)(void)a->tx_pa(0);
+      return (int)TX24B_WORDS;
+    }
+    if((uint32_t)(a->ms()-start)>TX24B_FRAME_TIMEOUT_MS){
+      if(TX24B_RF_ENABLE)(void)a->tx_pa(0);
+      return -15;
+    }
     a->delay_us(5000u);
   }
 }
@@ -160,9 +180,8 @@ int k6_main(const k6_api_t *a) {
   WR(TX24B_R_SYNC2,0x5625u);
   WR(TX24B_R_LENGTH,0x4100u);
 #undef WR
-#if TX24B_RF_ENABLE
-  if(a->tx_pa(1)!=0){ret=-4;goto done;}
-#endif
+  /* No outer PA hold-across-bursts: each send_one keys PA only after its
+   * own REG40 write + FIFO fill and dekeys before returning. */
   for(frame=0;frame<TX24B_FRAME_COUNT;frame++) {
     ret=send_one(a,frame);
     if(ret!=(int)TX24B_WORDS)goto done;

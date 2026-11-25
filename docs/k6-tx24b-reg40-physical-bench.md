@@ -74,10 +74,14 @@ used as RF evidence.
 - Gated RF build requires bench + fixture + watchdog ACKs or it fails to
   compile (`#error` guards); fixed `TX24B_HZ 433500000u` or it fails to
   compile. The armed wrapper opts in read-only; the probe itself is unchanged.
-- `send_one` ordering (statically enforced by test): REG40 set and read back
-  before the FIFO fill; after the fill starts only the required `R_FIFO`
-  initial fill and the single `0x08F8` frame-start write occur; the `for(;;)`
-  status-poll loop performs zero register writes.
+- `send_one` ordering (statically enforced by test + preflight): REG40 set
+  and read back before the FIFO fill with PA dekeyed; after the fill starts
+  only the required `R_FIFO` initial fill, the per-burst `tx_pa(1)`, and the
+  single `0x08F8` frame-start write occur; the `for(;;)` status-poll loop
+  performs zero register writes; every keyed path dekeys with `tx_pa(0)`
+  before returning (the next burst's leading `0x00F8`, and the final
+  restore's `0x00F8`, provide the stops). No outer `tx_pa(1)` is held
+  across bursts, so no REG40 write ever occurs after PA activation.
 - Preflight: exact bench frequency, idle state, operator-safe interlocks,
   channel-clear RSSI check, FSK-mode check.
 - Cleanup (timed): `tx_pa(0)`, exact snapshot restore in reverse order with
@@ -97,6 +101,27 @@ the single `0x08F8` frame-start write remain explicitly required. New tests
 additionally pin the mandatory stage flags, the three-gate + prefix
 refusal, the offline-only preflight, the read-only verify path, the
 16,384 B packed-slot cap, and the no-synthetic-PASS rule.
+
+## Repair round 3 (blocker: REG40 written after PA activation)
+
+- Root cause: `k6_main` held a single outer `tx_pa(1)` across both bursts
+  while `send_one` wrote a fresh `R_DEVIATION` per burst, so the second
+  burst's REG40 write occurred after PA activation. Fixed by moving PA
+  ownership into `send_one`: each burst writes REG40 + fills its FIFO with
+  PA off, keys `tx_pa(1)` only after that setup, starts the single `0x08F8`
+  frame, then dekeys with `tx_pa(0)` on every completion/error path
+  (stops come from the next burst's leading `0x00F8` and the final restore).
+  The outer `tx_pa(1)` hold was removed; the initial
+  `tx_pa(0)` and final dekey/restore/`tx_off` cleanup remain.
+- Tests/preflight strengthened, not weakened: `test_no_midframe_...` keeps
+  the required `R_FIFO` fill + `0x08F8` allowance and the zero-`putw`
+  poll-loop ban, and now additionally pins `R_DEVIATION < FIFO-fill <
+  tx_pa(1) < 0x08F8`, no `DEVIATION` after `tx_pa(1)`, at least one
+  per-burst `tx_pa(0)`, and no outer `tx_pa(1)` before the frame loop.
+  `preflight_check` enforces the identical ordering and refuses
+  out-of-contract source with `stop: source/API unsupported`.
+- The FIFO initial fill remains explicitly required (`R_FIFO` in the
+  fill setup); only REG40/GAIN/BAUD drift and poll-loop writes stay banned.
 
 ## Repair round 2 (blocker: PSD peak is not sync; entry must not guess 0)
 

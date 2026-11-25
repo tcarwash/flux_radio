@@ -62,6 +62,16 @@ def test_no_midframe_register_write_in_firmware():
     assert "putw" not in poll  # poll loop performs no register writes
     assert (send_one.index("R_DEVIATION") < send_one.index("TX24B_WORDS;i++")
             < send_one.index("0x08f8u") < send_one.index("for(;;)"))
+    # Per-burst PA gating: REG40 + FIFO fill happen with PA off; PA is keyed
+    # only after the fill and dekeyed before the next burst, so no REG40
+    # write ever occurs after PA activation.
+    assert "tx_pa(1)" in send_one
+    assert (send_one.index("R_DEVIATION") < send_one.index("TX24B_WORDS;i++")
+            < send_one.index("tx_pa(1)") < send_one.index("0x08f8u"))
+    assert "DEVIATION" not in send_one.split("tx_pa(1)")[1]
+    assert "tx_pa(0)" in send_one  # every keyed burst dekeys before returning
+    k6_pre_loop = src.split("int k6_main")[1].split("for(frame=0")[0]
+    assert "tx_pa(1)" not in k6_pre_loop  # no hold-across-bursts PA
 
 
 def test_firmware_restores_exact_snapshot_and_dekeys():
