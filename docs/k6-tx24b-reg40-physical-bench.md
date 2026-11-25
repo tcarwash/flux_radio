@@ -158,6 +158,15 @@ refusal, the offline-only preflight, the read-only verify path, the
 
 - No hardware, serial, SDR, or network access available (by task restriction);
   physical execution not attempted and no success claimed.
+- Named blind-recovery helpers (`tools/k6_dv_guard33_session.py`,
+  `c/k6/mod/fsk_guard33_sotto_armed.c`, `tools/k6_fsk_sotto_sync_rx.py`)
+  are absent from this offline snapshot, so no validated blind
+  native-4800 FSK frame demodulator is wired in. The physical path
+  therefore archives raw SDR IQ (`RtlCapture` via Python ctypes
+  `librtlsdr`, never `shutil.which("rtl_sdr")`) for independent
+  supervisor review and fails closed with `SDR sync evidence incomplete:
+  no PASS claimed, no retry` until the supervisor scores the saved
+  capture. That refusal is the honest blocker, not a defect to bypass.
 - `c/k6/mod/tx24b_fsk_reg40_probe.c` narrowed from eight per-frame
   deviations to exactly two bursts (`TX24B_FRAME_COUNT 2u`, return 66) so
   the module result matches the two scored bursts; SDR scorer now gates on

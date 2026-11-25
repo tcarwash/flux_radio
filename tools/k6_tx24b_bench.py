@@ -308,6 +308,9 @@ def fingerprint_envelope(img: bytes, slot: int) -> dict:
 def _sdr_burst_sync_estimates(raw, quiet: dict) -> tuple[list[float], list[int]]:
     """Fail-closed sync observation: no validated native-4800 FSK demod here.
 
+    The named blind-recovery helpers are absent from this offline snapshot,
+    so no PSD peak or modulated-looking capture is ever mapped to sync.
+
     summarize_raw_iq reports an uncalibrated PSD peak only (its own
     contract: uncalibrated baseline, never an RF emissions test, never a
     TX authorization). A PSD peak is not sync correlation: broadband noise
