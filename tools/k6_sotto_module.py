@@ -22,11 +22,12 @@ FIXED=ROOT/"c/fixed"
 SRC=ROOT/"c/k6/mod/sotto_tx_selftest.c"
 PIN="598f1bce87c22ebada2b9d0d1fcfd89107b33a09"
 SOTTO_LIVE_SCRATCH_REQUIRED=4080
+SOTTO_GP0_SCRATCH_REQUIRED=3084
 SOTTO_ARENA_BYTES=14976
 SOTTO_SCRATCH_RESERVE=1040
 SOTTO_MODULE_OVERHEAD=24
 
-def adapt(text):
+def adapt(text, compact=False):
     def once(old,new):
         nonlocal text
         if text.count(old)!=1:raise ValueError("Unexpected upstream context: "+old)
@@ -75,6 +76,69 @@ struct slim_enc {
         raise ValueError("Unexpected zero-imaginary FFT precondition")
     once("      t = im[i], im[i] = im[j], im[j] = t;",
          "      /* skip swapping two known-zero imaginary samples */")
+    if compact:
+        once("#define NX4 240","#define NX4 222")
+        once("""typedef struct {
+  apath_t paths[SLIM_MAXP];
+  int16_t target[20], vectors[IVF_MAXN];
+  signed char cb[20], centroids[16*IVF_CD];
+  int32_t best_dist[SLIM_MAXP], cell_dist[IVF_MAXP];
+  unsigned char cell_id[IVF_MAXP];
+} sotto_coder_work_t;
+_Static_assert(sizeof(sotto_coder_work_t)<=2*NW*sizeof(int16_t),"workspace too large");""",
+             """typedef struct {
+  int16_t target[20];
+  int32_t best_dist[SLIM_MAXP];
+  unsigned char cell_id[IVF_MAXP];
+  union {
+    struct { signed char centroids[16*IVF_CD]; int32_t cell_dist[IVF_MAXP]; };
+    struct { int16_t vectors[IVF_MAXN]; signed char cb[20]; };
+  };
+} sotto_coder_work_t;
+_Static_assert(sizeof(sotto_coder_work_t)<=(NW-2*HOP)*sizeof(int16_t)+32,"workspace too large");""")
+        once("  apath_t *p=e->coder.paths;","  apath_t p[PATHS];")
+        once("  union { int16_t w[2 * NW]; sotto_coder_work_t coder; };\n  int16_t a[MAXH];",
+             "  union { int16_t w[NW - 2 * HOP]; sotto_coder_work_t coder; };")
+        once("static void envelope(slim_enc_t *e, const int16_t *x, int32_t p8, slim_frame_t *f) {\n  int16_t *re = e->w, *im = e->w + NW, *a = e->a, rk[K];",
+             "__attribute__((noinline)) static void envelope(slim_enc_t *e, const int16_t *x, int32_t p8, slim_frame_t *f) {\n  int16_t *re = e->w, im[NW], *a = e->w + (NW - MAXH), *rk = im;")
+        once("""static void lag_search(slim_enc_t *e, const int16_t *s, half_t *h) {
+  uint32_t *cs = (uint32_t *)(void *)e->w;                   /* cs[i]: sum of the squares before sample i */
+  int16_t *q = e->a;
+  int i, L, sh = 0, c, k;
+  int32_t mx = 0;
+  uint32_t acc = 0;
+  for (i = 0; i < S4; i++) {
+    int32_t v = s[i] < 0 ? -(int32_t)s[i] : s[i];
+    if (v > mx) mx = v;
+  }
+  while ((mx >> sh) >= 2048) sh++;                           /* as 12 bits: sums of 120 products fit */
+  sh *= 2;
+  for (i = 0; i < S4; i++) cs[i] = acc, acc += (uint32_t)((int32_t)s[i] * s[i]) >> sh;
+  cs[S4] = acc;
+  acc = cs[(S4 + W4) / 2] - cs[(S4 - W4) / 2];""",
+             """__attribute__((noinline)) static void lag_search(slim_enc_t *e, const int16_t *s, half_t *h) {
+  uint32_t cs[S4 - W4 + 1];
+  int16_t *q = e->w;
+  int i, L, sh = 0, c, k;
+  int32_t mx = 0;
+  uint32_t acc = 0;
+  for (i = 0; i < S4; i++) {
+    int32_t v = s[i] < 0 ? -(int32_t)s[i] : s[i];
+    if (v > mx) mx = v;
+  }
+  while ((mx >> sh) >= 2048) sh++;                           /* as 12 bits: sums of 120 products fit */
+  sh *= 2;
+  for (i = 0; i < W4; i++) acc += (uint32_t)((int32_t)s[i] * s[i]) >> sh;
+  for (i = 0; i < S4 - W4; i++) {
+    cs[i] = acc;
+    acc += ((uint32_t)((int32_t)s[i + W4] * s[i + W4]) >> sh) - ((uint32_t)((int32_t)s[i] * s[i]) >> sh);
+  }
+  cs[S4 - W4] = acc;
+  acc = cs[(S4 - W4) / 2];""")
+        once("    uint32_t e0 = cs[a0 + W4] - cs[a0], e1 = cs[a0 + L + W4] - cs[a0 + L], m, d;",
+             "    uint32_t e0 = cs[a0], e1 = cs[a0 + L], m, d;")
+        once("  if (!e->aflush) {\n    int16_t z[HOP];\n    memset(z, 0, sizeof z);",
+             "  if (!e->aflush) {\n    int16_t *z = e->w;\n    memset(z, 0, HOP * sizeof(int16_t));")
     return text
 
 def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False):
@@ -88,7 +152,7 @@ def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False):
     if rev!=PIN:raise ValueError("Unexpected Sotto pin; requalify codec and SPI tables")
     with tempfile.TemporaryDirectory() as d:
         inc=Path(d)/"sotto_slim_context.inc"
-        inc.write_text(adapt((FIXED/"sotto_fx_slim.c").read_text()))
+        inc.write_text(adapt((FIXED/"sotto_fx_slim.c").read_text(),compact=gp0_irq_tx))
         source=(SRC.with_name("sotto_gp0_irq_tx.c") if gp0_irq_tx else
                 SRC.with_name("sotto_tone_tx.c" if tone_tx else "sotto_live_tx.c")) if selected else SRC
         code,entry=k6mod.build(str(source),cflags=[*k6mod.CFLAGS,"-I"+d,
@@ -112,14 +176,15 @@ def main():
     files={"module.bin":code,"sotto-ivf.k6sc":deck}
     for f,b in files.items():(a.out/f).write_bytes(b)
     selected=a.live_tx or a.tone_tx or a.gp0_irq_tx
+    req=SOTTO_GP0_SCRATCH_REQUIRED if a.gp0_irq_tx else SOTTO_LIVE_SCRATCH_REQUIRED
     scratch_available=SOTTO_ARENA_BYTES-SOTTO_SCRATCH_RESERVE-len(code)-SOTTO_MODULE_OVERHEAD
-    if selected and scratch_available<SOTTO_LIVE_SCRATCH_REQUIRED:
-        raise ValueError(f"Sotto live TX needs {SOTTO_LIVE_SCRATCH_REQUIRED} scratch bytes; arena provides {scratch_available}")
+    if selected and scratch_available<req:
+        raise ValueError(f"Sotto live TX needs {req} scratch bytes; arena provides {scratch_available}")
     manifest={"format":1,"build":"Sotto GP0 IRQ microphone TX" if a.gp0_irq_tx else "Sotto experimental live TX" if a.live_tx else "Sotto 1 kHz generated PCM TX" if a.tone_tx else "Sotto qualification module (no RF)",
               "build_id":"0000000000000000",
-              "scratch_required":SOTTO_LIVE_SCRATCH_REQUIRED if selected else 0,
+              "scratch_required":req if selected else 0,
               "arena_14976_scratch_upper":scratch_available,
-              "scratch_margin":scratch_available-SOTTO_LIVE_SCRATCH_REQUIRED if selected else None,
+              "scratch_margin":scratch_available-req if selected else None,
               "library":[{"id":"sotto-gp0-irq" if a.gp0_irq_tx else "sotto-tx-live" if a.live_tx else "sotto-tone" if a.tone_tx else "sotto-test","kind":"module","name":"SOTTO GP0" if a.gp0_irq_tx else "SOTTO MIC" if a.live_tx else "SOTTO TONE" if a.tone_tx else "SOTTO TEST",
                           "file":"module.bin","level":30 if (a.live_tx or a.gp0_irq_tx) else 31 if a.tone_tx else 5}],
               "sha256":{f:hashlib.sha256(b).hexdigest() for f,b in files.items()}}

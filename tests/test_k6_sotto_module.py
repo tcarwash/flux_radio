@@ -188,8 +188,8 @@ def test_packed_deck_discovery(artifacts,fault,rc):
     if rc==26:assert log==[expected(artifacts[-1])]
     else:assert not any("dry FNV" in s for s in log)
 
-def test_gp0_module_uses_dma_service_and_fits_expanded_arena():
-    from tools.k6_sotto_module import SOTTO_LIVE_SCRATCH_REQUIRED
+def test_gp0_module_uses_dma_service_and_fits_expanded_arena(artifacts):
+    from tools.k6_sotto_module import SOTTO_GP0_SCRATCH_REQUIRED
     source=(FIXED.parent/"k6/mod/sotto_gp0_irq_tx.c").read_text()
     assert "mic_stream(7,0,0)" in source
     assert "mic_stream(8,(uint8_t*)&s->mic,87260u)" in source
@@ -198,5 +198,180 @@ def test_gp0_module_uses_dma_service_and_fits_expanded_arena():
     code,entry=build(host_resources=True,gp0_irq_tx=True)
     assert entry==k6mod.bin_entry(code)
     available=14976-1040-len(code)-24
-    assert available>=SOTTO_LIVE_SCRATCH_REQUIRED
-    assert available-SOTTO_LIVE_SCRATCH_REQUIRED>=0
+    assert available>=SOTTO_GP0_SCRATCH_REQUIRED
+    assert available-SOTTO_GP0_SCRATCH_REQUIRED>=0
+
+    # Emulate SOTTO GP0 in Cortex-M0 Unicorn on an API30 host where op8 returns -1
+    # (matching physical build b6a3df0d360d3110), exercising the real in-module
+    # GP0 DMA1 CH1 IRQ9 producer + Sotto-1200 encoder + continuous-PA FSK TX.
+    import re
+    u=pytest.importorskip("unicorn")
+    from unicorn import arm_const as a
+    _,_,cb,deck,_=artifacts
+    m=u.Uc(u.UC_ARCH_ARM,u.UC_MODE_THUMB|u.UC_MODE_MCLASS)
+    m.ctl_set_cpu_model(a.UC_CPU_ARM_CORTEX_M0)
+    m.mem_map(0x00000000,0x1000)
+    m.mem_map(0x08000000,0x1000)
+    m.mem_map(0x20000000,0x10000)
+    m.mem_map(0x40010000,0x5000)
+    m.mem_map(0x40020000,0x2000)
+    m.mem_map(0xe000e000,0x1000)
+    base=0x20001038
+    m.mem_write(base,code)
+    scratch=(base+len(code)+8+3)&~3
+    m.mem_write(0x40010000,struct.pack("<I",3))
+    m.mem_write(0x00000064,struct.pack("<I",0x08000501))
+    m.mem_write(0x20000064,struct.pack("<I",0x08000501))
+    stop=0x08000000
+    isr_ret=0x08000004
+    m.mem_write(stop,b"\x00\xbe")
+    m.mem_write(isr_ret,b"\x70\x47")
+    h=(FIXED.parent/"k6/k6_mod.h").read_text().split("typedef struct k6_api {")[1].split("} k6_api_t;")[0]
+    names=re.findall(r"\(\*(\w+)\)\(",re.sub(r"/\*.*?\*/","",h,flags=re.S))
+    names.insert(names.index("stage_packet"),"mb_version")
+    stubs={}
+    ptrs=[]
+    for idx,name in enumerate(names):
+        if name=="mb_version":
+            ptrs.append(1)
+        else:
+            addr=0x08000100+4*idx
+            m.mem_write(addr,b"\x70\x47")
+            stubs[addr]=name
+            ptrs.append(addr|1)
+    api=0x2000d000
+    m.mem_write(api,struct.pack("<HH",1,30)+struct.pack(f"<{len(ptrs)}I",*ptrs))
+    fd_regs={0x00:0x4829,0x33:0x0100,0x34:0x0000}
+    now_us=[1000]
+    ptt=[1]
+    tx_packets=[]
+    fsk_inflight=[False]
+    route_on=[False]
+    tx_active=[False]
+    half_idx=[0]
+    pending_irqs=[0]
+
+    def hook(uc,addr,size,data):
+        name=stubs[addr]
+        r0=uc.reg_read(a.UC_ARM_REG_R0)
+        r1=uc.reg_read(a.UC_ARM_REG_R1)
+        r2=uc.reg_read(a.UC_ARM_REG_R2)
+        r3=uc.reg_read(a.UC_ARM_REG_R3)
+        if name=="scratch":
+            uc.mem_write(r0,struct.pack("<I",available))
+            uc.reg_write(a.UC_ARM_REG_R0,scratch)
+        elif name=="fd_read":
+            uc.reg_write(a.UC_ARM_REG_R0,fd_regs.get(r0&0xff,0))
+        elif name=="fd_write":
+            fd_regs[r0&0xff]=r1&0xffff
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="resource_open":
+            uc.reg_write(a.UC_ARM_REG_R0,4182 if r0==14 else 0xffffffff)
+        elif name=="resource_read":
+            src=deck[16:16+4182] if r0==1 else cb
+            uc.mem_write(r2,bytes(src[r1:r1+r3]))
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="lcd_text":
+            pass
+        elif name=="lcd_flush":
+            assert struct.unpack("<I",uc.mem_read(0x20000064,4))[0]==0x08000501
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="ticks":
+            uc.reg_write(a.UC_ARM_REG_R0,(now_us[0]//100)&0xffff)
+        elif name=="ms":
+            now_us[0]+=1000
+            uc.reg_write(a.UC_ARM_REG_R0,now_us[0]//1000)
+        elif name=="delay_us":
+            now_us[0]+=r0
+            ccr=struct.unpack("<I",uc.mem_read(0x40020008,4))[0]
+            if ccr&1:
+                pending_irqs[0]=max(1,min(8,r0//90))
+                uc.reg_write(a.UC_ARM_REG_PC,uc.reg_read(a.UC_ARM_REG_LR)|1)
+                uc.emu_stop()
+        elif name=="key_down":
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="tx_on":
+            tx_active[0]=True
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="tx_off":
+            tx_active[0]=False
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="mic_stream":
+            if r0==3:
+                if half_idx[0]>=250:
+                    ptt[0]=0
+                uc.reg_write(a.UC_ARM_REG_R0,ptt[0])
+            elif r0==7:
+                route_on[0]=True
+                uc.reg_write(a.UC_ARM_REG_R0,0)
+            elif r0==8:
+                uc.reg_write(a.UC_ARM_REG_R0,0xffffffff)
+            elif r0==1:
+                route_on[0]=False
+                uc.reg_write(a.UC_ARM_REG_R0,0)
+            else:
+                raise AssertionError(f"Unexpected mic_stream op {r0}")
+        elif name=="fsk_async":
+            if r0==0:
+                assert r2==33 and not fsk_inflight[0]
+                pkt=bytes(uc.mem_read(r1,66))
+                assert pkt[-2:]==b"\x5a\xa5"
+                tx_packets.append(pkt)
+                fsk_inflight[0]=True
+                uc.reg_write(a.UC_ARM_REG_R0,0)
+            elif r0==1:
+                assert fsk_inflight[0]
+                fsk_inflight[0]=False
+                uc.reg_write(a.UC_ARM_REG_R0,1)
+            else:
+                fsk_inflight[0]=False
+                uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="say":
+            msg=bytes(uc.mem_read(r0,64)).split(b"\0",1)[0].decode()
+            raise AssertionError(f"Unexpected error say: {msg}")
+        else:
+            raise AssertionError(f"Unexpected API call {name}")
+
+    for addr in stubs:m.hook_add(u.UC_HOOK_CODE,hook,begin=addr,end=addr)
+    stack_top=0x2000f000
+    m.mem_write(stack_top-1152,b"\xa5"*1152)
+    m.reg_write(a.UC_ARM_REG_R0,api)
+    m.reg_write(a.UC_ARM_REG_SP,stack_top)
+    m.reg_write(a.UC_ARM_REG_LR,stop|1)
+    pc=(base+entry)|1
+    while (pc&~1)!=stop:
+        m.emu_start(pc,stop,count=10_000_000)
+        pc=m.reg_read(a.UC_ARM_REG_PC)|1
+        while pending_irqs[0]>0:
+            pending_irqs[0]-=1
+            vec=struct.unpack("<I",m.mem_read(0x20000064,4))[0]
+            ccr=struct.unpack("<I",m.mem_read(0x40020008,4))[0]
+            cmar=struct.unpack("<I",m.mem_read(0x40020014,4))[0]
+            if not (ccr&1) or vec==0x08000501:
+                break
+            off=512 if (half_idx[0]&1) else 0
+            for b in range(8):
+                idx=half_idx[0]*8+b
+                ones=48 if (idx%11)<5 else 16
+                m.mem_write(cmar+off+b*64,bytes([2]*ones+[0]*(64-ones)))
+            flag=2 if (half_idx[0]&1) else 4
+            half_idx[0]+=1
+            m.mem_write(0x40020000,struct.pack("<I",flag))
+            saved=m.context_save()
+            sp=m.reg_read(a.UC_ARM_REG_SP)
+            try:
+                m.reg_write(a.UC_ARM_REG_LR,isr_ret|1)
+                m.emu_start(vec,isr_ret,count=20000)
+                assert m.reg_read(a.UC_ARM_REG_SP)==sp
+            finally:
+                m.context_restore(saved)
+    ret=m.reg_read(a.UC_ARM_REG_R0)
+    assert ret>=1,f"Expected >=1 encoded superframes, got {ret}"
+    assert len(tx_packets)==3 # BEGIN + VOICE + END
+    assert not tx_active[0] and not route_on[0]
+    assert fd_regs[0x33]==0x0100 and fd_regs[0x34]==0x0000
+    assert struct.unpack("<I",m.mem_read(0x20000064,4))[0]==0x08000501
+    assert struct.unpack("<I",m.mem_read(0x40020008,4))[0]==0
+    painted=bytes(m.mem_read(stack_top-1152,1152))
+    stack_used=next((1152-i for i,b in enumerate(painted) if b!=0xa5),0)
+    assert stack_used<=1080,f"Module stack usage {stack_used} exceeded 1080/1152 bytes"
