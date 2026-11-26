@@ -10,7 +10,17 @@ import subprocess
 import zlib
 import pytest
 
-from tools.k6_sotto_module import build,FIXED
+from tools.k6_sotto_module import (
+    FIXED,
+    ROOT,
+    SOTTO_ARENA_BYTES,
+    SOTTO_GP0_SCRATCH_REQUIRED,
+    SOTTO_LIVE_SCRATCH_REQUIRED,
+    SOTTO_MODULE_OVERHEAD,
+    SOTTO_RX_SCRATCH_REQUIRED,
+    SOTTO_SCRATCH_RESERVE,
+    build,
+)
 from tools.k6_sotto_ivf_deck import build_deck,SLIM_CELLS
 from modem import k6mod,pager
 
@@ -188,7 +198,7 @@ def test_packed_deck_discovery(artifacts,fault,rc):
     if rc==26:assert log==[expected(artifacts[-1])]
     else:assert not any("dry FNV" in s for s in log)
 
-def test_gp0_module_uses_dma_service_and_fits_expanded_arena(artifacts):
+def _emulate_gp0_tx(artifacts):
     from tools.k6_sotto_module import SOTTO_GP0_SCRATCH_REQUIRED
     source=(FIXED.parent/"k6/mod/sotto_gp0_irq_tx.c").read_text()
     assert "mic_stream(7,0,0)" in source
@@ -375,3 +385,190 @@ def test_gp0_module_uses_dma_service_and_fits_expanded_arena(artifacts):
     painted=bytes(m.mem_read(stack_top-1152,1152))
     stack_used=next((1152-i for i,b in enumerate(painted) if b!=0xa5),0)
     assert stack_used<=1080,f"Module stack usage {stack_used} exceeded 1080/1152 bytes"
+    return ret,tx_packets
+
+
+def test_gp0_module_uses_dma_service_and_fits_expanded_arena(artifacts):
+    _emulate_gp0_tx(artifacts)
+
+
+def test_rx_live_bit_exact_against_reference(tmp_path):
+    from tools import k6_sotto_rx_module as rxm
+    rxm.write_core(tmp_path)
+    common=["-O1","-w","-DSOTTO_V36","-DSOTTO_PITCH_THIRD","-DFX_NARROW_MUL",
+            "-DFX_MP_ROWGEN","-DFX_OA_UNPACKED","-I"+str(ROOT/"c/fixed"),
+            "-I"+str(ROOT/"c"),"-I"+str(ROOT/"c/k6/mod")]
+    fixed=ROOT/"c/fixed"
+    ref_bin=tmp_path/"ref"
+    ad_bin=tmp_path/"adapt"
+    subprocess.run(["cc",*common,str(ROOT/"tests/data/k6/sotto_rx_ref.c"),
+                    str(fixed/"sotto_fx_dec.c"),str(fixed/"sotto_fx_lr.c"),
+                    str(fixed/"fx_math.c"),str(fixed/"fx_tables.c"),"-o",str(ref_bin)],check=True)
+    subprocess.run(["cc",*common,"-DFX_SYNTH_STATE","-DFX_CB_SPI","-I"+str(tmp_path),
+                    str(ROOT/"tests/data/k6/sotto_rx_adapt.c"),"-o",str(ad_bin)],check=True)
+    import random
+    rnd=random.Random(20261126)
+    for n in (1,2,16,48):
+        sf=bytes(rnd.randrange(256) for _ in range(6*n))
+        in_p=tmp_path/f"in_{n}.bin"
+        ref_p=tmp_path/f"ref_{n}.pcm"
+        ad_p=tmp_path/f"ad_{n}.pcm"
+        in_p.write_bytes(sf)
+        subprocess.run([str(ref_bin),str(in_p),str(ref_p)],check=True)
+        subprocess.run([str(ad_bin),str(in_p),str(ad_p)],check=True)
+        assert ref_p.read_bytes()==ad_p.read_bytes()
+
+
+def test_gp0_tx_to_rx_live_end_to_end_in_14976_arena(artifacts):
+    u=pytest.importorskip("unicorn")
+    from unicorn import arm_const as a
+    _,cb,deck,_=artifacts[0],artifacts[2],artifacts[3],artifacts[4]
+    expected_sf,tx_packets=_emulate_gp0_tx(artifacts)
+    code,entry=build(host_resources=True,rx_live=True)
+    available=SOTTO_ARENA_BYTES-SOTTO_SCRATCH_RESERVE-len(code)-SOTTO_MODULE_OVERHEAD
+    assert available>=SOTTO_RX_SCRATCH_REQUIRED,(len(code),available)
+
+    m=u.Uc(u.UC_ARCH_ARM,u.UC_MODE_THUMB|u.UC_MODE_MCLASS)
+    m.ctl_set_cpu_model(a.UC_CPU_ARM_CORTEX_M0)
+    m.mem_map(0x20000000,0x10000)
+    m.mem_map(0x08000000,0x1000)
+    m.mem_map(0x40010000,0x15000)
+    m.mem_map(0x48000000,0x1000)
+    base=0x20001954
+    m.mem_write(base,code)
+    scratch=(base+len(code)+8+3)&~3
+    stop=0x08000000
+    m.mem_write(stop,b"\x00\xbe")
+    init_mmio={
+        0x40021014:0x00000014,
+        0x40021018:0x00000001,
+        0x48000000:0x28000000,
+        0x48000008:0x0c000000,
+        0x48000024:0x00000000,
+        0x48000414:0x00000000,
+        0x40012c1c:0x00000068,
+        0x40012c20:0x00000001,
+        0x40012c44:0x00000000,
+        0x40020058:0x00000037, # unclocked DMA junk on physical MCU when AHBENR.DMAEN==0
+    }
+    for addr,val in init_mmio.items():
+        m.mem_write(addr,struct.pack("<I",val))
+
+    import re
+    h=(FIXED.parent/"k6/k6_mod.h").read_text().split("typedef struct k6_api {")[1].split("} k6_api_t;")[0]
+    names=re.findall(r"\(\*(\w+)\)\(",re.sub(r"/\*.*?\*/","",h,flags=re.S))
+    names.insert(names.index("stage_packet"),"mb_version")
+    stubs={}
+    ptrs=[]
+    for idx,name in enumerate(names):
+        if name=="mb_version":
+            ptrs.append(1)
+        else:
+            addr=0x08000100+4*idx
+            m.mem_write(addr,b"\x70\x47")
+            stubs[addr]=name
+            ptrs.append(addr|1)
+    api=0x2000d000
+    m.mem_write(api,struct.pack("<HH",1,31)+struct.pack(f"<{len(ptrs)}I",*ptrs))
+    fd_regs={0x00:0x4829,0x47:0x7f40}
+    now_us=[1000]
+    rx_queue=list(tx_packets)
+    rx_armed=[False]
+    rx_disarmed=[False]
+    dma_pos=[0]
+    captured_pwm=[]
+
+    def on_dma_read(uc,access,addr,size,value,data):
+        if addr==0x40020058:
+            ahb=struct.unpack("<I",uc.mem_read(0x40021014,4))[0]
+            if (ahb&1) and struct.unpack("<I",uc.mem_read(0x40020058,4))[0]==0x37:
+                uc.mem_write(0x40020058,struct.pack("<I",0))
+        elif addr==0x4002005c:
+            ccr=struct.unpack("<I",uc.mem_read(0x40020058,4))[0]
+            if ccr&1:
+                cmar=struct.unpack("<I",uc.mem_read(0x40020064,4))[0]
+                seg_off=(dma_pos[0]%320)*2
+                seg=struct.unpack("<80H",uc.mem_read(cmar+seg_off,160))
+                captured_pwm.extend(seg)
+                dma_pos[0]=(dma_pos[0]+80)%320
+                cndtr=320-dma_pos[0]
+                uc.mem_write(0x4002005c,struct.pack("<I",cndtr))
+
+    m.hook_add(u.UC_HOOK_MEM_READ,on_dma_read,begin=0x40020058,end=0x40020060)
+
+    def hook(uc,addr,size,data):
+        name=stubs[addr]
+        r0=uc.reg_read(a.UC_ARM_REG_R0)
+        r1=uc.reg_read(a.UC_ARM_REG_R1)
+        r2=uc.reg_read(a.UC_ARM_REG_R2)
+        r3=uc.reg_read(a.UC_ARM_REG_R3)
+        if name=="scratch":
+            uc.mem_write(r0,struct.pack("<I",available))
+            uc.reg_write(a.UC_ARM_REG_R0,scratch)
+        elif name=="fd_read":
+            uc.reg_write(a.UC_ARM_REG_R0,fd_regs.get(r0&0xff,0))
+        elif name=="fd_write":
+            fd_regs[r0&0xff]=r1&0xffff
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="resource_read":
+            assert r0==0
+            uc.mem_write(r2,bytes(cb[r1:r1+r3]))
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name in ("lcd_text","lcd_flush"):
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="ms":
+            now_us[0]+=1000
+            uc.reg_write(a.UC_ARM_REG_R0,now_us[0]//1000)
+        elif name=="delay_us":
+            now_us[0]+=r0
+        elif name=="key_down":
+            uc.reg_write(a.UC_ARM_REG_R0,0)
+        elif name=="fsk4800_rx":
+            if r0==0:
+                assert r2==4
+                rx_armed[0]=True
+                uc.reg_write(a.UC_ARM_REG_R0,0)
+            elif r0==1:
+                assert rx_armed[0]
+                if rx_queue:
+                    pkt=rx_queue.pop(0)
+                    uc.mem_write(r1,pkt)
+                    rx_armed[0]=False
+                    uc.reg_write(a.UC_ARM_REG_R0,33)
+                else:
+                    uc.reg_write(a.UC_ARM_REG_R0,0)
+            elif r0==2:
+                rx_armed[0]=False
+                rx_disarmed[0]=True
+                uc.reg_write(a.UC_ARM_REG_R0,0)
+            else:
+                raise AssertionError(f"Unexpected fsk4800_rx op {r0}")
+        elif name=="say":
+            msg=bytes(uc.mem_read(r0,64)).split(b"\0",1)[0].decode()
+            raise AssertionError(f"Unexpected error say: {msg}")
+        else:
+            raise AssertionError(f"Unexpected API call {name}")
+
+    for addr in stubs:m.hook_add(u.UC_HOOK_CODE,hook,begin=addr,end=addr)
+    stack_top=0x2000f000
+    m.mem_write(stack_top-1152,b"\xa5"*1152)
+    m.reg_write(a.UC_ARM_REG_R0,api)
+    m.reg_write(a.UC_ARM_REG_SP,stack_top)
+    m.reg_write(a.UC_ARM_REG_LR,stop|1)
+    m.emu_start((base+entry)|1,stop,count=30_000_000)
+    ret=m.reg_read(a.UC_ARM_REG_R0)
+    assert ret==expected_sf,f"Expected {expected_sf} decoded superframes, got {ret}"
+    assert rx_disarmed[0] and not rx_armed[0] and not rx_queue
+    assert fd_regs[0x47]==0x7f40
+    for addr,val in init_mmio.items():
+        if addr!=0x40020058:
+            assert struct.unpack("<I",m.mem_read(addr,4))[0]==val,hex(addr)
+    assert struct.unpack("<I",m.mem_read(0x40012c00,4))[0]==0
+    assert struct.unpack("<I",m.mem_read(0x40012c0c,4))[0]==0
+    assert struct.unpack("<I",m.mem_read(0x40020058,4))[0]==0
+    assert len(captured_pwm)>=320*expected_sf
+    assert any(v!=1000 for v in captured_pwm)
+    assert all(20<=v<=1980 for v in captured_pwm)
+    painted=bytes(m.mem_read(stack_top-1152,1152))
+    stack_used=next((1152-i for i,b in enumerate(painted) if b!=0xa5),0)
+    assert stack_used<=1080,f"RX module stack usage {stack_used} exceeded 1080/1152 bytes"

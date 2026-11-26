@@ -169,6 +169,19 @@ __attribute__((noinline)) static void stop(void*v){
 __attribute__((noinline)) static void end(void*v){
     live_ctx_t*c=v;stop(v);c->a->tx_off();
 }
+__attribute__((noinline,used)) static int sio_init_entry(sotto_io_t *c,const k6_api_t *a){
+    return sio_init(c,a);
+}
+__attribute__((naked,noinline)) static int sio_init_on_stack(sotto_io_t *c,const k6_api_t *a,void *sp_top){
+    __asm volatile(
+        "push {r4, lr}\n"
+        "mov r4, sp\n"
+        "mov sp, r2\n"
+        "bl sio_init_entry\n"
+        "mov sp, r4\n"
+        "pop {r4, pc}\n"
+    );
+}
 int k6_main(const k6_api_t*a){
     unsigned room=0;
     uint8_t *scratch, *raw;
@@ -183,7 +196,7 @@ int k6_main(const k6_api_t*a){
     }
     s=(sl_engine_t*)scratch;e=(slim_enc_t*)(scratch+sizeof(*s));
     raw=(uint8_t*)(((uintptr_t)scratch+room)&~(uintptr_t)3u);
-    if(a->fd_read(0)!=0x4829||sio_init(&io,a)){
+    if(a->fd_read(0)!=0x4829||sio_init_on_stack(&io,a,(void*)((uintptr_t)raw&~(uintptr_t)7u))){
         a->say("SOTTO MIC codec");
         return -10;
     }

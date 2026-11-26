@@ -23,6 +23,7 @@ SRC=ROOT/"c/k6/mod/sotto_tx_selftest.c"
 PIN="598f1bce87c22ebada2b9d0d1fcfd89107b33a09"
 SOTTO_LIVE_SCRATCH_REQUIRED=4080
 SOTTO_GP0_SCRATCH_REQUIRED=3084
+SOTTO_RX_SCRATCH_REQUIRED=3008
 SOTTO_ARENA_BYTES=14976
 SOTTO_SCRATCH_RESERVE=1040
 SOTTO_MODULE_OVERHEAD=24
@@ -141,10 +142,13 @@ _Static_assert(sizeof(sotto_coder_work_t)<=(NW-2*HOP)*sizeof(int16_t)+32,"worksp
              "  if (!e->aflush) {\n    int16_t *z = e->w;\n    memset(z, 0, HOP * sizeof(int16_t));")
     return text
 
-def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False):
-    selected=sum(bool(x) for x in (live_tx,tone_tx,gp0_irq_tx))
+def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False,rx_live=False):
+    selected=sum(bool(x) for x in (live_tx,tone_tx,gp0_irq_tx,rx_live))
     if selected>1:
-        raise ValueError("Select exactly one Sotto TX input implementation")
+        raise ValueError("Select at most one Sotto live module variant")
+    if rx_live:
+        from tools.k6_sotto_rx_module import build as build_rx
+        return build_rx()
     if selected and not host_resources:
         raise ValueError("Sotto TX requires typed host resources")
     import subprocess
@@ -169,24 +173,25 @@ def main():
     p.add_argument("--live-tx",action="store_true",help="EXPERIMENTAL live Sotto TX level30, no RF on install")
     p.add_argument("--tone-tx",action="store_true",help="OPT-IN 1 kHz Sotto PCM TX; only a deliberate RUN transmits")
     p.add_argument("--gp0-irq-tx",action="store_true",help="EXPERIMENTAL Sotto TX using physical GP0 DMA IRQ9 microphone capture")
+    p.add_argument("--rx-live",action="store_true",help="Sotto-1200 RX module using API31 4800-baud FSK and speaker PWM")
     a=p.parse_args()
-    code,entry=build(a.host_resources,a.live_tx,a.tone_tx,a.gp0_irq_tx)
+    code,entry=build(a.host_resources,a.live_tx,a.tone_tx,a.gp0_irq_tx,a.rx_live)
     deck=build_deck(SLIM_CELLS.read_text())
     a.out.mkdir(parents=True,exist_ok=False)
-    files={"module.bin":code,"sotto-ivf.k6sc":deck}
+    files={"module.bin":code} if a.rx_live else {"module.bin":code,"sotto-ivf.k6sc":deck}
     for f,b in files.items():(a.out/f).write_bytes(b)
-    selected=a.live_tx or a.tone_tx or a.gp0_irq_tx
-    req=SOTTO_GP0_SCRATCH_REQUIRED if a.gp0_irq_tx else SOTTO_LIVE_SCRATCH_REQUIRED
+    selected=a.live_tx or a.tone_tx or a.gp0_irq_tx or a.rx_live
+    req=SOTTO_RX_SCRATCH_REQUIRED if a.rx_live else SOTTO_GP0_SCRATCH_REQUIRED if a.gp0_irq_tx else SOTTO_LIVE_SCRATCH_REQUIRED
     scratch_available=SOTTO_ARENA_BYTES-SOTTO_SCRATCH_RESERVE-len(code)-SOTTO_MODULE_OVERHEAD
     if selected and scratch_available<req:
-        raise ValueError(f"Sotto live TX needs {req} scratch bytes; arena provides {scratch_available}")
-    manifest={"format":1,"build":"Sotto GP0 IRQ microphone TX" if a.gp0_irq_tx else "Sotto experimental live TX" if a.live_tx else "Sotto 1 kHz generated PCM TX" if a.tone_tx else "Sotto qualification module (no RF)",
+        raise ValueError(f"Sotto module needs {req} scratch bytes; arena provides {scratch_available}")
+    manifest={"format":1,"build":"Sotto 1200 RX (API31 4800-baud FSK, PWM playout)" if a.rx_live else "Sotto GP0 IRQ microphone TX" if a.gp0_irq_tx else "Sotto experimental live TX" if a.live_tx else "Sotto 1 kHz generated PCM TX" if a.tone_tx else "Sotto qualification module (no RF)",
               "build_id":"0000000000000000",
               "scratch_required":req if selected else 0,
               "arena_14976_scratch_upper":scratch_available,
               "scratch_margin":scratch_available-req if selected else None,
-              "library":[{"id":"sotto-gp0-irq" if a.gp0_irq_tx else "sotto-tx-live" if a.live_tx else "sotto-tone" if a.tone_tx else "sotto-test","kind":"module","name":"SOTTO GP0" if a.gp0_irq_tx else "SOTTO MIC" if a.live_tx else "SOTTO TONE" if a.tone_tx else "SOTTO TEST",
-                          "file":"module.bin","level":30 if (a.live_tx or a.gp0_irq_tx) else 31 if a.tone_tx else 5}],
+              "library":[{"id":"sotto-rx" if a.rx_live else "sotto-gp0-irq" if a.gp0_irq_tx else "sotto-tx-live" if a.live_tx else "sotto-tone" if a.tone_tx else "sotto-test","kind":"module","name":"SOTTO RX" if a.rx_live else "SOTTO GP0" if a.gp0_irq_tx else "SOTTO MIC" if a.live_tx else "SOTTO TONE" if a.tone_tx else "SOTTO TEST",
+                          "file":"module.bin","level":31 if (a.rx_live or a.tone_tx) else 30 if (a.live_tx or a.gp0_irq_tx) else 5}],
               "sha256":{f:hashlib.sha256(b).hexdigest() for f,b in files.items()}}
     (a.out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     print(json.dumps({"entry":entry,"module_bytes":len(code),"deck_bytes":len(deck),
