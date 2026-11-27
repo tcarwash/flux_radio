@@ -22,11 +22,12 @@ FIXED=ROOT/"c/fixed"
 SRC=ROOT/"c/k6/mod/sotto_tx_selftest.c"
 PIN="598f1bce87c22ebada2b9d0d1fcfd89107b33a09"
 SOTTO_LIVE_SCRATCH_REQUIRED=4080
+SOTTO_MICRO_SCRATCH_SAVED=196   # verified sizeof(slim_enc_t) reduction on Cortex-M0
 SOTTO_ARENA_BYTES=14976
 SOTTO_SCRATCH_RESERVE=1040
 SOTTO_MODULE_OVERHEAD=24
 
-def adapt(text):
+def adapt(text,ram_micro=False):
     def once(old,new):
         nonlocal text
         if text.count(old)!=1:raise ValueError("Unexpected upstream context: "+old)
@@ -75,9 +76,23 @@ struct slim_enc {
         raise ValueError("Unexpected zero-imaginary FFT precondition")
     once("      t = im[i], im[i] = im[j], im[j] = t;",
          "      /* skip swapping two known-zero imaginary samples */")
+    if ram_micro:
+        # These four transformations are the independently verified
+        # SLIM_REUSE_A + SLIM_TIGHT_X4 profile in the local Sotto
+        # micro-codec research branch. Apply to a temporary generated
+        # source file; the pinned Sotto submodule remains unchanged.
+        once("#define NX4 240                    /* 4 kHz history */",
+             "#define NX4 222                    /* tight history; minimum 221 */")
+        once("  int16_t a[MAXH];",
+             "  /* a[] reuses FFT-dead low bins or spare lag-prefix workspace. */")
+        once("  int16_t *re = e->w, *im = e->w + NW, *a = e->a, rk[K];",
+             "  int16_t *re = e->w, *im = e->w + NW, *a = e->w, rk[K];")
+        once("  int16_t *q = e->a;",
+             "  int16_t *q = e->w + 2 * (S4 + 1);\n"
+             "  _Static_assert(2 * (S4 + 1) + NL <= 2 * NW, \"lag workspace\");")
     return text
 
-def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False):
+def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False,ram_micro=False):
     selected=sum(bool(x) for x in (live_tx,tone_tx,gp0_irq_tx))
     if selected>1:
         raise ValueError("Select exactly one Sotto TX input implementation")
@@ -88,7 +103,7 @@ def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False):
     if rev!=PIN:raise ValueError("Unexpected Sotto pin; requalify codec and SPI tables")
     with tempfile.TemporaryDirectory() as d:
         inc=Path(d)/"sotto_slim_context.inc"
-        inc.write_text(adapt((FIXED/"sotto_fx_slim.c").read_text()))
+        inc.write_text(adapt((FIXED/"sotto_fx_slim.c").read_text(),ram_micro=ram_micro))
         source=(SRC.with_name("sotto_gp0_irq_tx.c") if gp0_irq_tx else
                 SRC.with_name("sotto_tone_tx.c" if tone_tx else "sotto_live_tx.c")) if selected else SRC
         code,entry=k6mod.build(str(source),cflags=[*k6mod.CFLAGS,"-I"+d,
@@ -105,21 +120,24 @@ def main():
     p.add_argument("--live-tx",action="store_true",help="EXPERIMENTAL live Sotto TX level30, no RF on install")
     p.add_argument("--tone-tx",action="store_true",help="OPT-IN 1 kHz Sotto PCM TX; only a deliberate RUN transmits")
     p.add_argument("--gp0-irq-tx",action="store_true",help="EXPERIMENTAL Sotto TX using physical GP0 DMA IRQ9 microphone capture")
+    p.add_argument("--ram-micro",action="store_true",help="opt-in exact 196 B Sotto state reduction, keeping pinned upstream submodule unchanged")
     a=p.parse_args()
-    code,entry=build(a.host_resources,a.live_tx,a.tone_tx,a.gp0_irq_tx)
+    code,entry=build(a.host_resources,a.live_tx,a.tone_tx,a.gp0_irq_tx,ram_micro=a.ram_micro)
     deck=build_deck(SLIM_CELLS.read_text())
     a.out.mkdir(parents=True,exist_ok=False)
     files={"module.bin":code,"sotto-ivf.k6sc":deck}
     for f,b in files.items():(a.out/f).write_bytes(b)
     selected=a.live_tx or a.tone_tx or a.gp0_irq_tx
     scratch_available=SOTTO_ARENA_BYTES-SOTTO_SCRATCH_RESERVE-len(code)-SOTTO_MODULE_OVERHEAD
-    if selected and scratch_available<SOTTO_LIVE_SCRATCH_REQUIRED:
-        raise ValueError(f"Sotto live TX needs {SOTTO_LIVE_SCRATCH_REQUIRED} scratch bytes; arena provides {scratch_available}")
+    scratch_required=(SOTTO_LIVE_SCRATCH_REQUIRED - (SOTTO_MICRO_SCRATCH_SAVED if a.ram_micro else 0)) if selected else 0
+    if selected and scratch_available<scratch_required:
+        raise ValueError(f"Sotto live TX needs {scratch_required} scratch bytes; arena provides {scratch_available}")
     manifest={"format":1,"build":"Sotto GP0 IRQ microphone TX" if a.gp0_irq_tx else "Sotto experimental live TX" if a.live_tx else "Sotto 1 kHz generated PCM TX" if a.tone_tx else "Sotto qualification module (no RF)",
               "build_id":"0000000000000000",
-              "scratch_required":SOTTO_LIVE_SCRATCH_REQUIRED if selected else 0,
+              "scratch_required":scratch_required,
+              "ram_micro":a.ram_micro,
               "arena_14976_scratch_upper":scratch_available,
-              "scratch_margin":scratch_available-SOTTO_LIVE_SCRATCH_REQUIRED if selected else None,
+              "scratch_margin":scratch_available-scratch_required if selected else None,
               "library":[{"id":"sotto-gp0-irq" if a.gp0_irq_tx else "sotto-tx-live" if a.live_tx else "sotto-tone" if a.tone_tx else "sotto-test","kind":"module","name":"SOTTO GP0" if a.gp0_irq_tx else "SOTTO MIC" if a.live_tx else "SOTTO TONE" if a.tone_tx else "SOTTO TEST",
                           "file":"module.bin","level":30 if (a.live_tx or a.gp0_irq_tx) else 31 if a.tone_tx else 5}],
               "sha256":{f:hashlib.sha256(b).hexdigest() for f,b in files.items()}}
