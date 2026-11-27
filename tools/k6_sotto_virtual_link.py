@@ -39,8 +39,9 @@ from tools.k6_sotto_ivf_deck import build_deck,SLIM_CELLS
 d=Path(sys.argv[1])
 is_tone='tone' in sys.argv[2:]
 is_gp0='gp0' in sys.argv[2:]
+is_micro='micro' in sys.argv[2:]
 assert not(is_tone and is_gp0)
-code,entry=build(host_resources=True,live_tx=not (is_tone or is_gp0),tone_tx=is_tone,gp0_irq_tx=is_gp0)
+code,entry=build(host_resources=True,live_tx=not (is_tone or is_gp0),tone_tx=is_tone,gp0_irq_tx=is_gp0,ram_micro=is_micro)
 (d/'module.bin').write_bytes(code)
 (d/'entry').write_text(str(entry))
 so=d/'ref.so'
@@ -74,7 +75,7 @@ struct.pack_into('<I',h,28,zlib.crc32(h[:28]))
 (d/'deck.bin').write_bytes(build_deck(SLIM_CELLS.read_text()))
 """
 
-def prepare(tree,d,pcm=None,*,tone=False,gp0=False):
+def prepare(tree,d,pcm=None,*,tone=False,gp0=False,ram_micro=False):
     tree=Path(tree).resolve()
     if tone and pcm is None:
         raise ValueError("Tone module requires deterministic reference PCM")
@@ -92,6 +93,7 @@ def prepare(tree,d,pcm=None,*,tone=False,gp0=False):
         args.append(str(audio_path))
     if tone:args.append('tone')
     if gp0:args.append('gp0')
+    if ram_micro:args.append('micro')
     subprocess.run(args,cwd=tree,check=True)
     h=(tree/"c/k6/k6_mod.h").read_text().split("typedef struct k6_api {")[1].split("} k6_api_t;")[0]
     names=re.findall(r"\(\*(\w+)\)\(",re.sub(r"/\*.*?\*/","",h,flags=re.S))
@@ -107,7 +109,7 @@ def prepare(tree,d,pcm=None,*,tone=False,gp0=False):
                      cflags=[*k6mod.CFLAGS,"-I"+str(tree/"c/k6")])
     return dict(wire=wire,code=(d/"module.bin").read_bytes(),entry=int((d/"entry").read_text()),
                 cb=(d/"codebook.bin").read_bytes(),deck=(d/"deck.bin").read_bytes(),
-                reference=(d/"reference.bit").read_bytes(),names=names,revision=rev,dirty=dirty,pcm=pcm,gp0=gp0)
+                reference=(d/"reference.bit").read_bytes(),names=names,revision=rev,dirty=dirty,pcm=pcm,gp0=gp0,ram_micro=ram_micro)
 
 REGS=(0x3f,0x59,0x58,0x70,0x72,0x5a,0x5b,0x5c,0x5d)
 VALS=(0x8000,0xf8,0xe1,0x95,0xc194,0x076b,0x3e36,0x5625,0x4100)
