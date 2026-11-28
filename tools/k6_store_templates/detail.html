@@ -40,7 +40,7 @@
     {% endif %}
 
     {% if repo.screenshots %}
-      <section class="screenshots"><div class="section-heading"><div><p class="eyebrow">IN THE RADIO</p><h2>Screenshots</h2></div></div>
+      <section class="screenshots"><div class="section-heading"><div><p class="eyebrow">{{ "SIMULATED ON-RADIO CATALOG" if repo.screenshots and repo.screenshots[0].src.startswith("sim-catalog:") else "IN THE RADIO" }}</p><h2>Screenshots</h2></div></div>
         <div class="screenshot-grid">
           {% for image in repo.screenshots %}{% set src = screenshot_url(repo, image.src) %}{% if src %}<figure><a href="{{ src }}" target="_blank" rel="noopener"><img src="{{ src }}" alt="{{ image.alt }}"></a><figcaption>{{ image.alt }}</figcaption></figure>{% endif %}{% endfor %}
         </div>

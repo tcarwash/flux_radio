@@ -122,6 +122,40 @@ def readme_info(path: Path) -> dict:
             "readme": text, "readme_file": file.name, "screenshots": images[:8]}
 
 
+def bundled_sim_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
+    """Find a byte-matched actual K6 emulator screenshot for a local bundle.
+
+    Simulated Catalog selection, not a running-module screenshot. The SHA
+    prevents stale previews if the module binary is rebuilt independently.
+    Third-party repos cannot supply or impersonate these local previews.
+    """
+    if (root.parent.resolve() != (ROOT / 'local-modules').resolve() or bundle_path is None
+            or not re.fullmatch(r'[a-z0-9_-]+', root.name)):
+        return None
+    shots = TEMPLATES / 'static' / 'module-shots'
+    path = shots / f'{root.name}-sim.png'
+    if not path.is_file():
+        return None
+    try:
+        evidence = json.loads((shots / 'manifest.json').read_text())
+        if evidence.get('method') != 'simulated_catalog_selection':
+            return None
+        record = next((r for r in evidence['modules'] if r.get('slug') == root.name), None)
+        bundle = json.loads((bundle_path / 'manifest.json').read_text())
+        if record is None or not record.get('source_sha') or not record.get('pixel_sha'):
+            return None
+        entries = [m for m in bundle.get('library', []) if m.get('kind') == 'module']
+        if len(entries) != 1 or entries[0].get('id') != record.get('id'):
+            return None
+        blob = (bundle_path / entries[0]['file']).read_bytes()
+        if hashlib.sha256(blob).hexdigest() != record['source_sha']:
+            return None
+        return {'alt': f"{record['title']} — simulated on-radio Catalog selection (not a running module)",
+                'src': f"sim-catalog:{root.name}"}
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
+
+
 def find_bundle(path: Path) -> Path | None:
     candidates = [path / "manifest.json", path / "dist" / "manifest.json"]
     candidates.extend(sorted(path.glob("*/manifest.json")))
@@ -362,6 +396,9 @@ class ModuleStore:
             commit = "local"
         bundle_path = find_bundle(path)
         bundle = bundle_info(bundle_path)
+        shot = bundled_sim_screenshot(path, bundle_path)
+        if shot:
+            info['screenshots'] = [shot, *info['screenshots'][:7]]
         return {**entry, **info, **local_compatibility(info, bundle), "path": path, "commit": commit,
                 "source_link": repo_url(entry["source"], commit), "bundle": bundle}
 
@@ -1300,6 +1337,14 @@ def create_app(store: ModuleStore | None = None):
     @app.context_processor
     def helpers():
         def screenshot_url(repo, src):
+            if src.startswith('sim-catalog:'):
+                slug = src.partition(':')[2]
+                if (re.fullmatch(r'[a-z0-9_-]+', slug) and
+                        Path(repo['path']).resolve().parent == (ROOT/'local-modules').resolve() and
+                        Path(repo['path']).name == slug and
+                        (TEMPLATES/'static'/'module-shots'/f'{slug}-sim.png').is_file()):
+                    return url_for('static', filename=f'module-shots/{slug}-sim.png')
+                return ''
             parsed = urlparse(src)
             if parsed.scheme == "https":
                 return src
