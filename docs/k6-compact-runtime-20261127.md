@@ -1,0 +1,9 @@
+# Compact resident UI and refreshed catalog budgets
+
+Baseline with live serial, live module install and remote LCD enabled: 125,872 B for Base+Scan+Designer+Data. The compact bitmap renderer preserves existing ASCII font glyphs and baseline coordinates; it uses transparent foreground text styles, with no text decorations/background at the switched call sites. Catalog ASCII-display conversion rejects non-ASCII byte fields (storage remains unchanged); non-catalog full-font builds retain UTF-8 conversion and embedded-graphics text. Late source transforms are undone before source-anchor overlays are reapplied.
+
+Measured from c75acf31, CE/Flux: four-pack 122,780 B on reused generated source; clean pinned generated checkout 122,764 B. RAM0 audit on the clean full build: arena 11,776 B, 6,232 B main stack, 356 B RAM0 free. This is intentionally a tight checkpoint, not a claim of production margin. All eight no-IQ combinations built; the IQ Base specialty build fit at 99,796 B, and IQ full four-pack failed by 24 B at 122,904 B. The planner now uses current references, not historical pre-live-default sizes.
+
+The upstream LZ4 block codec and host packer were imported from upstream/main 158c67c5 without adopting its 0x08 image flag (Flux removal collision) or fixed slots. The raw codec tests pass, but main does not yet pack or execute compressed library objects. System-page compression is being evaluated separately in experiment/system-lz4-20261127. No flash or hardware test performed.
+
+Tests: 58 targeted resident UI/storage/live-pack tests, including pixel parity against pinned embedded-graphics and ProFont, plus 13 codec tests. All passed. Physical LCD timing and full interactive radio tests remain outstanding. Preserve the independently timed PTT watchdog and live module install; IQ remains an explicit specialty profile.

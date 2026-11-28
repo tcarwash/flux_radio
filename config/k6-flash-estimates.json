@@ -1,98 +1,74 @@
 {
   "format": 1,
-  "base_bytes": 102136,
-  "base_source": "2026-11-27 linked CE Base with live serial, protected stack, remote UI, IQ off",
+  "base_bytes": 99212,
+  "base_source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims",
   "deltas": {
     "scan": {
-      "bytes": 14640,
-      "source": "2026-11-19 CE linked single-pack delta (IQ off)"
+      "bytes": 14604,
+      "source": "2026-11-27 measured CE/Flux single-pack delta with live defaults"
     },
     "data": {
-      "bytes": 3868,
-      "source": "2026-11-19 CE linked single-pack delta (IQ off)"
+      "bytes": 4800,
+      "source": "2026-11-27 measured CE/Flux single-pack delta with live defaults"
     },
     "ota": {
       "bytes": 844,
       "source": "docs/k6-feature-refactor-roadmap.md Base+OTA minus Base"
     },
     "designer": {
-      "bytes": 7364,
-      "source": "2026-11-19 CE linked single-pack delta (IQ off)"
+      "bytes": 7368,
+      "source": "2026-11-27 measured CE/Flux single-pack delta with live defaults"
     }
   },
   "unknown_packs": [
     "sotto"
   ],
-  "note": "Linked firmware measurements are reference sizes for the indicated profile; TX profile, theme and toolchain can vary. Estimates are advisory. The actual build enforces the hard 122,880-byte application limit. Other reference profiles predate the live defaults and may substantially underestimate current size.",
+  "note": "Current CE/Flux reference links, with live serial and remote UI. IQ uses its specialty RAM layout. Other TX profiles, themes, toolchains and unmeasured combinations may differ; a measured reference is not a fit guarantee. Actual link enforces 122,880 bytes.",
   "linked_profiles": {
-    "iq": {
-      "base": {
-        "bytes": 98072,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
-      },
-      "base+scan": {
-        "bytes": 112812,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
-      },
-      "base+designer": {
-        "bytes": 104988,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
-      },
-      "base+data": {
-        "bytes": 101892,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
-      },
-      "base+designer+scan": {
-        "bytes": 119740,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
-      },
-      "base+data+scan": {
-        "bytes": 113140,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
-      },
-      "base+data+designer": {
-        "bytes": 109024,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
-      },
-      "base+data+designer+scan": {
-        "bytes": 120260,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
-      }
-    },
     "plain": {
       "base": {
-        "bytes": 102136,
-        "source": "2026-11-27 linked CE Base with live serial, protected stack, remote UI, IQ off"
+        "bytes": 99212,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+scan": {
-        "bytes": 109660,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
+        "bytes": 113816,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+designer": {
-        "bytes": 102384,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
+        "bytes": 106580,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+data": {
-        "bytes": 98888,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
+        "bytes": 104012,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+designer+scan": {
-        "bytes": 117228,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
+        "bytes": 121396,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+data+scan": {
-        "bytes": 110128,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
+        "bytes": 115220,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+data+designer": {
-        "bytes": 106500,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
+        "bytes": 111512,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+data+designer+scan": {
-        "bytes": 125872,
-        "source": "2026-11-27 linked CE full four-pack with standard live defaults; exceeds application limit"
+        "bytes": 122780,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
+      }
+    },
+    "iq": {
+      "base": {
+        "bytes": 99796,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
+      },
+      "base+data+designer+scan": {
+        "bytes": 122904,
+        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims (rejected at application limit)"
       }
     }
   },
-  "iq_delta_bytes": 3052
+  "iq_delta_bytes": 584
 }

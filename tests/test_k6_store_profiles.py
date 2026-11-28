@@ -100,11 +100,12 @@ def test_flash_estimate_warns_but_does_not_block(monkeypatch, tmp_path):
     assert '--no-iq' in calls[0]
 
 
-def test_four_bundle_iq_reference_fits():
+def test_four_bundle_iq_reference_over_budget_is_advisory():
     client = k6_store.create_app().test_client()
     data = client.post('/profiles/preview', data={'pack': ['scan','designer','data'], 'iq':'1'}).get_json()
     assert data['ok'] and data['estimate']['measured_profile']
-    assert data['estimate']['used'] <= 122880
+    assert data['estimate']['used'] == 122904
+    assert not data['estimate']['allowed']
     assert data['estimate']['build_allowed']
 
 

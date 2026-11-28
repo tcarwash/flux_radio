@@ -43,10 +43,10 @@ def estimate(plan):
         'percent': min(100, round(used * 100 / TOTAL)),
         'allowed': used <= limit and not unknown,  # estimate only, never a build gate
         'build_allowed': True,
-        'measured_profile': profile is not None,
+        'measured_profile': profile is not None and plan.get('theme','flux')=='flux' and plan.get('tx_profile','ce')=='ce',
         'base_target_over': base_target_over,
         'base_target_over_by': max(0, used - BASE_DESIGN_GOAL) if base_only else 0,
         'components': rows,
         'unknown_packs': unknown,
-        'note': data['note'],
+        'note': data['note'] + (' Less than 1 KiB reference headroom; actual selected build may fail.' if 0 <= limit-used < 1024 else ''),
     }
