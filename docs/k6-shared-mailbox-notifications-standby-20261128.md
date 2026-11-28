@@ -92,6 +92,33 @@ underlying modem frame survives, and ARM freestanding compilation.
 The existing API27 mailbox contract/overlay suites must also pass unchanged.
 No claim is made that an installed modem is actually producing these events.
 
+## Follow-on M0 LCD/keypad UI fixture (2026-11-28)
+
+`tests/data/k6/notification_view_emu.c` compiles to a **2,952-byte**
+API6 Cortex-M0 test module and is **not** a Catalog module. It seeds the same
+`k6sn_box_t` engine with three explicitly synthetic records (host SERIAL BUSY
+error, K7ABC inbox message, and modem-ready notice). The real K6 six-line
+LCD and matrix keypad APIs are exercised inside the existing Cortex-M0
+emulator. The top row makes **INBOX DEMO / NO LIVE** unmistakable.
+
+UP/DOWN choose entries. Key `1` requests ACK, `2` requests OPEN, `3`
+requests RECHECK, `4` requests DISMISS, EXIT returns. It uses the actual
+`k6sn_user_action` allowlist: RECHECK is permitted only on the trusted host
+error, and OPEN is refused for a system error. An accepted request emits only
+an **intent** log entry; it never executes an operation, opens a serial port,
+keys TX, writes SPI, or changes power state. The host will need an approved
+mapping from intent to its real action in a later, resource-audited ABI.
+
+The fixture exposed an important code-generation issue: using whole-struct
+assignment in a pure-C notification shelf caused Clang to generate an external
+`__aeabi_memcpy` reference, which is unavailable to an independently linked
+K6 module. Notification snapshot/compaction now explicitly copy bounded
+bytes instead; the fixture links with `--no-undefined`. It also avoids a
+dynamic modulo that would require `__aeabi_uidivmod`. Five target tests cover
+rendered lines, key navigation, denied OPEN, allowed intents, clean EXIT,
+no TX and physical-power-switch exit simulation. These are **screen/UI
+emulator results**, not evidence of a live radio-wide event source.
+
 ## Explicit next stages and acceptance gates
 
 1. **Host memory and ABI audit:** model storage within the current RAM0 budget;

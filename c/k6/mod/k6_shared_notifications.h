@@ -87,7 +87,12 @@ K6SN_FN void k6sn_erase(k6sn_box_t *b, unsigned index) {
   unsigned i;
   if (!b || index>=b->count) return;
   if (b->queue[index].unread) b->unread--;
-  for (i=index;i+1<b->count;i++) b->queue[i]=b->queue[i+1];
+  for (i=index;i+1<b->count;i++) {
+    unsigned j;
+    uint8_t *dst=(uint8_t*)&b->queue[i];
+    const uint8_t *src=(const uint8_t*)&b->queue[i+1];
+    for(j=0;j<sizeof(k6sn_notice_t);j++) dst[j]=src[j];
+  }
   b->count--;
   k6sn_zero(&b->queue[b->count]);
 }
@@ -177,7 +182,12 @@ K6SN_FN int k6sn_publish(k6sn_box_t *b, uint32_t now_ms, uint16_t source,
 K6SN_FN int k6sn_get(const k6sn_box_t *b, unsigned index, k6sn_notice_t *out) {
   if (!b || !out) return K6SN_E_INVALID;
   if (index>=b->count) return K6SN_E_NOT_FOUND;
-  *out=b->queue[index];
+  {
+    unsigned i;
+    uint8_t *dst=(uint8_t*)out;
+    const uint8_t *src=(const uint8_t*)&b->queue[index];
+    for(i=0;i<sizeof(k6sn_notice_t);i++) dst[i]=src[i];
+  }
   return K6SN_OK;
 }
 /* Explicit local gesture and exact sequence required. Return an *intent*,

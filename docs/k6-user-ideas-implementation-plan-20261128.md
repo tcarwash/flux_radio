@@ -148,9 +148,14 @@ bounded cross-module staging and arbitration, rather than separate mailboxes.
   Host and M0 tests pass. **No resident ABI, allocation or module/UI wiring**;
   the 240-byte notification shelf needs a RAM0/SPI budget review before use.
   See `docs/k6-shared-mailbox-notifications-standby-20261128.md`.
-- [ ] Expose read/acknowledge controls in K6 UI and Catalog using host-owned
-  snapshots and local authorization, then prove cross-module lifecycle,
-  persistence/privacy and reset semantics before bench qualification.
+- [x] Build a *simulator-only*, 2,952-byte API6 M0 inbox viewer exercising
+  real 128x64 LCD/keypad rendering, synthetic system/direct messages, and
+  key-driven ACK/OPEN/RECHECK/DISMISS intents. Five emulator tests verify
+  denied actions and no TX. The host service and real messages are not yet
+  connected. `docs/k6-shared-mailbox-notifications-standby-20261128.md`.
+- [ ] Expose read/acknowledge controls in actual K6 UI and Catalog using
+  host-owned snapshots and local authorization, then prove cross-module
+  lifecycle, persistence/privacy and reset semantics before bench qualification.
 
 ## 5. More modems, discovery, integration as operating modes
 
