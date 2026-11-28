@@ -85,7 +85,7 @@ K6SN_FN int k6sn_call_valid(const uint8_t *c) {
 }
 K6SN_FN void k6sn_erase(k6sn_box_t *b, unsigned index) {
   unsigned i;
-  if (!b || index>=b->count) return;
+  if (!b || b->count>K6SN_DEPTH || index>=b->count) return;
   if (b->queue[index].unread) b->unread--;
   for (i=index;i+1<b->count;i++) {
     unsigned j;
@@ -100,7 +100,7 @@ K6SN_FN void k6sn_erase(k6sn_box_t *b, unsigned index) {
  * No automatic SPI save, RF response or user alert when a notice expires. */
 K6SN_FN void k6sn_expire(k6sn_box_t *b, uint32_t now_ms) {
   unsigned i=0;
-  if (!b) return;
+  if (!b || b->count>K6SN_DEPTH) return;
   while (i<b->count) {
     k6sn_notice_t *n=&b->queue[i];
     if (n->ttl_ms && (uint32_t)(now_ms-n->created_ms)<0x80000000u &&
@@ -128,7 +128,7 @@ K6SN_FN int k6sn_publish(k6sn_box_t *b, uint32_t now_ms, uint16_t source,
                          uint32_t *seq_out) {
   unsigned i, own=0, modules=0, old_ack=K6SN_DEPTH;
   k6sn_notice_t *out;
-  if (!b || !text || !seq_out || !n || n>K6SN_TEXT_MAX || !nonce ||
+  if (!b || b->count>K6SN_DEPTH || !text || !seq_out || !n || n>K6SN_TEXT_MAX || !nonce ||
       trusted_host>1 || ttl_ms>K6SN_TTL_MAX_MS ||
       (kind!=K6SN_SYSTEM&&kind!=K6SN_ERROR&&kind!=K6SN_MODEM&&kind!=K6SN_INBOX) ||
       (action!=K6SN_ACT_ACK&&action!=K6SN_ACT_OPEN&&
@@ -181,7 +181,7 @@ K6SN_FN int k6sn_publish(k6sn_box_t *b, uint32_t now_ms, uint16_t source,
 /* Snapshot by value; no returned pointer into a host-owned/volatile queue. */
 K6SN_FN int k6sn_get(const k6sn_box_t *b, unsigned index, k6sn_notice_t *out) {
   if (!b || !out) return K6SN_E_INVALID;
-  if (index>=b->count) return K6SN_E_NOT_FOUND;
+  if (b->count>K6SN_DEPTH || index>=b->count) return K6SN_E_NOT_FOUND;
   {
     unsigned i;
     uint8_t *dst=(uint8_t*)out;
@@ -198,7 +198,7 @@ K6SN_FN int k6sn_user_action(k6sn_box_t *b, uint32_t sequence,
                             uint8_t requested, uint8_t local_gesture,
                             uint8_t *intent_out) {
   unsigned i;
-  if (!b || !intent_out || !sequence || requested<K6SN_ACT_ACK ||
+  if (!b || b->count>K6SN_DEPTH || !intent_out || !sequence || requested<K6SN_ACT_ACK ||
       requested>K6SN_ACT_DISMISS) return K6SN_E_INVALID;
   if (local_gesture!=1) return K6SN_E_GESTURE;
   for (i=0;i<b->count;i++) {
@@ -222,6 +222,7 @@ K6SN_FN unsigned k6sn_led_policy(const k6sn_box_t *b, unsigned tx,
   if (tx) return K6SN_LED_TX;
   if (battery_low) return K6SN_LED_BATTERY;
   if (error_latched) return K6SN_LED_ERROR;
+  if (b && b->count>K6SN_DEPTH) return K6SN_LED_ERROR;
   if (b) for (i=0;i<b->count;i++)
     if (b->queue[i].unread && b->queue[i].kind==K6SN_ERROR) return K6SN_LED_ERROR;
   if (b && b->unread) return K6SN_LED_UNREAD;

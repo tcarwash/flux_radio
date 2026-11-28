@@ -1,0 +1,274 @@
+{
+  "date": "2026-11-28",
+  "baseline_commit": "1a80e65c",
+  "scope": "flash profile and corrupt notification box count fail-closed checks; Sotto excluded",
+  "image_sha256": "4efec9d818d0a09af5341336ef38061e31edde42e5c40ed314aa79eb38ba94ce",
+  "flash_limit_bytes": 122880,
+  "profiles": [
+    {
+      "name": "full-designer-baseline",
+      "flash_bytes": 122096,
+      "flash_free_bytes": 784,
+      "difference_from_baseline_bytes": 0,
+      "allowed": true
+    },
+    {
+      "name": "icf-safe",
+      "flash_bytes": 122096,
+      "flash_free_bytes": 784,
+      "difference_from_baseline_bytes": 0,
+      "allowed": true
+    },
+    {
+      "name": "icf-all",
+      "flash_bytes": 121968,
+      "flash_free_bytes": 912,
+      "difference_from_baseline_bytes": -128,
+      "allowed": true
+    },
+    {
+      "name": "icf-all-plus-theme-inline",
+      "flash_bytes": 122032,
+      "flash_free_bytes": 848,
+      "difference_from_baseline_bytes": -64,
+      "allowed": true
+    },
+    {
+      "name": "icf-all-plus-outliner",
+      "flash_bytes": 121968,
+      "flash_free_bytes": 912,
+      "difference_from_baseline_bytes": -128,
+      "allowed": true
+    },
+    {
+      "name": "icf-all-plus-inline-zero",
+      "flash_bytes": 122644,
+      "flash_free_bytes": 236,
+      "difference_from_baseline_bytes": 548,
+      "allowed": true
+    },
+    {
+      "name": "icf-all-plus-opt-s",
+      "flash_bytes": 127716,
+      "flash_free_bytes": -4836,
+      "difference_from_baseline_bytes": 5620,
+      "allowed": false
+    },
+    {
+      "name": "guard-default",
+      "flash_bytes": 122132,
+      "flash_free_bytes": 748,
+      "difference_from_baseline_bytes": 36,
+      "allowed": true
+    },
+    {
+      "name": "guard-icf-all",
+      "flash_bytes": 122004,
+      "flash_free_bytes": 876,
+      "difference_from_baseline_bytes": -92,
+      "allowed": true
+    }
+  ],
+  "selected": "guard-default: existing -Oz profile, no linker flag changes",
+  "linked": {
+    "allowed": true,
+    "resident_address": "0x20004798",
+    "resident_bytes": 976,
+    "mailbox_bytes": 708,
+    "mailbox_owner_count": 1,
+    "api27_callbacks": 6,
+    "flash_bytes": 122132,
+    "flash_free": 748,
+    "layout": {
+      "arena_base": "0x200017d8",
+      "arena_bytes": 11776,
+      "ram0_used": 3484,
+      "ram0_free": 356,
+      "stack_reservation": 5244
+    },
+    "runtime_stack_qualified": false
+  },
+  "unit_tests": {
+    "passed": 157,
+    "skipped": 4,
+    "focused_corruption_tests": 2,
+    "sanitizer_enabled": true
+  },
+  "virtual_lcd": {
+    "healthy": {
+      "low_battery": false,
+      "unread": 0,
+      "vfo_render_calls": 170,
+      "positive_render_calls": 0,
+      "marker_pixel_count": 0,
+      "pixel_rows": [
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        ".............."
+      ],
+      "cpu_fault": null,
+      "virtual_ms": 9546.75,
+      "spi_image_modified": false
+    },
+    "trusted_low_battery": {
+      "low_battery": true,
+      "unread": 1,
+      "vfo_render_calls": 170,
+      "positive_render_calls": 141,
+      "marker_pixel_count": 5,
+      "pixel_rows": [
+        "..............",
+        "......X.......",
+        "......X.......",
+        "......X.......",
+        "......X.......",
+        "..............",
+        "......X.......",
+        ".............."
+      ],
+      "cpu_fault": null,
+      "virtual_ms": 9588.74,
+      "spi_image_modified": false
+    },
+    "passed": true
+  },
+  "virtual_modules": {
+    "passed": true,
+    "scenarios": [
+      {
+        "scenario": "host",
+        "module_abi": 6,
+        "return_code": 42,
+        "module_entered": 1,
+        "module_stack_free_reported": 3796,
+        "main_stack_min_sp": "0x200055c8",
+        "main_stack_margin_from_bss": 2644,
+        "arena_sp_min": "0x20004270",
+        "static_sp_samples": 0,
+        "captured_main_writes": 43456,
+        "captured_arena_writes": 438564,
+        "uart_irq_vector_observed": false,
+        "virtual_ms": 3391.67,
+        "cpu_fault": null,
+        "physical_radio_access": false,
+        "rf_activity_probed_in_virtual_radio": false
+      },
+      {
+        "scenario": "kiss",
+        "module_abi": 14,
+        "return_code": 0,
+        "module_entered": 1,
+        "module_stack_free_reported": 3796,
+        "main_stack_min_sp": "0x200055c8",
+        "main_stack_margin_from_bss": 2644,
+        "arena_sp_min": "0x20004270",
+        "static_sp_samples": 0,
+        "captured_main_writes": 43063,
+        "captured_arena_writes": 427762,
+        "uart_irq_vector_observed": true,
+        "virtual_ms": 3388.59,
+        "cpu_fault": null,
+        "physical_radio_access": false,
+        "rf_activity_probed_in_virtual_radio": false
+      },
+      {
+        "scenario": "api27",
+        "module_abi": 27,
+        "return_code": 27,
+        "module_entered": 1,
+        "module_stack_free_reported": 3796,
+        "main_stack_min_sp": "0x200055c8",
+        "main_stack_margin_from_bss": 2644,
+        "arena_sp_min": "0x20004270",
+        "static_sp_samples": 0,
+        "captured_main_writes": 44465,
+        "captured_arena_writes": 423484,
+        "uart_irq_vector_observed": false,
+        "virtual_ms": 3391.67,
+        "cpu_fault": null,
+        "physical_radio_access": false,
+        "rf_activity_probed_in_virtual_radio": false
+      },
+      {
+        "scenario": "afsk",
+        "module_abi": 13,
+        "return_code": 0,
+        "module_entered": 1,
+        "module_stack_free_reported": 3796,
+        "main_stack_min_sp": "0x200055c8",
+        "main_stack_margin_from_bss": 2644,
+        "arena_sp_min": "0x20004270",
+        "static_sp_samples": 0,
+        "captured_main_writes": 39465,
+        "captured_arena_writes": 330592,
+        "uart_irq_vector_observed": true,
+        "virtual_ms": 3424.85,
+        "cpu_fault": null,
+        "physical_radio_access": false,
+        "rf_activity_probed_in_virtual_radio": true
+      },
+      {
+        "scenario": "serialstress",
+        "module_abi": 14,
+        "return_code": 64,
+        "module_entered": 1,
+        "module_stack_free_reported": 3796,
+        "main_stack_min_sp": "0x200055c8",
+        "main_stack_margin_from_bss": 2644,
+        "arena_sp_min": "0x20004270",
+        "static_sp_samples": 0,
+        "captured_main_writes": 37457,
+        "captured_arena_writes": 411298,
+        "uart_irq_vector_observed": true,
+        "virtual_ms": 3475.9,
+        "cpu_fault": null,
+        "physical_radio_access": false,
+        "rf_activity_probed_in_virtual_radio": false
+      },
+      {
+        "scenario": "afskburst",
+        "module_abi": 13,
+        "return_code": 0,
+        "module_entered": 1,
+        "module_stack_free_reported": 3796,
+        "main_stack_min_sp": "0x200055c8",
+        "main_stack_margin_from_bss": 2644,
+        "arena_sp_min": "0x20004270",
+        "static_sp_samples": 0,
+        "captured_main_writes": 39404,
+        "captured_arena_writes": 300239,
+        "uart_irq_vector_observed": true,
+        "virtual_ms": 3524.6,
+        "cpu_fault": null,
+        "physical_radio_access": false,
+        "rf_activity_probed_in_virtual_radio": true
+      }
+    ]
+  },
+  "virtual_cable": {
+    "passed": true,
+    "api_max": 27,
+    "designer_capability": true,
+    "main_stack_margin_observed": 2940,
+    "virtual_install": {
+      "bytes": 252,
+      "result": 3,
+      "chunks": 5,
+      "readback_match": true
+    }
+  },
+  "production_linker_flags_changed": false,
+  "physical_hardware_access": false,
+  "untouched": [
+    "Sotto source",
+    "API28-31",
+    "C/Rust API27 callback layout",
+    "Designer functionality",
+    "radio firmware installed"
+  ]
+}
