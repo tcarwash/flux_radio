@@ -289,3 +289,17 @@ replacement is demonstrably reversible.
 - [ ] Implement inbox sync/dedup with explicit privacy and activity control.
 - [ ] Bench-qualify RTL receiving and CardLink interoperability before closing
   the parent feature.
+
+## Radio Arcade turn-protocol foundation (2026-11-28)
+
+- [x] Implement a transport-neutral 35-byte packet envelope with game/session
+  IDs, directed station IDs, turn counter, CRC16 and state-consistency tag.
+  Python and portable C encoders match on golden vectors; no host RF routines
+  are exposed. See `docs/k6-radio-arcade-transport-20261128.md`.
+- [x] Simulate a full two-peer Nim game through a virtual packet queue, including
+  lost ACKs, identical retransmission, replay, corrupted wire data and denial
+  of unsupported modem providers. Not an RF or Cortex-M0 game UI test.
+- [ ] Build a playable hot-seat arcade module, then add host-managed, qualified
+  packet RX/TX integrations and separate RF virtual-channel tests.
+- [ ] Validate real over-the-air turn exchange on reviewed hardware workflow.
+  Existing Groundwave's legacy FFSK RF path must stay disabled.
