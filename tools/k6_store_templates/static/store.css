@@ -416,3 +416,8 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .button-guide a:not(.guide-links a) { color:var(--acid);text-decoration:underline;text-underline-offset:3px; }
 .guide-footer { color:var(--subtle);font-size:11px;margin:18px 0 34px; }
 @media(max-width:620px){.guide-panel{padding:13px}.guide-key-table td:first-child{min-width:115px;width:35%}.guide-key-table td{padding:9px 6px}}
+
+/* Curated bench/debug modules remain accessible, but are not normal shelf apps. */
+.catalog-bench-toggle { display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;margin-top:9px; }
+.catalog-bench-toggle input { accent-color:var(--acid); }
+.catalog-bench-note { margin:0;color:var(--subtle);font-size:11px;max-width:660px; }

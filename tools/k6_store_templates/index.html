@@ -63,10 +63,15 @@
       {% if messages %}<section class="messages">{% for category, message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}</section>{% endif %}
     {% endwith %}
 
-    <section class="catalog-head" id="catalog"><div><p class="eyebrow">YOUR SOURCES</p><h2>Modules</h2><p>Browse modules by development status. Listing a module does not guarantee compatibility with your firmware.</p></div><div class="catalog-source-actions"><span class="count"><b>{{ repos|length }}</b> repositories</span><form method="post" action="{{ url_for('refresh_all') }}"><button class="quiet" type="submit">↻ Refresh</button></form></div></section>
+    <section class="catalog-head" id="catalog"><div><p class="eyebrow">YOUR SOURCES</p><h2>Modules</h2><p>Browse modules by development status. Listing a module does not guarantee compatibility with your firmware.</p></div><div class="catalog-source-actions"><span class="count"><b id="catalog-visible-count">{{ repos|rejectattr('audience', 'equalto', 'bench')|list|length }}</b> of {{ repos|length }} projects</span><form method="post" action="{{ url_for('refresh_all') }}"><button class="quiet" type="submit">↻ Refresh</button></form></div></section>
     {% if repos %}
       <section class="catalog-tools"><label class="search-box"><span>⌕</span><input id="catalog-search" type="search" placeholder="Search modules and projects…" autocomplete="off"></label>
-        <div class="filter-pills" role="group" aria-label="Filter modules"><button class="filter-pill active" type="button" data-filter="all" aria-pressed="true">All projects <span>{{ repos|length }}</span></button><button class="filter-pill" type="button" data-filter="ready" aria-pressed="false">Installable <span>{{ repos|selectattr('bundle')|rejectattr('install_blocked')|list|length }}</span></button><button class="filter-pill" type="button" data-filter="tested" aria-pressed="false">Hardware tested</button><button class="filter-pill" type="button" data-filter="native" aria-pressed="false">Flux native</button><button class="filter-pill" type="button" data-filter="experimental" aria-pressed="false">Experimental</button><button class="filter-pill" type="button" data-filter="wip" aria-pressed="false">WIP / blocked</button></div>
+        <div class="filter-pills" role="group" aria-label="Filter modules"><button class="filter-pill active" type="button" data-filter="all" aria-pressed="true">All projects <span id="catalog-all-count">{{ repos|rejectattr('audience', 'equalto', 'bench')|list|length }}</span></button><button class="filter-pill" type="button" data-filter="ready" aria-pressed="false">Installable <span id="catalog-installable-count">{{ repos|rejectattr('audience','equalto','bench')|selectattr('bundle')|rejectattr('install_blocked')|list|length }}</span></button><button class="filter-pill" type="button" data-filter="tested" aria-pressed="false">Hardware tested</button><button class="filter-pill" type="button" data-filter="native" aria-pressed="false">Flux native</button><button class="filter-pill" type="button" data-filter="experimental" aria-pressed="false">Experimental</button><button class="filter-pill" type="button" data-filter="wip" aria-pressed="false">WIP / blocked</button></div>
+        {% set bench_count = repos|selectattr('audience','equalto','bench')|list|length %}
+        {% if bench_count %}
+        <label class="catalog-bench-toggle" for="catalog-show-bench"><input type="checkbox" id="catalog-show-bench"> Show {{ bench_count }} developer / bench tools</label>
+        <p class="catalog-bench-note" id="catalog-bench-note">Bench diagnostics are hidden from the normal shelf, not deleted. Turn this on to search and inspect them.</p>
+        {% endif %}
         <details class="catalog-status-guide"><summary>What do these labels mean?</summary>
           <p><strong>Hardware tested:</strong> exercised on a radio, not a guarantee for your exact build. <strong>Experimental:</strong> still being evaluated. <strong>WIP / blocked:</strong> incomplete or not cleared to install. Read the details before installing.</p>
         </details>
@@ -74,7 +79,7 @@
       <section class="cards">
       {% for repo in repos %}
         {% set searchable = repo.title ~ ' ' ~ repo.summary ~ ' ' ~ repo.id ~ ' ' ~ (repo.bundle.modules|map(attribute='name')|join(' ') if repo.bundle else '') %}
-        <article class="card" data-card data-ready="{{ 'true' if repo.bundle and not repo.install_blocked else 'false' }}" data-status="{{ repo.status|default('unreviewed') }}" data-native="{{ 'true' if repo.native_flux else 'false' }}" data-search="{{ searchable|lower }}">
+        <article class="card" data-card data-ready="{{ 'true' if repo.bundle and not repo.install_blocked else 'false' }}" data-status="{{ repo.status|default('unreviewed') }}" data-native="{{ 'true' if repo.native_flux else 'false' }}" data-audience="{{ repo.audience|default('general') }}" data-search="{{ searchable|lower }}"{% if repo.audience == 'bench' %} hidden{% endif %}>
           <a class="card-main" href="{{ url_for('detail', repo_id=repo.id) }}">
             {% if repo.screenshots %}<div class="card-cover">{% set image = repo.screenshots[0] %}{% set src = screenshot_url(repo, image.src) %}{% if src %}<img src="{{ src }}" alt="{{ image.alt }}" loading="lazy">{% else %}<div class="cover-placeholder"><span>BF</span></div>{% endif %}<span class="cover-label">{{ "SIMULATED ON-RADIO CATALOG" if image.src.startswith("sim-catalog:") else "PROJECT PREVIEW" }}</span></div>{% else %}<div class="card-cover cover-placeholder"><span>BF</span><span class="cover-label">COMMUNITY PROJECT</span></div>{% endif %}
             <div class="card-heading"><div><h3>{{ repo.title }}</h3><span class="repo-id">{{ repo.id }}</span></div><span class="arrow">↗</span></div>
@@ -82,13 +87,13 @@
             {% if repo.bundle %}<div class="module-tags">{% for module in repo.bundle.modules[:3] %}<span>{{ module.name }}</span>{% endfor %}{% if repo.bundle.modules|length > 3 %}<span>+{{ repo.bundle.modules|length - 3 }}</span>{% endif %}</div>{% endif %}
           </a>
           <div class="card-foot">
-            {% if repo.status_label %}<span class="badge {{ repo.status }}"><i></i>{{ repo.status_label }}</span>{% elif repo.bundle %}<span class="badge">Available to install</span>{% else %}<span class="badge">Project page</span>{% endif %}{% if repo.native_flux %}<span class="badge native">Flux native</span>{% endif %}{% if repo.required_packs %}<span class="badge">{{ repo.required_packs|join(' + ')|title }}</span>{% endif %}
+            {% if repo.status_label %}<span class="badge {{ repo.status }}"><i></i>{{ repo.status_label }}</span>{% elif repo.bundle %}<span class="badge">Available to install</span>{% else %}<span class="badge">Project page</span>{% endif %}{% if repo.audience == 'bench' %}<span class="badge">Bench diagnostic</span>{% endif %}{% if repo.native_flux %}<span class="badge native">Flux native</span>{% endif %}{% if repo.required_packs %}<span class="badge">{{ repo.required_packs|join(' + ')|title }}</span>{% endif %}
             <span class="commit">{{ repo.commit[:8] }}</span>
           </div>
         </article>
       {% endfor %}
       </section>
-      <div class="no-results" id="no-results" hidden>No projects match that search.</div>
+      <div class="no-results" id="no-results" hidden>No visible projects match your search. Try showing developer / bench tools.</div>
     {% else %}
       <section class="empty"><div class="empty-art"><span>＋</span><i></i><i></i><i></i></div><p class="eyebrow">A SHELF WITH ROOM TO GROW</p><h3>Start with a project you trust</h3><p>Add a Git repository above. We’ll use its README for the description and screenshots, and its module manifest for installation details.</p><code>python3 tools/k6_store.py add https://github.com/you/k6-module</code></section>
     {% endif %}

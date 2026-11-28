@@ -112,7 +112,8 @@
       "status": "experimental",
       "required_packs": [],
       "source_module": "rflimits",
-      "expected_api": 4
+      "expected_api": 4,
+      "audience": "bench"
     },
     "rfbaseb": {
       "title": "RF IF B",
@@ -120,7 +121,8 @@
       "status": "experimental",
       "required_packs": [],
       "source_module": "rfbaseb",
-      "expected_api": 4
+      "expected_api": 4,
+      "audience": "bench"
     },
     "rffskrx": {
       "title": "RF FSK RX",
@@ -130,7 +132,8 @@
         "data"
       ],
       "source_module": "rffskrx",
-      "expected_api": 10
+      "expected_api": 10,
+      "audience": "bench"
     },
     "rffsktx": {
       "title": "RF FSK TX",
@@ -140,7 +143,8 @@
         "data"
       ],
       "source_module": "rffsktx",
-      "expected_api": 15
+      "expected_api": 15,
+      "audience": "bench"
     },
     "aisclk": {
       "title": "AIS Clock",
@@ -172,7 +176,8 @@
       "status": "experimental",
       "required_packs": [],
       "source_module": "clkget",
-      "expected_api": 8
+      "expected_api": 8,
+      "audience": "bench"
     },
     "cwkey": {
       "title": "CW Key",
@@ -260,7 +265,8 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "rtls",
-      "expected_api": 5
+      "expected_api": 5,
+      "audience": "bench"
     },
     "rxmap": {
       "title": "RX Map",
@@ -268,7 +274,8 @@
       "status": "experimental",
       "required_packs": [],
       "source_module": "rxmap",
-      "expected_api": 2
+      "expected_api": 2,
+      "audience": "bench"
     },
     "samerx": {
       "title": "SAME RX",
@@ -284,7 +291,8 @@
       "status": "experimental",
       "required_packs": [],
       "source_module": "stockfont",
-      "expected_api": 6
+      "expected_api": 6,
+      "audience": "bench"
     },
     "wsprbcn": {
       "title": "WSPR Beacon",
@@ -416,6 +424,15 @@
       "source_module": "fluxtnc",
       "expected_api": 14,
       "native_flux": true
+    },
+    "powlab": {
+      "audience": "bench"
+    },
+    "standbylab": {
+      "audience": "bench"
+    },
+    "wfilab": {
+      "audience": "bench"
     }
   }
 }

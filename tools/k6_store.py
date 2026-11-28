@@ -218,6 +218,7 @@ def local_compatibility(info, bundle):
         except (OSError, ValueError, KeyError, TypeError) as exc:
             status, reason = "blocked", str(exc)
     return {"status": status, "status_label": STATUS_LABELS.get(status, STATUS_LABELS["unreviewed"]),
+            "audience": "bench" if info.get("audience") == "bench" else "general",
             "blocked_reason": reason, "install_blocked": status in ("wip", "blocked"),
             "native_flux": info.get("native_flux") is True,
             "required_packs": info.get("required_packs", []),
