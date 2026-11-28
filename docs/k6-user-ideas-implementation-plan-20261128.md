@@ -28,12 +28,23 @@ RF I/Q interface nor a calibrated exact-rate sampler.
 - [ ] Render measured-time spectrum and waterfall from **verified** captures,
   with sample/drop/overload indicators; do not interpolate missing samples,
   invent precise sample clock, or imply calibrated signal levels.
-- [ ] Define explicit decoder plug-ins (e.g. FM, FSK, CW) with confidence and
-  protocol-specific validations. Displaying spectrum does **not** establish
-  decoded content. Verify with emulator fixtures then radio bench samples.
+- [x] Choose first decoder: **narrowband FM** (confirmed 2026-11-28).
+- [x] Implement a strictly offline NFM discriminator reference with measured
+  sample-rate metadata, loss/CRC qualification gate, bounded WAV output,
+  de-emphasis, file overwrite protection and synthetic tone regression.
+  `tools/k6_iq_fm_decode.py` never opens serial or keys RF.
+- [ ] Add the decoder to the optional Radio Control IQ capture tab after a
+  managed exclusive cable session exists. Add spectral view and explicit
+  failure/partial status; no fake audio when samples are missing.
+- [ ] Verify FM audio against a calibrated injected tone and a real off-air
+  sample; do not advertise actual audio quality from synthetic IQ alone.
+- [ ] Later add other decoders with independent validation; a waterfall does
+  **not** imply successful protocol decode.
 
-**Question before committing a decoder ABI:** which first decoder is most
-important (FM monitor, CW, FSK/packet, or something else)?
+The first iteration is receive-only **NFM**. Because this is software-derived
+GP0 IQ rather than a calibrated RF frontend, sample rate, IF response, carrier
+center and frequency fidelity need more physical measurements; audio in the
+presence of analog-FM noise need not be silent.
 
 ## 2. Memory categories
 
@@ -52,16 +63,26 @@ important (FM monitor, CW, FSK/packet, or something else)?
 
 **Stage 2: on-radio groups — not implemented.**
 
-- [ ] Decide whether categories are browser labels, actual radio scan banks,
-  selectable memory views, or both. The choice affects channel-bank layout,
-  SPI migration, in-radio edit UI and consistency with CHIRP's bank model.
-- [ ] Design a separate metadata directory (prefer user SPI, never steal bits
-  from existing channel records). Define stable channel identity, rename,
-  deletion, channel moves and migration from older memories.
-- [ ] Simulate and hardware-test category navigation, scanning and persistence.
+- [x] Decide: categories should be available **on the radio**, initially as
+  named memory browsing groups with opt-in scan-group filtering, as well as in
+  the Catalog (confirmed 2026-11-28).
+- [x] Prototype a versioned, CRC-checked metadata object outside the existing
+  32-byte channel record, keyed to original raw slot fingerprints. Model
+  category browsing, navigation, scan candidates, deleted/replaced channels,
+  and corrupt/unknown metadata in `sim/k6emu/memory_groups.py`.
+- [ ] Reserve a verified noncolliding KUL2 object ID and implement copy-on-write
+  category metadata installation/reading. Do not overwrite an existing user
+  object, old memories or firmware/system pages.
+- [ ] Integrate a native memory/category selector with fallback to All and
+  bounded scan filtering. Include channel rename, deletion, move, import and
+  firmware rollback cases. Old firmware must ignore the extra object safely.
+- [ ] Simulate combined firmware and measure flash/RAM/stack impact. Hardware
+  test physical controls, scan, power-cycle persistence and backup/recovery;
+  only then mark the parent categories task complete.
 
-**Question:** Should categories eventually be selectable **on the radio** for
-scan/memory navigation, or remain an organizational feature in the Catalog?
+The simulated metadata currently supports one category per memory slot,
+up to 32 named categories. The SPI object ID and firmware ABI are **not yet
+assigned**; this reference codec is not a deployed radio storage format.
 
 ## 3. Standby / automatic power-off (APO) / integrations
 
