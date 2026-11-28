@@ -33,7 +33,8 @@ the application loop. This path is *not* enabled by the standard build script.
   `K6_SHARED_RESIDENT` BSS symbol and no separate `K6MB_BUS`.
 - The fail-closed `tools/k6_shared_api27_link_gate.py` checks actual ELF
   symbols, RAM0, arena, main stack, flash limit, and rejects missing callbacks
-  or duplicated mailbox symbols. 40 targeted tests passed.
+  or duplicated mailbox symbols. 44 targeted tests passed, including the
+  stack-scenario measurement guard checks.
 - Full-board Cortex-M0 simulation: normal boot, five real battery polls,
   exactly one trusted LOW BATTERY notification after debounce, no CPU fault.
   Stack watermark still painted: 2,676 bytes, **only in this idle/battery
@@ -54,6 +55,25 @@ The flash allowance is now extremely tight. A VFO, LED, persistence or
 standby UI integration must make room or pass a fresh linked size gate.
 Stack watermark is not a worst-case safety margin; module execution, cable
 serial, packet transfer, modem activity and interrupts remain unqualified.
+
+## Follow-up emulator stack scenarios
+
+The reproducible `tools/k6_shared_api27_stack_scenarios.py` ran the same
+linked image through an additional 60-million-instruction boot/idle phase,
+then key presses/releases for Up, Down, Menu and Exit, followed by a
+simulated programming-cable handshake (`PROGRAMBF-K6BLWF`). The cable
+reply grew from 24 to 38 UART bytes; the RX queue drained. No CPU faults,
+power-off events, or extra stack watermark consumption occurred:
+**2,676 bytes remained painted in every phase**. This is a useful sample
+but is **not** worst-case stack qualification. Module execution, live
+serial installation, modem RX/TX and concurrent interrupts are untested.
+
+The script accepts `IMAGE ELF` and needs the offline Unicorn dependency:
+
+```sh
+uv run --no-project --offline --with unicorn \
+  python3 tools/k6_shared_api27_stack_scenarios.py IMAGE ELF
+```
 
 ## Reproduce without touching the normal generated tree
 

@@ -29,5 +29,21 @@
     "runtime_stack_qualified": false
   },
   "image_sha256": "e193baea7b755184b6f79c881f2d29b7f8f572396076a67ac5ebcd6cc2e38fe2",
-  "targeted_tests_passed": 40
+  "targeted_tests_passed": 44,
+  "stack_scenarios": {
+    "phases": [
+      "idle-battery",
+      "key-up",
+      "key-down",
+      "key-menu",
+      "key-exit",
+      "cable-handshake"
+    ],
+    "minimum_painted_stack": 2676,
+    "faults": 0,
+    "cable_reply_bytes_before": 24,
+    "cable_reply_bytes_after": 38,
+    "uart_queue_drained": true,
+    "runtime_stack_qualified": false
+  }
 }
