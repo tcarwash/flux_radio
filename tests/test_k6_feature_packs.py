@@ -68,3 +68,14 @@ def test_iq_base_capability():
     with pytest.raises(ValueError):storage_environment(resolve(SPEC,['data','ota']),iq=True)
     gates=storage_environment(resolve(SPEC,['data']),iq=True)
     assert gates['K6_MEMORY_BANK']==gates['K6_SERIAL_IQ']==gates['K6_IQ_PAGE']=='1'
+
+@pytest.mark.parametrize("iq,used", [(False,119144),(True,119348)])
+def test_merged_four_pack_flash_reference(iq,used):
+    from k6_flash_estimate import estimate
+    plan=resolve(SPEC,['scan','designer','data'])
+    plan['iq']=iq
+    result=estimate(plan)
+    assert result['used']==used
+    assert result['remaining']==122880-used
+    assert result['allowed'] and result['build_allowed']
+    assert result['measured_profile']

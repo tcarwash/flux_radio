@@ -23,7 +23,7 @@
   "unknown_packs": [
     "sotto"
   ],
-  "note": "Current CE/Flux reference links, with live serial and remote UI. IQ uses its specialty RAM layout. Other TX profiles, themes, toolchains and unmeasured combinations may differ; a measured reference is not a fit guarantee. Actual link enforces 122,880 bytes.",
+  "note": "CE/Flux four-pack reference links updated after shared formatter, compact divider and Explore navigation changes. Other profiles retain earlier live-enabled measurements pending a refreshed matrix. IQ uses its specialty RAM layout. Other TX profiles, themes, toolchains and unmeasured combinations may differ; a reference is not a fit guarantee. Actual link enforces 122,880 bytes.",
   "linked_profiles": {
     "plain": {
       "base": {
@@ -55,8 +55,8 @@
         "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+data+designer+scan": {
-        "bytes": 122780,
-        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
+        "bytes": 119144,
+        "source": "2026-11-27 CE/Flux measured merged Explore + shared formatter + compact divider link"
       }
     },
     "iq": {
@@ -65,8 +65,8 @@
         "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
       },
       "base+data+designer+scan": {
-        "bytes": 122904,
-        "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims (rejected at application limit)"
+        "bytes": 119348,
+        "source": "2026-11-27 CE/Flux measured merged Explore + shared formatter + compact divider link"
       }
     }
   },
