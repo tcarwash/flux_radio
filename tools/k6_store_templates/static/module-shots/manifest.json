@@ -94,11 +94,11 @@
       "name": "SURF",
       "id": "org.blowfang.k6.surf",
       "level": 16,
-      "source_sha": "49a8db65f7b64e63bc1cf0fcab7af900e9ec75a0f69aefca9bb63deb639c6ebb",
+      "source_sha": "42c1bede144badd9b4932881dd0f9812add5b37297f46df651540fb6042f3db0",
       "kind": "simulated_catalog_selection",
       "image": "surf-sim.png",
-      "pixel_sha": "a297c9a116e7edf74fbe165962d76df24b88ad333c790539b0c0e00dcb195364",
-      "index_in_batch": 7,
+      "pixel_sha": "ca54d6dfb925d9575e9dbb9e60866e73f8f2d219b73c12f451299ba353d5bafd",
+      "index_in_batch": 1,
       "batch": 1
     },
     {
