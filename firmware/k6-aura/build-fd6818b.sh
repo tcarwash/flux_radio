@@ -80,6 +80,9 @@ case "${K6_AURA_RESET_GENERATED:-0}" in
     ;;
   *) echo "K6_AURA_RESET_GENERATED must be 0 or 1" >&2; exit 1 ;;
 esac
+# Undo late text transforms before applying the source-anchor overlays.
+python3 "$HERE/apply-ascii-ui.py" --restore
+python3 "$HERE/apply-compact-text.py" --restore
 if [ ! -f "$WORK/src/app/pager.rs" ]; then
   git -C "$WORK" apply "$HERE/aura-pager.patch"
   git -C "$WORK" apply "$HERE/aura-pager-fd6818b.patch"
@@ -598,6 +601,8 @@ if [ "$K6_SOTTO_SERVICE" = 0 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_no_sotto"
 fi
 if [ -n "$PACK_CFG" ]; then
+  python3 "$HERE/apply-ascii-ui.py"
+  python3 "$HERE/apply-compact-text.py"
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
@@ -610,6 +615,8 @@ for pass in 1 2 3; do
   python3 "$HERE/apply-theme-splash.py"
 K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
   if [ -n "$PACK_CFG" ]; then
+    python3 "$HERE/apply-ascii-ui.py"
+  python3 "$HERE/apply-compact-text.py"
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
   else
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
