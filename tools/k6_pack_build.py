@@ -131,9 +131,12 @@ def main():
             env['K6_IMAGE_NAME'] = 'flux-fd6818b-pack'
             env.update(gate_environment(plan, policy))
             env.update(storage_environment(plan,iq=args.iq))
+            # Preserve ASCII glyphs while avoiding 2,040 bytes of unused Latin-1.
+            # The font decision should not depend on the Data feature pack.
+            env['K6_FONT_SUBSET'] = '1'
             if "data" in plan["packs"]:
                 env.update(K6_CONFIG_FSK="1", K6_LEAN_TXDOG="1", K6_NATIVE_FM="0",
-                           K6_FONT_SUBSET="1", K6_RASTER_BOOT="1")
+                           K6_RASTER_BOOT="1")
             with exclusive_build():
                 subprocess.run(['sh', str(ROOT / 'firmware/k6-aura/build-fd6818b.sh')],
                                cwd=ROOT, env=env, check=True)

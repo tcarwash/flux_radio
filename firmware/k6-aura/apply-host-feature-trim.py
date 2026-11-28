@@ -180,7 +180,15 @@ pub const LAUNCHER_ITEMS: &[LauncherEntry] = &[
 
 
 def key_functions(text):
-    text = replace(text, "use super::{fm, scan, search, App};", "use super::{fm, scan, App};\n#[cfg(not(feature = \"blowfang-host\"))]\nuse super::search;")
+    # A later optional-FM state gate splits this import on Data builds. On a
+    # reused generated tree that split is already host-trimmed; preserve it.
+    fm_gated = ('use super::{scan, App};\n'
+                '#[cfg(not(k6_no_native_fm))]\nuse super::fm;\n'
+                '#[cfg(not(feature = "blowfang-host"))]\nuse super::search;')
+    fm_budget_normalized = ('use super::{scan, App};\nuse super::fm;\n'
+                            '#[cfg(not(feature = "blowfang-host"))]\nuse super::search;')
+    if fm_gated not in text and fm_budget_normalized not in text:
+        text = replace(text, "use super::{fm, scan, search, App};", "use super::{fm, scan, App};\n#[cfg(not(feature = \"blowfang-host\"))]\nuse super::search;")
     text = guard(text, "        5 => KeyFunction::FmRadio,", "not(k6_no_scan)")
     text = guard(text, "        KeyFunction::FmRadio => fm::enter(app, syst),", "not(k6_no_scan)")
     for line in (

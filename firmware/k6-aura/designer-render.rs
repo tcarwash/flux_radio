@@ -2,7 +2,8 @@
 // Cache validated metadata; production install/selection must invalidate it.
 use super::{theme_reader, standby};
 use crate::app::App;
-use embedded_graphics::{pixelcolor::BinaryColor, prelude::*, image::{Image,ImageRaw}, Pixel};
+use embedded_graphics::{pixelcolor::BinaryColor, prelude::*, image::{Image,ImageRaw}};
+use embedded_graphics::primitives::Rectangle;
 const BENCH_SLOT: u32 = TEST_SLOT;
 fn slot(selection:u8)->u32 {
     match selection{0=>BENCH_SLOT,2..=33=>u32::from(selection-2),_=>255}
@@ -109,7 +110,7 @@ pub fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &mut App) -> b
     if theme.meter_offset != 0 && !read(app,slot,theme.meter_offset,&mut meter) {
         reset(); return false;
     }
-    lcd.draw_iter((0..8192u16).map(|pos|Pixel(Point::new(i32::from(pos%128),i32::from(pos/128)),BinaryColor::Off))).ok();
+    lcd.clear(BinaryColor::Off).ok();
     // Compose background and active cursor before drawing native text.
     // Dynamic status and the meter are opaque reserved strips.
     for layer in [theme.layers[0], theme.layers[active]] {
@@ -117,7 +118,7 @@ pub fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &mut App) -> b
             let y = i32::from(pos / 128);
             let color = if ink { BinaryColor::On } else { BinaryColor::Off };
             let x=i32::from(pos%128);
-            lcd.draw_iter((0..i32::from(n)).map(|dx|Pixel(Point::new(x+dx,y),color))).ok();
+            lcd.fill_solid(&Rectangle::new(Point::new(x,y),Size::new(u32::from(n),1)),color).ok();
         }) { reset(); return false; }
     }
     let modes=[standby::mode_fields(app,0),standby::mode_fields(app,1)];

@@ -35,3 +35,33 @@ p=src/'app/settings_ops.rs';s=p.read_text();import re
 s=re.sub(r'write!\(w, "([^"{}\\]*)"\)',r'w.write_str("\1")',s)
 s=re.sub(r'write!\(w,\s*"\{\}",\s*(label|s|crate::flux_info::PACKS)\)',r'w.write_str(\1)',s)
 p.write_text(s)
+
+# Additional compact, value-preserving UI formatting. Each patch is idempotent
+# so the host overlay may be reapplied without accumulating changes.
+for name, substitutions in {
+    'ui/standby.rs': [
+        ('write!(buf, "{:02}:{:02}", secs / 60, secs % 60).ok();',
+         "super::decimal_field(&mut buf,(secs / 60) as u32,2,b'0'); let _=buf.write_str(\":\"); super::decimal_field(&mut buf,(secs % 60) as u32,2,b'0');"),
+    ],
+    'ui/launcher.rs': [
+        ('write!(w, "{}", self.0.launcher_label_at(index))', 'w.write_str(self.0.launcher_label_at(index))'),
+        ('write!(w, "----")', 'w.write_str("----")'),
+    ],
+    'ui/settings.rs': [
+        ('write!(w, "{}", self.0.settings_label_at(index))', 'w.write_str(self.0.settings_label_at(index))'),
+    ],
+    'ui/boot.rs': [
+        ('write!(line, "{}.{:02}V", voltage_cv / 100, voltage_cv % 100).ok();',
+         "super::decimal_field(&mut line,u32::from(voltage_cv / 100),1,b'0'); let _=line.write_str(\".\"); super::decimal_field(&mut line,u32::from(voltage_cv % 100),2,b'0'); let _=line.write_str(\"V\");"),
+        ('write!(line, "{}.{:02}V", voltage / 100, voltage % 100).ok();',
+         "super::decimal_field(&mut line,u32::from(voltage / 100),1,b'0'); let _=line.write_str(\".\"); super::decimal_field(&mut line,u32::from(voltage % 100),2,b'0'); let _=line.write_str(\"V\");"),
+    ],
+}.items():
+    target=src/name
+    value=target.read_text()
+    for old,new in substitutions:
+        if old in value:
+            value=value.replace(old,new)
+        elif new not in value:
+            raise SystemExit('format anchor missing in '+name+': '+old)
+    target.write_text(value)
