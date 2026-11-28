@@ -108,8 +108,15 @@ this affects PTT, RX, live serial, queued modules and device recovery.
 - [ ] Coordinate idle deferral when an active module, serial transaction,
   rigctld session or TX requires the radio. A stop/deferred decision must be
   explicit, not a watchdog reset or dropped activity.
-- [ ] Build emulator/fake-clock tests for idle, wake, power restore and
-  cable contention; then measure current and recovery on physical hardware.
+- [x] Implement a display-only, no-RF fake-clock idle policy core with
+  Off/5/15/30/60-minute choices, 30-second DIM, wake restrictions, wrap-safe
+  time, power restore and busy flags for module/PTT/TX/serial/rigctld/packet/
+  IQ/install. Host C and Cortex-M0 tests pass; no user settings or actual
+  firmware power management has been changed. See
+  `docs/k6-shared-mailbox-notifications-standby-20261128.md`.
+- [ ] Integrate display-only standby into host VFO/menu, wire the real physical
+  activity/wake sources, pass linked RAM0/size gate, then measure current,
+  response time and safety on hardware before any APO power-off path.
 
 ## 4. LED control / notifications / common radio mailbox
 
@@ -133,9 +140,17 @@ bounded cross-module staging and arbitration, rather than separate mailboxes.
 - [ ] Define LED priority/arbitration policy for power/TX, normal breathing,
   unacknowledged message and error alerts. Avoid LED ownership conflicts
   between loaded modules and resident firmware.
-- [ ] Expose read/acknowledge controls in both K6 UI and the Catalog without
-  pulling every modem's UI into resident flash. Validate across multiple
-  cooperative modules and emulator reset/restart cases.
+- [x] Build a host-owned pure-C shared-services prototype around the
+  existing API27 packet mailbox, typed four-notification shelf, source quotas,
+  sequence/nonce dedupe, TTL expiry, copied enumeration and gesture-gated
+  action intents; implement LED animation priority TX/battery/error/unread/
+  breathe. RX packet backpressure and notification loss reported separately.
+  Host and M0 tests pass. **No resident ABI, allocation or module/UI wiring**;
+  the 240-byte notification shelf needs a RAM0/SPI budget review before use.
+  See `docs/k6-shared-mailbox-notifications-standby-20261128.md`.
+- [ ] Expose read/acknowledge controls in K6 UI and Catalog using host-owned
+  snapshots and local authorization, then prove cross-module lifecycle,
+  persistence/privacy and reset semantics before bench qualification.
 
 ## 5. More modems, discovery, integration as operating modes
 
