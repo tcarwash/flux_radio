@@ -31,11 +31,17 @@
   $('clear').onclick=()=>{if(confirm('Clear your working memory list?')){rows=[];save();render();}};
   $('locate').onclick=()=>{if(!navigator.geolocation){status('Location unavailable. Enter coordinates manually.');return;}navigator.geolocation.getCurrentPosition(p=>{const f=$('discovery');f.elements.lat.value=p.coords.latitude;f.elements.lon.value=p.coords.longitude;},()=>status('Location unavailable. Enter coordinates manually.'));};
   const radioButtons=()=>[$('radio-location'),...document.querySelectorAll('[data-radio]')];
-  function setRadioBusy(busy){radioButtons().forEach(b=>b.disabled=busy||!$('radio-program').dataset.port);}
+  function setRadioBusy(busy, label='Communicating with radio…'){
+    radioButtons().forEach(b=>b.disabled=busy||!$('radio-program').dataset.port);
+    const activity=$('memory-radio-activity');
+    activity.hidden=!busy;
+    $('memory-radio-activity-text').textContent=label;
+    $('radio-program').setAttribute('aria-busy',String(busy));
+  }
   $('radio-location').onclick=async()=>{
     const legacy=$('legacy-radio-read').checked;
     if(legacy&&!confirm('Use legacy cable mode? The radio will restart.'))return;
-    setRadioBusy(true);$('location-status').textContent='Reading radio…';
+    setRadioBusy(true,'Reading saved location from radio…');$('location-status').textContent='Reading radio…';
     try{
       const r=await checked(await fetch('/memories/radio/location'+(legacy?'?legacy=1':''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:$('radio-program').dataset.token})}));
       const data=await r.json(),f=$('discovery');f.elements.lat.value=data.lat;f.elements.lon.value=data.lon;
@@ -50,7 +56,7 @@
     const action=button.dataset.radio;
     const live=action==='read'&&!$('legacy-radio-read').checked;
     if(!confirm(action==='read'?('Read radio and replace the browser working list? Export your current list first if needed.'+(live?'':' The radio will restart.')):action==='recover'?'Resume the saved pending memory write for this radio?':action==='replace'?'Replace ALL radio memories with this list? A binary backup will be saved.':'Merge this list into free radio memory slots?'))return;
-    setRadioBusy(true);status('Communicating with radio — keep cable connected.');
+    setRadioBusy(true,action==='read'?'Reading memories from radio…':action==='recover'?'Resuming interrupted radio write…':action==='replace'?'Replacing radio memories…':'Merging radio memories…');status('Communicating with radio — keep cable connected.');
     try{const response=await checked(await fetch('/memories/radio'+(live?'/live-bank':''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:$('radio-program').dataset.token,action,confirm:action,channels:rows})}));const result=await response.json();
     if(action==='read'){const opaque=result.opaque_slots||[];if(opaque.length&&!confirm('Some radio records could not be decoded ('+opaque.slice(0,10).join(', ')+'). Load the remaining channels?')){status('Read completed; working list unchanged.');return;}rows=result.channels;save();render();status('Read '+rows.length+' memories; '+opaque.length+' unrecognized records (preserved by Merge).'+(result.pending?' Pending write: choose Resume interrupted write.':''));}
     else status('Verified '+result.occupied+' memories; '+result.added+' added, '+result.duplicates+' duplicates skipped. Backup: '+result.backup);

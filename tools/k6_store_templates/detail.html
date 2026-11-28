@@ -26,7 +26,7 @@
         </div>
         <p class="radio-note">{% if radio_settings.port %}Install to <strong>{{ radio_settings.port }}</strong>{% if radio_settings.key_file %} · key file <code>{{ radio_settings.key_file }}</code>{% else %} · default key{% endif %}. <a href="{{ url_for('settings_page') }}">Change</a>{% else %}Set the USB device in <a href="{{ url_for('settings_page') }}">Device settings</a> before installing.{% endif %}</p>
         {% if repo.install_blocked %}<p class="radio-note"><strong>Installation blocked:</strong> {{ repo.blocked_reason or 'This module needs an FD6818B port or further development.' }}</p>{% else %}
-        <form method="post" action="{{ url_for('install', repo_id=repo.id) }}" class="install-form">
+        <form method="post" action="{{ url_for('install', repo_id=repo.id) }}" class="install-form" data-radio-task="Installing module on radio…" data-radio-detail="Keep the radio connected until the installer verifies the write.">
           {% if repo.status == 'experimental' %}<label class="check"><input type="checkbox" name="experimental" value="yes" required> I understand this module is experimental.</label>{% endif %}
           <p class="radio-note">Live install verifies writes without rebooting.</p>
           <details class="readme"><summary>Advanced installation options</summary><label class="check"><input type="checkbox" name="legacy" value="1"> Use legacy loader (reboots; required for older firmware or system bundles)</label>
@@ -50,5 +50,6 @@
     <details class="readme"><summary>View original README · {{ repo.readme_file or 'missing' }}</summary><pre>{{ repo.readme }}</pre></details>
     <footer>Source content is displayed as text. Only the explicit install form runs the cable installer.</footer>
   </main>
+  {% include '_radio_activity.html' %}
 </body>
 </html>

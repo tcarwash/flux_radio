@@ -19,10 +19,22 @@
   {% elif not radio_settings.port %}
   <div class="control-warning">Select a USB serial device in <a href="{{ url_for('settings_page') }}">Device settings</a> first.</div>
   {% else %}
+  <div class="control-activity" id="control-activity" hidden role="status" aria-live="polite"><span class="radio-spinner" aria-hidden="true"></span><span id="control-activity-text">Reading radio…</span></div>
   <div class="control-workspace">
     <section class="control-panel lcd-panel" aria-label="LCD and keypad">
       <div class="control-panel-head"><div><p class="eyebrow">RADIO DISPLAY</p><h2>Live LCD</h2></div><div class="control-actions"><button type="button" id="capture-screen">Refresh screen</button><button type="button" id="refresh-status" class="quiet">Read status</button></div></div>
-      <div class="control-lcd-bezel"><img id="radio-lcd" width="128" height="64" alt="Latest LCD screenshot from K6" hidden><p id="lcd-placeholder">Refresh screen to see the radio LCD</p></div>
+      <div class="control-refresh-bar">
+        <label for="lcd-auto-interval">Refresh LCD
+          <select id="lcd-auto-interval" aria-label="Automatic LCD refresh interval">
+            <option value="0">Manual only</option>
+            <option value="3000">Every 3 seconds</option>
+            <option value="5000" selected>Every 5 seconds</option>
+            <option value="10000">Every 10 seconds</option>
+          </select>
+        </label>
+        <span id="lcd-last-updated" role="status">Connecting…</span>
+      </div>
+      <div class="control-lcd-bezel"><img id="radio-lcd" width="128" height="64" alt="Latest LCD screenshot from K6" hidden><p id="lcd-placeholder">Connecting to radio display…</p></div>
       <div class="control-facts"><span id="radio-state">State —</span><span id="signal-state">RSSI —</span><span id="battery-state">Battery —</span></div>
       <h3>Keypad</h3>
       <p class="control-help">Press a key to send one gesture. Hold the Long toggle for a long press. PTT is deliberately separate.</p>
@@ -47,7 +59,7 @@
       <form id="rigctld-form" class="control-form"><label>TCP port<input type="number" id="rigctld-port" value="4533" min="1024" max="65535" step="1"></label><button type="submit" id="rigctld-start">Start bridge</button><button type="button" class="quiet" id="rigctld-stop" disabled>Stop</button></form>
       <p class="control-hint">Loopback only · 127.0.0.1 · Hamlib model 2 (NET rigctl). Port 4533 avoids a common 4532 conflict.</p>
       <pre id="rigctld-command" class="control-command" hidden></pre>
-      <details class="control-advanced"><summary>Connection and safety</summary><p>Uses {{ radio_settings.port }}. When enabled, this Catalog process owns the port and shares it between its web controls and Hamlib clients. Other Catalog operations that require an exclusive cable session may need the bridge stopped first. A stopped process does not leave a persistent port lock.</p><p>Screen capture reads the last rendered LCD frame. It does not wake the radio or bypass hardware safety checks. Transmit indicators are read-only.</p></details>
+      <details class="control-advanced"><summary>Connection and safety</summary><p>Uses {{ radio_settings.port }}. When enabled, this Catalog process owns the port and shares it between its web controls and Hamlib clients. Other Catalog operations that require an exclusive cable session may need the bridge stopped first. A stopped process does not leave a persistent port lock.</p><p>LCD auto-refresh runs only while this tab is visible, skips in-flight commands and never transmits. It reads the last rendered LCD frame without waking the radio or bypassing hardware safety checks. Transmit indicators are read-only.</p></details>
     </section>
   </div>
   <pre id="control-message" class="control-message" role="status" aria-live="polite"></pre>

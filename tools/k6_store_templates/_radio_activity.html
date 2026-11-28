@@ -1,0 +1,11 @@
+{# Shared feedback for cable operations that submit a full page. Hidden until submit. #}
+<div id="radio-activity" class="radio-activity" hidden role="status" aria-live="polite" aria-atomic="true">
+  <div class="radio-activity-box">
+    <span class="radio-spinner" aria-hidden="true"></span>
+    <div><strong id="radio-activity-title">Working with radio…</strong>
+      <p id="radio-activity-detail">Keep the cable connected until the operation finishes.</p>
+      <p class="radio-activity-wait" id="radio-activity-wait" hidden>Still working. Some radio reads and writes take longer than expected.</p>
+    </div>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='radio-activity.js') }}" defer></script>

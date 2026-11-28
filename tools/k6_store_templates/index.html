@@ -14,7 +14,7 @@
       <div class="intro-copy">
         <p class="eyebrow"><span class="eyebrow-dot"></span> THE OPEN RADIO APP SHELF</p>
         <h1>More radio.<br><em>Less menu diving.</em></h1>
-        <p>Browse and install modules for your K6.</p>
+        <p>Modules are small apps for a Quansheng K6 running Flux firmware. Explore freely; installing requires a compatible radio and USB programming cable.</p>
         <a class="primary-link" href="#catalog">Browse modules <span>↓</span></a>
       </div>
       <aside class="radio-preview" aria-label="Illustrative K6 module screen">
@@ -30,6 +30,24 @@
       </aside>
     </section>
 
+    <details class="first-use-guide"{% if not radio_settings.port %} open{% endif %}>
+      <summary><span class="first-use-kicker">NEW TO FLUX?</span><strong>Start here: connect, choose, install</strong><span class="first-use-expand">Show steps</span></summary>
+      <div class="first-use-steps">
+        <div><span class="first-use-index">01</span><h3>Connect your radio</h3>
+          <p>Make sure your K6 runs compatible Flux firmware, then choose its USB serial device. Browsing modules does not need a radio connection.</p>
+          <a href="{{ url_for('settings_page') }}">{{ 'Check connection' if radio_settings.port else 'Set up USB connection' }} →</a></div>
+        <div><span class="first-use-index">02</span><h3>Choose a module</h3>
+          <p>Start with a hardware-tested module. Check its required feature packs and development status on the module page.</p>
+          <a href="#catalog">Browse modules →</a></div>
+        <div><span class="first-use-index">03</span><h3>Install and find it on the radio</h3>
+          <p>Open the module page and select Install on radio. Once verified, find it in the radio's on-device Catalog. Installing does not start transmitting.</p>
+          <a href="{{ url_for('radio') }}">See installed modules →</a></div>
+      </div>
+      <p class="first-use-safety">Modules contain native firmware code and may transmit when launched. Only install modules you trust. Simulator LCD pictures show Catalog selections, not module execution.</p>
+    </details>
+
+    <details class="catalog-add-source"{% if not repos %} open{% endif %}>
+      <summary>Have your own module project? Add a Git repository or local bundle</summary>
     <form class="add-source" method="post" action="{{ url_for('add_source') }}">
       <div class="add-icon">↗</div><div class="add-copy"><label for="source">Add a module project</label><span>Paste a Git URL, local checkout, or module package directory.</span></div>
       <div class="source-fields">
@@ -38,15 +56,19 @@
         <button type="submit">Add source <span>→</span></button>
       </div>
     </form>
+    </details>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}<section class="messages">{% for category, message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}</section>{% endif %}
     {% endwith %}
 
-    <section class="catalog-head" id="catalog"><div><p class="eyebrow">YOUR SOURCES</p><h2>Modules</h2><p>Browse tested, experimental and in-progress modules.</p></div><div class="catalog-source-actions"><span class="count"><b>{{ repos|length }}</b> repositories</span><form method="post" action="{{ url_for('refresh_all') }}"><button class="quiet" type="submit">↻ Refresh</button></form></div></section>
+    <section class="catalog-head" id="catalog"><div><p class="eyebrow">YOUR SOURCES</p><h2>Modules</h2><p>Browse modules by development status. Listing a module does not guarantee compatibility with your firmware.</p></div><div class="catalog-source-actions"><span class="count"><b>{{ repos|length }}</b> repositories</span><form method="post" action="{{ url_for('refresh_all') }}"><button class="quiet" type="submit">↻ Refresh</button></form></div></section>
     {% if repos %}
       <section class="catalog-tools"><label class="search-box"><span>⌕</span><input id="catalog-search" type="search" placeholder="Search modules and projects…" autocomplete="off"></label>
         <div class="filter-pills" role="group" aria-label="Filter modules"><button class="filter-pill active" type="button" data-filter="all" aria-pressed="true">All projects <span>{{ repos|length }}</span></button><button class="filter-pill" type="button" data-filter="ready" aria-pressed="false">Installable <span>{{ repos|selectattr('bundle')|rejectattr('install_blocked')|list|length }}</span></button><button class="filter-pill" type="button" data-filter="tested" aria-pressed="false">Hardware tested</button><button class="filter-pill" type="button" data-filter="native" aria-pressed="false">Flux native</button><button class="filter-pill" type="button" data-filter="experimental" aria-pressed="false">Experimental</button><button class="filter-pill" type="button" data-filter="wip" aria-pressed="false">WIP / blocked</button></div>
+        <details class="catalog-status-guide"><summary>What do these labels mean?</summary>
+          <p><strong>Hardware tested:</strong> exercised on a radio, not a guarantee for your exact build. <strong>Experimental:</strong> still being evaluated. <strong>WIP / blocked:</strong> incomplete or not cleared to install. Read the details before installing.</p>
+        </details>
       </section>
       <section class="cards">
       {% for repo in repos %}
@@ -77,7 +99,7 @@
     {% if catalog_themes %}<section class="cards">{% for theme in catalog_themes %}<article class="card">
       {% if theme.preview %}<div class="card-cover"><img src="{{ theme.preview }}" alt="Theme preview"></div>{% endif %}
       <div class="card-heading"><h3>{{ theme.name }}</h3></div><p class="summary">Requires Designer</p>
-      <div class="card-foot"><form method="post" action="{{ url_for('install_catalog_theme') }}" data-confirm="Install {{ theme.name }} into an empty theme slot?"><input type="hidden" name="name" value="{{ theme.name }}"><button>Install theme</button></form></div>
+      <div class="card-foot"><form method="post" action="{{ url_for('install_catalog_theme') }}" data-confirm="Install {{ theme.name }} into an empty theme slot?" data-radio-task="Installing theme on radio…"><input type="hidden" name="name" value="{{ theme.name }}"><button>Install theme</button></form></div>
     </article>{% endfor %}</section>{% else %}<p class="radio-note">No themes yet. Add a package above or save a design in the Theme editor.</p>{% endif %}
     <footer><span class="footer-brand"><span class="brand-mark">F</span> FLUX</span><span>Built for the curious operator. Install over your programming cable.</span></footer>
   </main>
