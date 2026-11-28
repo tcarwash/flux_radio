@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "base_bytes": 95020,
-  "base_source": "2026-11-19 standard CE catalog build, Flux theme (IQ off)",
+  "base_bytes": 102136,
+  "base_source": "2026-11-27 linked CE Base with live serial, protected stack, remote UI, IQ off",
   "deltas": {
     "scan": {
       "bytes": 14640,
@@ -23,7 +23,7 @@
   "unknown_packs": [
     "sotto"
   ],
-  "note": "Linked firmware measurements are reference sizes for the indicated profile; TX profile, theme and toolchain can vary. Estimates are advisory. The actual build enforces the hard 122,880-byte application limit.",
+  "note": "Linked firmware measurements are reference sizes for the indicated profile; TX profile, theme and toolchain can vary. Estimates are advisory. The actual build enforces the hard 122,880-byte application limit. Other reference profiles predate the live defaults and may substantially underestimate current size.",
   "linked_profiles": {
     "iq": {
       "base": {
@@ -61,8 +61,8 @@
     },
     "plain": {
       "base": {
-        "bytes": 95020,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
+        "bytes": 102136,
+        "source": "2026-11-27 linked CE Base with live serial, protected stack, remote UI, IQ off"
       },
       "base+scan": {
         "bytes": 109660,
@@ -89,8 +89,8 @@
         "source": "2026-11-19 standard CE catalog build, Flux theme"
       },
       "base+data+designer+scan": {
-        "bytes": 117736,
-        "source": "2026-11-19 standard CE catalog build, Flux theme"
+        "bytes": 125872,
+        "source": "2026-11-27 linked CE full four-pack with standard live defaults; exceeds application limit"
       }
     }
   },

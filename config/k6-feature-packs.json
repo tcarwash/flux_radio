@@ -15,7 +15,7 @@
         "module-loader"
       ],
       "modules": [],
-      "description": "Core radio, module loader and shared services for APRS, including AFSK, KISS and position settings. Includes native VFO, packed library and memory-bank programming."
+      "description": "Core radio, module loader and shared services for APRS, including AFSK, KISS and position settings. Includes native VFO, packed library, memory-bank programming, live serial, live module installation and remote LCD/keypad/PTT. The experimental opt-in IQ arena profile does not support live module installation."
     },
     "scan": {
       "requires": [

@@ -37,6 +37,9 @@ def test_live_preview_theme_and_validation(monkeypatch):
     assert result['plan']['theme'] == 'classic'
     assert set(result['plan']['packs']) == {'base', 'data', 'scan'}
     assert 'cardlink' in result['plan']['modules']
+    assert result['plan']['iq'] is False
+    assert result['gates']['K6_LIVE_SERIAL']==result['gates']['K6_REMOTE_UI']=='1'
+    assert result['gates']['K6_RAM0']=='stack'
     assert client.post('/profiles/preview', data={'theme': '../bad'}).status_code == 400
     unlocked = client.post('/profiles/preview', data={'tx_profile': 'unlocked', 'pack': 'scan'})
     assert unlocked.status_code == 200

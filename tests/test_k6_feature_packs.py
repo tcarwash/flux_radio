@@ -59,6 +59,8 @@ def test_storage_profile_defaults_are_explicit():
         gates=storage_environment(resolve(SPEC,packs))
         assert gates['K6_USER_STORE']==gates['K6_MEMORY_BANK']=='1'
         assert gates['K6_SERIAL_IQ']==gates['K6_IQ_PAGE']=='0' # unqualified experimental overlay
+        assert gates['K6_LIVE_SERIAL']==gates['K6_REMOTE_UI']==gates['K6_LEAN_TXDOG']=='1'
+        assert gates['K6_RAM0']=='stack'
 
 def test_iq_base_capability():
     from k6_pack_policy import storage_environment
