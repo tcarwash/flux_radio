@@ -1,0 +1,143 @@
+{
+  "base_commit": "67b164b9",
+  "scope": "offline opt-in factory VFO unread badge, Sotto excluded",
+  "firmware_sha256": "8ecafc06e030b38803e4ef5f75ccf063ebc909ed7b27fc509d52f07574df70bb",
+  "memory": {
+    "firmware_bytes": 122096,
+    "flash_free_bytes": 784,
+    "added_flash_bytes": 80,
+    "ram0_free_bytes": 356,
+    "main_stack_reservation_bytes": 5244,
+    "module_arena_bytes": 11776,
+    "c_resident_owner_bytes": 976,
+    "api27_callbacks": 6
+  },
+  "lcd_comparison": {
+    "healthy": {
+      "low_battery": false,
+      "unread": 0,
+      "vfo_render_calls": 170,
+      "positive_render_calls": 0,
+      "marker_pixel_count": 0,
+      "pixel_rows": [
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        ".............."
+      ],
+      "cpu_fault": null,
+      "virtual_ms": 9546.75,
+      "spi_image_modified": false
+    },
+    "trusted_low_battery": {
+      "low_battery": true,
+      "unread": 1,
+      "vfo_render_calls": 170,
+      "positive_render_calls": 141,
+      "marker_pixel_count": 5,
+      "pixel_rows": [
+        "..............",
+        "......X.......",
+        "......X.......",
+        "......X.......",
+        "......X.......",
+        "..............",
+        "......X.......",
+        ".............."
+      ],
+      "cpu_fault": null,
+      "virtual_ms": 9588.74,
+      "spi_image_modified": false
+    }
+  },
+  "module_scenarios": [
+    {
+      "scenario": "host",
+      "module_abi": 6,
+      "return_code": 42,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "kiss",
+      "module_abi": 14,
+      "return_code": 0,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "api27",
+      "module_abi": 27,
+      "return_code": 27,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "afsk",
+      "module_abi": 13,
+      "return_code": 0,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "serialstress",
+      "module_abi": 14,
+      "return_code": 64,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "afskburst",
+      "module_abi": 13,
+      "return_code": 0,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    }
+  ],
+  "virtual_cable": {
+    "capability_api_max": 27,
+    "designer_capability": true,
+    "main_stack_margin_observed": 2940,
+    "virtual_install": {
+      "bytes": 252,
+      "result": 3,
+      "chunks": 5,
+      "readback_match": true
+    },
+    "cpu_fault": null
+  },
+  "related_tests": {
+    "passed": 155,
+    "skipped": 4
+  },
+  "compatibility": [
+    "API27 packet mailbox unchanged",
+    "API28-31/Sotto implementation unchanged",
+    "Designer native themes not overwritten",
+    "no new resident allocation",
+    "no physical RF or SPI usage"
+  ],
+  "unqualified": [
+    "interactive inbox / gesture acknowledgements",
+    "Designer theme-specific marker",
+    "physical hardware / battery timing",
+    "KUL2 inbox persistence",
+    "LED / standby ownership"
+  ]
+}
