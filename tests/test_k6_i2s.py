@@ -60,6 +60,8 @@ def run(regs, moder=0, i2s_en=(0x31, 1), gp0_gate=True, src=SRC, model=None, spa
     what fl_read reads and fl_prog / fl_erase change, with the firmware's rules (program and
     erase in 0x0F0000-0x0FFFFF only, a program inside one page and only clearing bits, at most 32
     erases); flash["progs"], flash["erases"] and flash["refused"] count the calls.
+    flash["read_min"] optionally narrows readable SPI addresses. The default is FL_LO;
+    0x190000 models the user-library denial in compact lean+blowfang-host firmware.
     lcd: a dict for level 6's screen: lcd["frames"] gets one dict a flush (us, text: six lines,
     bar: six (num, den), wf: the waterfall's rows top first, as bytes, glyphs: level 9's module
     glyphs, six 16-bit columns each), each flush costing 30 ms;
@@ -242,7 +244,7 @@ def run(regs, moder=0, i2s_en=(0x31, 1), gp0_gate=True, src=SRC, model=None, spa
                 spi.setdefault(k, 0)
             ret = -1
             if name == "fl_read":
-                if FL_LO <= r0 < FL_READ_HI and r2 <= FL_READ_HI - r0:
+                if max(FL_LO,spi.get("read_min",FL_LO)) <= r0 < FL_READ_HI and r2 <= FL_READ_HI - r0:
                     uc.mem_write(r1, bytes(mem[r0 - FL_LO:r0 - FL_LO + r2]))
                     ret = 0
             elif name == "fl_prog":

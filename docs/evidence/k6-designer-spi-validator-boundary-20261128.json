@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-28",
+  "base_commit": "519e5b83",
+  "scope": "offline Designer C parser / SPI module feasibility, user library permission boundary; no Sotto",
+  "k6t_port": {
+    "source": "c/k6/mod/k6_theme_parser.c",
+    "host_reference": "firmware/k6-aura/theme-reader.rs",
+    "parity_tests": 2,
+    "valid_and_malformed_cases": "hundreds of deterministic CRC-valid and invalid cases",
+    "ported_source_passes": true
+  },
+  "diagnostic_module": {
+    "source": "c/k6/mod/designer_spi_inspect.c",
+    "thumb_module_bytes": 4372,
+    "entry": 16,
+    "module_arena_bytes": 11776,
+    "sampled_stack_use_bytes": 1436,
+    "mocked_cortex_m0_cases": 7,
+    "permissive_api5_spi_tests": 6,
+    "compact_host_denial_case": 1,
+    "no_tx": true,
+    "no_spi_mutations": true
+  },
+  "host_policy": {
+    "compiled_host_configuration": "lean+blowfang-host",
+    "actual_read_min_address": "0x190000",
+    "user_library_range": "0x110000..0x18ffff",
+    "selected_module_cannot_inspect_current_compact_user_library": true,
+    "read_permission_unchanged": true,
+    "refuse_code": -6
+  },
+  "flash": {
+    "selected_rust_parser_baseline_bytes": 122132,
+    "experimental_c_parser_native_image_bytes": 122752,
+    "experimental_image_sha256": "5208700216d6c894410ea8f55e97e5cdf3059954d5e9e3364aef72176cceb3f2",
+    "native_c_port_delta_bytes": 620,
+    "native_c_port_flash_free_bytes": 128,
+    "no_production_size_savings": true
+  },
+  "tests": {
+    "experimental_theme_k6_i2s_and_meter": {
+      "passed": 61,
+      "skipped": 0
+    },
+    "shared_services_compatibility": {
+      "passed": 157,
+      "skipped": 4
+    }
+  },
+  "catalog_installed": false,
+  "production_build_modified": false,
+  "hardware_touched": false,
+  "radio_transmitted": false,
+  "sotto_changed": false,
+  "blockers": [
+    "secure theme-specific read lease on actual compact host",
+    "authenticated helper invocation",
+    "full 128x64 renderer cannot be replaced by API6 text/waterfall",
+    "flash win not yet demonstrated"
+  ]
+}
