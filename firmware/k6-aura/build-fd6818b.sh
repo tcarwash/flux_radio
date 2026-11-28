@@ -601,11 +601,24 @@ fi
 if [ "$K6_SOTTO_SERVICE" = 0 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_no_sotto"
 fi
+# Optional, measured code-size tuning for the Designer + API27 inbox image.
+# Do not make this the default: LLVM inline heuristics and ISR timing need
+# requalification for each pinned compiler/firmware configuration.
+case "${K6_INBOX_HEADROOM:-0}" in
+  0) INBOX_RUSTFLAGS="" ;;
+  1)
+    [ "${K6_DESIGNER_SERVICE:-0}" = 1 ] && [ "${K6_PACKET_MAILBOX:-0}" = 1 ] ||
+      { echo "Inbox headroom tuning requires Designer and API27 mailbox" >&2; exit 1; }
+    INBOX_RUSTFLAGS=" -C llvm-args=-inline-threshold=12"
+    ;;
+  *) echo "K6_INBOX_HEADROOM must be 0 or 1" >&2; exit 1 ;;
+esac
+python3 "$HERE/apply-inbox-headroom.py" "$WORK/src/app/keys.rs" "${K6_INBOX_HEADROOM:-0}"
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"
   if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
-  (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
+  (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
 fi
@@ -620,7 +633,7 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
     python3 "$HERE/apply-ascii-ui.py"
     python3 "$HERE/apply-compact-text.py"
     if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
-    (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
+    (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
   else
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
   fi

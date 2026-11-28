@@ -1,0 +1,176 @@
+{
+  "date": "2026-11-28",
+  "base_commit": "a63ffa08",
+  "scope": "flash savings with full native Designer, C-owned API27 notifications and live cable",
+  "compiler": {
+    "rustc": "1.100.0 (0ef1bc386 2026-11-09)",
+    "llvm": "Ubuntu 21.1.8",
+    "profile": "-Oz, LTO fat, one codegen unit, panic abort"
+  },
+  "selected_options": {
+    "name": "K6_INBOX_HEADROOM",
+    "enabled_value": "1",
+    "default_off": true,
+    "llvm_inline_threshold": 12,
+    "noinline_functions": [
+      "dispatch",
+      "dispatch_standby",
+      "dispatch_app_menu",
+      "dispatch_settings"
+    ]
+  },
+  "measurement": {
+    "flash_max_bytes": 122880,
+    "before_bytes": 122132,
+    "optimized_bytes": 119996,
+    "saved_bytes": 2136,
+    "before_flash_free": 748,
+    "optimized_flash_free": 2884,
+    "inline_only_bytes": 120424,
+    "inline_only_saving": 1708,
+    "additional_key_split_saving": 428,
+    "ram0_free": 356,
+    "resident_bytes": 976,
+    "arena_bytes": 11776,
+    "stack_reservation": 5244
+  },
+  "sweep_threshold_bytes": {
+    "8": 121108,
+    "12": 120424,
+    "16": 120592,
+    "18": 120592,
+    "20": 120592,
+    "22": 120868,
+    "24": 120868,
+    "26": 121236,
+    "30": 121236,
+    "35": 121248,
+    "40": 121020,
+    "45": 121356,
+    "50": 121440,
+    "55": 121744,
+    "60": 122700,
+    "70": 124532,
+    "100": 131484,
+    "250": 158544,
+    "500": 177264
+  },
+  "sweep_noinline_bytes": {
+    "keys-all-keyfn": 119996,
+    "keys-all-settings-all": 120000,
+    "keys-all-value": 120080,
+    "keys-all-adjust": 119916,
+    "keyfn-invoke": 120424,
+    "settings-all": 120284,
+    "settings-current": 120424,
+    "settings-adjust": 120200,
+    "settings-value": 120508,
+    "keys-all": 119996,
+    "keys-appmenu": 120456,
+    "keys-settings": 120248,
+    "keys-standby": 120316,
+    "keys-dispatch": 120360
+  },
+  "optimized_sha256": "49421060c904fc5ec789f9e975cf127726d725a89f041e9847df447205b22adf",
+  "optout_sha256": "aff1de4b7d9c1c38e9024510c9da9e0b5d1ccb0f8c8ff2420cf6adb1c276bfc1",
+  "optout_changed_positions": [
+    122036,
+    122037,
+    122038,
+    122039,
+    122040,
+    122041,
+    122042,
+    122043
+  ],
+  "optout_only_gnu_buildid_changed": true,
+  "linked_gate": {
+    "allowed": true,
+    "resident_address": "0x20004798",
+    "resident_bytes": 976,
+    "mailbox_bytes": 708,
+    "mailbox_owner_count": 1,
+    "api27_callbacks": 6,
+    "flash_bytes": 119996,
+    "flash_free": 2884,
+    "layout": {
+      "arena_base": "0x200017d8",
+      "arena_bytes": 11776,
+      "ram0_used": 3484,
+      "ram0_free": 356,
+      "stack_reservation": 5244
+    },
+    "runtime_stack_qualified": false
+  },
+  "lcd": {
+    "passed": true,
+    "healthy_marker": 0,
+    "low_battery_marker": 5
+  },
+  "modules": {
+    "passed": true,
+    "cases": [
+      {
+        "scenario": "host",
+        "return_code": 42,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "kiss",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "api27",
+        "return_code": 27,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "afsk",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "serialstress",
+        "return_code": 64,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "afskburst",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      }
+    ]
+  },
+  "cable": {
+    "passed": true,
+    "api_max": 27,
+    "designer": true,
+    "install": {
+      "bytes": 252,
+      "result": 3,
+      "chunks": 5,
+      "readback_match": true
+    },
+    "main_stack_margin": 2956
+  },
+  "pytest": {
+    "passed": 199,
+    "skipped": 5
+  },
+  "sotto_changed": false,
+  "hardware_touched": false,
+  "rf_transmitted": false,
+  "not_yet_qualified": [
+    "real PTT/ISR timing with altered inlining",
+    "new interactive VFO inbox",
+    "LED and private SPI persistence",
+    "other compiler versions"
+  ]
+}
