@@ -83,7 +83,10 @@ this affects PTT, RX, live serial, queued modules and device recovery.
 ## 4. LED control / notifications / common radio mailbox
 
 **State:** LED breathing exists as a visual service, but a shared radio-wide
-message mailbox and cross-module notification ABI are not established.
+message mailbox and cross-module notification ABI are not established. The
+mailbox must include *system notifications with explicit, safe user actions*,
+not just text messages. Modem-to-modem and KISS host handoff need the same
+bounded cross-module staging and arbitration, rather than separate mailboxes.
 
 - [ ] Specify a small typed native API that can **publish**, **enumerate** and
   **acknowledge** notifications. Separate generic system events, modem-directed
@@ -92,6 +95,10 @@ message mailbox and cross-module notification ABI are not established.
 - [ ] Design bounded RAM queue, optional user-SPI persistence, sequence IDs,
   loss reporting, age/expiry, dedupe and quota per module. No automatic TX or
   untrusted module execution from a received message.
+- [ ] Define an explicit allowlist of **actions** for notifications (e.g.
+  open message, recheck an operation, acknowledge); actions require a local
+  user gesture and authorization, and never embed or execute instructions
+  supplied by a modem or over-the-air message.
 - [ ] Define LED priority/arbitration policy for power/TX, normal breathing,
   unacknowledged message and error alerts. Avoid LED ownership conflicts
   between loaded modules and resident firmware.
@@ -99,11 +106,73 @@ message mailbox and cross-module notification ABI are not established.
   pulling every modem's UI into resident flash. Validate across multiple
   cooperative modules and emulator reset/restart cases.
 
+## 5. More modems, discovery, integration as operating modes
+
+**Present evidence:** `c/k6/mod/k6_mode_registry.h`,
+`firmware/k6-aura/apply-mode-registry.py` and
+`sim/k6emu/vfo_modes.py` establish experimental discovery and a simulated
+resident RX-only lifecycle. A matched optional API26 mode-info registry was
+researched, but old firmware images reuse extension slots differently.
+Installed modules also share one arena, so a foreground module cannot be
+silently nested as a VFO mode. This is not a stable v1 on-radio mode manager.
+
+- [x] Inventory the existing mode registry, VFO lifecycle contracts and KISS
+  mode descriptor restrictions.
+- [ ] Establish a versioned **data-only** descriptor for installed mode
+  discovery with stable ID, RX/TX/voice capabilities, memory budget, API
+  version, and collision/duplicate handling. Reject unknown extension slots
+  rather than guessing compatibility from API number alone.
+- [ ] Implement native-menu VFO selection and bounded cooperative callbacks
+  (activate, RX tick, suspend, resume, deactivate), with one controlled arena
+  owner; fallback cleanly to native receive after failure or module removal.
+- [ ] Add additional packet/voice/receive-only providers one at a time,
+  verifying required firmware services, DSP fidelity and actual RF safety.
+  Discovering a modem does **not** imply it can be selected or transmit.
+- [ ] Pass simulator/ARM lifecycle, RX handoff, dual-watch, cable conflicts,
+  Base/Data size/RAM gates and physical RX tests before TX qualification.
+
+See `docs/k6-vfo-mode-modules.md` and `docs/k6-kiss-multimode.md`.
+
+## 6. Full KISS TNC plus companion, keyboard chat, CW/CWF keyer
+
+**Present evidence:** `c/k6/mod/fluxtnc.c`, `tools/k6_kiss_tnc.py`,
+`docs/k6-flux-kiss-tnc.md` and `docs/k6-kiss-multimode.md` already cover a
+limited host bridge, an extension-mode registry, an APRS-1200 **TX** backend
+and bounded KISS parsing. The TNC uses the cable exclusively while running.
+AX.25/other-modem receive and generic packet handoff are **not** ready for a
+reliable bidirectional chat claim. Voice-only modem modes must not be
+advertised as packet-capable.
+
+- [x] Inventory the existing KISS frame/port/mode contract, host CLI/TCP
+  bridge, and the single-foreground-arena limitation.
+- [ ] Define a shared message envelope and capability-checked mode adapter:
+  message ID, source/destination, data length, charset, timestamps, sequence,
+  acknowledgements, retries and loss/error display. Do **not** require
+  every modem to use AX.25 internally; KISS is one host-facing adapter.
+- [ ] Build an opt-in companion chat UI (one program per radio, first on
+  localhost). The user explicitly chooses the provider/mode; show TX/RX
+  readiness, channel/frequency, queue status, retries, received text, and
+  errors. Never transmit just because a message was typed or mode discovered.
+- [ ] Stage cross-module transfers through the bounded shared mailbox from
+  item 4, with verified TNC suspend/provider activate/cleanup/TNC resume and
+  clear ownership of the serial device. No nested foreground native calls.
+- [ ] Add CW/CWF keyboard-keyer adapter using the existing tested envelope,
+  configurable WPM/spacing and host TX authorization. Simulate timing,
+  prosigns, abort, watchdog and RF-off restoration before dummy-load tests.
+- [ ] Verify **two-way** offline/virtual-link text delivery with independent
+  send/receive implementations, then attended two-radio/dummy-load bench
+  tests with explicit PTT and band limits. KISS socket availability alone is
+  not a proven working duplex modem.
+
+See `docs/k6-kiss-multimode.md` and `docs/k6-vfo-mode-modules.md`.
+
 ## Priorities and acceptance
 
 First low-risk user-visible step: **browser memory categories** (complete),
 followed by optional IQ capture presentation (requires exclusive session work),
-then standby policy and native mailbox ABI as a coordinated firmware design.
+then standby policy and native mailbox/provider ABI as a coordinated firmware
+stage. Generic mode discovery, KISS companion chat and CW/CWF keying should
+reuse that provider ABI, not each invent a competing foreground scheduler.
 The current plan intentionally does **not** promise a firmware flash or on-air
 radio test, and does not consume size-critical resident code until protocol
 and simulated acceptance gates are established. The precise priorities can
