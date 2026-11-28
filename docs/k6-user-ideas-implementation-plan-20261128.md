@@ -153,6 +153,11 @@ bounded cross-module staging and arbitration, rather than separate mailboxes.
   key-driven ACK/OPEN/RECHECK/DISMISS intents. Five emulator tests verify
   denied actions and no TX. The host service and real messages are not yet
   connected. `docs/k6-shared-mailbox-notifications-standby-20261128.md`.
+- [x] Build a trusted host-event reason bridge and actual packet-mailbox
+  result/RX-full observation (fixed messages, session dedupe, no command
+  execution), and a conservative SRAM0 linked-ELF gate. The current ELF has
+  356 bytes free; the full 976-byte service is refused (−620 projected).
+  See `docs/k6-shared-host-event-gate-20261128.md`. Not bound into firmware.
 - [ ] Expose read/acknowledge controls in actual K6 UI and Catalog using
   host-owned snapshots and local authorization, then prove cross-module
   lifecycle, persistence/privacy and reset semantics before bench qualification.

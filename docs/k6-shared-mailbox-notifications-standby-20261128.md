@@ -119,6 +119,19 @@ rendered lines, key navigation, denied OPEN, allowed intents, clean EXIT,
 no TX and physical-power-switch exit simulation. These are **screen/UI
 emulator results**, not evidence of a live radio-wide event source.
 
+## Trusted host-event mapping and linked-RAM gate
+
+A later incremental checkpoint adds read-only linked-ELF RAM0 checks and a
+pure-C adapter for fixed trusted system-event reasons and the actual API27
+packet-mailbox COMPLETE/FAILED/RX FULL state. This adapter also maps eight
+explicitly observed activity bits to the safe display-standby policy. It
+**does not yet run inside the radio firmware**. The current linked image has
+356 bytes RAM0 free and no allocated API27 packet bus: adding the proposed
+976-byte shared services object would exceed available RAM0 by 620 bytes,
+so the gate refuses deployment. See
+`docs/k6-shared-host-event-gate-20261128.md` for the verification steps,
+limits, tests and next stages.
+
 ## Explicit next stages and acceptance gates
 
 1. **Host memory and ABI audit:** model storage within the current RAM0 budget;
