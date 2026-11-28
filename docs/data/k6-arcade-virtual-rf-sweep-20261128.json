@@ -1,0 +1,302 @@
+[
+  {
+    "cn_db": 25,
+    "offset_hz": 0,
+    "seed": 1,
+    "passed": true,
+    "rx_frames": 1,
+    "crc_valid": 1,
+    "reason": "ok",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 25,
+    "offset_hz": 0,
+    "seed": 2,
+    "passed": true,
+    "rx_frames": 1,
+    "crc_valid": 1,
+    "reason": "ok",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 25,
+    "offset_hz": 1000,
+    "seed": 1,
+    "passed": true,
+    "rx_frames": 1,
+    "crc_valid": 1,
+    "reason": "ok",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 25,
+    "offset_hz": 1000,
+    "seed": 2,
+    "passed": true,
+    "rx_frames": 1,
+    "crc_valid": 1,
+    "reason": "ok",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 25,
+    "offset_hz": 2500,
+    "seed": 1,
+    "passed": true,
+    "rx_frames": 1,
+    "crc_valid": 1,
+    "reason": "ok",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 25,
+    "offset_hz": 2500,
+    "seed": 2,
+    "passed": true,
+    "rx_frames": 1,
+    "crc_valid": 1,
+    "reason": "ok",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 12,
+    "offset_hz": 0,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 1,
+    "crc_valid": 0,
+    "reason": "invalid frame/CRC/pad",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 12,
+    "offset_hz": 0,
+    "seed": 2,
+    "passed": true,
+    "rx_frames": 1,
+    "crc_valid": 1,
+    "reason": "ok",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 12,
+    "offset_hz": 1000,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 1,
+    "crc_valid": 0,
+    "reason": "invalid frame/CRC/pad",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 12,
+    "offset_hz": 1000,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 1,
+    "crc_valid": 0,
+    "reason": "invalid frame/CRC/pad",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 12,
+    "offset_hz": 2500,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 1,
+    "crc_valid": 0,
+    "reason": "invalid frame/CRC/pad",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 12,
+    "offset_hz": 2500,
+    "seed": 2,
+    "passed": true,
+    "rx_frames": 1,
+    "crc_valid": 1,
+    "reason": "ok",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 6,
+    "offset_hz": 0,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 6,
+    "offset_hz": 0,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 6,
+    "offset_hz": 1000,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 6,
+    "offset_hz": 1000,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 6,
+    "offset_hz": 2500,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 6,
+    "offset_hz": 2500,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 0,
+    "offset_hz": 0,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 0,
+    "offset_hz": 0,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 0,
+    "offset_hz": 1000,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 0,
+    "offset_hz": 1000,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 0,
+    "offset_hz": 2500,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": 0,
+    "offset_hz": 2500,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": -6,
+    "offset_hz": 0,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": -6,
+    "offset_hz": 0,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": -6,
+    "offset_hz": 1000,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": -6,
+    "offset_hz": 1000,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": -6,
+    "offset_hz": 2500,
+    "seed": 1,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  },
+  {
+    "cn_db": -6,
+    "offset_hz": 2500,
+    "seed": 2,
+    "passed": false,
+    "rx_frames": 0,
+    "crc_valid": 0,
+    "reason": "no FSK frame acquired",
+    "rx_overruns": 0
+  }
+]

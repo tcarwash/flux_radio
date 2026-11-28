@@ -305,5 +305,12 @@ replacement is demonstrably reversible.
   optional Catalog installation; hardware testing remains open.
 - [ ] Add host-managed, qualified bidirectional packet RX/TX integrations and
   separate RF virtual-channel tests.
+- [x] Exchange five full Nim turns and ACKs across compiled M0 native-FSK
+  TX fixture, noisy sampled virtual IQ, compiled M0 RX fixture, and CRC-checked
+  application state. Added deterministic loss/corruption/clock/offset tests and
+  30-trial C/N offset sweep. See `docs/k6-radio-arcade-virtual-fsk-20261128.md`.
+  Does not prove physical RF or an installed modem.
+- [ ] Implement and verify the C application-state machine and host-managed
+  bidirectional packet service; test overlapping bursts and half-duplex ownership.
 - [ ] Validate real over-the-air turn exchange on reviewed hardware workflow.
   Existing Groundwave's legacy FFSK RF path must stay disabled.

@@ -5,6 +5,16 @@ physical over-the-air game has been built or verified.** This is a small
 transport-independent protocol and a deterministic two-peer simulation to
 prevent recreating the original Groundwave direct-register RF path.
 
+## 2026-11-28: compiled virtual FSK channel
+
+The 35-byte frame now traverses an independent compiled Cortex-M0 finite-FSK
+transmitter, sampled noisy virtual IQ, and compiled Cortex-M0 FSK receiver.
+A whole five-turn game with ACKs succeeds. Lost ACK, damaged RF symbol,
+retune mismatch, drift, and bounded retries have dedicated tests. This is
+**simulator evidence only**, not a physical K6 or installed modem. Details
+and a 30-trial C/N/frequency-offset sweep are recorded in
+`docs/k6-radio-arcade-virtual-fsk-20261128.md`.
+
 ## What works now
 
 - `tools/k6_radio_arcade.py`: pure-Python game/session reference with fixed
@@ -82,9 +92,11 @@ or take user actions from unauthenticated packets.
 3. Attach this protocol to that service through an explicit user-controlled,
    half-duplex turn-send operation. Include station identity, no automatic TX,
    acknowledgement timeouts/backoff and a safe cancel/exit path.
-4. Run an end-to-end **virtual RF channel** with loss, bit errors and
-   half-duplex conflicts before physical RF. The existing Python tests cover
-   loss/replay and common state, **not radio-frequency modulation**.
+4. **Partially complete:** compiled Cortex-M0 virtual TX -> sampled IQ ->
+   compiled Cortex-M0 RX carries correct Nim turns, with simulated symbol
+   corruption, lost ACK and retry. **Still open:** collisions, half-duplex
+   RF ownership and combined two-M0 game/packet modules. See
+   `docs/k6-radio-arcade-virtual-fsk-20261128.md`.
 5. An attended dummy-load bench qualification must use a freshly authorized
    bounded TX workflow, verify TX off after every turn and validate
    counterpart packet reception. Do not claim RF compatibility from Python
