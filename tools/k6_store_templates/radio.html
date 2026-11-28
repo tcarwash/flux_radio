@@ -29,7 +29,7 @@
     </section>
     <section class="panel radio-connect">
       <div class="section-heading"><div><p class="eyebrow">CONNECT OVER THE PROGRAMMING CABLE</p><h2>Read installed slots</h2></div><span class="badge">Local USB serial</span></div>
-      <p class="radio-note">Live reads are the default and do not reboot the radio. For older firmware, explicitly select the legacy cable session (reboots).</p>
+      <p class="radio-note">Live reads are the default and do not reboot the radio. For older firmware, explicitly select the legacy cable session (reboots). Close other radio control sessions before reading. Protected firmware data and unknown objects cannot be removed as ordinary modules.</p>
       {% if radio_settings.port %}<p class="radio-note">Using <strong>{{ radio_settings.port }}</strong>{% if radio_settings.key_file %} · key file <code>{{ radio_settings.key_file }}</code>{% else %} · default key{% endif %}. <a href="{{ url_for('settings_page') }}">Change connection settings</a></p>
       <form method="post" action="{{ url_for('inspect_radio') }}" class="session-action-form"><label><input type="checkbox" name="legacy" value="1"> Legacy mode (reboots)</label><button type="submit">Read radio library <span>→</span></button></form>
       {% else %}<p class="radio-note">Set the serial device once before connecting.</p><a class="primary-link" href="{{ url_for('settings_page') }}">Set device connection <span>→</span></a>{% endif %}

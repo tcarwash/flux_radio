@@ -946,12 +946,14 @@ def create_app(store: ModuleStore | None = None):
         protocol_match = re.search(r"(?:cable session|live serial, storage protocol) (\d+)", result.stdout)
         protocol = int(protocol_match.group(1)) if protocol_match else 0
         slots = []
-        pattern = re.compile(r"^slot\s+(\d+)\s+(page|cards|module|theme)\s+(.+?)\s+(\d+)\s+B code, serial (\d+)$")
+        pattern = re.compile(r"^slot\s+(\d+)\s+(page|cards|module|theme|protected|unknown)\s+(.+?)\s+(\d+)\s+B code, serial (\d+)$")
         for line in result.stdout.splitlines():
             match = pattern.search(line.strip())
             if not match:
                 continue
             slot, kind, name, size, serial = match.groups()
+            if kind == "module" and int(slot) not in (*range(9), *range(16, 32)):
+                kind = "protected"
             slots.append({"slot": int(slot), "kind": kind, "name": name.strip(),
                           "size": int(size), "serial": int(serial)})
         repos = catalog.catalog() if result.returncode == 0 else []

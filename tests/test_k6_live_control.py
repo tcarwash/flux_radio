@@ -86,7 +86,7 @@ def test_catalog_routes_and_explicit_legacy(monkeypatch):
         calls.append((port, what, legacy))
         return {"lat": 45, "lon": -122}
     monkeypatch.setattr(k6_radio_memories, "read_radio", read)
-    monkeypatch.setattr(k6_port_lock, "serial_lock", lambda _: nullcontext())
+    monkeypatch.setattr(k6_port_lock, "serial_lock", lambda _, **kwargs: nullcontext())
     p = Port(lambda d: cps_frame(d[6], d[7], b"\0" + (status_data() if d[6] == STATUS else b"")))
     monkeypatch.setattr(k6_install, "open_port", lambda _: nullcontext(p))
     client = k6_store.create_app().test_client()
@@ -238,7 +238,7 @@ def test_installer_primary_live_routes(tmp_path,monkeypatch):
         def status(self):calls.append("status")
     monkeypatch.setattr(ki,"open_port",lambda _:FakePort())
     monkeypatch.setattr(k6_live,"LiveLink",FakeLive)
-    monkeypatch.setattr(k6_port_lock,"serial_lock",lambda _:nullcontext())
+    monkeypatch.setattr(k6_port_lock,"serial_lock",lambda _, **kwargs:nullcontext())
     monkeypatch.setattr(ki,"open_cable",lambda *a,**k:pytest.fail("legacy handshake not allowed"))
     monkeypatch.setattr(ki,"backup",lambda link,path,log:calls.append(("backup",path)))
     monkeypatch.setattr(ki,"report_library",lambda link,log,live=False:calls.append(("inventory",live)))

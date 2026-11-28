@@ -247,3 +247,19 @@ def test_remembered_serial_port_requires_new_session_confirmation(tmp_path):
                        "remember_port": "no"}).status_code == 302
     assert not saved.exists()
     assert b"/dev/ttyUSB8" in client.get("/").data
+
+
+def test_radio_inventory_does_not_offer_removal_for_protected_objects(tmp_path,monkeypatch):
+    def run(command,**kwargs):
+        return subprocess.CompletedProcess(command,0,
+            'Flux live serial, storage protocol 5\nslot 9 module Reserved 42 B code, serial 123\n'
+            'slot 16 protected Old 24 B code, serial 42\nslot 17 unknown Unrecognized object 120 B code, serial 0\n'
+            'slot 18 module Ordinary 32 B code, serial 7\n','')
+    monkeypatch.setattr(k6_store.subprocess,'run',run)
+    client=k6_store.create_app(k6_store.ModuleStore(config=tmp_path/'config')).test_client()
+    client.post('/settings',data={'port':'COM5'})
+    page=client.post('/radio').data
+    for slot in (9,16,17):
+        assert f'name="slot" value="{slot}"'.encode() not in page
+    assert b'name="slot" value="18"' in page
+    assert b'Unrecognized object' in page

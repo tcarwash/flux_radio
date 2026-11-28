@@ -835,8 +835,7 @@ into the image on your machine and signs every library image with it as it sends
 
 # ---- the steps ----
 
-def open_port(a):
-    import serial
+def resolve_port(a):
     if a.port:
         name = a.port
     else:
@@ -846,7 +845,12 @@ def open_port(a):
             raise InstallError("say which serial port is the K6 cable: --port /dev/ttyUSB0 (or COM5); "
                                f"USB serial ports here: {', '.join(usb) or 'none'}")
         name = usb[0]
-    return serial.Serial(name, 115200, timeout=0.005)
+    return name
+
+
+def open_port(a):
+    import serial
+    return serial.Serial(resolve_port(a), 115200, timeout=0.005)
 
 
 def open_cable(port, log, wait):
@@ -1414,7 +1418,10 @@ def report_library(c, log, *, live=False):
         f"{info['build_id'].hex() if info['build_id'] else '(not the voice + EXPLORE image)'}")
     for what, img in codebooks(c):
         log(f"missing: {what} (the {img} image installs it)")
+    directory = c.library_directory() if info["protocol"] >= 5 else None
     for s in range(LIB_SLOTS):
+        if directory is not None and s not in directory:
+            continue
         if info["protocol"] >= 3:
             theme = c.theme_at(s)
             if theme is not None:
@@ -1426,8 +1433,15 @@ def report_library(c, log, *, live=False):
         if h:
             hdr, name = h
             code, serial, flags = struct.unpack_from("<H", hdr, 4)[0], struct.unpack_from("<I", hdr, 8)[0], hdr[13]
-            kind = "page" if flags & 2 else "cards" if flags & 4 else "module"
+            kind = ("page" if flags & 2 else "cards" if flags & 4 else
+                    "module" if flags == 1 and s in AUTO_SLOTS and hdr[:4] == b"K6M" + bytes([k6mod.ABI]) and hdr[12] else "protected")
+            if kind == "module" and (hdr[15] != s or not code or
+                    int.from_bytes(hdr[6:8], "little") >= code or hdr[6] & 1 or
+                    (directory is not None and directory[s][1] != code + 24)):
+                kind = "unknown"
             log(f"slot {s:2d} {kind:6s} {name or '(unnamed)':12s} {code:6d} B code, serial {serial}")
+        elif directory is not None:
+            log(f"slot {s:2d} unknown Unrecognized object {directory[s][1]:6d} B code, serial 0")
 
 
 def main(argv=None, log=None, ask=input):
@@ -1515,8 +1529,14 @@ def main(argv=None, log=None, ask=input):
         elif a.cmd == "flash" and open(a.image,"rb").read().count(k6mod.PLACEHOLDER) == 1:
             key = k6mod.read_key(find_key(a.key_file, create=True, log=log))
         bundle = load_bundle(a.bundle) if a.cmd in ("install", "load") else None
-        port = open_port(a)
-        try:
+        from k6_port_lock import serial_lock
+        from contextlib import ExitStack
+        with ExitStack() as serial_session:
+            a.port = resolve_port(a)
+            serial_session.enter_context(serial_lock(a.port, wait=2.0 if a.cmd == "status" else 0,
+                                                     operation=a.cmd))
+            port = open_port(a)
+            serial_session.callback(port.close)
             if a.cmd == "install-boot-logo":
                 install_boot_logo(port, a.image, a.yes, log, ask)
                 return 0
@@ -1524,21 +1544,17 @@ def main(argv=None, log=None, ask=input):
                 return cmd_install(a, bundle, port, key, log, ask)
             if a.cmd == "status" and not a.legacy:
                 from k6_live import LiveLink
-                from k6_port_lock import serial_lock
-                with serial_lock(a.port or port.port):
-                    link = LiveLink(port)
-                    link.status()
-                    report_library(link, log, live=True)
+                link = LiveLink(port)
+                link.status()
+                report_library(link, log, live=True)
                 return 0
             if a.cmd == "backup":
                 path = a.output or default_backup_path()
                 if not a.legacy:
                     from k6_live import LiveLink
-                    from k6_port_lock import serial_lock
-                    with serial_lock(a.port or port.port):
-                        link = LiveLink(port)
-                        link.status()
-                        backup(link, path, log)
+                    link = LiveLink(port)
+                    link.status()
+                    backup(link, path, log)
                     return 0
                 c = open_cable(port, log, wait=4.0)
                 link = c or CpsLink(port, log)
@@ -1558,24 +1574,22 @@ def main(argv=None, log=None, ask=input):
                 return 0
             if a.cmd in ("load","remove-slot","remove-slots") and not a.legacy:
                 from k6_live import LiveLink
-                from k6_port_lock import serial_lock
-                with serial_lock(a.port or port.port):
-                    link=LiveLink(port)
-                    if a.cmd=="load":
-                        if a.force or a.skip_key_check:
-                            raise InstallError("--force/--skip-key-check are legacy-only")
-                        only={int(part) for part in a.only.split(",")} if a.only else None
-                        live_load(link,bundle,a.key_file,Serials(),log,only,a.require_capability)
+                link=LiveLink(port)
+                if a.cmd=="load":
+                    if a.force or a.skip_key_check:
+                        raise InstallError("--force/--skip-key-check are legacy-only")
+                    only={int(part) for part in a.only.split(",")} if a.only else None
+                    live_load(link,bundle,a.key_file,Serials(),log,only,a.require_capability)
+                else:
+                    if a.cmd=="remove-slot":
+                        all_modules=False
+                        slots=[a.slot]
                     else:
-                        if a.cmd=="remove-slot":
-                            all_modules=False
-                            slots=[a.slot]
-                        else:
-                            if a.all_modules==bool(a.slots):
-                                raise InstallError("Choose either comma-separated slots or --all-modules")
-                            all_modules=a.all_modules
-                            slots=[int(part) for part in a.slots.split(",")] if a.slots else []
-                        live_remove(link,slots,all_modules,a.key_file,Serials(),a.yes,log,ask)
+                        if a.all_modules==bool(a.slots):
+                            raise InstallError("Choose either comma-separated slots or --all-modules")
+                        all_modules=a.all_modules
+                        slots=[int(part) for part in a.slots.split(",")] if a.slots else []
+                    live_remove(link,slots,all_modules,a.key_file,Serials(),a.yes,log,ask)
                 return 0
             c = open_cable(port, log, wait=20.0)
             if not c:
@@ -1709,8 +1723,6 @@ def main(argv=None, log=None, ask=input):
                 report_library(c, log)
             c.end()
             return 0
-        finally:
-            port.close()
     except (InstallError, OSError, ValueError) as e:
         log(f"\nstopped: {e}")
         return 1

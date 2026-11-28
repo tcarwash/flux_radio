@@ -54,3 +54,51 @@ def test_lock_released_after_exception(tmp_path):
             raise RuntimeError('interrupted')
     with serial_lock('COM5',tmp_path):
         pass
+
+
+def test_waits_for_short_contention_and_reports_owner(tmp_path):
+    import threading
+    import time
+    port='COM5'
+    held=threading.Event()
+    def holder():
+        with serial_lock(port,tmp_path,operation='test inventory'):
+            held.set()
+            time.sleep(.25)
+    thread=threading.Thread(target=holder)
+    thread.start()
+    assert held.wait(2)
+    with pytest.raises(BlockingIOError,match='test inventory'):
+        with serial_lock(port,tmp_path):
+            pass
+    with serial_lock(port,tmp_path,wait=2):
+        pass
+    thread.join()
+
+
+def test_installer_locks_before_open_and_closes_before_release(monkeypatch):
+    from contextlib import contextmanager
+    import k6_install
+    import k6_live
+    import k6_port_lock
+    order=[]
+    @contextmanager
+    def lock(port, **kwargs):
+        order.append('lock')
+        assert port=='COM5'
+        yield
+        order.append('unlock')
+    class Port:
+        def close(self):order.append('close')
+    def open_port(a):
+        order.append('open')
+        return Port()
+    class Live:
+        def __init__(self, port):pass
+        def status(self):order.append('status')
+    monkeypatch.setattr(k6_port_lock,'serial_lock',lock)
+    monkeypatch.setattr(k6_install,'open_port',open_port)
+    monkeypatch.setattr(k6_install,'report_library',lambda *a,**kw:None)
+    monkeypatch.setattr(k6_live,'LiveLink',Live)
+    assert k6_install.main(['--port','COM5','status'],log=lambda *a:None)==0
+    assert order==['lock','open','status','close','unlock']
