@@ -90,20 +90,10 @@ K6NS_FN int k6ns_pack(const k6sn_box_t *b,uint8_t *out,unsigned capacity,
   *len_out=pos+4;
   return K6NS_OK;
 }
-/* Validate the ENTIRE object before changing a caller's RAM shelf. Restore
- * is permitted only into an empty shelf at startup and with explicit opt-in;
- * otherwise transient system notifications could be erased. On success the
- * recovered entries are normal INBOX/OPEN items, never SYSTEM/RECHECK,
- * executable commands, modem TX or automatically displayed action requests.
- * This serializer is not a cryptographic signature: it detects random NOR
- * corruption but does not authenticate an attacker-modified SPI object. */
-K6NS_FN int k6ns_restore(k6sn_box_t *b,const uint8_t *src,unsigned length,
-                         unsigned user_opt_in,uint32_t now_ms) {
-  unsigned i,j,n,pos=K6NS_HEADER,seen=0;
-  uint32_t saved_generation;
-  if(!b || !src) return K6NS_E_INPUT;
-  if(user_opt_in!=1) return K6NS_E_CONSENT;
-  if(b->count || b->unread) return K6NS_E_BUSY;
+/* Validate without allocating or mutating a notification shelf. */
+K6NS_FN int k6ns_validate(const uint8_t *src,unsigned length) {
+  unsigned i,j,n;
+  if(!src) return K6NS_E_INPUT;
   if(length<K6NS_HEADER+4) return K6NS_E_TRUNCATED;
   if(src[0]!='F'||src[1]!='I'||src[2]!='N'||src[3]!='1'||
      src[4]!=K6NS_VERSION || src[5]>K6NS_MAX_ENTRIES ||
@@ -128,9 +118,27 @@ K6NS_FN int k6ns_restore(k6sn_box_t *b,const uint8_t *src,unsigned length,
       if(source==prev_source && previous[6]) own_unread++;
     }
     if(p[6] && own_unread>=2) return K6NS_E_CORRUPT;
-    if(p[6]) seen++;
   }
-  (void)seen;
+  return K6NS_OK;
+}
+/* Validate the ENTIRE object before changing a caller's RAM shelf. Restore
+ * is permitted only into an empty shelf at startup and with explicit opt-in;
+ * otherwise transient system notifications could be erased. On success the
+ * recovered entries are normal INBOX/OPEN items, never SYSTEM/RECHECK,
+ * executable commands, modem TX or automatically displayed action requests.
+ * This serializer is not a cryptographic signature: it detects random NOR
+ * corruption but does not authenticate an attacker-modified SPI object. */
+K6NS_FN int k6ns_restore(k6sn_box_t *b,const uint8_t *src,unsigned length,
+                         unsigned user_opt_in,uint32_t now_ms) {
+  unsigned i,j,n,pos=K6NS_HEADER;
+  int valid;
+  uint32_t saved_generation;
+  if(!b || !src) return K6NS_E_INPUT;
+  if(user_opt_in!=1) return K6NS_E_CONSENT;
+  if(b->count || b->unread) return K6NS_E_BUSY;
+  valid=k6ns_validate(src,length);
+  if(valid!=K6NS_OK) return valid;
+  n=src[5];
   saved_generation=k6ns_get_u32(src+8);
   k6sn_init(b);
   b->generation=saved_generation;

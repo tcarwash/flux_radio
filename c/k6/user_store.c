@@ -65,9 +65,10 @@ int ku_remove(ku_dir_t*d,const kl_flash_t*fl,unsigned id){
 }
 /* Typed theme operations, called only after authenticated envelope and inner validation. */
 int ku_theme_put(const kl_flash_t*fl,unsigned id,const uint8_t*p,unsigned n){
+ if(id>=KL_SLOTS)return KL_SLOT;
  ku_dir_t d;uint32_t a;unsigned len;int r=ku_open(&d,fl);if(r)return r;
  r=ku_lookup(&d,id,&a,&len);if(r!=KL_EMPTY)return KL_NOT_MODULE;
  r=ku_put(&d,fl,id,p,n);return r?r:(int)n;
 }
-int ku_theme_remove(const kl_flash_t*fl,unsigned id){ku_dir_t d;int r=ku_open(&d,fl);return r?r:ku_remove(&d,fl,id);}
+int ku_theme_remove(const kl_flash_t*fl,unsigned id){if(id>=KL_SLOTS)return KL_SLOT;ku_dir_t d;int r=ku_open(&d,fl);return r?r:ku_remove(&d,fl,id);}
 int ku_staged_valid(const uint8_t *b){return valid(b);}

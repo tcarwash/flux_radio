@@ -9,6 +9,10 @@ existing **KUL2 logical object** using the real crash-consistent allocator,
 without inventing a raw NOR sector, changing the current directory layout, or
 adding resident queue data to an existing build.
 
+A follow-on source-level reservation and guarded adapter now use logical ID
+240; see `docs/k6-inbox-storage-ownership-20261128.md`. The original codec
+remains address/ID agnostic and the radio has not been inspected or written.
+
 ## FIN1 object payload (version 1)
 
 `c/k6/mod/k6_inbox_snapshot.h` encodes only opted-in, user-readable `INBOX`
@@ -69,7 +73,7 @@ content; it cannot program a radio.
 
 ### KUL2 object ownership
 
-The format has **no fixed logical object ID** and must not overwrite an
+The codec itself has **no fixed logical object ID** and must not overwrite an
 existing object belonging to modules, Designer themes, cards, KISS or the
 Catalog. The allocator already supports IDs 1–254; integration must reserve
 an unused ID through a reviewed central namespace, confirm compatibility
@@ -90,7 +94,7 @@ empty-snapshot tombstones and M0 cross-compilation.
 ## Still open
 
 This does **not** solve the linked 356-byte free-RAM0 budget, allocate an
-actual KUL2 object ID, or wire radio/Catalog read/write/ack operations.
+actual object on physical SPI, or wire radio/Catalog read/write/ack operations.
 There is no tested physical flash endurance, wear budget, power-cycle
 measurement, or user-facing privacy control. Next steps are explicit
 namespace allocation, firmware ABI-safe storage ownership, bounded

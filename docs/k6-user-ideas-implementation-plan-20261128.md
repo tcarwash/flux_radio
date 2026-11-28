@@ -164,6 +164,11 @@ bounded cross-module staging and arbitration, rather than separate mailboxes.
   decoder, and fault-injected recovery via the real KUL2 allocator. No SPI
   writes or object-ID assignment were performed. Details in
   `docs/k6-inbox-kul2-snapshot-20261128.md`.
+- [x] Reserve source-level KUL2 logical ID 240 for FIN1, add typed
+  consent/exclusive-access storage adapter with collision refusal, identical
+  write suppression, logical removal and offline backup preflight. Actual
+  radio occupancy and RAM/stack integration remain unverified. See
+  `docs/k6-inbox-storage-ownership-20261128.md`.
 - [ ] Expose read/acknowledge controls in actual K6 UI and Catalog using
   host-owned snapshots and local authorization, then prove cross-module
   lifecycle, persistence/privacy and reset semantics before bench qualification.

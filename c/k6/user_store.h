@@ -2,6 +2,7 @@
 #ifndef FLUX_USER_STORE_H
 #define FLUX_USER_STORE_H
 #include "k6_lib.h"
+#include "user_object_ids.h"
 #define KU_BASE KL_BASE
 #define KU_DATA (KU_BASE+2*KL_SECTOR)
 #define KU_SECTORS 126u
