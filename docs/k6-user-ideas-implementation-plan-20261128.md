@@ -169,6 +169,13 @@ bounded cross-module staging and arbitration, rather than separate mailboxes.
   write suppression, logical removal and offline backup preflight. Actual
   radio occupancy and RAM/stack integration remain unverified. See
   `docs/k6-inbox-storage-ownership-20261128.md`.
+- [x] Link actual 976-byte C shared-service object in main SRAM in an
+  isolated stack-mode firmware probe; wire real battery polling to a
+  debounced trusted notice. RAM0 remains 356 bytes free, arena 11776,
+  stack reservation 5244; full-board simulation verified one LOW BATTERY
+  record and 2676 bytes remaining stack paint on the tested idle path.
+  API27 dispatch, UI, LED, persistence and worst-case stack qualification
+  remain open. See `docs/k6-shared-resident-probe-20261128.md`.
 - [ ] Expose read/acknowledge controls in actual K6 UI and Catalog using
   host-owned snapshots and local authorization, then prove cross-module
   lifecycle, persistence/privacy and reset semantics before bench qualification.

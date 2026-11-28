@@ -1,0 +1,7 @@
+{
+  "profile": "existing generated stack-mode Base+Scan+Designer+Data host, copied offline; API27 dispatcher disabled",
+  "baseline": {"ram0_free":356,"arena_bytes":11776,"stack_reservation":6232,"flash_bytes":119344},
+  "candidate": {"ram0_free":356,"arena_bytes":11776,"stack_reservation":5244,"flash_bytes":120024,"resident_address":"0x20004798","resident_bytes":976,"image_sha256":"5999765ca1192423e8cf0f69f5fd61d5b674a214e2745b211dc3bcb170f70733"},
+  "simulation": {"virtual_ms":3899.76,"battery_polls":5,"notice_count":1,"notice":"LOW BATTERY","painted_stack_remaining":2676,"fault":null},
+  "hardware_tested": false
+}
