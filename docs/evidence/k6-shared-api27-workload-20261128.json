@@ -1,0 +1,76 @@
+{
+  "base_commit": "2a6021dc",
+  "type": "emulator-only copied-ELF qualification; no physical radio or RF",
+  "image_sha256": "12245fa83fab03c3fb81363ddb174044340872d9473c9ec541973fd4794c3732",
+  "flash_bytes": 122016,
+  "flash_free": 864,
+  "ram0_free": 356,
+  "arena_bytes": 11776,
+  "stack_reservation": 5244,
+  "resident_bytes": 976,
+  "api27_callbacks": 6,
+  "c_loader_ceiling": 27,
+  "rust_api_ceiling": 27,
+  "cable_api_ceiling": 27,
+  "module_scenarios": [
+    {
+      "scenario": "host",
+      "module_abi": 6,
+      "return_code": 42,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "kiss",
+      "module_abi": 14,
+      "return_code": 0,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "api27",
+      "module_abi": 27,
+      "return_code": 27,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "static_sp_samples": 0,
+      "cpu_fault": null
+    }
+  ],
+  "cable": {
+    "protocol": 5,
+    "capability_api_max": 27,
+    "module_slots": 32,
+    "cable_request_bytes": 2488,
+    "main_stack_margin_observed": 2940,
+    "virtual_install": {
+      "bytes": 252,
+      "result": 3,
+      "chunks": 5,
+      "readback_match": true
+    },
+    "cpu_fault": null
+  },
+  "battery": {
+    "battery_polls": 5,
+    "notices": 1,
+    "stack_painted_remaining": 2676,
+    "fault": null
+  },
+  "unqualified": [
+    "real hardware",
+    "modem RF TX/RX",
+    "high-rate serial and DMA/IRQ combinations",
+    "VFO inbox",
+    "LED arbitration",
+    "standby",
+    "KUL2 inbox persistence"
+  ],
+  "targeted_tests_passed": 48,
+  "related_tests_passed": 144,
+  "related_tests_skipped": 23
+}

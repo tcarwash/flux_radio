@@ -24,6 +24,18 @@ def apply(work: Path) -> None:
         raise ValueError("C resident initializer must be installed first")
     if not (work / "lib/libsotto_k6.a").is_file():
         raise ValueError("resident C archive missing")
+    current = pager.read_text()
+    signatures = ('#[link_name = "K6_SHARED_RESIDENT"]',
+                  'unsafe extern "C" fn mod_mb_stage_packet(',
+                  'mb_dispatch_loopback_provider')
+    present = tuple(marker in current for marker in signatures)
+    if all(present):
+        # Re-running API26 then API27 otherwise duplicates the level clause.
+        if current.count("pub stage_packet: unsafe extern") != 1:
+            raise ValueError("generated API27 overlay is inconsistent")
+        return
+    if any(present):
+        raise ValueError("refusing to mutate partially applied API27 copy")
     for name in OVERLAYS:
         src = ROOT / "firmware/k6-aura" / name
         code = src.read_text()

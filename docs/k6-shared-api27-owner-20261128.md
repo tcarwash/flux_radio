@@ -116,7 +116,11 @@ The current generated-copy workspace used for verification is
 outside the source checkout. Evidence is
 `docs/evidence/k6-shared-api27-owner-20261128.json`.
 
-**Next:** instrument stack watermark and re-run on representative module,
-serial and modem interactions, then add safe VFO notification exposure.
-Actual radio notification delivery, KUL2 writes, LED and standby behavior
-remain disabled.
+**Follow-up (28 November):** Real compiled HOST PROBE, KISS and API27
+modules plus the full virtual cable upload/readback path now pass with
+runtime stack-pointer sampling. The copied C loader and cable capability
+record required separate API27 updates; see
+`docs/k6-shared-api27-workload-20261128.md`.
+Full modem/IRQ stress and hardware testing remain open. Actual radio
+notification delivery, VFO inbox, physical KUL2 writes, LED and standby
+behavior remain disabled.
