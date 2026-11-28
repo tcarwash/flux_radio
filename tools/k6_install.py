@@ -1419,6 +1419,13 @@ def report_library(c, log, *, live=False):
     for what, img in codebooks(c):
         log(f"missing: {what} (the {img} image installs it)")
     directory = c.library_directory() if info["protocol"] >= 5 else None
+    if directory is not None:
+        from k6_user_store_migrate import usage
+        stats=usage(directory)
+        log("KUL2 usage: "+json.dumps(stats,sort_keys=True))
+        for s,(address,size) in sorted(directory.items()):
+            if s>=LIB_SLOTS:
+                log(f"slot {s:2d} protected Internal object {size:6d} B code, serial 0")
     for s in range(LIB_SLOTS):
         if directory is not None and s not in directory:
             continue
@@ -1673,7 +1680,10 @@ def main(argv=None, log=None, ask=input):
                 if not a.yes and ask(f"Erase module {head[1] or '(unnamed)'} from slot {a.slot}? Type ERASE to continue: ").strip() != "ERASE":
                     raise InstallError("erase cancelled")
                 log(f"  erasing module {head[1] or '(unnamed)'} from slot {a.slot}...")
-                c.remove_slot(a.slot, key, Serials().next())
+                serials=Serials()
+                if info["protocol"]>=5:
+                    serials.advance_after(c.serial_watermark())
+                c.remove_slot(a.slot, key, serials.next())
                 if c.slot_head(a.slot) is not None:
                     raise InstallError(f"slot {a.slot} still appears occupied after erase")
                 log(f"  slot {a.slot} erased; the radio is restarting")
@@ -1712,9 +1722,14 @@ def main(argv=None, log=None, ask=input):
                 names = ", ".join(f"{name or '(unnamed)'} (slot {slot})" for slot, name in removable)
                 if not a.yes and ask(f"Erase {len(removable)} module(s): {names}? Type ERASE to continue: ").strip() != "ERASE":
                     raise InstallError("erase cancelled")
+                serials=Serials()
+                if c.info()["protocol"]>=5:
+                    serials.advance_after(c.serial_watermark())
+                if serials.n+len(removable)>0xffffffff:
+                    raise InstallError("Module serial exhausted")
                 for slot, name in removable:
                     log(f"  erasing module {name or '(unnamed)'} from slot {slot}...")
-                    c.remove_slot(slot, key, Serials().next())
+                    c.remove_slot(slot, key, serials.next())
                     if c.slot_head(slot) is not None:
                         raise InstallError(f"slot {slot} still appears occupied after erase")
                     log(f"  slot {slot} erased")

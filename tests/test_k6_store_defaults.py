@@ -263,3 +263,17 @@ def test_radio_inventory_does_not_offer_removal_for_protected_objects(tmp_path,m
         assert f'name="slot" value="{slot}"'.encode() not in page
     assert b'name="slot" value="18"' in page
     assert b'Unrecognized object' in page
+
+
+def test_radio_inventory_shows_storage_usage(tmp_path,monkeypatch):
+    import json
+    stats=dict(capacity=516096,payload=100,allocated=4096,padding=3996,
+               free=512000,largest_free=512000,objects=1)
+    def run(command,**kwargs):
+        return subprocess.CompletedProcess(command,0,'Flux live serial, storage protocol 5\nKUL2 usage: '+json.dumps(stats)+'\nslot 16 module Example 76 B code, serial 1\n','')
+    monkeypatch.setattr(k6_store.subprocess,'run',run)
+    client=k6_store.create_app(k6_store.ModuleStore(config=tmp_path/'config')).test_client()
+    client.post('/settings',data={'port':'COM5'})
+    page=client.post('/radio').data
+    assert b'4,096 / 516,096 bytes allocated' in page
+    assert b'512,000 bytes largest contiguous free extent' in page

@@ -17,13 +17,37 @@ int kl_locate(int slot,const kl_flash_t *fl,uint32_t *addr,unsigned *len){
 static unsigned u16le(const uint8_t *p) { return (unsigned)p[0] | (unsigned)p[1] << 8; }
 
 /* the header's own checks (k6_mod.c check() without the transfer): the image's length, or 0 */
-static unsigned hdr_len(const uint8_t *a) {
+static unsigned hdr_shape(const uint8_t *a) {
   unsigned code = u16le(a + 4), entry = u16le(a + 6), total = KM_HDR + code + KM_TAG;
-  if (a[0] != 'K' || a[1] != '6' || a[2] != 'M' || a[3] != KM_ABI || a[12] > KM_LEVEL || !code ||
+  if (a[0] != 'K' || a[1] != '6' || a[2] != 'M' || a[3] != KM_ABI || !code ||
       entry >= code || (entry & 1) || total > KL_SLOT_BYTES)
     return 0;
   return total;
 }
+
+static unsigned hdr_len(const uint8_t *a) {
+  return a[12] > KM_LEVEL ? 0 : hdr_shape(a);
+}
+
+#ifdef KM_USER_STORE
+/* Delete only a structurally identifiable ordinary module in a user slot.
+   Its executable API level and old signing key are irrelevant to deletion.
+   Never trust the stored header to identify the target extent: use KUL2. */
+static int remove_ordinary(int slot,const kl_flash_t *fl) {
+  ku_dir_t d;
+  uint8_t h[KM_HDR];
+  unsigned extent;
+  uint32_t addr;
+  if (!(slot>=0 && (slot<=8 || (slot>=16 && slot<KL_SLOTS)))) return KL_SLOT;
+  int r=ku_open(&d,fl);if(r)return r;
+  r=ku_lookup(&d,slot,&addr,&extent);if(r)return r;
+  if(extent<KM_HDR+KM_TAG+1)return KL_NOT_MODULE;
+  if(fl->read(addr,h,KM_HDR))return KL_IO;
+  if(h[13]!=KM_F_LIB || h[15]!=slot || !h[12] || hdr_shape(h)!=extent)
+    return KL_NOT_MODULE;
+  return ku_remove(&d,fl,slot);
+}
+#endif
 
 int kl_install(const uint8_t *img, const kl_flash_t *fl) {
   unsigned total = hdr_len(img), slot = img[15], off, n;
@@ -63,6 +87,15 @@ int kl_remove(int slot, const kl_flash_t *fl) {
   uint32_t base;
   unsigned off, i;
   if (slot < 0 || slot >= KL_SLOTS) return KL_SLOT;
+#ifdef KM_USER_STORE
+  if (slot<=8 || slot>=16) {
+    int r=remove_ordinary(slot,fl);
+    if(r!=KL_NOT_MODULE)return r;
+    /* Preserve the existing special resident-removal path, but no other
+       typed or malformed object may fall through. */
+    if(kl_info(slot,fl,&info)!=0 || info.flags!=KL_RESIDENT_FLAGS)return KL_NOT_MODULE;
+  }
+#endif
   if (kl_info(slot, fl, &info) != 0 || !(info.flags & KM_F_LIB) ||
       ((info.flags & (KM_F_PAGE | KM_F_CARDS)) && info.flags != KL_RESIDENT_FLAGS)) return KL_NOT_MODULE;
 #ifdef KM_USER_STORE
@@ -91,13 +124,13 @@ int kl_live_mutate(const uint8_t *img, unsigned n, const kl_flash_t *fl) {
   int r=km_live_lib_verify(img,n);
   if(r<=0)return r-100; /* distinguish envelope validation from storage errors */
   slot=img[15];
+  if(img[13] & KM_F_REMOVE) return remove_ordinary(slot,fl);
   r=kl_locate(slot,fl,&addr,&extent);
   if(r==0) {
     r=kl_info(slot,fl,&info);
     if(r || info.flags!=KM_F_LIB || !info.level ||
        extent!=KM_HDR+info.code_len+KM_TAG) return KL_NOT_MODULE;
   } else if(r!=KL_EMPTY) return r;
-  if(img[13] & KM_F_REMOVE) return r==KL_EMPTY ? KL_NOT_MODULE : kl_remove(slot,fl);
   return kl_install(img,fl);
 }
 #endif

@@ -40,6 +40,17 @@
     {% if inventory %}
       <section class="radio-results">
         <div class="section-heading"><div><p class="eyebrow">INSTALLED ON DEVICE</p><h2>Library contents</h2></div>{% if inventory.ok %}<span class="badge ready">{{ inventory.slots|length }} occupied slots</span>{% else %}<span class="badge error-badge">Read failed</span>{% endif %}</div>
+        {% if inventory.ok and inventory.storage %}
+          {% set s=inventory.storage %}
+          <div class="panel">
+            <h3>User SPI storage</h3>
+            <p>{{ '{:,}'.format(s.allocated) }} / {{ '{:,}'.format(s.capacity) }} bytes allocated · {{ s.objects }} objects</p>
+            <progress value="{{ s.allocated }}" max="{{ s.capacity }}" aria-label="Allocated user storage"></progress>
+            <p>{{ '{:,}'.format(s.payload) }} bytes actual objects · {{ '{:,}'.format(s.padding) }} bytes sector padding</p>
+            <p>{{ '{:,}'.format(s.free) }} bytes reusable · {{ '{:,}'.format(s.largest_free) }} bytes largest contiguous free extent</p>
+            <p class="radio-note">Free sectors are reusable by the allocator, not necessarily physically erased. System bank and calibration are excluded.</p>
+          </div>
+        {% endif %}
         {% if inventory.ok and inventory.slots %}
           {% if inventory.protocol >= 2 %}
           <form id="remove-selected-form" method="post" action="{{ url_for('erase_radio_slot') }}" data-confirm="Remove the selected modules from the radio? This cannot be undone.">{% if inventory.legacy %}<input type="hidden" name="legacy" value="1">{% endif %}</form>

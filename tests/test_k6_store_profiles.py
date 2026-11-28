@@ -104,7 +104,7 @@ def test_four_bundle_iq_reference_fits_with_specialty_layout():
     client = k6_store.create_app().test_client()
     data = client.post('/profiles/preview', data={'pack': ['scan','designer','data'], 'iq':'1'}).get_json()
     assert data['ok'] and data['estimate']['measured_profile']
-    assert data['estimate']['used'] == 119348
+    assert data['estimate']['used'] == 119560
     assert data['estimate']['allowed']
     assert data['estimate']['build_allowed']
 

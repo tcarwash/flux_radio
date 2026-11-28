@@ -130,7 +130,7 @@ def test_packed_short_module_removal(tmp_path):
 def live_lib(tmp_path_factory):
     from host_link import gc_sections,exported_symbols
     p=tmp_path_factory.mktemp("live-lib")
-    flags=exported_symbols(p/"exports",("ku_*","kl_live_mutate","km_serial_highwater","km_armed","km_init"))
+    flags=exported_symbols(p/"exports",("ku_*","kl_live_mutate","kl_load","kl_remove","km_serial_highwater","km_armed","km_init"))
     so=p/"live.so"
     subprocess.run(["cc","-shared","-fPIC","-O2","-ffunction-sections","-fdata-sections",
         gc_sections(),flags,"-DKM_USER_STORE","-DKM_KEY="+",".join(map(str,range(16))),
@@ -189,3 +189,89 @@ def test_live_mutation_interrupted_commit(live_lib):
             assert recovered.get(24) in (old,want)
             assert recovered.get(25)==b"untouched"
             assert not l.km_armed()
+
+
+def test_delete_newer_api_without_enabling_execution_or_replacement(live_lib):
+    from modem import k6mod
+    l=live_lib;l.km_init()
+    n=Nor(l);assert n.call('format')==0
+    key=bytes(range(16))
+    def image(serial,slot=24,level=1,**kw):
+        return k6mod.image(b'\x70\x47',0,serial,key,lib=slot,level=level,**kw)
+    def remove(slot,serial):
+        b=k6mod.image(b'K6ERASE',0,serial,key,lib=slot,level=1,remove=True)
+        return l.kl_live_mutate(b,len(b),C.byref(n.flash))
+    newer=image(1,level=99)
+    assert n.put(24,newer)==0
+    before=bytes(n.data)
+    dst=C.create_string_buffer(16384)
+    assert l.kl_load(24,C.byref(n.flash),dst,len(dst))<0
+    assert not l.km_armed()
+    replacement=image(2)
+    assert l.kl_live_mutate(replacement,len(replacement),C.byref(n.flash))<0
+    assert bytes(n.data)==before
+    # Only a valid typed removal may release the extent.
+    assert remove(24,3)==0
+    assert n.call('open')==0 and n.get(24) is None
+    assert not l.km_armed()
+    assert n.put(24,newer)==0
+    assert l.kl_remove(24,C.byref(n.flash))==0
+    assert n.call('open')==0 and n.get(24) is None
+    for slot,blob in [(25,image(4,25,99,page=True)),(26,b'opaque'),
+                      (27,b'K6T\x09'+b'x'*20),(28,image(4,28,99)+b'x'),
+                      (29,image(4,30,99)),(9,image(4,9,99))]:
+        assert n.put(slot,blob)==0
+        before=bytes(n.data)
+        assert remove(slot,100+slot)<0
+        assert bytes(n.data)==before
+
+
+def test_storage_usage_distinguishes_fragmentation_and_padding(lib):
+    from k6_user_store_migrate import locations,usage
+    n=Nor(lib);assert n.call('format')==0
+    assert n.put(1,b'a'*100)==0
+    assert n.put(2,b'b'*5000)==0
+    assert n.put(3,b'c'*100)==0
+    assert n.call('remove',2)==0
+    stats=usage(locations(n.data))
+    assert stats==dict(capacity=126*4096,payload=200,allocated=8192,padding=7992,
+                       free=124*4096,largest_free=122*4096,objects=2)
+
+
+def test_recovery_drop_exact_fingerprint_and_protected_objects():
+    from k6_user_store_migrate import compact,objects,recovery_drop,recovery_inventory
+    from modem import k6mod
+    page=k6mod.image(b'\x70\x47',0,1,None,lib=17,page=True)
+    raw,_=compact({9:b'reserved',16:b'unknown old blob',17:page,18:b'K6T\x09invalid',19:b'keep me',200:b'internal'})
+    rows={r['id']:r for r in recovery_inventory(raw)}
+    assert rows[16]['recovery_eligible']
+    for id in (9,17,18,200):
+        assert not rows[id]['recovery_eligible']
+        with pytest.raises(ValueError):recovery_drop(raw,{id:rows[id]['sha256']})
+    with pytest.raises(ValueError):recovery_drop(raw,{16:'wrong'})
+    out,_=recovery_drop(raw,{16:rows[16]['sha256']})
+    assert objects(out)=={id:b for id,b in objects(raw).items() if id!=16}
+    assert 16 in objects(raw)
+
+
+def test_report_library_shows_usage_and_opaque_objects(monkeypatch):
+    import k6_install
+    from modem import k6mod
+    from k6_user_store_migrate import compact,locations,objects
+    raw,_=compact({16:k6mod.image(b'\x70\x47',0,1,None,lib=16,level=99),
+                   17:b'unknown',200:b'internal'})
+    blobs=objects(raw)
+    class Link:
+        def info(self):return dict(protocol=5,build_id=bytes(8))
+        def library_directory(self):return locations(raw)
+        def theme_at(self,slot):return None
+        def slot_head(self,slot):
+            b=blobs.get(slot,b'')
+            return (b[:16],'Future') if b.startswith(b'K6M') else None
+    monkeypatch.setattr(k6_install,'codebooks',lambda c:[])
+    lines=[]
+    k6_install.report_library(Link(),lines.append,live=True)
+    assert any(s.startswith('KUL2 usage:') for s in lines)
+    assert any('slot 16 module' in s for s in lines)
+    assert any('slot 17 unknown' in s for s in lines)
+    assert any('slot 200 protected' in s for s in lines)

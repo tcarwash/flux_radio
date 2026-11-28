@@ -946,6 +946,13 @@ def create_app(store: ModuleStore | None = None):
         protocol_match = re.search(r"(?:cable session|live serial, storage protocol) (\d+)", result.stdout)
         protocol = int(protocol_match.group(1)) if protocol_match else 0
         slots = []
+        storage = None
+        for line in result.stdout.splitlines():
+            if line.startswith("KUL2 usage: "):
+                try:
+                    storage=json.loads(line.removeprefix("KUL2 usage: "))
+                except ValueError:
+                    pass
         pattern = re.compile(r"^slot\s+(\d+)\s+(page|cards|module|theme|protected|unknown)\s+(.+?)\s+(\d+)\s+B code, serial (\d+)$")
         for line in result.stdout.splitlines():
             match = pattern.search(line.strip())
@@ -969,7 +976,7 @@ def create_app(store: ModuleStore | None = None):
                     slot["source"] = {"id": repo["id"], "title": repo["title"]}
                     break
         return render_template("radio.html", inventory={"ok": result.returncode == 0,
-                               "output": output, "slots": slots, "protocol": protocol, "legacy": request.form.get("legacy")=="1"}, port=port,
+                               "output": output, "slots": slots, "storage": storage, "protocol": protocol, "legacy": request.form.get("legacy")=="1"}, port=port,
                                key_file=key_file, action_result=None)
 
     @app.post("/radio/remove-theme")
