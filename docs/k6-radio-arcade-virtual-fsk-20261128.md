@@ -76,11 +76,12 @@ rows include per-trial acquisition/CRC status for later regression comparisons.
    but not the proven RX counterpart for an arbitrary Nim payload. The API27
    loopback provider is in-RAM test scaffolding, **not RF**. Sotto voice does
    not provide this packet transport. Do not advertise a real 2-radio mode.
-2. The radio's `arcade_nim.c` remains a **local hot-seat game**. The Python
-   reference does not execute on the K6; the C module contains no packet send
-   or receive path. Before any on-radio transport bridge, implement and test
-   an equivalent bounded C turn-state machine (including CRC32 tag parity,
-   duplicate ACK, session/destination checks) and a host-owned provider lease.
+2. The radio's `arcade_nim.c` remains a **local hot-seat game**. An independent
+   Cortex-M0-compatible C turn-state machine now passes Python exact-byte
+   parity tests and a two-C-endpoint virtual IQ game; see
+   `docs/k6-radio-arcade-nim-c-state-20261128.md`. However the module UI
+   still has no packet send/receive path, and a host-owned provider lease
+   has not been implemented or qualified.
 3. No complete overlapping-burst collision/CSMA simulation is included.
    Serialized packet slots demonstrate half-duplex *application exchange*,
    but cannot validate busy-channel deferral, symbol overlap, modem coexistence,
@@ -88,10 +89,11 @@ rows include per-trial acquisition/CRC status for later regression comparisons.
 4. There is no identity authentication, pairing, RF authorization, or
    unattended-key safety enforcement in the turn protocol. Callsign labels
    and CRC tags are consistency checks, **not proof of sender identity**.
-5. Required future milestones: C/M0 game-state parity; installed-provider
-   discovery with explicit capability + bounded MTU; safe provider-owned RX/TX
-   callbacks (not direct register FSK); two-M0 half-duplex virtual test;
-   then attended, authorized dummy-load hardware tests with TX-off checks.
+5. Required future milestones: installed-provider discovery with explicit
+   capability + bounded MTU; safe provider-owned RX/TX callbacks (not direct
+   register FSK); an integrated game UI with host-owned modem handoff;
+   two **complete module endpoints** and half-duplex collision/RF-ownership
+   testing; then attended, authorized dummy-load hardware tests.
 
 Do not use this Python model as evidence that a K6 can currently send or
 receive these messages via RF. The `docs/k6-radio-arcade-transport-20261128.md`

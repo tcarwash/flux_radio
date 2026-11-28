@@ -310,7 +310,11 @@ replacement is demonstrably reversible.
   application state. Added deterministic loss/corruption/clock/offset tests and
   30-trial C/N offset sweep. See `docs/k6-radio-arcade-virtual-fsk-20261128.md`.
   Does not prove physical RF or an installed modem.
-- [ ] Implement and verify the C application-state machine and host-managed
-  bidirectional packet service; test overlapping bursts and half-duplex ownership.
+- [x] Implement and cross-test the portable M0 Nim application-state machine:
+  Python/C exact state-tag parity, duplicate ACK/replay, in-place scratch reuse,
+  and two C game endpoints playing through the compiled virtual FSK/IQ path.
+  See `docs/k6-radio-arcade-nim-c-state-20261128.md`.
+- [ ] Implement the host-managed bidirectional packet service and integrate
+  an on-radio multiplayer UI; test overlapping bursts and RF ownership.
 - [ ] Validate real over-the-air turn exchange on reviewed hardware workflow.
   Existing Groundwave's legacy FFSK RF path must stay disabled.

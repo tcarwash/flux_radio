@@ -15,6 +15,17 @@ retune mismatch, drift, and bounded retries have dedicated tests. This is
 and a 30-trial C/N/frequency-offset sweep are recorded in
 `docs/k6-radio-arcade-virtual-fsk-20261128.md`.
 
+## 2026-11-28: C turn-state parity
+
+Added `c/k6/mod/k6_arcade_nim_state.h`: the complete bounded turn state
+machine mirrors Python `NimPeer` byte-for-byte, including CRC32 state tags,
+duplicate suppression, ACKs, move ordering and session checks. Native host
+unit tests and Cortex-M0 object compilation pass. A game between **two C
+application endpoints** through compiled M0 FSK TX, virtual IQ and compiled
+M0 FSK RX also passes with packet corruption and a lost ACK. Details:
+`docs/k6-radio-arcade-nim-c-state-20261128.md`. No installed radio module
+uses this transport yet; the existing `arcade_nim.c` still does local play.
+
 ## What works now
 
 - `tools/k6_radio_arcade.py`: pure-Python game/session reference with fixed
@@ -85,19 +96,23 @@ or take user actions from unauthenticated packets.
    It is **not yet physically installed or validated** on a K6. Its locally
    generated Catalog package has a distinct `arcade-nim` slug and stays
    experimental, with no RF multiplayer claim.
-2. Design host-owned bidirectional packet services (possibly via a future
+2. **Completed independently (not yet linked to a game module):** bounded C
+   Nim application state, Python/C CRC32 parity, in-place 35-byte reply
+   buffer sharing, and two-C-endpoint virtual FSK/IQ exchange. See
+   `docs/k6-radio-arcade-nim-c-state-20261128.md`.
+3. Design host-owned bidirectional packet services (possibly via a future
    Data-pack FSK provider, or a separately qualified installed modem). The
    host owns a single foreground module and must not launch nested modules.
    Expose RX/TX capability and MTU without rewriting the evolving base ABI.
-3. Attach this protocol to that service through an explicit user-controlled,
+4. Attach this protocol to that service through an explicit user-controlled,
    half-duplex turn-send operation. Include station identity, no automatic TX,
    acknowledgement timeouts/backoff and a safe cancel/exit path.
-4. **Partially complete:** compiled Cortex-M0 virtual TX -> sampled IQ ->
+5. **Partially complete:** compiled Cortex-M0 virtual TX -> sampled IQ ->
    compiled Cortex-M0 RX carries correct Nim turns, with simulated symbol
    corruption, lost ACK and retry. **Still open:** collisions, half-duplex
    RF ownership and combined two-M0 game/packet modules. See
    `docs/k6-radio-arcade-virtual-fsk-20261128.md`.
-5. An attended dummy-load bench qualification must use a freshly authorized
+6. An attended dummy-load bench qualification must use a freshly authorized
    bounded TX workflow, verify TX off after every turn and validate
    counterpart packet reception. Do not claim RF compatibility from Python
    or a native C header compile.
