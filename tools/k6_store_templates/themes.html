@@ -47,7 +47,7 @@
       <label>Width <input data-layout-w readonly></label><label>Height <input data-layout-h readonly></label>
       <label><input type="checkbox" data-layout-opaque> Opaque background</label><button type="button" data-layout-front>Bring to front</button><button type="button" data-layout-back>Send to back</button><label>Font preview <select data-layout-font><option value="factory">Factory</option><option value="compact">Compact</option><option value="custom">Custom bitmap</option></select></label>
     </div>
-    <details><summary>Custom frequency bitmap font · 8 × 12</summary><p>Click pixels to edit the selected digit. Choose Custom bitmap on a frequency widget to use it. The reduced factory font preserves printable ASCII glyphs; custom frequency fonts are unchanged and stored in the theme asset.</p><label>Glyph <select data-font-char></select></label><div data-font-grid class="font-pixel-grid"></div><button type="button" data-font-reset>Reset to seven-segment</button><button type="button" data-font-invert>Invert glyph</button><button type="button" data-font-clear>Clear glyph</button><label>Import 132-byte raw font <input type="file" data-font-import accept=".bin,.raw"></label><button type="button" data-font-export>Export raw font</button><p data-font-message role="status" class="radio-note"></p></details>
+    <details><summary>Custom frequency bitmap font · 8 × 12</summary><p>Edit the selected digit and choose Custom bitmap on a frequency widget.</p><label>Glyph <select data-font-char></select></label><div data-font-grid class="font-pixel-grid"></div><button type="button" data-font-reset>Reset to seven-segment</button><button type="button" data-font-invert>Invert glyph</button><button type="button" data-font-clear>Clear glyph</button><label>Import 132-byte raw font <input type="file" data-font-import accept=".bin,.raw"></label><button type="button" data-font-export>Export raw font</button><p data-font-message role="status" class="radio-note"></p></details>
     <div class="editor-tabs"><button type="button" data-layout-undo hidden disabled>Undo</button><button type="button" data-layout-redo hidden disabled>Redo</button><button type="button" data-layout-reset>Reset layout</button><button type="button" data-layout-save>Export layout JSON</button><button type="button" data-layout-import-trigger>Import layout JSON</button><input type="file" data-layout-import accept=".json,application/json" hidden><button type="button" data-layout-package>Export runtime layout</button></div><p class="radio-note" data-layout-message role="status"></p>
       </details>
       <div class="editor-layer-controls" data-layer-controls data-studio-panel="graphics" hidden>
@@ -113,7 +113,7 @@
       </details>
       <details class="editor-layer-controls"><summary>Startup artwork (read-only)</summary>
         <svg class="theme-preview" viewBox="0 0 128 64" role="img" aria-label="Full screen Flux startup artwork"><rect width="128" height="64" fill="#b7c8a1"/><g data-theme-full-splash fill="#172211" shape-rendering="crispEdges"></g></svg>
-        <p class="radio-note">Current raster builds use the standard Flux startup artwork. Startup icon and splash selection are not theme-editor options. Existing imported legacy icon data is preserved for compatibility.</p>
+        <p class="radio-note">Flux uses standard startup artwork. Imported legacy artwork is preserved.</p>
       </details>
       </details>
     </div>

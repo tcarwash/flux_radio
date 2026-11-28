@@ -14,7 +14,7 @@
       <div class="intro-copy">
         <p class="eyebrow"><span class="eyebrow-dot"></span> THE OPEN RADIO APP SHELF</p>
         <h1>More radio.<br><em>Less menu diving.</em></h1>
-        <p>Discover community-built tools for your K6. Browse the code, see it on the radio, and install modules when you're ready.</p>
+        <p>Browse and install modules for your K6.</p>
         <a class="primary-link" href="#catalog">Browse modules <span>↓</span></a>
       </div>
       <aside class="radio-preview" aria-label="Illustrative K6 module screen">
@@ -43,7 +43,7 @@
       {% if messages %}<section class="messages">{% for category, message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}</section>{% endif %}
     {% endwith %}
 
-    <section class="catalog-head" id="catalog"><div><p class="eyebrow">YOUR SOURCES</p><h2>Find your next tool</h2><p>Hardware-tested and Flux-targeted tools first; experimental and WIP ports are clearly marked.</p></div><div class="catalog-source-actions"><span class="count"><b>{{ repos|length }}</b> repositories</span><form method="post" action="{{ url_for('refresh_all') }}"><button class="quiet" type="submit">↻ Refresh</button></form></div></section>
+    <section class="catalog-head" id="catalog"><div><p class="eyebrow">YOUR SOURCES</p><h2>Modules</h2><p>Browse tested, experimental and in-progress modules.</p></div><div class="catalog-source-actions"><span class="count"><b>{{ repos|length }}</b> repositories</span><form method="post" action="{{ url_for('refresh_all') }}"><button class="quiet" type="submit">↻ Refresh</button></form></div></section>
     {% if repos %}
       <section class="catalog-tools"><label class="search-box"><span>⌕</span><input id="catalog-search" type="search" placeholder="Search modules and projects…" autocomplete="off"></label>
         <div class="filter-pills" role="group" aria-label="Filter modules"><button class="filter-pill active" type="button" data-filter="all" aria-pressed="true">All projects <span>{{ repos|length }}</span></button><button class="filter-pill" type="button" data-filter="ready" aria-pressed="false">Installable <span>{{ repos|selectattr('bundle')|rejectattr('install_blocked')|list|length }}</span></button><button class="filter-pill" type="button" data-filter="tested" aria-pressed="false">Hardware tested</button><button class="filter-pill" type="button" data-filter="native" aria-pressed="false">Flux native</button><button class="filter-pill" type="button" data-filter="experimental" aria-pressed="false">Experimental</button><button class="filter-pill" type="button" data-filter="wip" aria-pressed="false">WIP / blocked</button></div>

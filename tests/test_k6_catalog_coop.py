@@ -221,7 +221,7 @@ def test_catalog_coop_routes_require_csrf_trust_and_owner(monkeypatch):
     assert b"radio-coop.js" in alice.get("/radio").data
 
 
-def test_catalog_coop_disabled_by_default_and_loopback_only(monkeypatch):
+def test_catalog_coop_enabled_by_default_and_loopback_only(monkeypatch):
     import k6_store
     monkeypatch.delenv("FLUX_CATALOG_COOP_ENABLED",raising=False)
     monkeypatch.delenv("FLUX_CATALOG_COOP_REMOTE",raising=False)
@@ -230,12 +230,13 @@ def test_catalog_coop_disabled_by_default_and_loopback_only(monkeypatch):
     with client.session_transaction() as sess:
         sess["radio_port"]="mock-port"
     page=client.get("/radio")
-    assert b"Native module controls are disabled by default" in page.data
-    assert b'id="coop-start"' not in page.data
+    assert b'id="coop-start"' in page.data
     with client.session_transaction() as sess:
         token=sess["live_radio_token"]
+    assert client.post("/radio/coop/current",json={"token":token}).json=={"phase":"idle"}
+    monkeypatch.setenv("FLUX_CATALOG_COOP_ENABLED","0")
     assert client.post("/radio/coop/current",json={"token":token}).status_code==403
-    monkeypatch.setenv("FLUX_CATALOG_COOP_ENABLED","1")
+    monkeypatch.delenv("FLUX_CATALOG_COOP_ENABLED")
     assert client.post("/radio/coop/current",json={"token":token},
                        environ_overrides={"REMOTE_ADDR":"198.51.100.7"}).status_code==403
     assert client.post("/radio/coop/current",json={"token":token},

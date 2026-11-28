@@ -11,15 +11,15 @@
   {% with nav_section = 'radio' %}{% include '_navbar.html' %}{% endwith %}
   <main class="layout detail-layout">
     <p class="eyebrow">DEVICE LIBRARY</p>
-    <div class="detail-title"><div><h1>My radio</h1><p class="summary">Inspect the modules, installed themes, EXPLORE pages, and help decks stored in the K6 library.</p></div></div>
+    <div class="detail-title"><div><h1>My radio</h1><p class="summary">Manage installed modules and radio storage.</p></div></div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}<section class="messages">{% for category, message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}</section>{% endif %}
     {% endwith %}
 
     <section class="panel radio-connect">
-      <div class="section-heading"><div><p class="eyebrow">EXPERIMENTAL · LIVE SERIAL</p><h2>Live radio control</h2></div></div>
-      <p class="radio-note">Requires live-enabled firmware. Read status or tune the active VFO without opening the loader or restarting. Tuning is volatile, limited to idle VFO standby, and does not key the transmitter.</p>
+      <div class="section-heading"><div><p class="eyebrow">LIVE SERIAL</p><h2>Live radio control</h2></div></div>
+      <p class="radio-note">Read status or tune the idle VFO without rebooting.</p>
       {% if radio_settings.port %}
       <div class="memory-actions"><button type="button" id="live-status" data-token="{{ live_radio_token }}">Read live status</button>
       <label>Frequency (MHz)<input id="live-frequency" type="number" min="136" max="480" step="0.00001" value="146.520"></label>
@@ -28,14 +28,40 @@
       {% else %}<p class="radio-note">Set your serial port in Device settings.</p>{% endif %}
     </section>
     <section class="panel radio-connect">
-      <div class="section-heading"><div><p class="eyebrow">CONNECT OVER THE PROGRAMMING CABLE</p><h2>Read installed slots</h2></div><span class="badge">Local USB serial</span></div>
-      <p class="radio-note">Live reads are the default and do not reboot the radio. Close other radio control sessions before reading. Protected firmware data and unknown objects cannot be removed as ordinary modules.</p>
+      <div class="section-heading"><div><p class="eyebrow">DEVICE LIBRARY</p><h2>Read library</h2></div><span class="badge">Local USB serial</span></div>
+      <p class="radio-note">Read installed modules and storage without rebooting.</p>
       {% if radio_settings.port %}<p class="radio-note">Using <strong>{{ radio_settings.port }}</strong>{% if radio_settings.key_file %} · key file <code>{{ radio_settings.key_file }}</code>{% else %} · default key{% endif %}. <a href="{{ url_for('settings_page') }}">Change connection settings</a></p>
       <form method="post" action="{{ url_for('inspect_radio') }}" class="session-action-form"><details class="readme"><summary>Advanced connection options</summary><label><input type="checkbox" name="legacy" value="1"> Legacy mode (reboots)</label><p class="radio-note">For recovery or older firmware only. This restarts the radio.</p></details><button type="submit">Read radio library <span>→</span></button></form>
       {% else %}<p class="radio-note">Set the serial device once before connecting.</p><a class="primary-link" href="{{ url_for('settings_page') }}">Set device connection <span>→</span></a>{% endif %}
     </section>
 
-    {% if action_result %}<pre class="install-result {{ 'ok' if action_result.ok else 'failed' }}">{{ action_result.output }}</pre>{% if action_result.ok %}<p class="radio-note">Read the library again to confirm the updated slot list. Live module removal does not reboot; legacy and theme operations may restart the radio.</p>{% endif %}{% endif %}
+    {% if live_coop_allowed and radio_settings.port %}
+    <section class="panel">
+      <h2>Clean up modules</h2>
+      <p class="radio-note">Reinstall matched Catalog modules in their current slots. Keeps themes, resources and unknown data.</p>
+      <form method="post" action="{{ url_for('cleanup_radio') }}">
+        <input type="hidden" name="token" value="{{ live_radio_token }}">
+        <input type="hidden" name="mode" value="preview">
+        <details class="readme"><summary>Advanced</summary><label><input type="checkbox" name="experimental" value="yes"> Include experimental modules</label></details>
+        <button type="submit">Preview cleanup</button>
+      </form>
+      {% if cleanup %}
+      <h3>{{ cleanup.count }} module(s) ready to refresh</h3>
+      <table class="slot-table"><thead><tr><th>Slot</th><th>Module</th><th>Plan</th></tr></thead><tbody>
+        {% for item in cleanup.rows %}<tr><td>{{ '%02d'|format(item.slot) }}</td><td>{{ item.name }}</td><td>{{ item.reason or 'Reinstall' }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% if cleanup.count %}<form method="post" action="{{ url_for('cleanup_radio') }}" data-confirm="Reinstall the listed modules?">
+        <input type="hidden" name="token" value="{{ live_radio_token }}">
+        <input type="hidden" name="mode" value="apply">
+        <input type="hidden" name="fingerprint" value="{{ cleanup.fingerprint }}">
+        {% if cleanup.experimental %}<input type="hidden" name="experimental" value="yes">{% endif %}
+        <button type="submit">Reinstall {{ cleanup.count }} module(s)</button>
+      </form>{% endif %}
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if action_result %}<pre class="install-result {{ 'ok' if action_result.ok else 'failed' }}">{{ action_result.output }}</pre>{% if action_result.ok %}<p class="radio-note">Read the library again to see changes.</p>{% endif %}{% endif %}
 
     {% if inventory %}
       <section class="radio-results">
@@ -48,17 +74,17 @@
             <progress value="{{ s.allocated }}" max="{{ s.capacity }}" aria-label="Allocated user storage"></progress>
             <p>{{ '{:,}'.format(s.payload) }} bytes actual objects · {{ '{:,}'.format(s.padding) }} bytes sector padding</p>
             <p>{{ '{:,}'.format(s.free) }} bytes reusable · {{ '{:,}'.format(s.largest_free) }} bytes largest contiguous free extent</p>
-            <p class="radio-note">Free sectors are reusable by the allocator, not necessarily physically erased. System bank and calibration are excluded.</p>
+            <p class="radio-note">Free space is reusable. Excludes system storage and calibration.</p>
           </div>
         {% endif %}
         {% if inventory.ok and inventory.slots %}
-          {% if inventory.slots|selectattr('kind','equalto','unknown')|list %}<p class="radio-note">Unrecognized objects are occupied library records whose contents could not be identified as a supported module or theme. They may be preserved data from older storage layouts. They are not safe to remove as ordinary modules.</p>{% endif %}
+          {% if inventory.slots|selectattr('kind','equalto','unknown')|list %}<p class="radio-note">Unknown objects are protected; they may contain older resources.</p>{% endif %}
           {% if inventory.protocol >= 2 %}
           <form id="remove-selected-form" method="post" action="{{ url_for('erase_radio_slot') }}" data-confirm="Remove the selected modules from the radio? This cannot be undone.">{% if inventory.legacy %}<input type="hidden" name="legacy" value="1">{% endif %}</form>
           <div class="radio-remove-toolbar"><label><input type="checkbox" data-select-all> Select all modules</label><button type="submit" form="remove-selected-form" name="action" value="selected" data-remove-selected disabled>Remove selected</button><form method="post" action="{{ url_for('erase_radio_slot') }}" data-confirm="Remove all removable modules from the radio? This cannot be undone.">{% if inventory.legacy %}<input type="hidden" name="legacy" value="1">{% endif %}<input type="hidden" name="action" value="all"><button class="danger-button" type="submit">Remove all modules</button></form><span data-selection-count>0 selected</span></div>
           {% endif %}
           <div class="slot-table-wrap"><table class="slot-table"><thead><tr><th>{% if inventory.protocol >= 2 %}Select{% endif %}</th><th>Slot</th><th>Item</th><th>Type</th><th>Code</th><th>Match in catalog</th><th>Action</th></tr></thead><tbody>
-            {% for item in inventory.slots %}<tr><td>{% if item.kind == 'module' and inventory.protocol >= 2 %}<input type="checkbox" name="slot" value="{{ item.slot }}" form="remove-selected-form" data-module-select aria-label="Select {{ item.name or ('slot ' ~ item.slot) }}">{% endif %}</td><td class="slot-number">{{ '%02d'|format(item.slot) }}</td><td><strong>{{ item.name or ('Slot ' ~ item.slot) }}</strong><small>serial {{ item.serial }}</small></td><td><span class="type-pill {{ item.kind }}">{{ item.kind }}</span></td><td>{{ item.size }} B</td><td>{% if item.source %}<a class="source-match" href="{{ url_for('detail', repo_id=item.source.id) }}">{{ item.source.title }} <span>↗</span></a>{% elif item.kind == 'module' %}<span class="unmatched">No matching catalog bundle</span>{% else %}<span class="unmatched">Firmware data</span>{% endif %}</td><td>{% if item.kind == 'module' and inventory.protocol >= 2 %}<form method="post" action="{{ url_for('erase_radio_slot') }}" data-confirm="Remove {{ item.name or ('module in slot ' ~ item.slot) }} from the radio? This cannot be undone.">{% if inventory.legacy %}<input type="hidden" name="legacy" value="1">{% endif %}<input type="hidden" name="action" value="single"><input type="hidden" name="slot" value="{{ item.slot }}"><button class="danger-button" type="submit">Remove</button></form>{% elif item.kind == 'theme' and inventory.protocol >= 4 %}<form method="post" action="{{ url_for('erase_radio_theme') }}" data-confirm="Remove {{ item.name }} and unregister it from DISP → THEME? If active, Factory will be selected."><input type="hidden" name="slot" value="{{ item.slot }}"><button class="danger-button" type="submit">Remove theme</button></form>{% elif item.kind == 'theme' %}<span class="unmatched">Update Designer to remove</span>{% elif item.kind == 'module' %}<span class="unmatched">Flash protocol 2 to remove</span>{% else %}<span class="unmatched">Protected</span>{% endif %}</td></tr>{% endfor %}
+            {% for item in inventory.slots %}<tr><td>{% if item.kind == 'module' and inventory.protocol >= 2 %}<input type="checkbox" name="slot" value="{{ item.slot }}" form="remove-selected-form" data-module-select aria-label="Select {{ item.name or ('slot ' ~ item.slot) }}">{% endif %}</td><td class="slot-number">{{ '%02d'|format(item.slot) }}</td><td><strong>{{ item.name or ('Slot ' ~ item.slot) }}</strong><small>serial {{ item.serial }}</small></td><td><span class="type-pill {{ item.kind }}">{{ item.kind }}</span></td><td>{{ item.size }} B</td><td>{% if item.source %}<a class="source-match" href="{{ url_for('detail', repo_id=item.source.id) }}">{{ item.source.title }} <span>↗</span></a>{% elif item.kind == 'module' %}<span class="unmatched">No catalog match</span>{% else %}<span class="unmatched">Firmware data</span>{% endif %}</td><td>{% if item.kind == 'module' and inventory.protocol >= 2 %}<form method="post" action="{{ url_for('erase_radio_slot') }}" data-confirm="Remove {{ item.name or ('module in slot ' ~ item.slot) }} from the radio? This cannot be undone.">{% if inventory.legacy %}<input type="hidden" name="legacy" value="1">{% endif %}<input type="hidden" name="action" value="single"><input type="hidden" name="slot" value="{{ item.slot }}"><button class="danger-button" type="submit">Remove</button></form>{% elif item.kind == 'theme' and inventory.protocol >= 4 %}<form method="post" action="{{ url_for('erase_radio_theme') }}" data-confirm="Remove {{ item.name }} and unregister it from DISP → THEME? If active, Factory will be selected."><input type="hidden" name="slot" value="{{ item.slot }}"><button class="danger-button" type="submit">Remove theme</button></form>{% elif item.kind == 'theme' %}<span class="unmatched">Update Designer to remove</span>{% elif item.kind == 'module' %}<span class="unmatched">Flash protocol 2 to remove</span>{% else %}<span class="unmatched">Protected</span>{% endif %}</td></tr>{% endfor %}
           </tbody></table></div>
         {% elif inventory.ok %}
           <div class="empty radio-empty"><p class="eyebrow">EMPTY LIBRARY</p><h3>No occupied slots reported</h3><p>Add modules from a compatible project page in the catalog.</p><a class="primary-link" href="{{ url_for('index') }}#catalog">Browse catalog <span>→</span></a></div>
@@ -67,10 +93,10 @@
       </section>
     {% endif %}
     <section class="panel radio-cooperative" id="radio-cooperative" data-token="{{ live_radio_token }}">
-      <div class="section-heading"><div><p class="eyebrow">EXPERIMENTAL · FOREGROUND MODULE</p><h2>Run and stop a module</h2></div><span class="badge">Live API 25</span></div>
-      <p class="radio-note">A live API-25 module can respond to a token-bound stop request <strong>only if its code periodically calls <code>cancel_poll()</code></strong>. Cancellation does not preempt native code, and a timeout does not mean the module stopped. Remote PTT remains disabled in the serial protocol.</p>
+      <div class="section-heading"><div><p class="eyebrow">MODULE CONTROL</p><h2>Run and stop a module</h2></div></div>
+      <p class="radio-note">Stop requests require cooperative modules. A timeout does not confirm a stop.</p>
       {% if not live_coop_allowed %}
-      <p class="radio-note">Native module controls are disabled by default. A trusted local Catalog administrator can set <code>FLUX_CATALOG_COOP_ENABLED=1</code> before starting the server. Remote browsers additionally require <code>FLUX_CATALOG_COOP_REMOTE=1</code> and separate access authentication.</p>
+      <p class="radio-note">Module controls require local access or an explicitly enabled, authenticated remote deployment. <details class="readme"><summary>Advanced</summary><code>FLUX_CATALOG_COOP_ENABLED=0</code> disables local access; <code>FLUX_CATALOG_COOP_REMOTE=1</code> permits remote clients only behind separate access control.</details></p>
       {% elif radio_settings.port %}
       <div class="memory-actions">
         <label for="coop-slot">Installed module
@@ -83,16 +109,16 @@
             {% endif %}
           </select>
         </label>
-        <label for="coop-timeout">Completion deadline (seconds)<input id="coop-timeout" type="number" min="1" max="120" step="1" value="30"></label>
+        <label for="coop-timeout">Timeout (seconds)<input id="coop-timeout" type="number" min="1" max="120" step="1" value="30"></label>
       </div>
-      <p class="radio-note">Read the radio library above to select a module. Only integrity-checked installed API-25 executables are accepted (keyed radios additionally require key authentication). A cable-only CRC is not proof of trust, and API level alone does not prove code is safe or cancel-aware.</p>
-      <label class="coop-ack"><input type="checkbox" id="coop-higher-ack"> I trust this installed module to execute unrestricted native code, including possible transmitter and hardware access, and understand that stopping is cooperative.</label>
+      <p class="radio-note">Select an installed cooperative module. <details class="readme"><summary>Compatibility</summary>Requires a verified API-25 executable; keyed radios require authentication. A CRC does not establish trust.</details></p>
+      <label class="coop-ack"><input type="checkbox" id="coop-higher-ack"> I trust this native module, including possible RF transmission. Stop is cooperative.</label>
       <div class="memory-actions"><button type="button" id="coop-start" disabled>Run selected module</button><button type="button" class="quiet" id="coop-stop" disabled>Request stop</button><button type="button" class="quiet" id="coop-recover" hidden>Recheck idle radio</button><span id="coop-phase" role="status" aria-live="polite">No module running</span></div>
       <pre class="install-result" id="coop-output" aria-live="polite"></pre>
       {% else %}<p class="radio-note">Select a serial port in <a href="{{ url_for('settings_page') }}">Device settings</a> before starting a module.</p>{% endif %}
-      <p class="radio-note">The Catalog holds the serial port exclusively until the module returns or the connection fails. Closing this tab does not cancel a job. If execution becomes uncertain, inspect the radio before attempting another launch.</p>
+      <p class="radio-note">Closing this tab does not stop a module. If its state is unknown, recheck the radio.</p>
     </section>
-    <section class="panel notice radio-capability"><strong>Module erasure is permanent.</strong> Live module removal does not reboot. Themes are excluded from bulk module operations; firmware data, help decks and unrecognized objects remain protected. <details class="readme"><summary>Advanced removal and recovery details</summary>Cable protocol 2 supports fixed module slots (0–8 and 16–31), verifies the slot type, erases and reads back the entire 16 KB slot. Themes require Designer protocol 4 for removal. If inventory was read in legacy mode, removal uses that mode and restarts the radio.</details></section>
+    <section class="panel notice radio-capability"><strong>Removal is permanent.</strong> Live removal keeps themes and protected data. <details class="readme"><summary>Advanced removal and recovery details</summary>Cable protocol 2 supports fixed module slots (0–8 and 16–31), verifies the slot type, erases and reads back the entire 16 KB slot. Themes require Designer protocol 4 for removal. If inventory was read in legacy mode, removal uses that mode and restarts the radio.</details></section>
     <footer><span class="footer-brand"><span class="brand-mark">F</span> FLUX</span><span>Device status is read over your local programming cable.</span></footer>
   </main>
   <script src="{{ url_for('static', filename='radio.js') }}" defer></script>

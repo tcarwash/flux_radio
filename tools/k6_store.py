@@ -440,16 +440,14 @@ def create_app(store: ModuleStore | None = None):
         return command + list(args)
 
     def coop_allowed():
-        # Native modules are unrestricted executable code, not an ordinary
-        # unauthenticated Catalog read. Enabling this feature is an explicit
-        # administrator decision. Proxied remote deployments must supply
-        # their own access control before enabling remote clients.
+        # Local native execution is available by default, but never automatic.
+        # Remote deployments still require explicit opt-in and access control.
         local_peer = request.remote_addr in ("127.0.0.1", "::1")
         # Also refuse a forwarded public Host header by default: a local
         # reverse proxy may appear as 127.0.0.1 to Flask.
         local_host = request.host.rsplit(":", 1)[0].strip("[]").lower() in (
             "localhost", "127.0.0.1", "::1")
-        return (os.environ.get("FLUX_CATALOG_COOP_ENABLED") == "1"
+        return (os.environ.get("FLUX_CATALOG_COOP_ENABLED", "1") == "1"
                 and ((local_peer and local_host)
                      or os.environ.get("FLUX_CATALOG_COOP_REMOTE") == "1"))
 
@@ -978,6 +976,50 @@ def create_app(store: ModuleStore | None = None):
         return render_template("radio.html", inventory={"ok": result.returncode == 0,
                                "output": output, "slots": slots, "storage": storage, "protocol": protocol, "legacy": request.form.get("legacy")=="1"}, port=port,
                                key_file=key_file, action_result=None)
+
+    @app.post("/radio/cleanup")
+    def cleanup_radio():
+        from types import SimpleNamespace
+        from k6_catalog_refresh import plan_refresh, apply_refresh
+        from k6_install import InstallError, Serials, open_port
+        from k6_live import LiveLink
+        from k6_port_lock import serial_lock
+        if not coop_allowed():
+            abort(403)
+        token = session.get("live_radio_token", "")
+        if not token or not secrets.compare_digest(token, request.form.get("token", "")):
+            abort(403)
+        mode = request.form.get("mode", "preview")
+        if mode not in ("preview", "apply"):
+            abort(400)
+        settings = radio_settings()
+        port, key_file = settings["port"], settings["key_file"]
+        if not port:
+            flash("Select a serial port first.", "error")
+            return redirect(url_for("settings_page"))
+        experimental = request.form.get("experimental") == "yes"
+        expected = session.pop("cleanup_preview", None)
+        if mode == "apply":
+            if (not expected or expected["port"] != port
+                or expected["experimental"] != experimental
+                or not secrets.compare_digest(expected["fingerprint"], request.form.get("fingerprint", ""))):
+                abort(400)
+        try:
+            repos = catalog.catalog()
+            with serial_lock(port, operation="library cleanup"), open_port(SimpleNamespace(port=port)) as serial:
+                link = LiveLink(serial)
+                if mode == "preview":
+                    rows, plan, _, fingerprint = plan_refresh(link, repos, ROOT, key_file, experimental)
+                    session["cleanup_preview"] = dict(port=port, experimental=experimental, fingerprint=fingerprint)
+                    return render_template("radio.html", inventory=None, action_result=None,
+                        cleanup=dict(rows=rows, count=len(plan), fingerprint=fingerprint, experimental=experimental))
+                completed = apply_refresh(link, repos, ROOT, key_file, experimental,
+                                          expected["fingerprint"], Serials())
+            return render_template("radio.html", inventory=None,
+                action_result={"ok": True, "output": f"Refreshed {len(completed)} module(s). Read the library to verify the list."})
+        except (InstallError, OSError, ValueError, RuntimeError) as exc:
+            return render_template("radio.html", inventory=None,
+                action_result={"ok": False, "output": str(exc)}), 409
 
     @app.post("/radio/remove-theme")
     def erase_radio_theme():

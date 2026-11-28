@@ -4,16 +4,15 @@
 
 The **mainline source** includes non-rebooting live status and CAT, negotiated
 SPI backups, verified packed-library install/remove, foreground module runs,
-API-25 opt-in cooperative cancellation, and a loopback-only Hamlib NET rigctl
+API-25 cooperative cancellation, and a loopback-only Hamlib NET rigctl
 bridge. Firmware builds must explicitly enable `K6_LIVE_SERIAL=1` to expose
 the live protocol. The Python/Catalog clients never silently fall back to the
 rebooting loader; explicit legacy mode remains available for recovery and
 firmware flashing.
 
-The Catalog's **My radio → Run and stop a module** panel is an experimental
-feature **disabled by default**. To enable it on a trusted single-worker
-local Catalog server, set `FLUX_CATALOG_COOP_ENABLED=1` in the server's
-environment. The Run and Stop endpoints accept only loopback requests
+The Catalog's **My radio → Run and stop a module** panel is enabled by
+default for trusted loopback clients on a single-worker server. Set
+`FLUX_CATALOG_COOP_ENABLED=0` to disable it. The Run and Stop endpoints accept only loopback requests
 (`127.0.0.1` / `::1`) unless the administrator also explicitly sets
 `FLUX_CATALOG_COOP_REMOTE=1`. The default loopback check also refuses
 nonlocal Host headers to guard against typical local reverse proxies.

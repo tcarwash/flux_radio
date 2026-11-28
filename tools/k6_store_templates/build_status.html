@@ -20,8 +20,8 @@
       <button type="submit">Confirm and return to firmware</button>
     </form>
   </details>
-  <p>Install the firmware, included module updates, selected theme and startup artwork in one operation. Unrelated installed modules are preserved.</p>
-  {% if job.lock.storage %}<p class="radio-note">Packed storage: existing library backed up and compacted automatically before flashing. Keep the radio connected until verification finishes.</p>{% endif %}
+  <p>Flash firmware and install its modules, theme and artwork. Other modules are kept.</p>
+  {% if job.lock.storage %}<p class="radio-note">Library backup and compaction are automatic. Keep the cable connected through verification.</p>{% endif %}
   <form method="post" action="{{ url_for('provision_profile', job_id=job.id) }}" data-provision>
     <input type="hidden" name="token" value="{{ radio_token }}">
     <input type="hidden" name="confirm" value="">

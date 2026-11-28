@@ -27,8 +27,8 @@
         <p class="radio-note">{% if radio_settings.port %}Install to <strong>{{ radio_settings.port }}</strong>{% if radio_settings.key_file %} · key file <code>{{ radio_settings.key_file }}</code>{% else %} · default key{% endif %}. <a href="{{ url_for('settings_page') }}">Change</a>{% else %}Set the USB device in <a href="{{ url_for('settings_page') }}">Device settings</a> before installing.{% endif %}</p>
         {% if repo.install_blocked %}<p class="radio-note"><strong>Installation blocked:</strong> {{ repo.blocked_reason or 'This module needs an FD6818B port or further development.' }}</p>{% else %}
         <form method="post" action="{{ url_for('install', repo_id=repo.id) }}" class="install-form">
-          {% if repo.status == 'experimental' %}<label class="check"><input type="checkbox" name="experimental" value="yes" required> I understand this module is experimental and not fully hardware validated.</label>{% endif %}
-          <p class="radio-note">Live installation verifies every write and does not reboot. Requires live-enabled packed firmware.</p>
+          {% if repo.status == 'experimental' %}<label class="check"><input type="checkbox" name="experimental" value="yes" required> I understand this module is experimental.</label>{% endif %}
+          <p class="radio-note">Live install verifies writes without rebooting.</p>
           <details class="readme"><summary>Advanced installation options</summary><label class="check"><input type="checkbox" name="legacy" value="1"> Use legacy loader (reboots; required for older firmware or system bundles)</label>
           <label class="check"><input type="checkbox" name="verify" value="yes"> Also verify legacy installs</label></details>
           <button type="submit" {% if not radio_settings.port %}disabled{% endif %}>Install on radio</button>
@@ -36,7 +36,7 @@
         {% if result %}<pre class="install-result {{ 'ok' if result.ok else 'failed' }}">{{ result.output or 'Installer finished without output.' }}</pre>{% endif %}
       </section>
     {% else %}
-      <section class="panel notice"><strong>README entry only.</strong> This project has no installable Flux module package yet. You can still browse its documentation.</section>
+      <section class="panel notice"><strong>README entry only.</strong> No installable module yet.</section>
     {% endif %}
 
     {% if repo.screenshots %}
