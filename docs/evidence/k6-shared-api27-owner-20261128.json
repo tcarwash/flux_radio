@@ -1,0 +1,33 @@
+{
+  "profile": "isolated copied Aura main-stack mode; API26/27 enabled, C resident battery probe; no RF",
+  "source_commit": "5b0a84b1",
+  "configuration": {
+    "api27": true,
+    "shared_resident": true,
+    "loopback_only_dispatcher": true,
+    "hardware_tested": false
+  },
+  "linked": {
+    "flash_bytes": 122016,
+    "flash_limit": 122880,
+    "flash_remaining": 864,
+    "ram0_free": 356,
+    "arena_bytes": 11776,
+    "stack_reservation": 5244,
+    "resident_address": "0x20004798",
+    "resident_bytes": 976,
+    "duplicate_packet_bus": false,
+    "api27_callbacks": 6
+  },
+  "simulation": {
+    "virtual_ms": 3899.76,
+    "battery_polls": 5,
+    "notice_count": 1,
+    "notice": "LOW BATTERY",
+    "painted_stack_remaining": 2676,
+    "fault": null,
+    "runtime_stack_qualified": false
+  },
+  "image_sha256": "e193baea7b755184b6f79c881f2d29b7f8f572396076a67ac5ebcd6cc2e38fe2",
+  "targeted_tests_passed": 40
+}

@@ -205,7 +205,12 @@ struct K6MbBus {
     rx: [K6MbRxFrame; 4],
 }
 
-#[cfg(k6_packet_mailbox)]
+// Ordinary API27 keeps its existing standalone mailbox allocation.
+// The experimental resident integration instead borrows the *first field*
+// of the C-owned 976-byte K6_SHARED_RESIDENT without allocating another bus.
+// The linker must supply K6_SHARED_RESIDENT when k6_shared_resident is set;
+// an absent owner is a hard link failure, never a silent fallback.
+#[cfg(all(k6_packet_mailbox, not(k6_shared_resident)))]
 static mut K6MB_BUS: K6MbBus = K6MbBus {
     tnc_phase: false,
     rx_head: 0,
@@ -231,6 +236,14 @@ static mut K6MB_BUS: K6MbBus = K6MbBus {
         data: [0; 128],
     }; 4],
 };
+
+#[cfg(all(k6_packet_mailbox, k6_shared_resident))]
+extern "C" {
+    // C: k6ss_bus_t K6_SHARED_RESIDENT; packets is offset zero.
+    // Rust sees only the 708-byte packet prefix, not the other fields.
+    #[link_name = "K6_SHARED_RESIDENT"]
+    static mut K6MB_BUS: K6MbBus;
+}
 
 /// CRC-16/CCITT-FALSE step: fold one byte into a running CRC.
 /// Must stay identical to k6mb_crc_step in k6_packet_mailbox.h.
