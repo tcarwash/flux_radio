@@ -962,6 +962,11 @@ def create_app(store: ModuleStore | None = None):
             abort(404)
         return render_template('pack_radio_status.html', job_id=job_id, operation=operation)
 
+    @app.get("/guide/buttons")
+    def button_guide():
+        """Offline K6 keypad help, with screen-specific distinctions."""
+        return render_template("button_guide.html")
+
     @app.get("/control")
     def radio_control():
         return render_template("radio_control.html", rigctld=app.config["rigctld_manager"].status())

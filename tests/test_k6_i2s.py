@@ -24,7 +24,12 @@ need_clang = pytest.mark.skipif(not (shutil.which("clang") and shutil.which("ld.
 NAMES = ["say", "ticks", "fd_read", "fd_write", "delay_us", "tune", "rx_hz", "ms", "key_down",
          "scratch", "tx_on", "tx_off", "tx_pa", "key_poll", "cal_read", "cal_write",
          "fl_read", "fl_prog", "fl_erase", "lcd_text", "lcd_bar", "lcd_wf", "lcd_flush", "led",
-         "clock_set", "clock_get", "lcd_glyphs"]
+         "clock_set", "clock_get", "lcd_glyphs",
+         # API 10–16: preserve exact table offsets while probing SURF's
+         # VFO-B transfer callback in emulated Cortex-M0 tests.
+         "fsk_rx_start", "fsk_rx_ready", "fsk_rx_read", "fsk_rx_stop", "fsk_tx_send",
+         "card_store", "afsk_tx_send", "kiss_mode", "serial_read", "serial_write",
+         "settings_read", "vfo_b_tune"]
 FL_LO, FL_HI, FL_READ_HI = 0x0F0000, 0x100000, 0x200000   # level 5's flash (c/k6/k6_mod.h)
 REFUSED = (0x30, 0x33, 0x36, 0x37)
 PERIOD = 400            # samples between modelled DFS edges
@@ -33,7 +38,7 @@ PERIOD = 400            # samples between modelled DFS edges
 def run(regs, moder=0, i2s_en=(0x31, 1), gp0_gate=True, src=SRC, model=None, spare=1024,
         mmio=(), level=2, tx=None, rx_hz=440_850_000, keys=(), cal=None, tune=None, count=200_000_000, code=None, gpiob=None,
         flash=None, lcd=None, pb_idr=None, led=None, keypad=None, fsk=None, paint=False, clock=None,
-        write_us=0, power_off_us=None):
+        write_us=0, power_off_us=None, vfo=None):
     """regs: the chip's registers at the start. GP0 drives PB1 only while REG_33 bit 8 is clear
     (else PB1's pull-up reads 1), following REG_34[3:0]: 13 (DFS) toggles every PERIOD reads of
     PB1 once i2s_en's bit is set, 15 (XTAL/2) on every read, others hold 0. gp0_gate: the image
@@ -208,6 +213,12 @@ def run(regs, moder=0, i2s_en=(0x31, 1), gp0_gate=True, src=SRC, model=None, spa
             st["us"] += 400                        # band GPIOs, frequency, filter, RX on: ~6 SPI writes
         elif name == "rx_hz":
             ret = rx_hz
+        elif name == "vfo_b_tune":
+            # VFO handoff is a host operation, not RF transmission. The mock
+            # records the actual Thumb ABI arguments and may reject a tune.
+            ret = -1 if vfo is None else vfo.get("result", 0)
+            if vfo is not None:
+                vfo.setdefault("calls", []).append((r0, r1, st["us"]))
         elif name in ("key_down", "key_poll"):
             ret = int(any(a <= st["us"] < b for a, b in keys))
         elif name in ("cal_read", "cal_write"):

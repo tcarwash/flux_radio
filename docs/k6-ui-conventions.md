@@ -8,7 +8,7 @@ shortcuts. Existing behavior is noted separately from proposed conventions.
 
 | Control | Shared expectation | Current examples / exceptions |
 | --- | --- | --- |
-| **A/B long hold (600 ms)** | Send the currently selected/listened-to frequency to **VFO B**, activate B and return to Aura; only when a valid target exists | Surf: parked signal; Explore: selected candidate in list. Use the host's `vfo_b_tune` rather than duplicating firmware state writes. |
+| **A/B long hold (600 ms)** | Send the currently selected/listened-to frequency to **VFO B**, activate B and return to Aura; only when a valid target exists | Surf: selected center frequency, even quiet simplex; Explore: selected candidate in list. Use the host's `vfo_b_tune` rather than duplicating firmware state writes. |
 | **A/B short press** | Keep the screen's established short-press action; never accidentally tune the VFO | Surf cycles caret decay; Explore currently has no short A/B action. |
 | **Side keys** | Preserve their existing actions when adding a common shortcut | Explore side A = Try; side B = VFO B handoff. Surf side keys jump between peaks. |
 | **UP / DOWN** | Navigate ordered items or tune one step in frequency-oriented views | Explore list selection; Surf channel stepping. |
@@ -24,7 +24,8 @@ the temporary listening path. Candidate detection alone remains silent.
 ## VFO handoff contract
 
 - Only act on a deliberate hold or the screen's existing explicit handoff key.
-- Use the selected candidate/parked signal, **not** the current sweep frequency.
+- Use the selected candidate or selected listening/center frequency, **not** the current sweep frequency.
+  A quiet simplex channel is an intentional selection in SURF; EXPLORE still requires a candidate.
 - A valid handoff should select VFO B and return to Aura; failure should leave the user in the module and report why.
 - Preserve the existing short-press action and existing side-key actions.
 - Do not imply repeater TX offset, CTCSS/DCS or transmit readiness were configured when only `vfo_b_tune(rx_hz, mode)` was called. A future richer handoff should have an explicit contract and tests.

@@ -42,7 +42,8 @@
                      the loudest channel within that bin's width. With no caret that way, line 5 says
                      "no peak" and the middle stays
      A/B short       change caret fall speed: 1 min, 5 min, 20 min, 15 s
-     A/B long        while listening to a signal, tune VFO B to it and return to Aura with B active
+     A/B long        copy the selected center frequency (even a quiet simplex channel) to
+                     VFO B and return to Aura with B active; no TX/repeater tone is set
      BAND            next band: 2m, 1.25m, 70cm, GMRS, marine + NOAA WX, airband (AM, 118-137
                      MHz, receive only); each starts at its centre (MAR/WX: on NOAA weather's
                      162.475, with the marine coast channels below) with its default step and span
@@ -1227,6 +1228,18 @@ static int draw(sf_t *s) {
       xpx(b, 2 * i - 1, r + 1), xpx(b, 2 * i + 2, r + 1);
     }
   }
+  /* Show a small fixed band-edge cap above the graph wherever a valid
+     frequency meets an empty/out-of-band bin. The tick is in rows 4-5,
+     distinct from row 0's saved-repeater markers and rows 28-29's ticks.
+     No additional RF reads are needed; this is only a visual cue. */
+  for (i = 1; i < NV; i++) {
+    int l = bin_hz(s, i - 1) != 0, r = bin_hz(s, i) != 0;
+    if (l != r) {
+      int j = r ? i : i - 1;
+      pair(b, j, 4);
+      pair(b, j, 5);
+    }
+  }
   for (i = 0, k = -1; i < s->nk; i++) {   /* known repeaters: a mark in row 0 */
     int j = bin_of(s, s->khz[i]);
     if (j < 0) continue;
@@ -1397,8 +1410,10 @@ int k6_main(const k6_api_t *api) {
     }
 #endif
     if (k == 'X') break;
-    if (k == 'w' && s->parked && s->audio && s->sel_dbm >= s->sfl + SQ_DB &&
-        api->level >= 16) {
+    /* The center frequency is a deliberate user selection even when there
+       is no carrier. This handoff only sets the RX-side VFO B configuration;
+       the host still validates the frequency and owns all PTT/TX limits. */
+    if (k == 'w' && api->level >= 16 && s->cen >= s->bd->lo && s->cen <= s->bd->hi) {
       uint8_t mode = (uint8_t)(s->md == MD_AM ? 1 : s->md == MD_DSB ? 2 : 0);
       if (api->level >= 22) api->action_chirp(0);
       if (api->vfo_b_tune(s->cen, mode) == 0) {
@@ -1407,7 +1422,7 @@ int k6_main(const k6_api_t *api) {
       }
     }
     if (k == 'w' && api->level >= 22) api->action_chirp(1);
-    if (k == 'w') k = 'W'; /* no parked signal: retain A/B's existing action */
+    if (k == 'w') k = 'W'; /* unavailable handoff: retain the short-key action */
     if (k) {
       on_key(s, k);
       s->now = api->ms();

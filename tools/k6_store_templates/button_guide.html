@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radio buttons and shortcuts · Flux Catalog</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='store.css') }}">
+</head><body>
+{% with nav_section = 'guide' %}{% include '_navbar.html' %}{% endwith %}
+<main class="layout button-guide">
+  <p class="eyebrow">K6 · BUTTON REFERENCE</p>
+  <h1>Radio buttons & shortcuts</h1>
+  <p class="guide-intro">What each key does depends on the screen you're using. These are the current Flux EXPLORE and SURF shortcuts—not universal mappings for every installed module or stock firmware.</p>
+  <div class="guide-links"><a href="#common">Navigation</a><a href="#explore">Explore</a><a href="#surf">Surf</a><a href="#notes">Safety & differences</a></div>
+  <section class="guide-panel" id="common"><h2>Navigation and module list</h2>
+    <div class="guide-key-table"><table><thead><tr><th>Key</th><th>Action in Flux</th></tr></thead><tbody>
+      <tr><td><kbd>MENU</kbd></td><td>On the Flux main EXPLORE view, open the installed-module list. In the list, <kbd>MENU</kbd> or <kbd>#</kbd> launches the selected module.</td></tr>
+      <tr><td><kbd>UP</kbd> / <kbd>DOWN</kbd></td><td>Move between module-list entries. Some modules use these keys for frequency or field changes instead.</td></tr>
+      <tr><td><kbd>EXIT</kbd></td><td>Leave the list or module, restoring its radio state when supported. Holding EXIT in the Flux pager returns to the normal Aura VFO.</td></tr>
+      <tr><td>Hold <kbd>MENU</kbd></td><td>Show a contextual help card on supported Flux screens, if the help-deck module is installed. <kbd>UP</kbd>/<kbd>DOWN</kbd> change pages.</td></tr>
+      <tr><td><kbd>VFO/MR</kbd> / <kbd>A/B</kbd></td><td>In the Flux pager, return to Aura's standby VFO. Inside a module, follow that module's own mapping instead.</td></tr>
+    </tbody></table></div>
+  </section>
+  <section class="guide-panel" id="explore"><h2>EXPLORE & station editor</h2>
+    <p>EXPLORE's shortcuts operate on the currently selected row. Some options depend on the feature pack and firmware build.</p>
+    <div class="guide-key-table"><table><thead><tr><th>Key</th><th>Action</th></tr></thead><tbody>
+      <tr><td><kbd>UP</kbd> / <kbd>DOWN</kbd></td><td>Select a station or candidate.</td></tr>
+      <tr><td><kbd>SIDE1</kbd></td><td>Try the selected station: park and listen with squelch open. Press again or EXIT to return.</td></tr>
+      <tr><td><kbd>0</kbd></td><td>Listen for the candidate's CW identification.</td></tr>
+      <tr><td><kbd>5</kbd></td><td>Save the current station or an edited record.</td></tr>
+      <tr><td><kbd>8</kbd></td><td>Edit the selected station; inside the editor <kbd>#</kbd> opens a field, <kbd>*</kbd> deletes/backspaces, and EXIT leaves (prompting for changes).</td></tr>
+      <tr><td><kbd>*</kbd></td><td>Ignore a candidate (outside the editor).</td></tr>
+      <tr><td><kbd>#</kbd></td><td>Next band set (outside the editor).</td></tr>
+      <tr><td><kbd>1</kbd> / <kbd>9</kbd></td><td>Toggle automatic ID listening / speaker setting.</td></tr>
+      <tr><td><kbd>3</kbd> twice</td><td>Delete a saved station. <kbd>6</kbd> twice deletes auto-saved DMR entries on builds that support this feature.</td></tr>
+      <tr><td>Hold <kbd>A/B</kbd></td><td>Send the selected valid candidate's frequency to VFO B and return to the VFO. This does not automatically configure a repeater offset or tone.</td></tr>
+    </tbody></table></div>
+  </section>
+  <section class="guide-panel" id="surf"><h2>SURF spectrum explorer</h2>
+    <p>SURF is receive-only while running. The center frequency is what you hear; the scope keeps scanning unless held, monitoring, or parked on a signal.</p>
+    <div class="guide-key-table"><table><thead><tr><th>Key</th><th>Action in SURF</th></tr></thead><tbody>
+      <tr><td><kbd>UP</kbd> / <kbd>DOWN</kbd></td><td>Tune one channel step; hold to repeat.</td></tr>
+      <tr><td><kbd>SIDE1</kbd> / <kbd>SIDE2</kbd></td><td>Jump up/down to a remembered signal peak.</td></tr>
+      <tr><td>Tap <kbd>A/B</kbd></td><td>Change the rate remembered peaks fade away: 1, 5, 20 minutes or 15 seconds.</td></tr>
+      <tr><td>Hold <kbd>A/B</kbd> (600 ms)</td><td>Copy the selected center frequency to VFO B, including a quiet simplex channel, and exit SURF (supported API required). The radio applies normal frequency/mode checks; it does not transmit.</td></tr>
+      <tr><td><kbd>BAND</kbd></td><td>Move through 2m, 1.25m, 70cm, GMRS, Marine/NOAA and Air receive bands.</td></tr>
+      <tr><td><kbd>#</kbd></td><td>Cycle channel spacing. <kbd>1</kbd>/<kbd>3</kbd> zoom in/out, <kbd>5</kbd> goes to the band's home frequency.</td></tr>
+      <tr><td><kbd>4</kbd></td><td>Cycle receiver demodulation: FM, DSB, AM.</td></tr>
+      <tr><td><kbd>7</kbd> / <kbd>9</kbd></td><td>Lower/raise fixed receive gain; <kbd>8</kbd> restores AGC.</td></tr>
+      <tr><td><kbd>*</kbd> / <kbd>0</kbd></td><td>Monitor continuously (open receive audio) / hold sweeps when listening.</td></tr>
+      <tr><td><kbd>MENU</kbd> / <kbd>EXIT</kbd></td><td>Send the current frequency/level to serial / exit and restore receiver settings.</td></tr>
+    </tbody></table></div>
+  </section>
+  <section class="guide-panel" id="notes"><h2>Safety & compatibility</h2>
+    <p><strong>Not every firmware or module implements every key.</strong> Modules can assign different functions; consult each module's description. Long-press actions require a compatible module API and may fail safely on older firmware.</p>
+    <p><strong>Handoff is not transmit authorization.</strong> Copying a frequency to VFO B configures receive frequency and mode only. PTT, transmit band limits and any needed repeater offset/tone remain managed by the radio and operator.</p>
+    <p>The <a href="{{ url_for('radio_control') }}">Radio Control</a> page can send virtual button presses over live serial. Remote PTT is not part of this button guide. Help cards on the radio depend on the installed help deck and firmware.</p>
+  </section>
+  <p class="guide-footer">Grounded in the current Flux help cards, SURF implementation and <code>docs/k6-ui-conventions.md</code>. Some experimental modules have additional shortcuts that are not covered here.</p>
+</main></body></html>

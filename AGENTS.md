@@ -12,6 +12,24 @@
 - Emulator evidence does not establish physical-radio or RF behavior.
 - For new firmware/module UI work, consult `docs/k6-ui-conventions.md` and keep key semantics, VFO handoff and simulator interactions consistent; document deliberate exceptions.
 
+## Living local `plan.md` backlog
+
+- `plan.md` in the main working checkout is a **local, Git-ignored, actively edited**
+  user backlog. It is unordered, not a milestone/priority ranking. Before any
+  relevant implementation pass, reread the current file rather than trusting
+  earlier context, and consider small, high-confidence fixes anywhere in it.
+- Reread it again between substantial implementation batches and **immediately
+  before marking an item complete**: new items may appear while work is under
+  way. Check off only work actually implemented and verified; leave larger
+  parent goals open when only a prototype or subset is finished.
+- Preserve concurrent user edits and exact wording. Use narrow, targeted edits
+  to the original file; do not replace it from a saved snapshot, unignore it,
+  commit it, or reorder it. Put shareable design notes and test evidence in
+  tracked `docs/` files instead.
+- This is a workflow for each active agent turn/iteration, not a promise of
+  background monitoring while no agent is running. Ask about genuine product
+  choices, but do not let a long-running design item block unrelated quick hits.
+
 ## Prompt-time experiment result check
 
 - If the current agent prompt relates to K6 experiments, RF/modem work,

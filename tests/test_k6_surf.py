@@ -119,7 +119,7 @@ def rt_record(slot, rx_hz, call=b"", off=0, tx_tone=0, state=0xFFFC):
                              b"", call, 0, 0, 0, 0, slot + 1, slot + 1, 0)
 
 
-def go(signals, keys, rx_hz=440_600_000, level=9, regs=None, src=SRC, bumps=(), table=(), power_off_us=None):
+def go(signals, keys, rx_hz=440_600_000, level=9, regs=None, src=SRC, bumps=(), table=(), power_off_us=None, vfo=None):
     from modem import k6mod
     code, entry = k6mod.build(src)
     m = Bumpy([(f, d, a, b) for f, d, a, b in signals], list(bumps))
@@ -130,7 +130,7 @@ def go(signals, keys, rx_hz=440_600_000, level=9, regs=None, src=SRC, bumps=(), 
     r = {**START, **AURA, 0x67: m.rssi, 0x47: 0x6040, **(regs or {})}
     ret, said, regs, writes = run(r, code=(code, entry), tune=m.tune, level=level, lcd=lcd, keypad=keys,
                                   spare=ARENA - 24 - len(code), count=3_000_000_000, rx_hz=rx_hz,
-                                  flash={"mem": mem}, paint=True, power_off_us=power_off_us)
+                                  flash={"mem": mem}, paint=True, power_off_us=power_off_us, vfo=vfo)
     lcd["tunes"] = m.tunes
     return ret, said, regs, writes, lcd
 
@@ -785,6 +785,10 @@ def test_band_edge_leaves_the_bins_past_it_empty():
     assert all(height(f, i) >= 1 for i in range(C + 1, NV))
     assert f["text"][5] == labels(400)
     assert not any(lit(f, AX, x) for x in range(60)) and lit(f, AX, 70)   # the axis stops there too
+    # New band-edge cap: visible inside the valid region, above the bars and
+    # separate from both known-repeater dots and axis tick marks.
+    assert all(lit(f, r, 2*C) and lit(f, r, 2*C+1) for r in (4,5))
+    assert not lit(f, 4, 2*C-2) and not lit(f, 5, 2*C-2)
 
 
 @need_clang
@@ -919,3 +923,31 @@ def test_carets_stop_falling_while_the_scan_is_paused(key):
     assert h[0] >= 12, h
     assert h[0] == h[1] == h[2], h                            # paused: no fall
     assert 3 <= h[2] - h[3] <= 8, h                           # then on at 15 s for the whole height
+
+
+@need_clang
+def test_ab_hold_copies_quiet_simplex_to_vfo_b_without_rf_or_carrier():
+    vfo = {}
+    keys = [(1_000_000, 1_950_000, 'W')]
+    ret, said, regs, writes, lcd = go([], keys, level=16, vfo=vfo)
+    assert len(vfo.get('calls', [])) == 1, vfo
+    hz, mode, at_us = vfo['calls'][0]
+    assert (hz, mode) == (440_600_000, 0)
+    assert at_us >= 1_600_000
+    assert 'surf tuned VFO B' in said
+    assert said[-1].startswith('end sw=')
+    assert lcd['st']['us'] < 4_000_000  # exits after handoff, doesn't keep scanning
+    assert all(regs[reg] == AURA[reg] for reg in (0x13,0x73,0x7E))
+    assert all(k not in (0x40, 0x41) for k,v in writes)  # no PA/TX writes
+
+
+@need_clang
+def test_ab_tap_and_unavailable_long_handoff_do_not_exit_early():
+    vfo = {'result':-1}
+    keys = [(1_000_000, 1_150_000, 'W'), (2_000_000, 2_850_000, 'W'),
+            (3_900_000, 4_100_000, 'X')]
+    ret, said, regs, writes, lcd = go([], keys, level=16, vfo=vfo)
+    assert len(vfo.get('calls', [])) == 1
+    assert 'surf tuned VFO B' not in said
+    assert lcd['st']['us'] >= 3_900_000
+    assert any(f['text'][5].startswith('fall ') for f in lcd['frames'])

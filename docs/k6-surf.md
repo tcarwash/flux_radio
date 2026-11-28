@@ -46,7 +46,8 @@ starts on the band holding the pager's frequency (70 cm on the bench), centred o
 |---|---|
 | UP / DOWN | the middle one channel up / down (the band's step); held, it repeats. The scale moves with it, each bin keeping the level of the old one nearest it |
 | SIDE1 / SIDE2 (orange) | the nearest caret (remembered peak, below) above / below, on screen or off it, whether or not it is on the air now; it moves to the middle on the channel raster. No search: the sweeps go on as they were. If only a coarse outer bin heard the caret, the loudest channel of the lens within that bin's width is then taken instead; a caret a fine bin heard is its channel and stays (until 2026-11-11 any louder channel in the whole lens won, which pulled a jump to the weaker of two close stations straight back: Jeff on the radio). With no caret that way, line 5 says "no peak" and the middle stays (Jeff, 2026-11-11; until then a press searched what was on the air at that moment) |
-| A/B | how fast the carets fall: 1 min (the start), 5 min, 20 min, 15 s for the whole height (line 5 says "fall 5m" for 1.5 s) |
+| A/B short | how fast the carets fall: 1 min (the start), 5 min, 20 min, 15 s for the whole height (line 5 says "fall 5m" for 1.5 s) |
+| A/B long (600 ms) | copy the selected center frequency, including a clear simplex channel with no signal, to VFO B and return to Aura with B selected (API 16+). Does not set a repeater offset, tone or authorize TX. Unavailable handoffs leave the module running. |
 | BAND | next band: 2m (144-148, 10 kHz), 1.25m (222-225, 10 kHz), 70cm (430-450, 25 kHz), GMRS (462.550-467.725, 12.5 kHz), MAR/WX (156.000-162.550, 25 kHz: marine and NOAA weather), AIR (118-137, 25 kHz, AM, receive only). Each starts at its centre with its default step and span, but MAR/WX opens on NOAA weather's 162.475, the marine coast channels below it (Jeff, 2026-11-12: from the band's centre, 159.275 at +-1 MHz, neither was on screen) |
 | # | next channel step: 1, 5, 6.25, 8.33, 10, 12.5, 20, 25, 50, 100 kHz (line 5 says "step 50k" for 1.5 s). The middle stays put; UP / DOWN then move onto the new raster. BAND resets the step to the band's default |
 | 5 | the band's centre (MAR/WX: 162.475) |
@@ -63,7 +64,7 @@ Screen: the title bar has a surfer at its left edge, the band and its channel st
 level (a settled read, dBm) and RX while the audio is open; the bargraph (63 bins x 2 pixels on
 the lens scale, the bar always in the middle under the caret, a small caret over each remembered
 peak, a dot in the top row over each repeater the explorer saved, the axis and its ticks under the bars, nothing
-past the band's edge); line 5 the axis's labels (`-1M   -20k +20k   +1M`), or with the bar on a
+past the band's edge, with a small 2×2 cap marking the last in-band bin at each visible boundary); line 5 the axis's labels (`-1M   -20k +20k   +1M`), or with the bar on a
 saved repeater its call, offset and TX tone (`N0CALL +5.0 103.5`), or "no peak" for 1.5 s.
 
 **Remembered peaks.** Jeff, 2026-11-11: "SURF is doing a great job catching transient signals

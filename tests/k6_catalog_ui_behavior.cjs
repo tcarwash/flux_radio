@@ -40,7 +40,7 @@ async function testActivity() {
 }
 async function testControl() {
   const names = ['control-app','control-message','rigctld-start','rigctld-stop','rigctld-port','rigctld-state',
-   'rigctld-command','control-activity','control-activity-text','lcd-auto-interval','radio-lcd','lcd-placeholder',
+   'rigctld-command','control-activity','control-spinner','control-activity-text','lcd-auto-interval','radio-lcd','lcd-placeholder',
    'lcd-last-updated','connection-state','radio-state','signal-state','battery-state','vfo-a','vfo-b','vfo-a-mode',
    'vfo-b-mode','vfo-feedback','radio-mode','radio-wide','tune-hz','capture-screen','refresh-status',
    'tune-form','mode-form','rigctld-form','long-press'];
@@ -98,11 +98,15 @@ async function testControl() {
   buttons[0].onclick();await tick();
   assert.equal(requests.at(-1),'/control/api/key');
   assert.equal(buttons[0].disabled,true);
+  assert.equal(els.get('control-activity').hidden,false);
+  assert.equal(els.get('control-spinner').hidden,false);
   const delay=[...timers.entries()].find(([,t])=>t.ms===450);
   assert.ok(delay,'expected keyboard settle delay');
   timers.delete(delay[0]);delay[1].fn();await tick();
   assert.deepEqual(requests.slice(-2),['/control/api/screenshot','/control/api/status']);
   assert.equal(buttons[0].disabled,false);
+  assert.equal(els.get('control-activity').hidden,false);
+  assert.equal(els.get('control-spinner').hidden,true);
   visible=false;handlers['visibilitychange']();
   assert.equal([...timers.values()].filter(t=>t.ms===5000).length,0);
   visible=true;handlers['visibilitychange']();await tick();

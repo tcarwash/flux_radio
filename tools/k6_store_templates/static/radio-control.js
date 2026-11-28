@@ -19,8 +19,11 @@
   }
   function setBusy(active, label = '') {
     busy = active;
-    $('control-activity').hidden = !active;
-    $('control-activity-text').textContent = label;
+    // A persistent-height status strip prevents the LCD/keypad moving as
+    // polling and button operations start and finish.
+    $('control-activity').classList.toggle('is-busy', active);
+    $('control-spinner').hidden = !active;
+    $('control-activity-text').textContent = active ? label : 'No radio request in progress';
     controls.forEach(button => { button.disabled = active; });
     bridgeButtons();
   }

@@ -187,6 +187,29 @@ advertised as packet-capable.
 
 See `docs/k6-kiss-multimode.md` and `docs/k6-vfo-mode-modules.md`.
 
+## 7. Quick hits from the active local backlog (2026-11-28)
+
+- [x] Add a discoverable **Radio buttons & shortcuts** page to the Catalog,
+  grounded in the current core help cards, EXPLORE and SURF mappings. Link
+  from Radio Control and the getting-started guide. Explain that module key
+  mappings and older firmware may differ, and VFO handoff is not TX consent.
+- [x] In SURF, a **held A/B** hands the chosen center frequency to VFO B even
+  if it is a quiet simplex channel, while preserving the existing short-press
+  behavior and fail-closed host authorization. Add small in-band edge caps to
+  the scan waterfall without altering repeater dots or frequency-axis ticks.
+  Verify on the emulated Cortex-M0, including a rejected handoff. The full
+  SURF suite has four already-failing historical assertions on both untouched
+  main (39 passed, 4 failed) and the modified branch (41 passed, 4 failed);
+  the new targeted edge/handoff tests pass. Those unrelated baseline failures
+  remain open for a separate investigation.
+- [x] Stop Radio Control's status/notification messages from shifting the
+  keypad and LCD around. Reserve fixed height for the busy strip and error
+  area and stable aspect ratio for the LCD frame; verify browser state with
+  Node UI fixture and HTML/CSS layout assertions.
+
+The local `plan.md` remains **unordered and actively edited**; this section
+tracks independent verified subtasks, not an imposed implementation order.
+
 ## Priorities and acceptance
 
 First low-risk user-visible step: **browser memory categories** (complete),

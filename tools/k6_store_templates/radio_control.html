@@ -19,7 +19,7 @@
   {% elif not radio_settings.port %}
   <div class="control-warning">Select a USB serial device in <a href="{{ url_for('settings_page') }}">Device settings</a> first.</div>
   {% else %}
-  <div class="control-activity" id="control-activity" hidden role="status" aria-live="polite"><span class="radio-spinner" aria-hidden="true"></span><span id="control-activity-text">Reading radio…</span></div>
+  <div class="control-activity" id="control-activity" role="status" aria-live="polite"><span class="radio-spinner" id="control-spinner" hidden aria-hidden="true"></span><span id="control-activity-text">No radio request in progress</span></div>
   <div class="control-workspace">
     <section class="control-panel lcd-panel" aria-label="LCD and keypad">
       <div class="control-panel-head"><div><p class="eyebrow">RADIO DISPLAY</p><h2>Live LCD</h2></div><div class="control-actions"><button type="button" id="capture-screen">Refresh screen</button><button type="button" id="refresh-status" class="quiet">Read status</button></div></div>
@@ -37,6 +37,7 @@
       <div class="control-lcd-bezel"><img id="radio-lcd" width="128" height="64" alt="Latest LCD screenshot from K6" hidden><p id="lcd-placeholder">Connecting to radio display…</p></div>
       <div class="control-facts"><span id="radio-state">State —</span><span id="signal-state">RSSI —</span><span id="battery-state">Battery —</span></div>
       <h3>Keypad</h3>
+      <p class="control-help"><a href="{{ url_for('button_guide') }}" class="inline-link">Button and shortcut guide</a> — actions depend on the current radio screen.</p>
       <p class="control-help">Press a key to send one gesture. Hold the Long toggle for a long press. PTT is deliberately separate.</p>
       <div class="control-key-row" role="group" aria-label="Navigation buttons">
         {% for key in ['MENU','UP','DOWN','EXIT','VM','AB','BAND'] %}<button type="button" class="control-key" data-key="{{ key }}">{{ {'VM':'VFO/MR','AB':'A/B'}[key] if key in ('VM','AB') else key }}</button>{% endfor %}
@@ -64,7 +65,7 @@
   </div>
   <pre id="control-message" class="control-message" role="status" aria-live="polite"></pre>
   {% endif %}
-  <footer class="control-footer">Part of Flux Catalog · <a href="{{ url_for('radio') }}">SPI library</a> · <a href="{{ url_for('settings_page') }}">Connection settings</a></footer>
+  <footer class="control-footer">Part of Flux Catalog · <a href="{{ url_for('button_guide') }}">Button guide</a> · <a href="{{ url_for('radio') }}">SPI library</a> · <a href="{{ url_for('settings_page') }}">Connection settings</a></footer>
 </main>
 <script src="{{ url_for('static', filename='radio-control.js') }}" defer></script>
 </body></html>
