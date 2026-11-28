@@ -206,13 +206,13 @@ def ui_settings(text):
         fn = '''fn draw_flux_about<D>(lcd: &mut D, app: &app::App)
 where D: DrawTarget<Color = BinaryColor>, {
     use embedded_graphics::mono_font::{ascii::FONT_6X10, MonoTextStyle};
-    use embedded_graphics::primitives::{Line, PrimitiveStyle, Rectangle};
+    use embedded_graphics::primitives::{PrimitiveStyle, Rectangle};
     use embedded_graphics::text::Text;
     use embedded_graphics::Drawable;
     Rectangle::new(Point::new(0, 0), Size::new(128, 64))
         .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off)).draw(lcd).ok();
     Text::new("FLUX / ABOUT", Point::new(3, 10), MonoTextStyle::new(&FONT_6X10, BinaryColor::On)).draw(lcd).ok();
-    Line::new(Point::new(0, 13), Point::new(127, 13)).into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1)).draw(lcd).ok();
+    lcd.fill_solid(&Rectangle::new(Point::new(0, 13), Size::new(128, 1)), BinaryColor::On).ok();
     let p = app.settings_about_page();
     let lines: [&str; 5] = match p {
         0 => ["BAOFENG K6", "FD6818B RADIO", "FLUX FIRMWARE", "AG7SU / BUILD", "LOCAL CATALOG"],
@@ -226,6 +226,10 @@ where D: DrawTarget<Color = BinaryColor>, {
 
 '''
         text = replace_once(text, marker, fn + marker, "About renderer")
+    # A one-pixel horizontal rule needs no generic thick-line iterator.
+    text = text.replace('Line::new(Point::new(0, 13), Point::new(127, 13)).into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1)).draw(lcd).ok();', 'lcd.fill_solid(&Rectangle::new(Point::new(0, 13), Size::new(128, 1)), BinaryColor::On).ok();')
+    text = text.replace("use embedded_graphics::primitives::{Line, PrimitiveStyle, Rectangle};",
+                        "use embedded_graphics::primitives::{PrimitiveStyle, Rectangle};")
     # Reused generated trees may contain repeated dispatch blocks from older
     # versions of this patch and apply-theme-selection. Normalize them first.
     dispatch = '    if app.settings_is_about() { draw_flux_about(lcd, app); return; }\n'

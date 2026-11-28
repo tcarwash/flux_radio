@@ -30,4 +30,20 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn about_rule_pixel_parity() {
+        use embedded_graphics::primitives::{Line,PrimitiveStyle,Rectangle};
+        use embedded_graphics::geometry::Size;
+        // MockDisplay clips beyond 64px. Check both halves of the 128px
+        // rule independently so the inclusive end pixel is also verified.
+        for x in [0,-64] {
+            let mut a=MockDisplay::new();let mut b=MockDisplay::new();
+            a.set_allow_out_of_bounds_drawing(true);b.set_allow_out_of_bounds_drawing(true);
+            Line::new(Point::new(x,13),Point::new(x+127,13))
+                .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On,1)).draw(&mut a).unwrap();
+            b.fill_solid(&Rectangle::new(Point::new(x,13),Size::new(128,1)),BinaryColor::On).unwrap();
+            assert_eq!(a,b);
+        }
+    }
 }
