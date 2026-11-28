@@ -81,6 +81,7 @@ case "${K6_AURA_RESET_GENERATED:-0}" in
   *) echo "K6_AURA_RESET_GENERATED must be 0 or 1" >&2; exit 1 ;;
 esac
 # Undo late text transforms before applying the source-anchor overlays.
+python3 "$HERE/apply-ui-out.py" --restore
 python3 "$HERE/apply-ascii-ui.py" --restore
 python3 "$HERE/apply-compact-text.py" --restore
 if [ ! -f "$WORK/src/app/pager.rs" ]; then
@@ -603,6 +604,7 @@ fi
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"
+  if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
@@ -616,7 +618,8 @@ for pass in 1 2 3; do
 K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
   if [ -n "$PACK_CFG" ]; then
     python3 "$HERE/apply-ascii-ui.py"
-  python3 "$HERE/apply-compact-text.py"
+    python3 "$HERE/apply-compact-text.py"
+    if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
   else
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
