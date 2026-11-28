@@ -117,6 +117,11 @@ def validate_theme(theme):
     if theme.startswith("custom-"):
         parts = theme.split("-")
         flags, bitmap = parts[1:3]
+        # Meter style 3 has no built-in fallback: its two seven-row glyphs
+        # must accompany the layout even when other optional tokens follow.
+        if (len(parts)>3 and len(parts[3])==4 and parts[3][2]=="3"
+                and not any(p.startswith("m") for p in parts[4:])):
+            raise ValueError("custom meter style 3 requires bitmap rows")
         splash = int(parts[3][3]) if len(parts)>3 and len(parts[3])==4 else 0
         logo = next((bytes.fromhex(p[1:]) for p in parts[3:] if p.startswith("g")), None)
         if (splash == 3) != (logo is not None):
