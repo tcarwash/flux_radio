@@ -41,6 +41,31 @@ def normalize(row):
         raise ValueError("Unsupported tone mode")
     return r
 
+def category(row):
+    """Optional Catalog-only label on a Flux memory-pack channel.
+
+    Category is not a CHIRP field or an on-radio memory-bank field. Older
+    Flux pack readers silently ignore it; v1 remains wire-compatible.
+    """
+    value = row.get("Category", "")
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError("Memory category must be text")
+    value = value.strip()
+    if len(value) > 32 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError("Memory category must be at most 32 printable characters")
+    return value
+
+
+def normalize_pack_channel(row):
+    data = normalize(row)
+    label = category(row)
+    if label:
+        data["Category"] = label
+    return data
+
+
 def read_csv(data):
     reader = csv.DictReader(io.StringIO(data.lstrip("\ufeff")))
     if not reader.fieldnames or "Frequency" not in reader.fieldnames:
@@ -64,7 +89,7 @@ def write_csv(rows):
     return stream.getvalue()
 
 def pack(name, rows):
-    return {"format":"flux-memory-pack","version":1,"name":name,"channels":[normalize(r) for r in rows]}
+    return {"format":"flux-memory-pack","version":1,"name":name,"channels":[normalize_pack_channel(r) for r in rows]}
 
 def read_pack(data):
     obj = json.loads(data)
@@ -72,7 +97,7 @@ def read_pack(data):
         raise ValueError("Invalid Flux memory pack")
     if not all(isinstance(r, dict) for r in obj["channels"]):
         raise ValueError("Invalid channel")
-    return [normalize(r) for r in obj["channels"]]
+    return [normalize_pack_channel(r) for r in obj["channels"]]
 
 def channel(name, frequency, duplex="", offset=0, mode="FM", comment=""):
     return normalize({"Name":name,"Frequency":f"{frequency:.6f}","Duplex":duplex,"Offset":str(offset),"Mode":mode,"Comment":comment})

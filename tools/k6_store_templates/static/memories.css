@@ -4,3 +4,7 @@
 
 .memory-radio-activity{display:flex;align-items:center;gap:11px;max-width:680px;margin:12px 0;padding:12px;border:1px solid #46563d;border-radius:9px;background:#1b241c;color:#f0f3ec;font-size:12px}
 .memory-radio-activity .radio-spinner{width:18px;height:18px;border-width:2px;margin:0}
+.memory-filter select{min-width:155px;max-width:225px}
+.memory-category-count{font:11px var(--mono);color:var(--muted);padding-bottom:10px}
+#memory-table td.memory-category-cell input{width:145px;max-width:165px}
+#memory-table th:nth-child(17){min-width:146px}
