@@ -1,0 +1,156 @@
+{
+  "date": "2026-11-28",
+  "base_commit": "bba237d8",
+  "scope": "opt-in native on-radio RAM inbox with no serial/modem callback",
+  "image_bytes": 121648,
+  "image_sha256": "9c7219ca3a148daa0987a7e142f3cdb25e4588d9d7e0b5cd75db344f93c84339",
+  "flash_limit_bytes": 122880,
+  "flash_free_bytes": 1232,
+  "pre_inbox_bytes": 119996,
+  "native_inbox_flash_cost_bytes": 1652,
+  "build_flags": {
+    "explicit_cfg": "k6_native_inbox",
+    "inline_threshold": 12,
+    "resident": "single C-owned API27",
+    "disabled_in_normal_builder": true
+  },
+  "linked_gate": {
+    "allowed": true,
+    "resident_address": "0x20004798",
+    "resident_bytes": 976,
+    "mailbox_bytes": 708,
+    "mailbox_owner_count": 1,
+    "api27_callbacks": 6,
+    "flash_bytes": 121648,
+    "flash_free": 1232,
+    "layout": {
+      "arena_base": "0x200017d8",
+      "arena_bytes": 11776,
+      "ram0_used": 3484,
+      "ram0_free": 356,
+      "stack_reservation": 5244
+    },
+    "runtime_stack_qualified": false
+  },
+  "fullboard": {
+    "passed": true,
+    "initial": [
+      1,
+      1
+    ],
+    "opened": [
+      1,
+      1
+    ],
+    "ack": [
+      1,
+      0
+    ],
+    "dismissed": [
+      0,
+      0
+    ],
+    "returned": [
+      0,
+      0
+    ],
+    "calls": {
+      "copy": 21,
+      "status": 52,
+      "local": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          4
+        ]
+      ]
+    },
+    "no_automatic_ack": true,
+    "no_spi_mutations": true,
+    "no_real_RF_or_PTT": true,
+    "no_physical_hardware": true,
+    "virtual_ms": 15003.1
+  },
+  "other_module_regressions": {
+    "passed": true,
+    "scenarios": [
+      {
+        "scenario": "host",
+        "return_code": 42,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "kiss",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "api27",
+        "return_code": 27,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "afsk",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "serialstress",
+        "return_code": 64,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "afskburst",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2628,
+        "cpu_fault": null
+      }
+    ]
+  },
+  "cable_regressions": {
+    "passed": true,
+    "protocol": 5,
+    "designer_capability": true,
+    "virtual_install": {
+      "bytes": 252,
+      "result": 3,
+      "chunks": 5,
+      "readback_match": true
+    },
+    "main_stack_margin": 2956
+  },
+  "vfo_lcd": {
+    "passed": true,
+    "low_battery_marker_pixels": 5
+  },
+  "tests": {
+    "broad_passed": 202,
+    "broad_skipped": 5,
+    "last_smoke_passed": 9
+  },
+  "not_yet_qualified": [
+    "real signed module isolation",
+    "power-cycle persistence",
+    "OPEN/RECHECK operation authorization",
+    "Catalog privacy setting",
+    "LED arbiter",
+    "real hardware ISR/PTT timing",
+    "production-build integration"
+  ],
+  "unchanged": {
+    "designer_native_renderer": true,
+    "API28_31_sotto": true,
+    "KUL2_read_permissions": true,
+    "module_API27_callback_count": 6,
+    "no_real_radio_flash": true,
+    "no_push": true
+  }
+}
