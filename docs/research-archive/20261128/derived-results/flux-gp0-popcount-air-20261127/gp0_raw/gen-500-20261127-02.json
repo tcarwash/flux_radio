@@ -1,0 +1,17 @@
+{
+  "actual_iq_seconds": 35.072,
+  "candidate_frames": 0,
+  "candidate_hypotheses": 0,
+  "complete_popcounts": false,
+  "crc_accepted": 0,
+  "fine_offset_hz": -31300.0,
+  "if_offset_hz": 125000,
+  "iq_file": "gen-500-20261127-02.c64",
+  "measured_wall_elapsed_seconds": 39.356,
+  "original_sdr_rate_hz": 1024000,
+  "post_tune_rate_hz": 128000,
+  "receive_error": "no CRC-valid GP0 popcount packets",
+  "requested_seconds": 35.0,
+  "rf_center_hz": 443500000,
+  "rx_only": true
+}

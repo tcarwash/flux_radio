@@ -1,0 +1,17 @@
+{
+  "actual_iq_seconds": 35.072,
+  "candidate_frames": 86,
+  "candidate_hypotheses": 1136,
+  "complete_popcounts": false,
+  "crc_accepted": 82,
+  "fine_offset_hz": -31300.0,
+  "if_offset_hz": 125000,
+  "iq_file": "gen-off-20261127-01.c64",
+  "measured_wall_elapsed_seconds": 39.138,
+  "original_sdr_rate_hz": 1024000,
+  "post_tune_rate_hz": 128000,
+  "receive_error": "missing GP0 RAW packets: [9, 10, 18, 23]",
+  "requested_seconds": 35.0,
+  "rf_center_hz": 443500000,
+  "rx_only": true
+}

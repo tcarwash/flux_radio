@@ -1,0 +1,38 @@
+diff --git a/firmware/k6-aura/apply-boot-phase-probe.py b/firmware/k6-aura/apply-boot-phase-probe.py
+index 7a77c8ef..af6cd888 100644
+--- a/firmware/k6-aura/apply-boot-phase-probe.py
++++ b/firmware/k6-aura/apply-boot-phase-probe.py
+@@ -46,12 +46,32 @@ new='''    #[cfg(k6_boot_phase_probe)]
+         #[cfg(k6_boot_phase_probe)]
+         if probe_main_first_iteration {
+             screen!(display, |lcd| ui::boot::draw_phase_probe(lcd, "PHASE 3", "MAIN LOOP"));
+-            probe_main_first_iteration = false;
+         }
+         let due = scheduler.tick();'''
+ if '"PHASE 3"' not in s:
+  if s.count(old)!=1:raise SystemExit(f'normal scheduler loop expected once, got {s.count(old)}')
+  s=s.replace(old,new,1)
++# First-loop checkpoints after scheduler, watchdog, keypad and pager.
++# These only render while the first iteration is active, adding no globals.
++for anchor,stage in (
++ ('        let due = scheduler.tick();', 'A TICK'),
++ ('        hal::txdog::poll(); // TIM14', 'B WDOG'),
++ ('        poll_keys_on_arena(&mut app, &mut cp.SYST);', 'C KEYS'),
++ ('        app.poll_pager(&mut cp.SYST); // shallow', 'D PAGER'),
++ ('        // power sw', 'E POWER'),
++ ('        // Screen: redraw on every_50ms regardless of TX/RX', 'F SCREEN'),
++):
++    line=next((x for x in s.splitlines() if x.startswith(anchor)), None)
++    if line is None or s.count(line+'\n')!=1:
++        raise SystemExit(f'checkpoint anchor missing/ambiguous: {anchor}')
++    check=('        #[cfg(k6_boot_phase_probe)]\n'
++           '        if probe_main_first_iteration {\n'
++           f'            screen!(display, |lcd| ui::boot::draw_phase_probe(lcd, "{stage}", "MAIN LOOP"));\n'
++           '        }\n')
++    s=s.replace(line+'\n',line+'\n'+check,1)
++finish='        delay::ms(&mut cp.SYST, 10);'
++if s.count(finish)!=1: raise SystemExit('end-of-loop anchor missing')
++s=s.replace(finish,'        #[cfg(k6_boot_phase_probe)]\n        { probe_main_first_iteration = false; }\n'+finish,1)
+ # Instrument the 50ms VFO refresh to show live UART evidence. This is
+ # opt-in only, and never runs in ordinary firmware builds.
+ old = '            app.poll_blink();\n            draw_ui_on_arena(&mut display, &mut app);'

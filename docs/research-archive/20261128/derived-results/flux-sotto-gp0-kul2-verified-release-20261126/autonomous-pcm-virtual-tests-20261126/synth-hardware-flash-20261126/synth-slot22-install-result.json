@@ -1,0 +1,11 @@
+{
+  "slot": 22,
+  "serial": 1795748541,
+  "result": 3,
+  "put": 9783,
+  "image_sha256": "0262142e52c78fa5b38c0efe1976d27d8386362fe33fa953b1f690459e818242",
+  "module_sha256": "2372da86b8149e19e5b9f3faa1de12af8df4bde79d229fc29def94cd6e1e1e79",
+  "byte_exact_readback": true,
+  "other_31_headers_preserved": true,
+  "test_run_started": false
+}

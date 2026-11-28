@@ -1,0 +1,103 @@
+{
+  "answer_key_noise_profile": "step_down_6db",
+  "answer_key_parameter_sweep_pack": null,
+  "answer_key_source_model": "RFSim measured-response GP0 source plus statistical banded noise",
+  "answered_item_count": 10,
+  "limitations": [
+    "Each score entry is a single listener rating; do not treat repeated clips as independent listeners.",
+    "Unanswered fields are omitted, so metric counts differ.",
+    "Intelligibility values are ranks where 1 is best; other score directions follow the listening-page labels.",
+    "The clean-codec anchor is intentionally noise-free and is not a radio recording."
+  ],
+  "schema": 1,
+  "source_export_created": "2026-11-28T02:42:25.739Z",
+  "speaker_scores": {
+    "utterance01": {
+      "causal_tracker_q0p20": {
+        "intelligibility": 2
+      },
+      "causal_tracker_q0p35": {
+        "intelligibility": 4
+      },
+      "clean_codec": {
+        "intelligibility": 1
+      },
+      "fixed_wiener_2p5_0p03": {
+        "intelligibility": 3
+      },
+      "noisy_codec": {
+        "intelligibility": 5
+      }
+    },
+    "utterance02": {
+      "causal_tracker_q0p20": {
+        "intelligibility": 4
+      },
+      "causal_tracker_q0p35": {
+        "intelligibility": 3
+      },
+      "clean_codec": {
+        "intelligibility": 1
+      },
+      "fixed_wiener_2p5_0p03": {
+        "intelligibility": 2
+      },
+      "noisy_codec": {
+        "intelligibility": 5
+      }
+    }
+  },
+  "treatment_summary": {
+    "causal_tracker_q0p20": {
+      "intelligibility": {
+        "mean": 3.0,
+        "n": 2,
+        "scores": [
+          2,
+          4
+        ]
+      }
+    },
+    "causal_tracker_q0p35": {
+      "intelligibility": {
+        "mean": 3.5,
+        "n": 2,
+        "scores": [
+          4,
+          3
+        ]
+      }
+    },
+    "clean_codec": {
+      "intelligibility": {
+        "mean": 1.0,
+        "n": 2,
+        "scores": [
+          1,
+          1
+        ]
+      }
+    },
+    "fixed_wiener_2p5_0p03": {
+      "intelligibility": {
+        "mean": 2.5,
+        "n": 2,
+        "scores": [
+          3,
+          2
+        ]
+      }
+    },
+    "noisy_codec": {
+      "intelligibility": {
+        "mean": 5.0,
+        "n": 2,
+        "scores": [
+          5,
+          5
+        ]
+      }
+    }
+  },
+  "unmapped_score_items": []
+}

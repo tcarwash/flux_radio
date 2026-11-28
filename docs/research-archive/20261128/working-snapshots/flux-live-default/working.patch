@@ -1,0 +1,213 @@
+diff --git a/docs/k6-live-release-checklist.md b/docs/k6-live-release-checklist.md
+index e8b5535e..87e6ce6e 100644
+--- a/docs/k6-live-release-checklist.md
++++ b/docs/k6-live-release-checklist.md
+@@ -5,8 +5,7 @@
+ The **mainline source** includes non-rebooting live status and CAT, negotiated
+ SPI backups, verified packed-library install/remove, foreground module runs,
+ API-25 opt-in cooperative cancellation, and a loopback-only Hamlib NET rigctl
+-bridge. Firmware builds must explicitly enable `K6_LIVE_SERIAL=1` to expose
+-the live protocol. The Python/Catalog clients never silently fall back to the
++bridge. Standard FD6818B firmware builds, including Catalog packs, enable the live protocol by default. Explicit `K6_LIVE_SERIAL=0` selects the legacy-only diagnostic profile. The Python/Catalog clients never silently fall back to the
+ rebooting loader; explicit legacy mode remains available for recovery and
+ firmware flashing.
+ 
+diff --git a/docs/k6-live-serial.md b/docs/k6-live-serial.md
+index cd4a5f9d..39b0b47b 100644
+--- a/docs/k6-live-serial.md
++++ b/docs/k6-live-serial.md
+@@ -9,9 +9,11 @@ remain unchanged.
+ 
+ ## Build and use
+ 
+-The feature is opt-in during hardware validation:
++Live serial is enabled by default in Flux FD6818B firmware, including Catalog packs:
+ 
+-    K6_LIVE_SERIAL=1 sh firmware/k6-aura/build-fd6818b.sh
++    sh firmware/k6-aura/build-fd6818b.sh
++
++The independent TX watchdog is required. Explicit `K6_LIVE_SERIAL=0` selects a legacy-only diagnostic image; `K6_REMOTE_UI=0` disables only remote screen and keypad controls.
+ 
+ Flash the resulting firmware with the normal installer when the radio is
+ available; do not interrupt another bench job. In normal VFO standby, use:
+diff --git a/firmware/k6-aura/apply-ram0.py b/firmware/k6-aura/apply-ram0.py
+index 86abbca4..c9b7c699 100644
+--- a/firmware/k6-aura/apply-ram0.py
++++ b/firmware/k6-aura/apply-ram0.py
+@@ -34,4 +34,11 @@ for path,anchor in [('src/main.rs','static mut APP_SLOT:'),('src/hal/arena.rs','
+ # Diagnostic full relocation with the original arena, reserving the gain as stack.
+ p=root/'src/hal/arena.rs';s=p.read_text()
+ s=s.replace('any(not(k6_ram0),k6_ram0_small)', 'any(not(k6_ram0),k6_ram0_small,k6_ram0_stack)').replace('k6_ram0,not(k6_ram0_small)))]', 'k6_ram0,not(k6_ram0_small),not(k6_ram0_stack)))]')
++# Balanced keeps the expanded-stack live loader gate but gives 2624 bytes
++# back to the arena. Replace only the existing stack-layout declaration.
++old='#[cfg(all(not(small_arena),any(not(k6_ram0),k6_ram0_small,k6_ram0_stack)))]\npub const ARENA_BYTES: usize = 11776;'
++new='#[cfg(all(not(small_arena),not(k6_ram0_balanced),any(not(k6_ram0),k6_ram0_small,k6_ram0_stack)))]\npub const ARENA_BYTES: usize = 11776;\n#[cfg(all(not(small_arena),k6_ram0_balanced))]\npub const ARENA_BYTES: usize = 14400;'
++if new not in s:
++ if s.count(old)!=1:raise SystemExit("unexpected arena declaration")
++ s=s.replace(old,new,1)
+ p.write_text(s)
+diff --git a/firmware/k6-aura/build-fd6818b.sh b/firmware/k6-aura/build-fd6818b.sh
+index 09424b18..0fbb99ea 100755
+--- a/firmware/k6-aura/build-fd6818b.sh
++++ b/firmware/k6-aura/build-fd6818b.sh
+@@ -17,9 +17,13 @@ PYTHONPATH="$ROOT/tools" python3 -c 'import sys; from k6_feature_packs import va
+ PYTHONPATH="$ROOT/tools" python3 -c 'import sys; from k6_feature_packs import validate_tx_profile; validate_tx_profile(sys.argv[1])' "$K6_TX_PROFILE"
+ K6_OTA_SERVICE=${K6_OTA_SERVICE:-0}
+ K6_SOTTO_SERVICE=${K6_SOTTO_SERVICE:-0}
+-# Screenshots and logical UI keys are part of the standard live serial
+-# interface; an explicit K6_REMOTE_UI=0 still disables them for tiny builds.
+-K6_REMOTE_UI=${K6_REMOTE_UI:-${K6_LIVE_SERIAL:-0}}
++# Live serial is standard Flux host functionality, including catalog builds.
++# Explicit K6_LIVE_SERIAL=0 retains the legacy-only diagnostic build.
++K6_LIVE_SERIAL=${K6_LIVE_SERIAL:-1}
++case "$K6_LIVE_SERIAL" in 0|1) ;; *) echo "invalid K6_LIVE_SERIAL" >&2; exit 1 ;; esac
++# Screenshots and logical UI keys default on with live serial.
++K6_REMOTE_UI=${K6_REMOTE_UI:-$K6_LIVE_SERIAL}
++export K6_LIVE_SERIAL K6_REMOTE_UI
+ # Remote PTT is baseline live-serial CAT, not an optional addon. A crashed
+ # foreground loop must not hold RF indefinitely: require the independent
+ # TIM14 transmitter watchdog for every live-serial firmware build.
+@@ -215,6 +219,7 @@ case "${K6_RAM0:-0}" in
+   1) PACK_CFG="$PACK_CFG --cfg k6_ram0" ;;
+   small) PACK_CFG="$PACK_CFG --cfg k6_ram0 --cfg k6_ram0_small" ;;
+   stack) PACK_CFG="$PACK_CFG --cfg k6_ram0 --cfg k6_ram0_stack" ;;
++  balanced) PACK_CFG="$PACK_CFG --cfg k6_ram0 --cfg k6_ram0_stack --cfg k6_ram0_balanced" ;;
+   *) echo "invalid K6_RAM0" >&2; exit 1 ;;
+ esac
+ if [ "${K6_CONFIG_FSK:-0}" = 1 ]; then
+diff --git a/tests/test_k6_build_jobs.py b/tests/test_k6_build_jobs.py
+index 14bcbfde..b9ee4329 100644
+--- a/tests/test_k6_build_jobs.py
++++ b/tests/test_k6_build_jobs.py
+@@ -97,7 +97,7 @@ def test_theme_used_by_build_job(tmp_path):
+     job_id = next(iter(jobs._jobs))
+     assert jobs.get(job_id)['theme'] == 'minimal'
+     assert jobs.get(job_id)['tx_profile'] == 'ce'
+-    assert calls[0][-5:] == ['--tx-profile', 'ce', '--theme', 'minimal', '--iq']
++    assert calls[0][-5:] == ['--tx-profile', 'ce', '--theme', 'minimal', '--no-iq']
+ 
+ def test_build_compiler_log_is_collapsed(tmp_path):
+     app = k6_store.create_app()
+diff --git a/tests/test_k6_feature_packs.py b/tests/test_k6_feature_packs.py
+index ae9253d2..1f340dda 100644
+--- a/tests/test_k6_feature_packs.py
++++ b/tests/test_k6_feature_packs.py
+@@ -58,6 +58,8 @@ def test_storage_profile_defaults_are_explicit():
+     for packs in (['base'],['data'],['ota'],['sotto']):
+         gates=storage_environment(resolve(SPEC,packs))
+         assert gates['K6_USER_STORE']==gates['K6_MEMORY_BANK']=='1'
++        assert gates['K6_RAM0']=='balanced'
++        assert gates['K6_LIVE_SERIAL']==gates['K6_REMOTE_UI']=='1'
+         assert gates['K6_SERIAL_IQ']==gates['K6_IQ_PAGE']=='0' # unqualified experimental overlay
+ 
+ def test_iq_base_capability():
+@@ -66,3 +68,5 @@ def test_iq_base_capability():
+     with pytest.raises(ValueError):storage_environment(resolve(SPEC,['data','ota']),iq=True)
+     gates=storage_environment(resolve(SPEC,['data']),iq=True)
+     assert gates['K6_MEMORY_BANK']==gates['K6_SERIAL_IQ']==gates['K6_IQ_PAGE']=='1'
++    assert gates['K6_RAM0']=='1'
++    assert gates['K6_LIVE_SERIAL']=='1'
+diff --git a/tests/test_k6_live_remote_ui.py b/tests/test_k6_live_remote_ui.py
+index 37271e04..e6d4d005 100644
+--- a/tests/test_k6_live_remote_ui.py
++++ b/tests/test_k6_live_remote_ui.py
+@@ -120,7 +120,8 @@ def test_optin_overlay_and_old_protocol_unchanged():
+     assert "MODULE_PAGE_BUFFER_STORAGE" in src
+     assert "page*140+12+half*64" in src
+     assert "K6_REMOTE_UI" in builder
+-    assert 'K6_REMOTE_UI=${K6_REMOTE_UI:-${K6_LIVE_SERIAL:-0}}' in builder
++    assert 'K6_LIVE_SERIAL=${K6_LIVE_SERIAL:-1}' in builder
++    assert 'K6_REMOTE_UI=${K6_REMOTE_UI:-$K6_LIVE_SERIAL}' in builder
+     assert "apply-remote-ui.py" in builder
+     assert "self.keypad.queue_virtual_key" in app_overlay
+     assert "self.radio.ptt_asserted()" in app_overlay
+diff --git a/tools/k6.py b/tools/k6.py
+index f4f69fbd..aa881598 100644
+--- a/tools/k6.py
++++ b/tools/k6.py
+@@ -33,7 +33,7 @@ def command(argv):
+     for cmd_parser in (plan, build):
+         cmd_parser.add_argument('--theme', type=validate_theme, default=DEFAULT_THEME, metavar="THEME")
+         cmd_parser.add_argument('--tx-profile', type=validate_tx_profile, choices=TX_PROFILES, default=DEFAULT_TX_PROFILE)
+-    build.add_argument('--iq', action=argparse.BooleanOptionalAction, default=None, help='serial IQ (default on for compatible Base profiles)')
++    build.add_argument('--iq', action=argparse.BooleanOptionalAction, default=None, help='opt-in serial IQ (large-arena profile; no live install)')
+     build.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
+     starter = sub.add_parser('starter-install', help='guided first install with SPI backup and format confirmation')
+     starter.add_argument('pack', type=lambda value: Path(value).expanduser().resolve())
+diff --git a/tools/k6_pack_build.py b/tools/k6_pack_build.py
+index d0268fbd..36f69747 100644
+--- a/tools/k6_pack_build.py
++++ b/tools/k6_pack_build.py
+@@ -102,7 +102,7 @@ def main():
+     p.add_argument('--allow-unverified-firmware', action='store_true',
+                    help='explicitly allow staging a prebuilt image without verifying capabilities')
+     p.add_argument('--theme', type=validate_theme, default=DEFAULT_THEME, metavar="THEME")
+-    p.add_argument('--iq', action=argparse.BooleanOptionalAction, default=None, help='serial IQ (default on for compatible Base profiles)')
++    p.add_argument('--iq', action=argparse.BooleanOptionalAction, default=None, help='opt-in serial IQ (large-arena profile; no live install)')
+     p.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
+     p.add_argument('--tx-profile', type=validate_tx_profile, choices=TX_PROFILES, default=DEFAULT_TX_PROFILE)
+     args = p.parse_args()
+@@ -111,7 +111,7 @@ def main():
+         policy = json.loads(POLICY.read_text())
+         validate(spec, policy)
+         plan = resolve(spec, args.packs, args.theme, args.tx_profile)
+-        if args.iq is None: args.iq = not args.skip_firmware_build and iq_supported(plan)
++        if args.iq is None: args.iq = False
+         if args.skip_firmware_build:
+             if args.iq:p.error('IQ requires a fresh build')
+             if args.theme != DEFAULT_THEME:
+diff --git a/tools/k6_pack_policy.py b/tools/k6_pack_policy.py
+index 5c7b81e1..62c4532f 100644
+--- a/tools/k6_pack_policy.py
++++ b/tools/k6_pack_policy.py
+@@ -51,8 +51,8 @@ def iq_supported(plan):
+ 
+ 
+ def storage_environment(plan, *, iq=False):
+-    """All new catalog builds use KUL2. External channel code is a separate gate."""
+-    env={'K6_USER_STORE':'1','K6_MEMORY_BANK':'1','K6_SYSTEM_INSTALL':'0','K6_CHANNEL_PAGE':'0','K6_SETTINGS_PAGE':'0','K6_IQ_PAGE':'0','K6_SERIAL_IQ':'0','K6_SERIAL_LAB':'0','K6_SERIAL_TRANSPORT':'1'}
++    """KUL2 + returning live-install stack is standard; IQ needs its old page arena."""
++    env={'K6_USER_STORE':'1','K6_MEMORY_BANK':'1','K6_SYSTEM_INSTALL':'0','K6_CHANNEL_PAGE':'0','K6_SETTINGS_PAGE':'0','K6_IQ_PAGE':'0','K6_SERIAL_IQ':'0','K6_SERIAL_LAB':'0','K6_SERIAL_TRANSPORT':'1','K6_LIVE_SERIAL':'1','K6_REMOTE_UI':'1','K6_RAM0':'balanced'}
+     if iq:
+         if not iq_supported(plan):raise ValueError('Experimental IQ requires Base and excludes OTA/Sotto')
+         env.update(K6_SYSTEM_INSTALL='1',K6_CHANNEL_PAGE='1',K6_SETTINGS_PAGE='1',K6_IQ_PAGE='1',K6_SERIAL_IQ='1',K6_RAM0='1',K6_SERIAL_TRANSPORT='1',K6_EL_POWER='1',K6_HEALTH_TELEMETRY='1')
+diff --git a/tools/k6_ram0_audit.py b/tools/k6_ram0_audit.py
+index 1ed2c1da..2c3d9d0d 100644
+--- a/tools/k6_ram0_audit.py
++++ b/tools/k6_ram0_audit.py
+@@ -20,7 +20,7 @@ def audit(elf, mode="1"):
+         return matches[0]
+     lo,hi = sym('__sram0')[0],sym('__eram0')[0]
+     assert 0x20000100 == lo <= hi <= 0x20001000, 'RAM0 protected region overlap'
+-    for name in ('MOD_SCREEN','RX_RING') + (('APP_SLOT',) if mode in ('1','stack') else ()):
++    for name in ('MOD_SCREEN','RX_RING') + (('APP_SLOT',) if mode in ('1','stack','balanced') else ()):
+         addr,size=sym(name)
+         assert lo <= addr and addr+size <= hi, f'{name} outside RAM0'
+     base,size=sym('arena5ARENA')
+@@ -28,10 +28,10 @@ def audit(elf, mode="1"):
+     end=sym('__euninit')[0]
+     assert sym('__sheap')[0] == end, 'heap/stack paint starts outside main RAM'
+     assert sym('_stack_end')[0] == end, 'stack floor outside main RAM'
+-    assert size == (14976 if mode == "1" else 11776) and 0x20001028 <= base < base+size <= end < top <= 0x20005ff0
+-    assert top-end >= 2780, 'main stack headroom regressed'
++    assert size == ({"1":14976,"balanced":14400}.get(mode,11776)) and 0x20001028 <= base < base+size <= end < top <= 0x20005ff0
++    assert top-end >= (3800 if mode == "balanced" else 2780), 'main stack headroom regressed'
+     return {'arena_base':hex(base),'arena_bytes':size,'ram0_used':hi-lo,'ram0_free':0x20001000-hi,'stack_reservation':top-end}
+ 
+ if __name__=='__main__':
+-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('elf');p.add_argument('--mode',choices=['1','small','stack'],default='1');a=p.parse_args()
++    p=argparse.ArgumentParser(description=__doc__);p.add_argument('elf');p.add_argument('--mode',choices=['1','small','stack','balanced'],default='1');a=p.parse_args()
+     print(json.dumps(audit(a.elf,a.mode),indent=2))
+diff --git a/tools/k6_store.py b/tools/k6_store.py
+index 77b08213..9b57cad2 100644
+--- a/tools/k6_store.py
++++ b/tools/k6_store.py
+@@ -699,7 +699,7 @@ def create_app(store: ModuleStore | None = None):
+             plan = resolve(spec, selected or ['base'], theme, tx_profile)
+             from k6_flash_estimate import estimate
+             from k6_pack_policy import storage_environment, iq_supported
+-            if iq is None: iq=iq_supported(plan)
++            if iq is None: iq=False
+             plan['iq']=iq
+             result = {'ok': True, 'plan': plan, 'gates': {**gate_environment(plan, policy),**storage_environment(plan,iq=iq)}, 'estimate': estimate(plan)}
+         except (ValueError, KeyError) as exc:

@@ -1,0 +1,429 @@
+{
+  "cases": [
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.15469,
+          "level_match_gain_db": 3.172,
+          "pesq_nb": 1.2965
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.16913,
+          "level_match_gain_db": 2.621,
+          "pesq_nb": 1.3577
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.1594,
+          "level_match_gain_db": 3.281,
+          "pesq_nb": 1.2601
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.09874,
+        "level_match_gain_db": -8.795,
+        "pesq_nb": 1.2194
+      },
+      "seed": 17,
+      "voice": "6313_f"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.15928,
+          "level_match_gain_db": 3.409,
+          "pesq_nb": 1.3138
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.17547,
+          "level_match_gain_db": 2.729,
+          "pesq_nb": 1.3578
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.15912,
+          "level_match_gain_db": 3.267,
+          "pesq_nb": 1.3111
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.10533,
+        "level_match_gain_db": -8.754,
+        "pesq_nb": 1.2207
+      },
+      "seed": 83,
+      "voice": "6313_f"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.21033,
+          "level_match_gain_db": 3.217,
+          "pesq_nb": 1.3224
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.22762,
+          "level_match_gain_db": 2.41,
+          "pesq_nb": 1.3644
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.19395,
+          "level_match_gain_db": 3.412,
+          "pesq_nb": 1.289
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.11979,
+        "level_match_gain_db": -8.747,
+        "pesq_nb": 1.24
+      },
+      "seed": 211,
+      "voice": "6313_f"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33033,
+          "level_match_gain_db": 1.764,
+          "pesq_nb": 1.5565
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.32963,
+          "level_match_gain_db": 1.673,
+          "pesq_nb": 1.5601
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.32444,
+          "level_match_gain_db": 1.497,
+          "pesq_nb": 1.5423
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.25433,
+        "level_match_gain_db": -4.345,
+        "pesq_nb": 1.1645
+      },
+      "seed": 17,
+      "voice": "652_m"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.31149,
+          "level_match_gain_db": 1.613,
+          "pesq_nb": 1.4999
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.32616,
+          "level_match_gain_db": 1.537,
+          "pesq_nb": 1.5027
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.32079,
+          "level_match_gain_db": 1.467,
+          "pesq_nb": 1.5231
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.26582,
+        "level_match_gain_db": -4.351,
+        "pesq_nb": 1.2343
+      },
+      "seed": 83,
+      "voice": "652_m"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33506,
+          "level_match_gain_db": 1.644,
+          "pesq_nb": 1.5313
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33675,
+          "level_match_gain_db": 1.617,
+          "pesq_nb": 1.5065
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33496,
+          "level_match_gain_db": 1.409,
+          "pesq_nb": 1.5292
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.26724,
+        "level_match_gain_db": -4.326,
+        "pesq_nb": 1.2443
+      },
+      "seed": 211,
+      "voice": "652_m"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33165,
+          "level_match_gain_db": 1.23,
+          "pesq_nb": 1.7106
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.34271,
+          "level_match_gain_db": 1.218,
+          "pesq_nb": 1.7189
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33913,
+          "level_match_gain_db": 0.898,
+          "pesq_nb": 1.7134
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.29498,
+        "level_match_gain_db": -2.74,
+        "pesq_nb": 1.303
+      },
+      "seed": 17,
+      "voice": "777_m"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.31133,
+          "level_match_gain_db": 1.247,
+          "pesq_nb": 1.6403
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33259,
+          "level_match_gain_db": 1.161,
+          "pesq_nb": 1.6498
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.30934,
+          "level_match_gain_db": 1.068,
+          "pesq_nb": 1.656
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.27337,
+        "level_match_gain_db": -2.75,
+        "pesq_nb": 1.3165
+      },
+      "seed": 83,
+      "voice": "777_m"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.3475,
+          "level_match_gain_db": 1.434,
+          "pesq_nb": 1.6541
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.35211,
+          "level_match_gain_db": 1.372,
+          "pesq_nb": 1.6569
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.3438,
+          "level_match_gain_db": 1.079,
+          "pesq_nb": 1.6653
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.30337,
+        "level_match_gain_db": -2.742,
+        "pesq_nb": 1.3065
+      },
+      "seed": 211,
+      "voice": "777_m"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.35642,
+          "level_match_gain_db": 2.451,
+          "pesq_nb": 1.3891
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.35878,
+          "level_match_gain_db": 2.109,
+          "pesq_nb": 1.4713
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.34647,
+          "level_match_gain_db": 2.122,
+          "pesq_nb": 1.4526
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.26822,
+        "level_match_gain_db": -4.418,
+        "pesq_nb": 1.292
+      },
+      "seed": 17,
+      "voice": "8842_f"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33198,
+          "level_match_gain_db": 2.489,
+          "pesq_nb": 1.3686
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.36079,
+          "level_match_gain_db": 2.125,
+          "pesq_nb": 1.4531
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.35647,
+          "level_match_gain_db": 2.115,
+          "pesq_nb": 1.4368
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.25746,
+        "level_match_gain_db": -4.433,
+        "pesq_nb": 1.2884
+      },
+      "seed": 83,
+      "voice": "8842_f"
+    },
+    {
+      "frames": {
+        "128": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.3133,
+          "level_match_gain_db": 2.754,
+          "pesq_nb": 1.3455
+        },
+        "256": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.35324,
+          "level_match_gain_db": 2.111,
+          "pesq_nb": 1.5066
+        },
+        "64": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.33596,
+          "level_match_gain_db": 2.236,
+          "pesq_nb": 1.3687
+        }
+      },
+      "noisy": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.24404,
+        "level_match_gain_db": -4.371,
+        "pesq_nb": 1.2883
+      },
+      "seed": 211,
+      "voice": "8842_f"
+    }
+  ],
+  "experiment": "causal Wiener frame-size screen through actual Sotto v3.8 8kHz codec",
+  "frame_latency_ms_upper_bound": {
+    "128": 16.0,
+    "256": 32.0,
+    "64": 8.0
+  },
+  "frame_sizes_samples": [
+    64,
+    128,
+    256
+  ],
+  "heldout_voices": [
+    "6313_f",
+    "652_m",
+    "777_m",
+    "8842_f"
+  ],
+  "hop_fraction": "one quarter of frame",
+  "input_vpp": 0.1,
+  "limitations": [
+    "Statistical RFSim GP0 source model and independent synthetic noise preamble; no physical speech capture.",
+    "PESQ and ESTOI are proxies, not listening scores.",
+    "NumPy FFT is host-side; no K6 cycle, stack, or RAM measurements.",
+    "Frame latency is a transform bound; the streaming module schedule has not been implemented."
+  ],
+  "mask": {
+    "floor": 0.03,
+    "noise_scale": 2.5,
+    "type": "Wiener power"
+  },
+  "noise_preamble_ms": 500,
+  "offline_only": true,
+  "schema": 1,
+  "seeds": [
+    17,
+    83,
+    211
+  ],
+  "summary": {
+    "128": {
+      "case_count": 12,
+      "cases_better_estoi_than_noisy": 12,
+      "mean_estoi": 0.29111,
+      "mean_pesq_nb": 1.4691
+    },
+    "256": {
+      "case_count": 12,
+      "cases_better_estoi_than_noisy": 12,
+      "mean_estoi": 0.30542,
+      "mean_pesq_nb": 1.5088
+    },
+    "64": {
+      "case_count": 12,
+      "cases_better_estoi_than_noisy": 12,
+      "mean_estoi": 0.29365,
+      "mean_pesq_nb": 1.479
+    },
+    "noisy": {
+      "case_count": 12,
+      "cases_better_estoi_than_noisy": 0,
+      "mean_estoi": 0.22939,
+      "mean_pesq_nb": 1.2598
+    }
+  },
+  "target_snr_db": -1.0
+}

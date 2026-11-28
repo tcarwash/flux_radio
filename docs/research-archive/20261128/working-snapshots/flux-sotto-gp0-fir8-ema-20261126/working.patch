@@ -1,0 +1,258 @@
+diff --git a/firmware/k6-aura/build-fd6818b.sh b/firmware/k6-aura/build-fd6818b.sh
+index 0dda46fc..1c73af4b 100755
+--- a/firmware/k6-aura/build-fd6818b.sh
++++ b/firmware/k6-aura/build-fd6818b.sh
+@@ -411,6 +411,31 @@ case "${K6_SOTTO_GP0_FIR11_LATE:-0}" in
+     PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_fir11_late" ;;
+   *) echo "K6_SOTTO_GP0_FIR11_LATE must be 0 or 1" >&2; exit 1 ;;
+ esac
++# Low-cost power-of-two moving average prototypes: 8-tap boxcar, or
++# 8-tap boxcar + signed Q4 EMA. Default remains bypass; mutually exclusive.
++for K6_FILTER_FLAG in K6_SOTTO_GP0_FIR8 K6_SOTTO_GP0_FIR8_EMA; do
++  case "${!K6_FILTER_FLAG:-0}" in
++    0) ;;
++    1)
++      [ "$K6_SOTTO_MIC" = 1 ] && [ "${K6_RAM0:-0}" = 1 ] &&
++      [ "${K6_SOTTO_GP0_FAST_ISR:-0}" = 1 ] || {
++        echo "$K6_FILTER_FLAG requires GP0 mic, RAM0, fast ISR" >&2; exit 1;
++      }
++      if [ "$K6_FILTER_FLAG" = K6_SOTTO_GP0_FIR8 ]; then
++        PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_fir8"
++      else
++        PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_fir8_ema"
++      fi ;;
++    *) echo "$K6_FILTER_FLAG must be 0 or 1" >&2; exit 1 ;;
++  esac
++done
++K6_FILTER_SELECTED=0
++for K6_FILTER_FLAG in K6_SOTTO_GP0_AA3 K6_SOTTO_GP0_FIR11 K6_SOTTO_GP0_FIR11_LATE K6_SOTTO_GP0_FIR8 K6_SOTTO_GP0_FIR8_EMA; do
++  if [ "${!K6_FILTER_FLAG:-0}" = 1 ]; then
++    K6_FILTER_SELECTED=$((K6_FILTER_SELECTED+1))
++  fi
++done
++[ "$K6_FILTER_SELECTED" -le 1 ] || { echo "GP0 prefilters are mutually exclusive" >&2; exit 1; }
+ # Only full expanded RAM0 builds borrow spare protected SRAM0 for API28-31
+ # persistent registers/context. Standard and RAM0=stack images are unchanged.
+ if [ "${K6_RAM0:-0}" = 1 ] && {
+diff --git a/firmware/k6-aura/sotto-api30-gp0-capture.rs b/firmware/k6-aura/sotto-api30-gp0-capture.rs
+index 1a6710bb..9a54fe57 100644
+--- a/firmware/k6-aura/sotto-api30-gp0-capture.rs
++++ b/firmware/k6-aura/sotto-api30-gp0-capture.rs
+@@ -58,6 +58,11 @@ struct Decimator {
+     #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_sum:i16,
+     #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_head:u8,
+     #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_taps:[i8;11],
++    // Power-of-two boxcar with optional small Q4 one-pole smoother.
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_sum:i16,
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_head:u8,
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_taps:[i8;8],
++    #[cfg(k6_sotto_gp0_fir8_ema)] box_smooth:i16,
+ }
+ impl Decimator {const fn empty()->Self{Self{
+     fs:0,phase:0,area:0,dc:0,samples:0,clipped:0,
+@@ -67,6 +72,10 @@ impl Decimator {const fn empty()->Self{Self{
+     #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_sum:0,
+     #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_head:0,
+     #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_taps:[0;11],
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_sum:0,
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_head:0,
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_taps:[0;8],
++    #[cfg(k6_sotto_gp0_fir8_ema)] box_smooth:0,
+ }}}
+ 
+ #[repr(C)]
+@@ -172,7 +181,25 @@ fn dec_push(d:&mut Decimator,bits:u32,out:&mut i16)->i32{
+         #[cfg(k6_sotto_gp0_fir11_late)]
+         { d.fir_sum as i32 }
+     };
+-    #[cfg(not(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late)))]
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))]
++    let x={
++        let slot=d.box_head as usize;
++        let outgoing=d.box_taps[slot] as i32;
++        d.box_taps[slot]=raw as i8;
++        d.box_sum=(d.box_sum as i32+raw-outgoing) as i16;
++        d.box_head=(d.box_head+1)&7; // Eight taps: index wrap needs only AND.
++        #[cfg(k6_sotto_gp0_fir8)]
++        {d.box_sum as i32}
++        #[cfg(k6_sotto_gp0_fir8_ema)]
++        {
++            // Signed Q4 EMA smooths eight-group sum. Max magnitude 8*64*16
++            // fits i16 and integrated area fits i32 at every permitted fs.
++            let delta=(((d.box_sum as i32)<<4)-(d.box_smooth as i32))>>2;
++            let v=d.box_smooth as i32+delta;
++            d.box_smooth=v as i16;v
++        }
++    };
++    #[cfg(not(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late,k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema)))]
+     let x=raw;
+     let newphase=d.phase+8000;
+     if newphase<d.fs{d.area+=x*8000;d.phase=newphase;return 0;}
+@@ -181,8 +208,14 @@ fn dec_push(d:&mut Decimator,bits:u32,out:&mut i16)->i32{
+     let mag=area.unsigned_abs();
+     // Legacy raw counts, AA3/FIR11 Q7, or experimental FIR11 raw window sum.
+     // Every profile reconstructs the centered Q8 PCM value before DC removal.
+-    #[cfg(not(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late)))]
++    #[cfg(not(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late,k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema)))]
+     let num=mag<<8;
++    // Box sum is eight raw groups; normalize 1/8 at 8kHz by shift 5.
++    #[cfg(k6_sotto_gp0_fir8)]
++    let num=mag<<5;
++    // EMA uses Q4 box sum; normalizing 1/(8*16) is shift 1.
++    #[cfg(k6_sotto_gp0_fir8_ema)]
++    let num=mag<<1;
+     #[cfg(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11))]
+     let num=mag<<1;
+     #[cfg(all(k6_sotto_gp0_fast_isr,not(k6_sotto_gp0_fir11_late)))]
+@@ -360,6 +393,10 @@ pub fn start(ptr:*mut u8,fs:u32)->bool{
+             #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_sum:0,
+             #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_head:0,
+             #[cfg(any(k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))] fir_taps:[0;11],
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_sum:0,
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_head:0,
++    #[cfg(any(k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))] box_taps:[0;8],
++    #[cfg(k6_sotto_gp0_fir8_ema)] box_smooth:0,
+         };
+         (*st).expect_tc=0;(*st).failed=0;(*st).armed=1;
+         #[cfg(k6_sotto_gp0_timing)] {(*st).reason=0;}
+diff --git a/tests/test_k6_gp0_antialias_isr.py b/tests/test_k6_gp0_antialias_isr.py
+index d6f79306..c33a4d34 100644
+--- a/tests/test_k6_gp0_antialias_isr.py
++++ b/tests/test_k6_gp0_antialias_isr.py
+@@ -47,7 +47,7 @@ fn main(){
+     p=tmp_path_factory.mktemp('gp0-antialias-actual-rust')
+     src=p/'decimator.rs';src.write_text(program)
+     builds={}
+-    for label,cfg in [('legacy',[]),('aa3',['--cfg','k6_sotto_gp0_aa3']),('fir11',['--cfg','k6_sotto_gp0_fir11']),('fir11_late',['--cfg','k6_sotto_gp0_fir11_late'])]:
++    for label,cfg in [('legacy',[]),('aa3',['--cfg','k6_sotto_gp0_aa3']),('fir11',['--cfg','k6_sotto_gp0_fir11']),('fir11_late',['--cfg','k6_sotto_gp0_fir11_late']),('fir8',['--cfg','k6_sotto_gp0_fir8']),('fir8_ema',['--cfg','k6_sotto_gp0_fir8_ema'])]:
+         exe=p/label
+         subprocess.run(['rustc','--edition=2021','-O','--cfg','k6_sotto_gp0_fast_isr',*cfg,str(src),'-o',str(exe)],
+                        check=True,timeout=45,capture_output=True,text=True)
+@@ -97,7 +97,7 @@ def test_anti_alias_suppresses_nine_khz_before_downsampling(rust_programs):
+ def test_arm_profile_is_explicit_opt_in():
+     s=SRC.read_text();b=BUILD.read_text()
+     assert '#[cfg(k6_sotto_gp0_aa3)]' in s
+-    assert '#[cfg(not(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late)))]' in s
++    assert '#[cfg(not(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late,k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema)))]' in s
+     assert 'K6_SOTTO_GP0_AA3:-0' in b
+     assert 'K6_SOTTO_GP0_AA3 requires GP0 mic, RAM0=1 and fast ISR' in b
+     assert 'K6_SOTTO_GP0_FAST_ISR:-0' in b
+@@ -148,7 +148,7 @@ def test_fir11_flag_gated_and_uncombined():
+     assert "K6_SOTTO_GP0_AA3:-0" in b
+     assert "k6_sotto_gp0_fir11" in s
+     assert "fir_taps:[i8;11]" in s
+-    assert "not(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late))" in s
++    assert "not(any(k6_sotto_gp0_aa3,k6_sotto_gp0_fir11,k6_sotto_gp0_fir11_late,k6_sotto_gp0_fir8,k6_sotto_gp0_fir8_ema))" in s
+     assert 64*128*160000 < 2**31
+ 
+ @pytest.mark.parametrize('fs',[35000,84960,87260,110000,160000])
+@@ -192,3 +192,53 @@ def test_delayed_fir11_flag_remains_off_and_exclusive():
+     assert 64*11*160000 < 2**31
+     # Post-normalization quotient/remainder fit 32-bit, without 64-bit math.
+     assert (160000-1)*256 < 2**32
++
++@pytest.mark.parametrize('fs',[35000,84960,87260,110000,160000])
++def test_fir8_and_fir8_ema_rust_match_python_integer_math(rust_programs,fs):
++    rng=np.random.default_rng(fs+8068)
++    data=rng.binomial(64,.5,size=fs//8).astype(np.uint8)
++    data[::19]=0;data[::41]=64;data[::101]=32
++    for fixture in (data,np.zeros(fs//8,dtype=np.uint8),
++                    np.full(fs//8,64,dtype=np.uint8)):
++        for variant in ('fir8','fir8_ema'):
++            got=run(rust_programs[variant],fixture,fs=fs)
++            expected=decimate(fixture,fs=fs,**{variant:True})
++            np.testing.assert_array_equal(got,expected)
++            assert len(got)==len(fixture)*8000//fs
++
++
++def test_fir8_spectral_voice_tradeoff_and_ema_aliased_interference(rust_programs):
++    t=np.arange(int(FS*.9))/FS
++    for freq in (320,1000,2000,2800,3500,7000,9000,15000):
++        bits=np.rint(32+4*np.sin(2*np.pi*freq*t)).astype(np.uint8)
++        normal=run(rust_programs['legacy'],bits)
++        fir8=run(rust_programs['fir8'],bits)
++        ema=run(rust_programs['fir8_ema'],bits)
++        aa3=run(rust_programs['aa3'],bits)
++        alias=abs((freq+4000)%8000-4000)
++        def dB(x):return 20*math.log10(max(phase_amp(x,alias),1e-9)/max(phase_amp(normal,alias),1e-9))
++        if freq==1000:
++            assert -1<dB(fir8)<.5,(freq,dB(fir8))
++            assert -2<dB(ema)<.5,(freq,dB(ema))
++        if freq==2800:
++            assert dB(fir8)>dB(aa3)+3,(freq,dB(fir8),dB(aa3))
++            assert dB(ema)>dB(aa3)+1,(freq,dB(ema),dB(aa3))
++        if freq==9000:
++            assert dB(fir8)<-12,(freq,dB(fir8))
++            assert dB(ema)<-18,(freq,dB(ema))
++        if freq==15000:
++            assert dB(ema)<-20,(freq,dB(ema))
++
++
++def test_power_of_two_prefilters_have_no_heavy_divider_on_raw_input():
++    src=SRC.read_text();build=BUILD.read_text()
++    assert '#[cfg(k6_sotto_gp0_fir8)]' in src
++    assert '#[cfg(k6_sotto_gp0_fir8_ema)]' in src
++    assert 'box_taps:[i8;8]' in src
++    assert 'd.box_head=(d.box_head+1)&7' in src
++    assert 'let num=mag<<5;' in src
++    assert 'let num=mag<<1;' in src
++    assert 'K6_SOTTO_GP0_FIR8' in build and 'K6_SOTTO_GP0_FIR8_EMA' in build
++    assert 'K6_FILTER_SELECTED' in build
++    assert 8*64*160000*32 < 2**32
++    assert 8*64*16*160000*2 < 2**32
+diff --git a/tools/k6_gp0_antialias_study.py b/tools/k6_gp0_antialias_study.py
+index 6873570a..da4ae3c6 100644
+--- a/tools/k6_gp0_antialias_study.py
++++ b/tools/k6_gp0_antialias_study.py
+@@ -15,17 +15,18 @@ FS=87260
+ OUT=8000
+ 
+ 
+-def decimate(bits: np.ndarray, *, poles=0,fs=FS, fir11=False, fir11_late=False) -> np.ndarray:
++def decimate(bits: np.ndarray, *, poles=0,fs=FS, fir11=False, fir11_late=False, fir8=False, fir8_ema=False) -> np.ndarray:
+     """Python reference for signed, 7-bit-fraction high-rate fixed-point filter.
+ 
+     Match Rust truncation and DC IIR; divide exactly in Python without the
+     optional Cortex-M0 reciprocal. Input is popcount from one 64-bit raw group.
+     """
+-    if (fir11 and fir11_late) or (poles and (fir11 or fir11_late)):
++    if sum(bool(x) for x in (poles, fir11, fir11_late, fir8, fir8_ema))>1:
+         raise ValueError("select exactly one prefilter")
+     phase=0;area=0;dc=0
+     lp=[0,0,0]
+     taps=[0]*11;tap_head=0;tap_sum=0
++    box_taps=[0]*8;box_head=0;box_sum=0;box_smooth=0
+     out=[]
+     for n in bits:
+         x=2*int(n)-64
+@@ -40,6 +41,16 @@ def decimate(bits: np.ndarray, *, poles=0,fs=FS, fir11=False, fir11_late=False)
+             else:
+                 # Raw signed 11-sample accumulator is normalized at 8 kHz.
+                 x=tap_sum
++        elif fir8 or fir8_ema:
++            outgoing=box_taps[box_head]
++            box_taps[box_head]=x
++            box_head=(box_head+1)&7
++            box_sum+=x-outgoing
++            if fir8_ema:
++                box_smooth+=((box_sum<<4)-box_smooth)>>2
++                x=box_smooth
++            else:
++                x=box_sum
+         elif poles:
+             v=x<<7
+             for i in range(poles):
+@@ -51,8 +62,11 @@ def decimate(bits: np.ndarray, *, poles=0,fs=FS, fir11=False, fir11_late=False)
+             area+=x*OUT;phase=newphase;continue
+         left=fs-phase
+         whole=area+x*left
+-        q=(abs(whole)*256)//(11*fs) if fir11_late else \
+-          (((abs(whole)<<1) if poles or fir11 else (abs(whole)<<8))//fs)
++        if fir11_late:
++            q=(abs(whole)*256)//(11*fs)
++        else:
++            shift=5 if fir8 else 1 if fir8_ema or poles or fir11 else 8
++            q=(abs(whole)<<shift)//fs
+         centered=-q if whole<0 else q
+         dc+=((centered<<8)-dc)>>7
+         sample=(centered-(dc>>8))*8

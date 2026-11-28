@@ -1,0 +1,23 @@
+{
+  "protocol": 5,
+  "api_max": 30,
+  "slot": 24,
+  "previous_code_bytes": 10800,
+  "new_code_bytes": 9700,
+  "old_envelope_sha256": "4fc855b1a1f4b6db42ecabb299167d9493edae2eb812266ea69deb1e774c051f",
+  "new_code_sha256": "2c40039adc836be76b8f6f9415de0007fce27af18a721f618ba53d24870a4167",
+  "new_envelope_sha256": "f2728af95c090bab0478ebc04beed4fda16606c1b1088de7e12fc1bb81d57ac0",
+  "radio_readback_verified": true,
+  "preserved_other_slots": {
+    "25": "b5068636d12758e9a31531f684f8f84abb3c3400a62a3f227e697c4b44ff8688",
+    "30": "791de524e9640967f047f855d92e107405dbe765814f372b6003da5b375386a0"
+  },
+  "install_result": [
+    3,
+    168,
+    168,
+    9724
+  ],
+  "serial": 1795728380,
+  "logged_unix_time": 1795728383
+}

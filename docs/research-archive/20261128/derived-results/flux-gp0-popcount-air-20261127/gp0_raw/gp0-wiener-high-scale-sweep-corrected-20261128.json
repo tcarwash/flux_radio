@@ -1,0 +1,2838 @@
+{
+  "codec": "Sotto v3.8 C CLI, 8kHz",
+  "conditions": {
+    "2428_m": [
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.28826,
+          "level_match_gain_db": -4.142,
+          "pesq_nb": 1.3605
+        },
+        "seed": 17,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3547,
+            "level_match_gain_db": 1.819,
+            "pesq_nb": 1.6218
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35777,
+            "level_match_gain_db": 1.784,
+            "pesq_nb": 1.599
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3542,
+            "level_match_gain_db": 1.757,
+            "pesq_nb": 1.56
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3513,
+            "level_match_gain_db": 1.657,
+            "pesq_nb": 1.4806
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35702,
+            "level_match_gain_db": 2.196,
+            "pesq_nb": 1.5844
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35315,
+            "level_match_gain_db": 2.172,
+            "pesq_nb": 1.586
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36036,
+            "level_match_gain_db": 2.109,
+            "pesq_nb": 1.5456
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35015,
+            "level_match_gain_db": 1.994,
+            "pesq_nb": 1.4824
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35227,
+            "level_match_gain_db": 2.911,
+            "pesq_nb": 1.5607
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35404,
+            "level_match_gain_db": 2.885,
+            "pesq_nb": 1.546
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35264,
+            "level_match_gain_db": 2.78,
+            "pesq_nb": 1.4907
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35041,
+            "level_match_gain_db": 2.627,
+            "pesq_nb": 1.427
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35117,
+            "level_match_gain_db": 3.556,
+            "pesq_nb": 1.5472
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34958,
+            "level_match_gain_db": 3.554,
+            "pesq_nb": 1.5064
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36227,
+            "level_match_gain_db": 3.425,
+            "pesq_nb": 1.4557
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3421,
+            "level_match_gain_db": 3.276,
+            "pesq_nb": 1.3925
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.29572,
+          "level_match_gain_db": -4.235,
+          "pesq_nb": 1.3759
+        },
+        "seed": 83,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.38999,
+            "level_match_gain_db": 1.966,
+            "pesq_nb": 1.5653
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.39271,
+            "level_match_gain_db": 1.952,
+            "pesq_nb": 1.5514
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.39068,
+            "level_match_gain_db": 1.88,
+            "pesq_nb": 1.5338
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.38476,
+            "level_match_gain_db": 1.749,
+            "pesq_nb": 1.4876
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.37979,
+            "level_match_gain_db": 2.35,
+            "pesq_nb": 1.546
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.37921,
+            "level_match_gain_db": 2.344,
+            "pesq_nb": 1.5308
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.37911,
+            "level_match_gain_db": 2.287,
+            "pesq_nb": 1.5072
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3817,
+            "level_match_gain_db": 2.105,
+            "pesq_nb": 1.4749
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.37161,
+            "level_match_gain_db": 3.07,
+            "pesq_nb": 1.5219
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.37875,
+            "level_match_gain_db": 3.034,
+            "pesq_nb": 1.5187
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.38006,
+            "level_match_gain_db": 2.976,
+            "pesq_nb": 1.4492
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.37149,
+            "level_match_gain_db": 2.795,
+            "pesq_nb": 1.4284
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35624,
+            "level_match_gain_db": 3.612,
+            "pesq_nb": 1.4894
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35428,
+            "level_match_gain_db": 3.609,
+            "pesq_nb": 1.4685
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36573,
+            "level_match_gain_db": 3.454,
+            "pesq_nb": 1.4141
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36663,
+            "level_match_gain_db": 3.233,
+            "pesq_nb": 1.3712
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.29839,
+          "level_match_gain_db": -4.186,
+          "pesq_nb": 1.3586
+        },
+        "seed": 211,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36562,
+            "level_match_gain_db": 1.957,
+            "pesq_nb": 1.5661
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36173,
+            "level_match_gain_db": 1.961,
+            "pesq_nb": 1.5472
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36286,
+            "level_match_gain_db": 1.901,
+            "pesq_nb": 1.5288
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35852,
+            "level_match_gain_db": 1.79,
+            "pesq_nb": 1.4696
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36201,
+            "level_match_gain_db": 2.382,
+            "pesq_nb": 1.5746
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35262,
+            "level_match_gain_db": 2.36,
+            "pesq_nb": 1.534
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35774,
+            "level_match_gain_db": 2.287,
+            "pesq_nb": 1.5167
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3619,
+            "level_match_gain_db": 2.155,
+            "pesq_nb": 1.4813
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36043,
+            "level_match_gain_db": 3.062,
+            "pesq_nb": 1.5303
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3567,
+            "level_match_gain_db": 3.031,
+            "pesq_nb": 1.5006
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35347,
+            "level_match_gain_db": 2.957,
+            "pesq_nb": 1.4868
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35264,
+            "level_match_gain_db": 2.705,
+            "pesq_nb": 1.4411
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32919,
+            "level_match_gain_db": 3.865,
+            "pesq_nb": 1.4992
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33759,
+            "level_match_gain_db": 3.824,
+            "pesq_nb": 1.4883
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3507,
+            "level_match_gain_db": 3.7,
+            "pesq_nb": 1.4392
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3444,
+            "level_match_gain_db": 3.442,
+            "pesq_nb": 1.4021
+          }
+        }
+      }
+    ],
+    "251_m": [
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.37161,
+          "level_match_gain_db": -2.832,
+          "pesq_nb": 1.2868
+        },
+        "seed": 17,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45311,
+            "level_match_gain_db": 1.14,
+            "pesq_nb": 1.6213
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45547,
+            "level_match_gain_db": 1.115,
+            "pesq_nb": 1.6071
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45502,
+            "level_match_gain_db": 1.099,
+            "pesq_nb": 1.5848
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.44667,
+            "level_match_gain_db": 1.046,
+            "pesq_nb": 1.5213
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.4573,
+            "level_match_gain_db": 1.454,
+            "pesq_nb": 1.6182
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.4576,
+            "level_match_gain_db": 1.422,
+            "pesq_nb": 1.6142
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.46245,
+            "level_match_gain_db": 1.361,
+            "pesq_nb": 1.5639
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45227,
+            "level_match_gain_db": 1.266,
+            "pesq_nb": 1.5168
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45748,
+            "level_match_gain_db": 1.886,
+            "pesq_nb": 1.6589
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45874,
+            "level_match_gain_db": 1.872,
+            "pesq_nb": 1.6181
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45552,
+            "level_match_gain_db": 1.819,
+            "pesq_nb": 1.5438
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45593,
+            "level_match_gain_db": 1.721,
+            "pesq_nb": 1.4898
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45816,
+            "level_match_gain_db": 2.319,
+            "pesq_nb": 1.6075
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45024,
+            "level_match_gain_db": 2.285,
+            "pesq_nb": 1.5774
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45378,
+            "level_match_gain_db": 2.229,
+            "pesq_nb": 1.4993
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.44159,
+            "level_match_gain_db": 2.098,
+            "pesq_nb": 1.4292
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.35609,
+          "level_match_gain_db": -2.856,
+          "pesq_nb": 1.2607
+        },
+        "seed": 83,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43512,
+            "level_match_gain_db": 1.193,
+            "pesq_nb": 1.5852
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43004,
+            "level_match_gain_db": 1.179,
+            "pesq_nb": 1.519
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.4298,
+            "level_match_gain_db": 1.157,
+            "pesq_nb": 1.5328
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43918,
+            "level_match_gain_db": 1.114,
+            "pesq_nb": 1.4795
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.44682,
+            "level_match_gain_db": 1.475,
+            "pesq_nb": 1.6139
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43319,
+            "level_match_gain_db": 1.459,
+            "pesq_nb": 1.5774
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.4363,
+            "level_match_gain_db": 1.429,
+            "pesq_nb": 1.5472
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43814,
+            "level_match_gain_db": 1.329,
+            "pesq_nb": 1.4644
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.44181,
+            "level_match_gain_db": 1.888,
+            "pesq_nb": 1.5973
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.4374,
+            "level_match_gain_db": 1.877,
+            "pesq_nb": 1.5713
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43667,
+            "level_match_gain_db": 1.835,
+            "pesq_nb": 1.5271
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.42792,
+            "level_match_gain_db": 1.713,
+            "pesq_nb": 1.4485
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.44142,
+            "level_match_gain_db": 2.229,
+            "pesq_nb": 1.4816
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.44173,
+            "level_match_gain_db": 2.212,
+            "pesq_nb": 1.535
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43013,
+            "level_match_gain_db": 2.147,
+            "pesq_nb": 1.4858
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.42322,
+            "level_match_gain_db": 2.074,
+            "pesq_nb": 1.4129
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.38605,
+          "level_match_gain_db": -2.823,
+          "pesq_nb": 1.264
+        },
+        "seed": 211,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45569,
+            "level_match_gain_db": 1.27,
+            "pesq_nb": 1.617
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45235,
+            "level_match_gain_db": 1.263,
+            "pesq_nb": 1.5868
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45779,
+            "level_match_gain_db": 1.197,
+            "pesq_nb": 1.5476
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45504,
+            "level_match_gain_db": 1.12,
+            "pesq_nb": 1.4991
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45383,
+            "level_match_gain_db": 1.509,
+            "pesq_nb": 1.6182
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.46637,
+            "level_match_gain_db": 1.506,
+            "pesq_nb": 1.5998
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.44899,
+            "level_match_gain_db": 1.412,
+            "pesq_nb": 1.5801
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45018,
+            "level_match_gain_db": 1.362,
+            "pesq_nb": 1.4757
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45951,
+            "level_match_gain_db": 1.989,
+            "pesq_nb": 1.6054
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.46234,
+            "level_match_gain_db": 1.973,
+            "pesq_nb": 1.5885
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.46528,
+            "level_match_gain_db": 1.906,
+            "pesq_nb": 1.5391
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.44616,
+            "level_match_gain_db": 1.817,
+            "pesq_nb": 1.4586
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.439,
+            "level_match_gain_db": 2.351,
+            "pesq_nb": 1.5676
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43787,
+            "level_match_gain_db": 2.335,
+            "pesq_nb": 1.5266
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43979,
+            "level_match_gain_db": 2.285,
+            "pesq_nb": 1.4846
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.4399,
+            "level_match_gain_db": 2.187,
+            "pesq_nb": 1.4462
+          }
+        }
+      }
+    ],
+    "3081_f": [
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.23299,
+          "level_match_gain_db": -3.732,
+          "pesq_nb": 1.3395
+        },
+        "seed": 17,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33935,
+            "level_match_gain_db": 1.525,
+            "pesq_nb": 1.513
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33659,
+            "level_match_gain_db": 1.51,
+            "pesq_nb": 1.5152
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33469,
+            "level_match_gain_db": 1.466,
+            "pesq_nb": 1.5118
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34568,
+            "level_match_gain_db": 1.366,
+            "pesq_nb": 1.4773
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33605,
+            "level_match_gain_db": 1.963,
+            "pesq_nb": 1.4916
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34299,
+            "level_match_gain_db": 1.946,
+            "pesq_nb": 1.4922
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33806,
+            "level_match_gain_db": 1.876,
+            "pesq_nb": 1.4708
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33666,
+            "level_match_gain_db": 1.721,
+            "pesq_nb": 1.46
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3321,
+            "level_match_gain_db": 2.56,
+            "pesq_nb": 1.4547
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33257,
+            "level_match_gain_db": 2.544,
+            "pesq_nb": 1.4568
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32777,
+            "level_match_gain_db": 2.486,
+            "pesq_nb": 1.4565
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32765,
+            "level_match_gain_db": 2.339,
+            "pesq_nb": 1.4254
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31756,
+            "level_match_gain_db": 3.103,
+            "pesq_nb": 1.4632
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32043,
+            "level_match_gain_db": 3.085,
+            "pesq_nb": 1.4522
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31432,
+            "level_match_gain_db": 2.922,
+            "pesq_nb": 1.4219
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31016,
+            "level_match_gain_db": 2.776,
+            "pesq_nb": 1.3815
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.22319,
+          "level_match_gain_db": -3.777,
+          "pesq_nb": 1.3191
+        },
+        "seed": 83,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31603,
+            "level_match_gain_db": 1.76,
+            "pesq_nb": 1.5023
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31971,
+            "level_match_gain_db": 1.742,
+            "pesq_nb": 1.5037
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32773,
+            "level_match_gain_db": 1.683,
+            "pesq_nb": 1.4963
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32192,
+            "level_match_gain_db": 1.578,
+            "pesq_nb": 1.4682
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31641,
+            "level_match_gain_db": 2.124,
+            "pesq_nb": 1.499
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31866,
+            "level_match_gain_db": 2.112,
+            "pesq_nb": 1.4943
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32103,
+            "level_match_gain_db": 2.05,
+            "pesq_nb": 1.4754
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31493,
+            "level_match_gain_db": 1.893,
+            "pesq_nb": 1.4511
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32306,
+            "level_match_gain_db": 2.74,
+            "pesq_nb": 1.4768
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3163,
+            "level_match_gain_db": 2.739,
+            "pesq_nb": 1.4687
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31755,
+            "level_match_gain_db": 2.652,
+            "pesq_nb": 1.4534
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3175,
+            "level_match_gain_db": 2.478,
+            "pesq_nb": 1.416
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30701,
+            "level_match_gain_db": 3.192,
+            "pesq_nb": 1.4526
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31684,
+            "level_match_gain_db": 3.13,
+            "pesq_nb": 1.4348
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30737,
+            "level_match_gain_db": 3.134,
+            "pesq_nb": 1.4234
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30218,
+            "level_match_gain_db": 2.957,
+            "pesq_nb": 1.3827
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.22979,
+          "level_match_gain_db": -3.748,
+          "pesq_nb": 1.3326
+        },
+        "seed": 211,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31325,
+            "level_match_gain_db": 1.715,
+            "pesq_nb": 1.456
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30435,
+            "level_match_gain_db": 1.709,
+            "pesq_nb": 1.448
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31772,
+            "level_match_gain_db": 1.65,
+            "pesq_nb": 1.4451
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31262,
+            "level_match_gain_db": 1.452,
+            "pesq_nb": 1.4287
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30996,
+            "level_match_gain_db": 2.094,
+            "pesq_nb": 1.4542
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30861,
+            "level_match_gain_db": 2.067,
+            "pesq_nb": 1.4427
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31178,
+            "level_match_gain_db": 2.007,
+            "pesq_nb": 1.4315
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31933,
+            "level_match_gain_db": 1.874,
+            "pesq_nb": 1.411
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29777,
+            "level_match_gain_db": 2.685,
+            "pesq_nb": 1.4145
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29948,
+            "level_match_gain_db": 2.69,
+            "pesq_nb": 1.422
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30411,
+            "level_match_gain_db": 2.662,
+            "pesq_nb": 1.4136
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29831,
+            "level_match_gain_db": 2.401,
+            "pesq_nb": 1.3789
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29961,
+            "level_match_gain_db": 3.251,
+            "pesq_nb": 1.4134
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30515,
+            "level_match_gain_db": 3.179,
+            "pesq_nb": 1.4037
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30165,
+            "level_match_gain_db": 3.116,
+            "pesq_nb": 1.3907
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29161,
+            "level_match_gain_db": 2.89,
+            "pesq_nb": 1.3556
+          }
+        }
+      }
+    ],
+    "3536_f": [
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.18663,
+          "level_match_gain_db": -5.612,
+          "pesq_nb": 1.2164
+        },
+        "seed": 17,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29039,
+            "level_match_gain_db": 1.613,
+            "pesq_nb": 1.4712
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30458,
+            "level_match_gain_db": 1.569,
+            "pesq_nb": 1.4838
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29769,
+            "level_match_gain_db": 1.448,
+            "pesq_nb": 1.4793
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29872,
+            "level_match_gain_db": 1.319,
+            "pesq_nb": 1.4223
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29498,
+            "level_match_gain_db": 1.909,
+            "pesq_nb": 1.501
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29403,
+            "level_match_gain_db": 1.912,
+            "pesq_nb": 1.4906
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31234,
+            "level_match_gain_db": 1.789,
+            "pesq_nb": 1.4895
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30652,
+            "level_match_gain_db": 1.651,
+            "pesq_nb": 1.4261
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27209,
+            "level_match_gain_db": 2.627,
+            "pesq_nb": 1.4393
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29058,
+            "level_match_gain_db": 2.57,
+            "pesq_nb": 1.4376
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28785,
+            "level_match_gain_db": 2.519,
+            "pesq_nb": 1.4196
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28239,
+            "level_match_gain_db": 2.436,
+            "pesq_nb": 1.3796
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27361,
+            "level_match_gain_db": 3.168,
+            "pesq_nb": 1.4104
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.2821,
+            "level_match_gain_db": 3.154,
+            "pesq_nb": 1.4008
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28083,
+            "level_match_gain_db": 2.95,
+            "pesq_nb": 1.3935
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.283,
+            "level_match_gain_db": 2.759,
+            "pesq_nb": 1.351
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.21667,
+          "level_match_gain_db": -5.548,
+          "pesq_nb": 1.2015
+        },
+        "seed": 83,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33,
+            "level_match_gain_db": 1.361,
+            "pesq_nb": 1.4852
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32244,
+            "level_match_gain_db": 1.351,
+            "pesq_nb": 1.4764
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3192,
+            "level_match_gain_db": 1.313,
+            "pesq_nb": 1.4494
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32297,
+            "level_match_gain_db": 1.188,
+            "pesq_nb": 1.4177
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31068,
+            "level_match_gain_db": 1.817,
+            "pesq_nb": 1.4878
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31013,
+            "level_match_gain_db": 1.756,
+            "pesq_nb": 1.4862
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31859,
+            "level_match_gain_db": 1.711,
+            "pesq_nb": 1.4606
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31124,
+            "level_match_gain_db": 1.577,
+            "pesq_nb": 1.4241
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30066,
+            "level_match_gain_db": 2.582,
+            "pesq_nb": 1.4489
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31042,
+            "level_match_gain_db": 2.544,
+            "pesq_nb": 1.45
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30611,
+            "level_match_gain_db": 2.49,
+            "pesq_nb": 1.4137
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30002,
+            "level_match_gain_db": 2.157,
+            "pesq_nb": 1.4022
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29231,
+            "level_match_gain_db": 2.95,
+            "pesq_nb": 1.4314
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30045,
+            "level_match_gain_db": 2.874,
+            "pesq_nb": 1.4157
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29436,
+            "level_match_gain_db": 2.789,
+            "pesq_nb": 1.4025
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29195,
+            "level_match_gain_db": 2.554,
+            "pesq_nb": 1.3683
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.18313,
+          "level_match_gain_db": -5.566,
+          "pesq_nb": 1.1999
+        },
+        "seed": 211,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27914,
+            "level_match_gain_db": 1.332,
+            "pesq_nb": 1.4387
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28353,
+            "level_match_gain_db": 1.311,
+            "pesq_nb": 1.4422
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28422,
+            "level_match_gain_db": 1.219,
+            "pesq_nb": 1.4407
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28987,
+            "level_match_gain_db": 1.082,
+            "pesq_nb": 1.4028
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28259,
+            "level_match_gain_db": 1.754,
+            "pesq_nb": 1.4393
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28609,
+            "level_match_gain_db": 1.762,
+            "pesq_nb": 1.4257
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.2845,
+            "level_match_gain_db": 1.686,
+            "pesq_nb": 1.4041
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29748,
+            "level_match_gain_db": 1.453,
+            "pesq_nb": 1.397
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.26415,
+            "level_match_gain_db": 2.318,
+            "pesq_nb": 1.4406
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27093,
+            "level_match_gain_db": 2.323,
+            "pesq_nb": 1.4163
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28544,
+            "level_match_gain_db": 2.235,
+            "pesq_nb": 1.3993
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28469,
+            "level_match_gain_db": 2.064,
+            "pesq_nb": 1.3877
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27059,
+            "level_match_gain_db": 2.854,
+            "pesq_nb": 1.4103
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.26997,
+            "level_match_gain_db": 2.738,
+            "pesq_nb": 1.3862
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28631,
+            "level_match_gain_db": 2.632,
+            "pesq_nb": 1.3738
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27808,
+            "level_match_gain_db": 2.488,
+            "pesq_nb": 1.3536
+          }
+        }
+      }
+    ],
+    "6313_f": [
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.09874,
+          "level_match_gain_db": -8.795,
+          "pesq_nb": 1.2194
+        },
+        "seed": 17,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17937,
+            "level_match_gain_db": 2.661,
+            "pesq_nb": 1.3291
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16768,
+            "level_match_gain_db": 2.612,
+            "pesq_nb": 1.3537
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1708,
+            "level_match_gain_db": 2.274,
+            "pesq_nb": 1.3545
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17777,
+            "level_match_gain_db": 1.787,
+            "pesq_nb": 1.3833
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18286,
+            "level_match_gain_db": 3.95,
+            "pesq_nb": 1.3211
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18724,
+            "level_match_gain_db": 3.709,
+            "pesq_nb": 1.3428
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17956,
+            "level_match_gain_db": 3.412,
+            "pesq_nb": 1.3681
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17722,
+            "level_match_gain_db": 2.65,
+            "pesq_nb": 1.3881
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19566,
+            "level_match_gain_db": 5.014,
+            "pesq_nb": 1.323
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19055,
+            "level_match_gain_db": 5.072,
+            "pesq_nb": 1.3386
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18649,
+            "level_match_gain_db": 4.514,
+            "pesq_nb": 1.3427
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16402,
+            "level_match_gain_db": 3.632,
+            "pesq_nb": 1.3658
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17587,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.2954
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17556,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.3328
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17871,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.366
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17244,
+            "level_match_gain_db": 4.186,
+            "pesq_nb": 1.3388
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.10533,
+          "level_match_gain_db": -8.754,
+          "pesq_nb": 1.2207
+        },
+        "seed": 83,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16591,
+            "level_match_gain_db": 2.906,
+            "pesq_nb": 1.3407
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15827,
+            "level_match_gain_db": 2.891,
+            "pesq_nb": 1.346
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17124,
+            "level_match_gain_db": 2.589,
+            "pesq_nb": 1.351
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16892,
+            "level_match_gain_db": 2.005,
+            "pesq_nb": 1.3521
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17054,
+            "level_match_gain_db": 3.943,
+            "pesq_nb": 1.3244
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1785,
+            "level_match_gain_db": 3.853,
+            "pesq_nb": 1.3376
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17269,
+            "level_match_gain_db": 3.421,
+            "pesq_nb": 1.3627
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17321,
+            "level_match_gain_db": 2.558,
+            "pesq_nb": 1.3852
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17375,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.3316
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18721,
+            "level_match_gain_db": 5.012,
+            "pesq_nb": 1.3509
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18386,
+            "level_match_gain_db": 4.781,
+            "pesq_nb": 1.3817
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1658,
+            "level_match_gain_db": 3.863,
+            "pesq_nb": 1.3724
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18128,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.2828
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17938,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.3151
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16509,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.3375
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16066,
+            "level_match_gain_db": 4.222,
+            "pesq_nb": 1.3489
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.11979,
+          "level_match_gain_db": -8.747,
+          "pesq_nb": 1.24
+        },
+        "seed": 211,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.23389,
+            "level_match_gain_db": 2.631,
+            "pesq_nb": 1.3819
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.23176,
+            "level_match_gain_db": 2.499,
+            "pesq_nb": 1.3767
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.21929,
+            "level_match_gain_db": 2.213,
+            "pesq_nb": 1.3827
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20323,
+            "level_match_gain_db": 1.702,
+            "pesq_nb": 1.3784
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.23384,
+            "level_match_gain_db": 3.631,
+            "pesq_nb": 1.3476
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.21906,
+            "level_match_gain_db": 3.587,
+            "pesq_nb": 1.3516
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.2229,
+            "level_match_gain_db": 3.167,
+            "pesq_nb": 1.3832
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19276,
+            "level_match_gain_db": 2.615,
+            "pesq_nb": 1.3833
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19459,
+            "level_match_gain_db": 4.601,
+            "pesq_nb": 1.2973
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19557,
+            "level_match_gain_db": 4.542,
+            "pesq_nb": 1.3442
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20409,
+            "level_match_gain_db": 4.015,
+            "pesq_nb": 1.349
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19544,
+            "level_match_gain_db": 3.508,
+            "pesq_nb": 1.3772
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17896,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.2837
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18558,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.3118
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18331,
+            "level_match_gain_db": 4.729,
+            "pesq_nb": 1.3249
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17419,
+            "level_match_gain_db": 4.04,
+            "pesq_nb": 1.3379
+          }
+        }
+      }
+    ],
+    "652_m": [
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.25433,
+          "level_match_gain_db": -4.345,
+          "pesq_nb": 1.1645
+        },
+        "seed": 17,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32875,
+            "level_match_gain_db": 1.714,
+            "pesq_nb": 1.6039
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33173,
+            "level_match_gain_db": 1.685,
+            "pesq_nb": 1.5949
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33105,
+            "level_match_gain_db": 1.623,
+            "pesq_nb": 1.5359
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31996,
+            "level_match_gain_db": 1.507,
+            "pesq_nb": 1.4592
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33729,
+            "level_match_gain_db": 2.135,
+            "pesq_nb": 1.6483
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33615,
+            "level_match_gain_db": 2.163,
+            "pesq_nb": 1.615
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32473,
+            "level_match_gain_db": 2.051,
+            "pesq_nb": 1.5422
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3202,
+            "level_match_gain_db": 1.888,
+            "pesq_nb": 1.4747
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33074,
+            "level_match_gain_db": 2.709,
+            "pesq_nb": 1.6375
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33157,
+            "level_match_gain_db": 2.741,
+            "pesq_nb": 1.5886
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.321,
+            "level_match_gain_db": 2.6,
+            "pesq_nb": 1.512
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32032,
+            "level_match_gain_db": 2.43,
+            "pesq_nb": 1.418
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32404,
+            "level_match_gain_db": 3.207,
+            "pesq_nb": 1.6243
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32771,
+            "level_match_gain_db": 3.133,
+            "pesq_nb": 1.5733
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31459,
+            "level_match_gain_db": 3.061,
+            "pesq_nb": 1.4491
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31104,
+            "level_match_gain_db": 2.87,
+            "pesq_nb": 1.3618
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.26582,
+          "level_match_gain_db": -4.351,
+          "pesq_nb": 1.2343
+        },
+        "seed": 83,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32914,
+            "level_match_gain_db": 1.612,
+            "pesq_nb": 1.5276
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32631,
+            "level_match_gain_db": 1.598,
+            "pesq_nb": 1.5227
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31965,
+            "level_match_gain_db": 1.495,
+            "pesq_nb": 1.4888
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31947,
+            "level_match_gain_db": 1.427,
+            "pesq_nb": 1.432
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33039,
+            "level_match_gain_db": 2.019,
+            "pesq_nb": 1.556
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32774,
+            "level_match_gain_db": 2.012,
+            "pesq_nb": 1.5322
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31783,
+            "level_match_gain_db": 1.951,
+            "pesq_nb": 1.4788
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31407,
+            "level_match_gain_db": 1.772,
+            "pesq_nb": 1.4201
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32479,
+            "level_match_gain_db": 2.752,
+            "pesq_nb": 1.5414
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3294,
+            "level_match_gain_db": 2.703,
+            "pesq_nb": 1.5297
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31823,
+            "level_match_gain_db": 2.615,
+            "pesq_nb": 1.4508
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31196,
+            "level_match_gain_db": 2.401,
+            "pesq_nb": 1.3796
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32113,
+            "level_match_gain_db": 3.344,
+            "pesq_nb": 1.5546
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32152,
+            "level_match_gain_db": 3.381,
+            "pesq_nb": 1.5158
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31122,
+            "level_match_gain_db": 3.32,
+            "pesq_nb": 1.4165
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30644,
+            "level_match_gain_db": 3.085,
+            "pesq_nb": 1.3469
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.26724,
+          "level_match_gain_db": -4.326,
+          "pesq_nb": 1.2443
+        },
+        "seed": 211,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33847,
+            "level_match_gain_db": 1.688,
+            "pesq_nb": 1.5294
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34131,
+            "level_match_gain_db": 1.634,
+            "pesq_nb": 1.5015
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33509,
+            "level_match_gain_db": 1.609,
+            "pesq_nb": 1.4878
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33168,
+            "level_match_gain_db": 1.523,
+            "pesq_nb": 1.432
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34462,
+            "level_match_gain_db": 2.058,
+            "pesq_nb": 1.5632
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34854,
+            "level_match_gain_db": 2.046,
+            "pesq_nb": 1.5446
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34084,
+            "level_match_gain_db": 1.955,
+            "pesq_nb": 1.4831
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32308,
+            "level_match_gain_db": 1.866,
+            "pesq_nb": 1.4059
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33945,
+            "level_match_gain_db": 2.787,
+            "pesq_nb": 1.5621
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33243,
+            "level_match_gain_db": 2.817,
+            "pesq_nb": 1.5301
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33178,
+            "level_match_gain_db": 2.673,
+            "pesq_nb": 1.4774
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32187,
+            "level_match_gain_db": 2.499,
+            "pesq_nb": 1.4038
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34421,
+            "level_match_gain_db": 3.321,
+            "pesq_nb": 1.5262
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33429,
+            "level_match_gain_db": 3.319,
+            "pesq_nb": 1.5285
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31877,
+            "level_match_gain_db": 3.247,
+            "pesq_nb": 1.41
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31685,
+            "level_match_gain_db": 3.006,
+            "pesq_nb": 1.3469
+          }
+        }
+      }
+    ],
+    "777_m": [
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.29498,
+          "level_match_gain_db": -2.74,
+          "pesq_nb": 1.303
+        },
+        "seed": 17,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34013,
+            "level_match_gain_db": 1.24,
+            "pesq_nb": 1.7275
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34059,
+            "level_match_gain_db": 1.23,
+            "pesq_nb": 1.7269
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33569,
+            "level_match_gain_db": 1.18,
+            "pesq_nb": 1.67
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33671,
+            "level_match_gain_db": 1.079,
+            "pesq_nb": 1.6115
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33849,
+            "level_match_gain_db": 1.56,
+            "pesq_nb": 1.7311
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33802,
+            "level_match_gain_db": 1.556,
+            "pesq_nb": 1.6959
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34468,
+            "level_match_gain_db": 1.528,
+            "pesq_nb": 1.6467
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33972,
+            "level_match_gain_db": 1.454,
+            "pesq_nb": 1.5809
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32147,
+            "level_match_gain_db": 2.001,
+            "pesq_nb": 1.7188
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33541,
+            "level_match_gain_db": 1.98,
+            "pesq_nb": 1.682
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34491,
+            "level_match_gain_db": 1.93,
+            "pesq_nb": 1.604
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34208,
+            "level_match_gain_db": 1.839,
+            "pesq_nb": 1.5507
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32838,
+            "level_match_gain_db": 2.308,
+            "pesq_nb": 1.6902
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34473,
+            "level_match_gain_db": 2.285,
+            "pesq_nb": 1.6441
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32956,
+            "level_match_gain_db": 2.281,
+            "pesq_nb": 1.538
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33427,
+            "level_match_gain_db": 2.137,
+            "pesq_nb": 1.5031
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.27337,
+          "level_match_gain_db": -2.75,
+          "pesq_nb": 1.3165
+        },
+        "seed": 83,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32398,
+            "level_match_gain_db": 1.197,
+            "pesq_nb": 1.6726
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32995,
+            "level_match_gain_db": 1.178,
+            "pesq_nb": 1.6637
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32954,
+            "level_match_gain_db": 1.145,
+            "pesq_nb": 1.6321
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33025,
+            "level_match_gain_db": 1.076,
+            "pesq_nb": 1.5669
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31833,
+            "level_match_gain_db": 1.554,
+            "pesq_nb": 1.7211
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31731,
+            "level_match_gain_db": 1.525,
+            "pesq_nb": 1.6896
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3286,
+            "level_match_gain_db": 1.486,
+            "pesq_nb": 1.6312
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33169,
+            "level_match_gain_db": 1.395,
+            "pesq_nb": 1.5631
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32716,
+            "level_match_gain_db": 1.989,
+            "pesq_nb": 1.7029
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32939,
+            "level_match_gain_db": 1.975,
+            "pesq_nb": 1.6422
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32943,
+            "level_match_gain_db": 1.917,
+            "pesq_nb": 1.5832
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32853,
+            "level_match_gain_db": 1.811,
+            "pesq_nb": 1.5142
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31346,
+            "level_match_gain_db": 2.403,
+            "pesq_nb": 1.6454
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32901,
+            "level_match_gain_db": 2.399,
+            "pesq_nb": 1.6086
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32593,
+            "level_match_gain_db": 2.35,
+            "pesq_nb": 1.5268
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32537,
+            "level_match_gain_db": 2.256,
+            "pesq_nb": 1.4745
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.30337,
+          "level_match_gain_db": -2.742,
+          "pesq_nb": 1.3065
+        },
+        "seed": 211,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3594,
+            "level_match_gain_db": 1.369,
+            "pesq_nb": 1.6849
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35864,
+            "level_match_gain_db": 1.36,
+            "pesq_nb": 1.6644
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34921,
+            "level_match_gain_db": 1.355,
+            "pesq_nb": 1.6611
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34777,
+            "level_match_gain_db": 1.23,
+            "pesq_nb": 1.5957
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34991,
+            "level_match_gain_db": 1.72,
+            "pesq_nb": 1.7017
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35295,
+            "level_match_gain_db": 1.675,
+            "pesq_nb": 1.6996
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34443,
+            "level_match_gain_db": 1.596,
+            "pesq_nb": 1.6449
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33466,
+            "level_match_gain_db": 1.572,
+            "pesq_nb": 1.5858
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33873,
+            "level_match_gain_db": 2.22,
+            "pesq_nb": 1.6739
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34959,
+            "level_match_gain_db": 2.198,
+            "pesq_nb": 1.646
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34108,
+            "level_match_gain_db": 2.159,
+            "pesq_nb": 1.5927
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33946,
+            "level_match_gain_db": 2.037,
+            "pesq_nb": 1.5225
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33093,
+            "level_match_gain_db": 2.532,
+            "pesq_nb": 1.6756
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34006,
+            "level_match_gain_db": 2.516,
+            "pesq_nb": 1.6026
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34265,
+            "level_match_gain_db": 2.458,
+            "pesq_nb": 1.5218
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33176,
+            "level_match_gain_db": 2.373,
+            "pesq_nb": 1.504
+          }
+        }
+      }
+    ],
+    "8842_f": [
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.26822,
+          "level_match_gain_db": -4.418,
+          "pesq_nb": 1.292
+        },
+        "seed": 17,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.37033,
+            "level_match_gain_db": 2.204,
+            "pesq_nb": 1.4441
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36151,
+            "level_match_gain_db": 2.118,
+            "pesq_nb": 1.4682
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35934,
+            "level_match_gain_db": 2.029,
+            "pesq_nb": 1.4629
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36281,
+            "level_match_gain_db": 1.799,
+            "pesq_nb": 1.4799
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36357,
+            "level_match_gain_db": 2.655,
+            "pesq_nb": 1.4149
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36506,
+            "level_match_gain_db": 2.617,
+            "pesq_nb": 1.4229
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36242,
+            "level_match_gain_db": 2.496,
+            "pesq_nb": 1.4317
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3606,
+            "level_match_gain_db": 2.267,
+            "pesq_nb": 1.4409
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36719,
+            "level_match_gain_db": 3.299,
+            "pesq_nb": 1.3565
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36828,
+            "level_match_gain_db": 3.275,
+            "pesq_nb": 1.3617
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35921,
+            "level_match_gain_db": 3.21,
+            "pesq_nb": 1.4149
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36037,
+            "level_match_gain_db": 2.944,
+            "pesq_nb": 1.4033
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36431,
+            "level_match_gain_db": 3.814,
+            "pesq_nb": 1.3103
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35797,
+            "level_match_gain_db": 3.78,
+            "pesq_nb": 1.3381
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34899,
+            "level_match_gain_db": 3.534,
+            "pesq_nb": 1.3679
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34247,
+            "level_match_gain_db": 3.311,
+            "pesq_nb": 1.3494
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.25746,
+          "level_match_gain_db": -4.433,
+          "pesq_nb": 1.2884
+        },
+        "seed": 83,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34546,
+            "level_match_gain_db": 2.315,
+            "pesq_nb": 1.4477
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35266,
+            "level_match_gain_db": 2.119,
+            "pesq_nb": 1.4622
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35879,
+            "level_match_gain_db": 2.044,
+            "pesq_nb": 1.4529
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35256,
+            "level_match_gain_db": 1.935,
+            "pesq_nb": 1.4338
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36188,
+            "level_match_gain_db": 2.811,
+            "pesq_nb": 1.4295
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35408,
+            "level_match_gain_db": 2.756,
+            "pesq_nb": 1.4244
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35399,
+            "level_match_gain_db": 2.648,
+            "pesq_nb": 1.4292
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34363,
+            "level_match_gain_db": 2.414,
+            "pesq_nb": 1.3782
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36815,
+            "level_match_gain_db": 3.592,
+            "pesq_nb": 1.3451
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36288,
+            "level_match_gain_db": 3.499,
+            "pesq_nb": 1.3573
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35428,
+            "level_match_gain_db": 3.118,
+            "pesq_nb": 1.3984
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34333,
+            "level_match_gain_db": 3.137,
+            "pesq_nb": 1.3755
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35579,
+            "level_match_gain_db": 4.15,
+            "pesq_nb": 1.2882
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35351,
+            "level_match_gain_db": 4.104,
+            "pesq_nb": 1.3096
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34442,
+            "level_match_gain_db": 4.08,
+            "pesq_nb": 1.3202
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34425,
+            "level_match_gain_db": 3.402,
+            "pesq_nb": 1.3629
+          }
+        }
+      },
+      {
+        "noisy": {
+          "clipped_samples_after_level_match": 0,
+          "estoi": 0.24404,
+          "level_match_gain_db": -4.371,
+          "pesq_nb": 1.2883
+        },
+        "seed": 211,
+        "settings": {
+          "wiener/scale=2.5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35584,
+            "level_match_gain_db": 2.178,
+            "pesq_nb": 1.4739
+          },
+          "wiener/scale=2.5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35429,
+            "level_match_gain_db": 2.15,
+            "pesq_nb": 1.4756
+          },
+          "wiener/scale=2.5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34755,
+            "level_match_gain_db": 2.061,
+            "pesq_nb": 1.5155
+          },
+          "wiener/scale=2.5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34884,
+            "level_match_gain_db": 2.028,
+            "pesq_nb": 1.4701
+          },
+          "wiener/scale=3/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35757,
+            "level_match_gain_db": 2.616,
+            "pesq_nb": 1.4351
+          },
+          "wiener/scale=3/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36351,
+            "level_match_gain_db": 2.527,
+            "pesq_nb": 1.4417
+          },
+          "wiener/scale=3/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36463,
+            "level_match_gain_db": 2.365,
+            "pesq_nb": 1.5225
+          },
+          "wiener/scale=3/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36091,
+            "level_match_gain_db": 2.184,
+            "pesq_nb": 1.5034
+          },
+          "wiener/scale=4/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36072,
+            "level_match_gain_db": 3.272,
+            "pesq_nb": 1.3577
+          },
+          "wiener/scale=4/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.36394,
+            "level_match_gain_db": 3.279,
+            "pesq_nb": 1.3947
+          },
+          "wiener/scale=4/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35808,
+            "level_match_gain_db": 3.107,
+            "pesq_nb": 1.4521
+          },
+          "wiener/scale=4/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35293,
+            "level_match_gain_db": 2.798,
+            "pesq_nb": 1.4508
+          },
+          "wiener/scale=5/floor=0.01": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35651,
+            "level_match_gain_db": 4.006,
+            "pesq_nb": 1.2888
+          },
+          "wiener/scale=5/floor=0.02": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35396,
+            "level_match_gain_db": 3.966,
+            "pesq_nb": 1.3097
+          },
+          "wiener/scale=5/floor=0.05": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34376,
+            "level_match_gain_db": 3.795,
+            "pesq_nb": 1.385
+          },
+          "wiener/scale=5/floor=0.1": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3322,
+            "level_match_gain_db": 3.326,
+            "pesq_nb": 1.3919
+          }
+        }
+      }
+    ]
+  },
+  "input_vpp": 0.1,
+  "limitations": [
+    "Synthetic/statistical GP0 noise and laboratory 0.1Vpp input, not physical speech capture or calibrated acoustic speech.",
+    "PESQ and ESTOI are proxies; no human listening result is included.",
+    "Host-side processing has up to 32ms frame lookahead and is not qualified on the K6 MCU.",
+    "The sweep fixes a 500ms independent stationary-noise preamble and does not test changing background noise."
+  ],
+  "noise_rms_fs": 0.0423111,
+  "offline_only": true,
+  "preamble_ms": 500,
+  "random_seeds": [
+    17,
+    83,
+    211
+  ],
+  "ranked_by_mean_estoi_gain": [
+    "wiener/scale=3/floor=0.01",
+    "wiener/scale=2.5/floor=0.01",
+    "wiener/scale=3/floor=0.02",
+    "wiener/scale=3/floor=0.05",
+    "wiener/scale=2.5/floor=0.02",
+    "wiener/scale=2.5/floor=0.05",
+    "wiener/scale=4/floor=0.02",
+    "wiener/scale=2.5/floor=0.1",
+    "wiener/scale=4/floor=0.05",
+    "wiener/scale=3/floor=0.1",
+    "wiener/scale=4/floor=0.01",
+    "wiener/scale=5/floor=0.02",
+    "wiener/scale=4/floor=0.1",
+    "wiener/scale=5/floor=0.01",
+    "wiener/scale=5/floor=0.05",
+    "wiener/scale=5/floor=0.1"
+  ],
+  "ranked_by_mean_pesq_nb": [
+    "wiener/scale=3/floor=0.01",
+    "wiener/scale=2.5/floor=0.01",
+    "wiener/scale=2.5/floor=0.02",
+    "wiener/scale=3/floor=0.02",
+    "wiener/scale=2.5/floor=0.05",
+    "wiener/scale=4/floor=0.01",
+    "wiener/scale=3/floor=0.05",
+    "wiener/scale=4/floor=0.02",
+    "wiener/scale=5/floor=0.01",
+    "wiener/scale=4/floor=0.05",
+    "wiener/scale=2.5/floor=0.1",
+    "wiener/scale=5/floor=0.02",
+    "wiener/scale=3/floor=0.1",
+    "wiener/scale=4/floor=0.1",
+    "wiener/scale=5/floor=0.05",
+    "wiener/scale=5/floor=0.1"
+  ],
+  "schema": 1,
+  "source_model": "RFSim measured-response GP0 PCM with stationary banded OFF noise",
+  "summary": {
+    "wiener/scale=2.5/floor=0.01": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.33304,
+      "mean_estoi_gain_vs_noisy": 0.08216,
+      "mean_pesq_nb": 1.5253
+    },
+    "wiener/scale=2.5/floor=0.02": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.33233,
+      "mean_estoi_gain_vs_noisy": 0.08145,
+      "mean_pesq_nb": 1.5182
+    },
+    "wiener/scale=2.5/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.33162,
+      "mean_estoi_gain_vs_noisy": 0.08073,
+      "mean_pesq_nb": 1.5044
+    },
+    "wiener/scale=2.5/floor=0.1": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.3303,
+      "mean_estoi_gain_vs_noisy": 0.07942,
+      "mean_pesq_nb": 1.4646
+    },
+    "wiener/scale=3/floor=0.01": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.3332,
+      "mean_estoi_gain_vs_noisy": 0.08231,
+      "mean_pesq_nb": 1.5259
+    },
+    "wiener/scale=3/floor=0.02": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.33295,
+      "mean_estoi_gain_vs_noisy": 0.08207,
+      "mean_pesq_nb": 1.5155
+    },
+    "wiener/scale=3/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.33286,
+      "mean_estoi_gain_vs_noisy": 0.08197,
+      "mean_pesq_nb": 1.4965
+    },
+    "wiener/scale=3/floor=0.1": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.32884,
+      "mean_estoi_gain_vs_noisy": 0.07796,
+      "mean_pesq_nb": 1.4573
+    },
+    "wiener/scale=4/floor=0.01": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.32814,
+      "mean_estoi_gain_vs_noisy": 0.07726,
+      "mean_pesq_nb": 1.4999
+    },
+    "wiener/scale=4/floor=0.02": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.33102,
+      "mean_estoi_gain_vs_noisy": 0.08014,
+      "mean_pesq_nb": 1.49
+    },
+    "wiener/scale=4/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.32937,
+      "mean_estoi_gain_vs_noisy": 0.07849,
+      "mean_pesq_nb": 1.4647
+    },
+    "wiener/scale=4/floor=0.1": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.32338,
+      "mean_estoi_gain_vs_noisy": 0.0725,
+      "mean_pesq_nb": 1.4257
+    },
+    "wiener/scale=5/floor=0.01": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.32128,
+      "mean_estoi_gain_vs_noisy": 0.0704,
+      "mean_pesq_nb": 1.4683
+    },
+    "wiener/scale=5/floor=0.02": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.32373,
+      "mean_estoi_gain_vs_noisy": 0.07285,
+      "mean_pesq_nb": 1.4577
+    },
+    "wiener/scale=5/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.32059,
+      "mean_estoi_gain_vs_noisy": 0.06971,
+      "mean_pesq_nb": 1.4228
+    },
+    "wiener/scale=5/floor=0.1": {
+      "case_count": 24,
+      "cases_better_than_noisy": 24,
+      "mean_estoi": 0.31528,
+      "mean_estoi_gain_vs_noisy": 0.0644,
+      "mean_pesq_nb": 1.3881
+    }
+  },
+  "sweep": [
+    {
+      "mask_floor": 0.01,
+      "method": "wiener",
+      "noise_scale": 2.5
+    },
+    {
+      "mask_floor": 0.02,
+      "method": "wiener",
+      "noise_scale": 2.5
+    },
+    {
+      "mask_floor": 0.05,
+      "method": "wiener",
+      "noise_scale": 2.5
+    },
+    {
+      "mask_floor": 0.1,
+      "method": "wiener",
+      "noise_scale": 2.5
+    },
+    {
+      "mask_floor": 0.01,
+      "method": "wiener",
+      "noise_scale": 3.0
+    },
+    {
+      "mask_floor": 0.02,
+      "method": "wiener",
+      "noise_scale": 3.0
+    },
+    {
+      "mask_floor": 0.05,
+      "method": "wiener",
+      "noise_scale": 3.0
+    },
+    {
+      "mask_floor": 0.1,
+      "method": "wiener",
+      "noise_scale": 3.0
+    },
+    {
+      "mask_floor": 0.01,
+      "method": "wiener",
+      "noise_scale": 4.0
+    },
+    {
+      "mask_floor": 0.02,
+      "method": "wiener",
+      "noise_scale": 4.0
+    },
+    {
+      "mask_floor": 0.05,
+      "method": "wiener",
+      "noise_scale": 4.0
+    },
+    {
+      "mask_floor": 0.1,
+      "method": "wiener",
+      "noise_scale": 4.0
+    },
+    {
+      "mask_floor": 0.01,
+      "method": "wiener",
+      "noise_scale": 5.0
+    },
+    {
+      "mask_floor": 0.02,
+      "method": "wiener",
+      "noise_scale": 5.0
+    },
+    {
+      "mask_floor": 0.05,
+      "method": "wiener",
+      "noise_scale": 5.0
+    },
+    {
+      "mask_floor": 0.1,
+      "method": "wiener",
+      "noise_scale": 5.0
+    }
+  ]
+}

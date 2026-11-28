@@ -1,0 +1,51 @@
+{
+  "decimator_weight": 7500,
+  "filters": {
+    "aa3": {
+      "500hz_pcm_peak": 0.3899419738341228,
+      "off_pcm_rms": 0.030147076333359876,
+      "pcm_samples": 352,
+      "replay_rms": 0.2777261152298838,
+      "residual_rms": 0.0310366445287419,
+      "snr_db": 18.972204514223595,
+      "snr_gain_over_legacy_db": 2.4472278103681937,
+      "tone_fit_hz": 500.1832242962494
+    },
+    "fir11": {
+      "500hz_pcm_peak": 0.39543732813446314,
+      "off_pcm_rms": 0.034054128784402095,
+      "pcm_samples": 352,
+      "replay_rms": 0.2821490047149716,
+      "residual_rms": 0.03602449106389836,
+      "snr_db": 17.799296223695364,
+      "snr_gain_over_legacy_db": 1.2743195198399633,
+      "tone_fit_hz": 500.1441686920486
+    },
+    "fir11_late": {
+      "500hz_pcm_peak": 0.3957179794427388,
+      "off_pcm_rms": 0.034168487315775445,
+      "pcm_samples": 352,
+      "replay_rms": 0.28234811756609884,
+      "residual_rms": 0.036040258172738086,
+      "snr_db": 17.801657833625942,
+      "snr_gain_over_legacy_db": 1.276681129770541,
+      "tone_fit_hz": 500.1436325237753
+    },
+    "legacy": {
+      "500hz_pcm_peak": 0.39843813080967333,
+      "off_pcm_rms": 0.04235599460979905,
+      "pcm_samples": 352,
+      "replay_rms": 0.28500939585628826,
+      "residual_rms": 0.04203364586884268,
+      "snr_db": 16.5249767038554,
+      "snr_gain_over_legacy_db": 0.0,
+      "tone_fit_hz": 500.06470115071437
+    }
+  },
+  "group_hz": 93302.96,
+  "n_off_contiguous": 2944,
+  "n_raw": 4096,
+  "offline_only": true,
+  "pcm_hz": 8019.392619757048,
+  "real_capture": true
+}

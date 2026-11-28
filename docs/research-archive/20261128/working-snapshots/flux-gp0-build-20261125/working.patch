@@ -1,0 +1,691 @@
+diff --git a/c/k6/k6_mod.h b/c/k6/k6_mod.h
+index 6fd23c7c..3d46ebd0 100644
+--- a/c/k6/k6_mod.h
++++ b/c/k6/k6_mod.h
+@@ -79,6 +79,34 @@ extern "C" {
+ #undef KM_LEVEL
+ #define KM_LEVEL 27
+ #endif
++/* Append-only Sotto host tail: API28 resources, API29 async FSK,
++   API30 microphone capture, and optional API31 native 4800 RX. These
++   feature macros are supplied only by the matching firmware build. */
++#if defined(K6_SOTTO_RESOURCES) && !defined(K6_PACKET_MAILBOX)
++#error "K6_SOTTO_RESOURCES requires API26/27 (mode registry + packet mailbox)"
++#endif
++#if defined(K6_SOTTO_ASYNC_FSK) && !defined(K6_SOTTO_RESOURCES)
++#error "K6_SOTTO_ASYNC_FSK requires K6_SOTTO_RESOURCES"
++#endif
++#if defined(K6_SOTTO_MIC) && !defined(K6_SOTTO_ASYNC_FSK)
++#error "K6_SOTTO_MIC requires K6_SOTTO_ASYNC_FSK"
++#endif
++#if defined(K6_SOTTO_RESOURCES) && KM_LEVEL < 28
++#undef KM_LEVEL
++#define KM_LEVEL 28
++#endif
++#if defined(K6_SOTTO_ASYNC_FSK) && KM_LEVEL < 29
++#undef KM_LEVEL
++#define KM_LEVEL 29
++#endif
++#if defined(K6_SOTTO_MIC) && KM_LEVEL < 30
++#undef KM_LEVEL
++#define KM_LEVEL 30
++#endif
++#if defined(K6_FSK4800_RX) && KM_LEVEL < 31
++#undef KM_LEVEL
++#define KM_LEVEL 31
++#endif
+ 
+ /* API 26 installed-provider record: mode ID u16LE, capability flags,
+    name length + 12 name bytes, max packet payload u16LE. Naturally aligned
+diff --git a/c/k6/mod/sotto_gp0_irq_capture.h b/c/k6/mod/sotto_gp0_irq_capture.h
+index 48754971..2c7ad718 100644
+--- a/c/k6/mod/sotto_gp0_irq_capture.h
++++ b/c/k6/mod/sotto_gp0_irq_capture.h
+@@ -21,6 +21,7 @@
+ #define GPIRQ_NVIC_ISER 0xe000e100u
+ #define GPIRQ_NVIC_ICER 0xe000e180u
+ #define GPIRQ_NVIC_ICPR 0xe000e280u
++#define GPIRQ_NVIC_ISPR 0xe000e200u
+ #define GPIRQ_NVIC_IPR9 0xe000e409u
+ #define GPIRQ_RCC_AHB 0x40021014u
+ #define GPIRQ_TIM17 0x40014800u
+@@ -62,6 +63,7 @@ typedef struct {
+  uint8_t error;                /* 1=DMA transfer, 2=flags/order, 3=PCM overflow */
+  uint8_t previous_active;
+  uint8_t prior_priority;
++ uint32_t prior_dma_ccr,prior_dma_cndtr,prior_dma_cpar,prior_dma_cmar;
+ } gp0_irq_audio_t;
+ 
+ /* On the K6 all loadable modules are SRAM-only PIC and may not have .bss.
+@@ -172,16 +174,23 @@ fail:
+ static int gp0_irq_arm(gp0_irq_audio_t*s,sl_pcm_t*p,uint8_t*raw,uint32_t fs){
+  if(!s||!p||!raw||((uintptr_t)raw&3u)||
+     fs<35000u||fs>130000u)return -1;
++ uint32_t old_ccr=gpirq_rd(GPIRQ_DMA_CCR1);
++ uint32_t old_cndtr=gpirq_rd(GPIRQ_DMA_CNDTR1);
++ uint32_t old_cpar=gpirq_rd(GPIRQ_DMA_CPAR1);
++ uint32_t old_cmar=gpirq_rd(GPIRQ_DMA_CMAR1);
+  if((gpirq_rd(GPIRQ_CFGR1)&3u)!=3u ||
+     gpirq_rd(GPIRQ_VECTOR)!=gpirq_rd(0x00000064u) ||
+-    (gpirq_rd(GPIRQ_DMA_CCR1)&GPIRQ_CHEN) ||
++    (old_ccr&GPIRQ_CHEN) || (gpirq_rd(GPIRQ_DMA_ISR)&15u) ||
+     (gpirq_rd(GPIRQ_NVIC_ISER)&GPIRQ_NVIC_MASK) ||
++    (gpirq_rd(GPIRQ_NVIC_ISPR)&GPIRQ_NVIC_MASK) ||
+     gp0_irq_load_context()) return -2;
+  for(unsigned i=0;i<sizeof(*s);i++)((uint8_t*)s)[i]=0;
+  s->pcm=p;s->raw=raw;
+  gp0_pcm_init(&s->dec,fs);
+  s->old_vector=gpirq_rd(GPIRQ_VECTOR);
+  s->prior_priority=gpirq_rd8(GPIRQ_NVIC_IPR9);
++ s->prior_dma_ccr=old_ccr;s->prior_dma_cndtr=old_cndtr;
++ s->prior_dma_cpar=old_cpar;s->prior_dma_cmar=old_cmar;
+  s->active=1;
+  /* All IRQ setup runs in main context with interrupts masked. IRQ9 isn't
+   * enabled until the handler code and its data pointer are published. */
+@@ -220,6 +229,10 @@ static void gp0_irq_disarm(gp0_irq_audio_t*s){
+  gpirq_wr(GPIRQ_NVIC_ICER,GPIRQ_NVIC_MASK);
+  gpirq_wr(GPIRQ_DMA_IFCR,15u);
+  gpirq_wr(GPIRQ_NVIC_ICPR,GPIRQ_NVIC_MASK);
++ gpirq_wr(GPIRQ_DMA_CNDTR1,s->prior_dma_cndtr);
++ gpirq_wr(GPIRQ_DMA_CPAR1,s->prior_dma_cpar);
++ gpirq_wr(GPIRQ_DMA_CMAR1,s->prior_dma_cmar);
++ gpirq_wr(GPIRQ_DMA_CCR1,s->prior_dma_ccr);
+  gpirq_wr(GPIRQ_VECTOR,s->old_vector);
+  gpirq_wr8(GPIRQ_NVIC_IPR9,s->prior_priority);
+  gp0_irq_store_context(0);
+diff --git a/firmware/k6-aura/apply-capability-query.py b/firmware/k6-aura/apply-capability-query.py
+index 0e536f98..297745e2 100644
+--- a/firmware/k6-aura/apply-capability-query.py
++++ b/firmware/k6-aura/apply-capability-query.py
+@@ -38,6 +38,12 @@ mask = (32 if designer == "1" else 0) | (8 if ota == "1" else 16) | 1 | (2 if sc
+ # These flags are already validated by build-fd6818b.sh before linking.
+ if os.environ.get("K6_FSK4800_RX") == "1":
+     level = 31
++elif os.environ.get("K6_SOTTO_MIC") == "1":
++    level = 30
++elif os.environ.get("K6_SOTTO_ASYNC_FSK") == "1":
++    level = 29
++elif os.environ.get("K6_SOTTO_RESOURCES") == "1":
++    level = 28
+ elif os.environ.get("K6_PACKET_MAILBOX") == "1":
+     level = 27
+ elif os.environ.get("K6_MODE_REGISTRY") == "1":
+diff --git a/firmware/k6-aura/apply-sotto-api30-mic.py b/firmware/k6-aura/apply-sotto-api30-mic.py
+index 3e83727f..c6ffbd0a 100644
+--- a/firmware/k6-aura/apply-sotto-api30-mic.py
++++ b/firmware/k6-aura/apply-sotto-api30-mic.py
+@@ -32,15 +32,10 @@ s=sub_once(s,'    unsafe{sotto_tx29_cleanup();}\n',
+ s=sub_once(s,'fn run_module(app: &mut App, syst: &mut SYST) {\n',
+            'fn run_module(app: &mut App, syst: &mut SYST) {\n'
+            '    #[cfg(k6_sotto_mic)]\n'
+-           '    unsafe{SOTTO_MIC_ROUTE=false;}\n')
++           '    unsafe{SOTTO_MIC_ROUTE=false;SOTTO_GP0_ROUTE=false;}\n')
+ body=(here/'sotto-api30-mic.rs.inc').read_text()
+ if '// SOTTO_API30_MIC_BEGIN' not in s:s+='\n'+body+'\n'
+-# Action key table runs in a small static array; relocate it with the
+-# host's other persistent state only in the expanded Sotto RAM0 profile.
+-if 'static mut ACTION_IDS: [u8;32] = [0;32];' in s:
+-    s=sub_once(s,'static mut ACTION_IDS: [u8;32] = [0;32];',
+-        '#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]\n'
+-        'static mut ACTION_IDS: [u8;32] = [0;32];')
++# ACTION_IDS stays in ordinary .bss; preserve scarce protected SRAM0 for IRQ state.
+ pager.write_text(s)
+ # Live serial uses a dedicated bounded cancel decoder; on profiles enabling
+ # both LIVE_SERIAL and Sotto, it can live in protected RAM0 without sharing
+@@ -56,20 +51,32 @@ if live.exists():
+ mods=hal.read_text()
+ if 'pub mod pcm_capture;' not in mods:
+     mods+='\n#[cfg(k6_sotto_mic)]\npub mod pcm_capture;\n'
++if 'pub mod gp0_capture;' not in mods:
++    mods+='#[cfg(k6_sotto_mic)]\npub mod gp0_capture;\n'
+ hal.write_text(mods)
+ capture=src/'hal/pcm_capture.rs'
+ capture.write_text((here/'sotto-api30-pcm-capture.rs').read_text())
++gp0=src/'hal/gp0_capture.rs'
++gp0.write_text((here/'sotto-api30-gp0-capture.rs').read_text())
+ t=txdog.read_text()
+-anchor='pub fn unkeyed() {\n    KEYED_AT.store'
+-t=sub_once(t,anchor,'pub fn unkeyed() {\n'
+-    '    #[cfg(k6_sotto_mic)]\n'
+-    '    super::pcm_capture::stop();\n'
+-    '    KEYED_AT.store')
++if '    super::pcm_capture::stop();\n    KEYED_AT.store' in t:
++    if '    super::gp0_capture::stop();' not in t:
++        t=sub_once(t,'    super::pcm_capture::stop();\n    KEYED_AT.store',
++            '    super::gp0_capture::stop();\n'
++            '    super::pcm_capture::stop();\n'
++            '    KEYED_AT.store')
++else:
++    t=sub_once(t,'pub fn unkeyed() {\n    KEYED_AT.store',
++        'pub fn unkeyed() {\n'
++        '    #[cfg(k6_sotto_mic)]\n'
++        '    super::gp0_capture::stop();\n'
++        '    #[cfg(k6_sotto_mic)]\n'
++        '    super::pcm_capture::stop();\n'
++        '    KEYED_AT.store')
+ if '// SOTTO_API30_PCM_VECTOR_BEGIN' not in t:
+-    t+='''
++    t+="""
+ // SOTTO_API30_PCM_VECTOR_BEGIN
+-// TIM17 interrupt vector is only borrowed while TX watchdog remaps SRAM.
+-// Timer shutdown MUST restore the bootloader vector before txdog::unkeyed.
++// TIM17 interrupt vector is borrowed only while TXDOG remaps SRAM.
+ #[cfg(k6_sotto_mic)]
+ pub fn pcm_vector(on:bool,handler:u32)->bool{
+     let a=SRAM0+4*(16+22);
+@@ -90,6 +97,31 @@ pub fn pcm_vector(on:bool,handler:u32)->bool{
+     }
+ }
+ // SOTTO_API30_PCM_VECTOR_END
+-'''
++"""
++if '// SOTTO_API30_GP0_VECTOR_BEGIN' not in t:
++    t+="""
++// SOTTO_API30_GP0_VECTOR_BEGIN
++// DMA1 channel1 IRQ9 is borrowed only while the module TX watchdog owns SRAM vectors.
++#[cfg(k6_sotto_mic)]
++pub fn gp0_vector(on:bool,handler:u32)->bool{
++    let a=SRAM0+4*(16+9);
++    if on {
++        if !LIVE.load(Ordering::Relaxed)
++           || ARMED.load(Ordering::Relaxed)&ARM_TX==0
++           || rd(SYSCFG_CFGR1)&3!=3
++           || rd(a)!=rd(BOOT_VEC+4*(16+9)) {return false;}
++        wr(a,handler);
++        if rd(4*(16+9))!=handler {
++            wr(a,rd(BOOT_VEC+4*(16+9)));
++            return false;
++        }
++        true
++    } else {
++        wr(a,rd(BOOT_VEC+4*(16+9)));
++        true
++    }
++}
++// SOTTO_API30_GP0_VECTOR_END
++"""
+ txdog.write_text(t)
+ print('Applied experimental API30 TIM17/PA11 microphone ISR service')
+diff --git a/firmware/k6-aura/apply-sotto-rx4800.py b/firmware/k6-aura/apply-sotto-rx4800.py
+index e539c8a3..b58abe9d 100644
+--- a/firmware/k6-aura/apply-sotto-rx4800.py
++++ b/firmware/k6-aura/apply-sotto-rx4800.py
+@@ -40,7 +40,7 @@ insert_once('''    publish_rx: mod_mb_publish_rx,''',
+             '''    publish_rx: mod_mb_publish_rx,
+ '''+initializers)
+ insert_once('level: if cfg!(k6_packet_mailbox) { 27 }',
+-            'level: if cfg!(k6_fsk4800_rx) { 31 } else if cfg!(k6_packet_mailbox) { 27 }')
++            'level: if cfg!(k6_fsk4800_rx) { 31 } else if cfg!(k6_sotto_mic) { 30 } else if cfg!(k6_sotto_async_fsk) { 29 } else if cfg!(k6_sotto_resources) { 28 } else if cfg!(k6_packet_mailbox) { 27 }')
+ # Preserve the only TX-less invariant even if a module forgets to stop RX:
+ # always restore RX registers on module return or before TX switch.
+ insert_once('unsafe extern "C" fn mod_tx_off() {',
+diff --git a/firmware/k6-aura/build-fd6818b.sh b/firmware/k6-aura/build-fd6818b.sh
+index 76b35df8..82ec7a67 100755
+--- a/firmware/k6-aura/build-fd6818b.sh
++++ b/firmware/k6-aura/build-fd6818b.sh
+@@ -122,7 +122,12 @@ python3 "$HERE/apply-action-beep.py"
+ python3 "$HERE/apply-aprs-position-api.py"
+ python3 "$HERE/apply-boot-app-stack.py"
+ python3 "$HERE/apply-cable-stack.py"
+-python3 "$HERE/apply-capability-query.py"
++K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" \
++  K6_OTA_SERVICE="${K6_OTA_SERVICE:-0}" K6_DESIGNER_SERVICE="${K6_DESIGNER_SERVICE:-0}" K6_SOTTO_SERVICE="${K6_SOTTO_SERVICE:-0}" \
++  K6_MODE_REGISTRY="${K6_MODE_REGISTRY:-0}" K6_PACKET_MAILBOX="${K6_PACKET_MAILBOX:-0}" K6_FSK4800_RX="${K6_FSK4800_RX:-0}" \
++  K6_LIVE_SERIAL="${K6_LIVE_SERIAL:-0}" K6_SOTTO_RESOURCES="${K6_SOTTO_RESOURCES:-0}" \
++  K6_SOTTO_ASYNC_FSK="${K6_SOTTO_ASYNC_FSK:-0}" K6_SOTTO_MIC="${K6_SOTTO_MIC:-0}" \
++  python3 "$HERE/apply-capability-query.py"
+ python3 "$HERE/apply-ota-service.py"
+ python3 "$HERE/trim-generated-host.py"
+ python3 "$HERE/apply-pack-service-gates.py"
+@@ -197,16 +202,18 @@ case "$K6_SOTTO_ASYNC_FSK" in
+   *) echo "K6_SOTTO_ASYNC_FSK must be 0 or 1" >&2; exit 1 ;;
+ esac
+ if [ "$K6_SOTTO_ASYNC_FSK" = 1 ] && [ "$K6_SOTTO_RESOURCES" != 1 ]; then
+-  echo "API29 requires the opt-in API28 resources and API31 RX host" >&2
++  echo "API29 requires the opt-in API28 resources and API31 host tail" >&2
+   exit 1
+ fi
+ case "$K6_SOTTO_RESOURCES" in
+   0|1) ;;
+   *) echo "K6_SOTTO_RESOURCES must be 0 or 1" >&2; exit 1 ;;
+ esac
+-if [ "$K6_SOTTO_RESOURCES" = 1 ] && [ "$K6_FSK4800_RX" != 1 ]; then
+-  echo "Sotto resources require experimental API31 RX and API27 KISS tail" >&2
+-  exit 1
++if [ "$K6_SOTTO_RESOURCES" = 1 ]; then
++  [ "$K6_MODE_REGISTRY" = 1 ] && [ "$K6_PACKET_MAILBOX" = 1 ] || {
++    echo "Sotto resources require the API31 host tail and API26/27 (mode registry + packet mailbox)" >&2
++    exit 1
++  }
+ fi
+ case "$K6_FSK4800_RX" in
+   0|1) ;;
+@@ -229,7 +236,9 @@ if [ "$K6_PACKET_MAILBOX" = 1 ]; then
+   python3 "$HERE/apply-packet-mailbox.py"
+   python3 "$HERE/apply-packet-dispatch.py"
+ fi
+-if [ "$K6_FSK4800_RX" = 1 ]; then
++# API31 defines the stable API28-31 host tail; the optional RX4800 receiver
++# itself remains separately gated by K6_FSK4800_RX.
++if [ "$K6_FSK4800_RX" = 1 ] || [ "$K6_SOTTO_RESOURCES" = 1 ]; then
+   python3 "$HERE/apply-sotto-rx4800.py"
+ fi
+ if [ "$K6_SOTTO_RESOURCES" = 1 ]; then
+@@ -268,6 +277,7 @@ if [ "$K6_SOTTO_SERVICE" = 1 ]; then
+ fi
+ K6_EXPLORE_HOST="$K6_EXPLORE_HOST" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_PKT_YIELD=0 K6_VOICE="$K6_VOICE" K6_CB=spi \
+   K6_MODE_REGISTRY="$K6_MODE_REGISTRY" K6_PACKET_MAILBOX="$K6_PACKET_MAILBOX" K6_FSK4800_RX="$K6_FSK4800_RX" \
++  K6_SOTTO_RESOURCES="$K6_SOTTO_RESOURCES" K6_SOTTO_ASYNC_FSK="$K6_SOTTO_ASYNC_FSK" K6_SOTTO_MIC="$K6_SOTTO_MIC" \
+   K6_OUT="$OUT/c-build" sh "$ROOT/tools/k6_build.sh"
+ mkdir -p "$WORK/lib"
+ cp "$OUT/c-build/libsotto_k6.a" "$WORK/lib/libsotto_k6.a"
+@@ -286,8 +296,13 @@ fi
+ if [ "$K6_MODE_RFTEST" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_rftest"; fi
+ if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_live_serial"; fi
+ if [ "${K6_REMOTE_UI:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_remote_ui"; fi
+-if [ "${K6_USER_STORE:-0}" = 1 ]; then
++# API28 Sotto resources resolve logical module-library slots through the
++# same read-only location helper as User Store. Install that helper whenever
++# resources are enabled, without enabling the optional write-capable store.
++if [ "${K6_USER_STORE:-0}" = 1 ] || [ "$K6_SOTTO_RESOURCES" = 1 ]; then
+   python3 "$HERE/apply-user-store.py"
++fi
++if [ "${K6_USER_STORE:-0}" = 1 ]; then
+   python3 "$HERE/apply-user-restore.py"
+   PACK_CFG="$PACK_CFG --cfg k6_user_store"
+ fi
+@@ -382,6 +397,12 @@ fi
+ if [ "$K6_SOTTO_SERVICE" = 0 ]; then
+   PACK_CFG="$PACK_CFG --cfg k6_no_sotto"
+ fi
++# Optional boot-stage LCD diagnostics. Included only in an explicit experiment;
++# it never modifies the production firmware build by default.
++if [ "${K6_BOOT_PHASE_PROBE:-0}" = 1 ]; then
++  python3 "$HERE/apply-boot-phase-probe.py"
++  PACK_CFG="$PACK_CFG --cfg k6_boot_phase_probe"
++fi
+ if [ -n "$PACK_CFG" ]; then
+   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
+ else
+diff --git a/firmware/k6-aura/sotto-api28-resources.rs.inc b/firmware/k6-aura/sotto-api28-resources.rs.inc
+index 704d8901..a5205f0d 100644
+--- a/firmware/k6-aura/sotto-api28-resources.rs.inc
++++ b/firmware/k6-aura/sotto-api28-resources.rs.inc
+@@ -8,6 +8,7 @@ const SOTTO_CB_LEN: u32 = 32 + 30720;
+ #[cfg(k6_sotto_resources)]
+ const SOTTO_K6SC_LEN: u32 = 4182;
+ #[cfg(k6_sotto_resources)]
++#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+ static mut SOTTO_RESOURCE_DECK: (u32,u32) = (0,0);
+ 
+ #[cfg(k6_sotto_resources)]
+diff --git a/firmware/k6-aura/sotto-api29-async-fsk.rs.inc b/firmware/k6-aura/sotto-api29-async-fsk.rs.inc
+index eb985f1f..7af96e1f 100644
+--- a/firmware/k6-aura/sotto-api29-async-fsk.rs.inc
++++ b/firmware/k6-aura/sotto-api29-async-fsk.rs.inc
+@@ -9,6 +9,7 @@ static mut SOTTO_TX29_ACTIVE: bool = false;
+ #[cfg(k6_sotto_async_fsk)]
+ static mut SOTTO_TX29_STARTED: bool = false;
+ #[cfg(k6_sotto_async_fsk)]
++#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+ static mut SOTTO_TX29_START_AT: u32 = 0;
+ #[cfg(k6_sotto_async_fsk)]
+ static mut SOTTO_TX29_SNAPSHOT: bool = false;
+@@ -16,6 +17,7 @@ static mut SOTTO_TX29_SNAPSHOT: bool = false;
+ #[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+ static mut SOTTO_TX29_SAVED: [u16;9] = [0;9];
+ #[cfg(k6_sotto_async_fsk)]
++#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+ static mut SOTTO_TX29_UNTIL: u32 = 0;
+ #[cfg(k6_sotto_async_fsk)]
+ const SOTTO_TX29_REGS:[u8;9] = [0x3f,0x59,0x58,0x70,0x72,0x5a,0x5b,0x5c,0x5d];
+diff --git a/firmware/k6-aura/sotto-api30-mic.rs.inc b/firmware/k6-aura/sotto-api30-mic.rs.inc
+index 94434c85..f0e81604 100644
+--- a/firmware/k6-aura/sotto-api30-mic.rs.inc
++++ b/firmware/k6-aura/sotto-api30-mic.rs.inc
+@@ -5,6 +5,12 @@
+ static mut SOTTO_MIC_ROUTE: bool=false;
+ #[cfg(k6_sotto_mic)]
+ #[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
++static mut SOTTO_GP0_ROUTE: bool=false;
++#[cfg(k6_sotto_mic)]
++#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
++static mut SOTTO_GP0_SAVED:[u16;2]=[0;2];
++#[cfg(k6_sotto_mic)]
++#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+ static mut SOTTO_MIC_SAVED:[u16;4]=[0;4];
+ #[cfg(k6_sotto_mic)]
+ const SOTTO_MIC_REGS:[u8;4]=[0x30,0x47,0x48,0x7d];
+@@ -13,7 +19,17 @@ const SOTTO_MIC_REGS:[u8;4]=[0x30,0x47,0x48,0x7d];
+ // recursion while the transmitter's watchdog is dekeying the radio.
+ #[cfg(k6_sotto_mic)]
+ unsafe fn sotto_mic_stop(){
++    crate::hal::gp0_capture::stop();
+     crate::hal::pcm_capture::stop();
++    if SOTTO_GP0_ROUTE {
++        SOTTO_GP0_ROUTE=false;
++        let c=&*addr_of!(MOD_CTX);
++        if !c.app.is_null() && c.tx {
++            let (app,syst)=mod_ctx();
++            app.radio.fd6818.reg_write(syst,0x34,SOTTO_GP0_SAVED[1]);
++            app.radio.fd6818.reg_write(syst,0x33,SOTTO_GP0_SAVED[0]);
++        }
++    }
+     if !SOTTO_MIC_ROUTE{return;}
+     SOTTO_MIC_ROUTE=false;
+     let c=&*addr_of!(MOD_CTX);
+@@ -38,6 +54,36 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
+     mod_tx_guard();
+     if op==1{sotto_mic_stop();return 0;}
+     if op==2{return crate::hal::pcm_capture::peak() as i32;}
++    // Op8 starts the firmware-owned GP0/PB1 DMA1 IRQ9 producer. The module
++    // supplies only its normal 644-byte PCM queue and the measured sample
++    // density rate; DMA ring, IRQ vector and decimator live in firmware RAM0.
++    if op==8 {
++        #[cfg(all(k6_live_serial,feature="spilib"))]
++        if LIVE_ACTIVE.is_some(){return -1;}
++        let start=ptr as usize;
++        if !SOTTO_MIC_ROUTE || SOTTO_GP0_ROUTE || !c.tx || n!=87260
++            || c.stack_from_arena || c.tlm_cap!=0
++            || ptr.is_null() || start&3!=0 || start<c.scratch
++            || start.saturating_add(644)>scratch_end()
++            || mod_fd_read(0)!=0x4829 || mod_tx_pa(0)!=0
++            || !crate::hal::txdog::ready() {return -1;}
++        SOTTO_GP0_SAVED=[mod_fd_read(0x33),mod_fd_read(0x34)];
++        let (app,syst)=mod_ctx();
++        app.radio.fd6818.reg_write(syst,0x33,SOTTO_GP0_SAVED[0]&!0x0100);
++        app.radio.fd6818.reg_write(syst,0x34,(SOTTO_GP0_SAVED[1]&!0x000f)|12);
++        if mod_fd_read(0x34)&0x000f!=12 {
++            app.radio.fd6818.reg_write(syst,0x34,SOTTO_GP0_SAVED[1]);
++            app.radio.fd6818.reg_write(syst,0x33,SOTTO_GP0_SAVED[0]);
++            return -3;
++        }
++        if !crate::hal::gp0_capture::start(ptr,n) {
++            app.radio.fd6818.reg_write(syst,0x34,SOTTO_GP0_SAVED[1]);
++            app.radio.fd6818.reg_write(syst,0x33,SOTTO_GP0_SAVED[0]);
++            return -2;
++        }
++        SOTTO_GP0_ROUTE=true;
++        return 0;
++    }
+     // Cumulative raw 1-bit sampler counters. Read-only while the microphone
+     // lease is live; stop/reset uses the existing audited cleanup path.
+     if op==4{return if SOTTO_MIC_ROUTE{crate::hal::pcm_capture::raw_ones() as i32}else{-1};}
+diff --git a/firmware/k6-aura/sotto-api30-pcm-capture.rs b/firmware/k6-aura/sotto-api30-pcm-capture.rs
+index e08778fa..250ad34a 100644
+--- a/firmware/k6-aura/sotto-api30-pcm-capture.rs
++++ b/firmware/k6-aura/sotto-api30-pcm-capture.rs
+@@ -22,7 +22,7 @@ struct Ring {pcm:[i16;320],produced:u8,consumed:u8,offset:u8,lost:u8}
+ const _:()=assert!(core::mem::size_of::<Ring>()==644);
+ static mut RING:*mut Ring=core::ptr::null_mut();
+ #[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+-static mut SAVED:[u32;5]=[0;5];
++static mut SAVED:[u32;6]=[0;6];
+ #[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+ static mut CIC:[u32;4]=[0;4];
+ static mut DC:i32=0;
+@@ -54,7 +54,7 @@ pub fn active()->bool{unsafe{!rdv(core::ptr::addr_of!(RING)).is_null()}}
+ pub fn start(ptr:*mut u8)->bool{
+     cortex_m::interrupt::free(|_|unsafe{
+         if active()||rd(EN)&MASK!=0||rd(ISER)&IRQ!=0||!super::txdog::pcm_vector(true, isr as *const () as usize as u32|1){return false;}
+-        SAVED=[rd(A),rd(A+8),rd(A+12),rd(A+20),rd(B+20)];
++        SAVED=[rd(A),rd(A+8),rd(A+12),rd(A+20),rd(B+20),rd(EN)];
+         OLD_PRIO=rdv(IPR as *const u8);
+         wrv(IPR as *mut u8,0xc0);
+         wr(B+24,1<<(2+16));mask(A,MODE,0);mask(A+12,MODE,0);mask(A+8,MODE,MODE);
+@@ -80,6 +80,7 @@ pub fn stop(){
+         mask(A+8,MODE,SAVED[1]);mask(A+12,MODE,SAVED[2]);
+         wr(A+24,if SAVED[3]&PIN!=0{PIN}else{PIN<<16});
+         mask(A,MODE,SAVED[0]);
++        wr(EN,SAVED[5]);
+         // PA11 speaker switch remains muted until host receive setup.
+     })
+ }
+diff --git a/firmware/k6-aura/sotto-fsk4800-rx.rs.inc b/firmware/k6-aura/sotto-fsk4800-rx.rs.inc
+index b26eb5c7..78131757 100644
+--- a/firmware/k6-aura/sotto-fsk4800-rx.rs.inc
++++ b/firmware/k6-aura/sotto-fsk4800-rx.rs.inc
+@@ -155,6 +155,8 @@ unsafe extern "C" fn mod_fsk4800_rx(op:u32,words:*mut u16,cfg:u32)->i32 {
+ }
+ #[cfg(not(k6_fsk4800_rx))]
+ unsafe extern "C" fn mod_fsk4800_rx(_:u32,_:*mut u16,_:u32)->i32 {-1}
++#[cfg(not(k6_fsk4800_rx))]
++unsafe fn rx4800_stop() {}
+ 
+ // The experimental API31 host currently implements RX only. API28-30
+ // callback slots are explicit stubs, never NULL pointers or misaligned tails.
+diff --git a/tests/test_k6_sotto_api28_resources_host.py b/tests/test_k6_sotto_api28_resources_host.py
+index 18559213..a1ec96e5 100644
+--- a/tests/test_k6_sotto_api28_resources_host.py
++++ b/tests/test_k6_sotto_api28_resources_host.py
+@@ -52,7 +52,10 @@ def test_resource_overlay_refuses_non_api31_generated_checkout(tmp_path):
+ def test_resource_callback_bounds_and_actual_build_flag_are_opt_in():
+     rust=SOURCE.read_text()
+     sh=BUILD.read_text()
+-    assert 'if [ "$K6_SOTTO_RESOURCES" = 1 ] && [ "$K6_FSK4800_RX" != 1 ]' in sh
++    assert 'if [ "$K6_SOTTO_RESOURCES" = 1 ]; then' in sh
++    assert 'Sotto resources require the API31 host tail and API26/27' in sh
++    assert 'if [ "$K6_FSK4800_RX" = 1 ] || [ "$K6_SOTTO_RESOURCES" = 1 ]; then' in sh
++    assert 'K6_SOTTO_RESOURCES" = 1 ] && [ "$K6_FSK4800_RX" != 1' not in sh
+     assert 'apply-sotto-api28-resources.py' in sh
+     assert '--cfg k6_sotto_resources' in sh
+     assert "resource_open" in rust and "resource_read" in rust
+diff --git a/tests/test_k6_sotto_api29_overlay.py b/tests/test_k6_sotto_api29_overlay.py
+index efad9fc9..29fc8813 100644
+--- a/tests/test_k6_sotto_api29_overlay.py
++++ b/tests/test_k6_sotto_api29_overlay.py
+@@ -85,6 +85,9 @@ def test_api31_cable_capabilities_match_rust_and_c_module_ceiling():
+     # C loader, or live API30 Sotto modules cannot be installed legally.
+     caps=(ROOT/"firmware/k6-aura/apply-capability-query.py").read_text()
+     assert 'if os.environ.get("K6_FSK4800_RX") == "1":\n    level = 31' in caps
++    assert 'elif os.environ.get("K6_SOTTO_MIC") == "1":\n    level = 30' in caps
++    assert 'elif os.environ.get("K6_SOTTO_ASYNC_FSK") == "1":\n    level = 29' in caps
++    assert 'elif os.environ.get("K6_SOTTO_RESOURCES") == "1":\n    level = 28' in caps
+     assert 'elif os.environ.get("K6_PACKET_MAILBOX") == "1":\n    level = 27' in caps
+     assert 'elif os.environ.get("K6_MODE_REGISTRY") == "1":\n    level = 26' in caps
+     assert 'K6_FSK4800_RX' in (ROOT/"tools/k6_build.sh").read_text()
+diff --git a/tests/test_k6_sotto_module.py b/tests/test_k6_sotto_module.py
+index 031752c9..b57b84e2 100644
+--- a/tests/test_k6_sotto_module.py
++++ b/tests/test_k6_sotto_module.py
+@@ -187,3 +187,16 @@ def test_packed_deck_discovery(artifacts,fault,rc):
+     assert r==rc
+     if rc==26:assert log==[expected(artifacts[-1])]
+     else:assert not any("dry FNV" in s for s in log)
++
++def test_gp0_module_uses_dma_service_and_fits_expanded_arena():
++    from tools.k6_sotto_module import SOTTO_LIVE_SCRATCH_REQUIRED
++    source=(FIXED.parent/"k6/mod/sotto_gp0_irq_tx.c").read_text()
++    assert "mic_stream(7,0,0)" in source
++    assert "mic_stream(8,(uint8_t*)&s->mic,87260u)" in source
++    assert "mic_stream(1,0,0)" in source
++    assert "sotto_gp0_scratch_budget_check" in source
++    code,entry=build(host_resources=True,gp0_irq_tx=True)
++    assert entry==k6mod.bin_entry(code)
++    available=14976-1040-len(code)-24
++    assert available>=SOTTO_LIVE_SCRATCH_REQUIRED
++    assert available-SOTTO_LIVE_SCRATCH_REQUIRED>=0
+diff --git a/tests/test_k6_sotto_rx4800_host.py b/tests/test_k6_sotto_rx4800_host.py
+index ada64b64..d77098f1 100644
+--- a/tests/test_k6_sotto_rx4800_host.py
++++ b/tests/test_k6_sotto_rx4800_host.py
+@@ -53,7 +53,7 @@ unsafe extern "C" fn mod_tx_on(max_ms:u32) -> i32 {
+     out=run()
+     assert out.returncode==0,out.stderr
+     first=pager.read_text()
+-    assert 'level: if cfg!(k6_fsk4800_rx) { 31 } else if cfg!(k6_packet_mailbox) { 27 }' in first
++    assert 'level: if cfg!(k6_fsk4800_rx) { 31 } else if cfg!(k6_sotto_mic) { 30 } else if cfg!(k6_sotto_async_fsk) { 29 } else if cfg!(k6_sotto_resources) { 28 } else if cfg!(k6_packet_mailbox) { 27 }' in first
+     assert first.index('pub publish_rx')<first.index('pub resource_open')<first.index('pub resource_read')<first.index('pub fsk_async')<first.index('pub mic_stream')<first.index('pub fsk4800_rx')
+     assert first.index('publish_rx: mod_mb_publish_rx')<first.index('resource_open: mod_sotto_resource_unavailable')<first.index('fsk4800_rx: mod_fsk4800_rx')
+     assert 'return -1;' in first
+@@ -90,15 +90,23 @@ def test_build_requires_api27_and_data_with_watchdog():
+     assert 'git -C "$WORK" clean -fd' in shell
+     assert 'mod_tx_pa(' not in rx and 'pa_enable(' not in rx
+     assert 'async_fsk' not in rx
+-    # The Rust advertised API31 MUST match the C loader's envelope ceiling.
+-    # Older KISS/API27 builds retain their own ceiling.
++    # Rust, Python C builder, shell C builder and k6_mod.h must agree on
++    # the highest enabled append-only API tail (28/29/30/31).
+     builder=(ROOT/'tools/k6_build.py').read_text()
+-    assert "flags.append('-DKM_LEVEL=31')" in builder
+-    assert "if env.get('K6_FSK4800_RX', '0') == '1'" in builder
++    header=(ROOT/'c/k6/k6_mod.h').read_text()
++    assert "gates = ('K6_MODE_REGISTRY', 'K6_PACKET_MAILBOX', 'K6_SOTTO_RESOURCES'" in builder
++    assert 'K6_SOTTO_MIC' in builder and 'K6_FSK4800_RX' in builder
++    assert 'defined(K6_SOTTO_RESOURCES)' in header
++    assert 'defined(K6_SOTTO_ASYNC_FSK)' in header
++    assert 'defined(K6_SOTTO_MIC)' in header
++    assert 'defined(K6_FSK4800_RX)' in header
+     assert 'K6_FSK4800_RX="$K6_FSK4800_RX"' in shell
++    assert 'K6_SOTTO_MIC="$K6_SOTTO_MIC"' in shell
++    assert 'K6_SOTTO_RESOURCES="$K6_SOTTO_RESOURCES"' in shell
+     legacy=(ROOT/'tools/k6_build.sh').read_text()
+     assert 'if [ "${K6_FSK4800_RX:-0}" = 1 ]; then' in legacy
+-    assert 'CFLAGS="$CFLAGS -DKM_LEVEL=31"' in legacy
++    assert 'CFLAGS="$CFLAGS -DK6_FSK4800_RX=1"' in legacy
++    assert 'CFLAGS="$CFLAGS -DK6_SOTTO_MIC=1"' in legacy
+     assert 'K6_PACKET_MAILBOX="$K6_PACKET_MAILBOX"' in shell
+     assert 'RX4800_DEADLINE' in rx
+     assert 'RX4800_FRAME_READY' in rx
+diff --git a/tools/k6_build.py b/tools/k6_build.py
+index 59bef1dd..9990a09c 100644
+--- a/tools/k6_build.py
++++ b/tools/k6_build.py
+@@ -62,14 +62,24 @@ def _build(out, extra, env, c):
+     if env.get('K6_PKT_YIELD', '1') != '0':
+         flags.append('-DSP_PKT_YIELD')
+     flags.extend(['-DSP_DEC_POOL', *extra])
+-    # C header check() enforces KM_LEVEL when installing a module. Without
+-    # this opt-in, Rust advertises API31 while its linked C loader silently
+-    # rejects every level-31 envelope as KM_BAD_HDR on the final packet.
+-    # Keep the level 23/27 ordinary hosts untouched.
+-    if env.get('K6_FSK4800_RX', '0') == '1':
+-        if env.get('K6_MODE_REGISTRY') != '1' or env.get('K6_PACKET_MAILBOX') != '1':
+-            raise ValueError('API31 C module loader requires API26/27 host opt-ins')
+-        flags.append('-DKM_LEVEL=31')
++    # Pass the exact API tail gates into k6_mod.h. The header promotes
++    # KM_LEVEL monotonically (23 -> 26/27 -> 28/29/30/31) and rejects
++    # impossible dependency combinations at compile time.
++    gates = ('K6_MODE_REGISTRY', 'K6_PACKET_MAILBOX', 'K6_SOTTO_RESOURCES',
++             'K6_SOTTO_ASYNC_FSK', 'K6_SOTTO_MIC', 'K6_FSK4800_RX')
++    for gate in gates:
++        if env.get(gate, '0') == '1':
++            flags.append('-D' + gate + '=1')
++    if env.get('K6_PACKET_MAILBOX', '0') == '1' and env.get('K6_MODE_REGISTRY', '0') != '1':
++        raise ValueError('API27 C module loader requires API26 mode registry')
++    if env.get('K6_SOTTO_RESOURCES', '0') == '1' and env.get('K6_PACKET_MAILBOX', '0') != '1':
++        raise ValueError('API28 C module loader requires API27 packet mailbox')
++    if env.get('K6_SOTTO_ASYNC_FSK', '0') == '1' and env.get('K6_SOTTO_RESOURCES', '0') != '1':
++        raise ValueError('API29 C module loader requires API28 resources')
++    if env.get('K6_SOTTO_MIC', '0') == '1' and env.get('K6_SOTTO_ASYNC_FSK', '0') != '1':
++        raise ValueError('API30 C module loader requires API29 async FSK')
++    if env.get('K6_FSK4800_RX', '0') == '1' and env.get('K6_PACKET_MAILBOX', '0') != '1':
++        raise ValueError('API31 C module loader requires API26/27 host opt-ins')
+     helper = out / ('cb_image.exe' if os.name == 'nt' else 'cb_image')
+     run(hostcc, '-O2', '-std=c99', '-I' + str(c),
+         c / 'k6/cb_image.c', c / 'k6/sp_cb.c',
+diff --git a/tools/k6_build.sh b/tools/k6_build.sh
+index a308ac10..dd95037e 100644
+--- a/tools/k6_build.sh
++++ b/tools/k6_build.sh
+@@ -159,14 +159,17 @@ if [ "${K6_PACKET_MAILBOX:-0}" = 1 ]; then
+   [ "${K6_MODE_REGISTRY:-0}" = 1 ] || { echo "K6_PACKET_MAILBOX requires K6_MODE_REGISTRY=1" >&2; exit 1; }
+   CFLAGS="$CFLAGS -DK6_PACKET_MAILBOX=1"
+ fi
+-# API31 Rust host and C km_packet/kl_install must agree about the maximum
+-# *installable module level*. Ordinary API27 and earlier builds are unchanged.
++# Pass the append-only API tail into k6_mod.h. It promotes KM_LEVEL
++# monotonically: API28 resources, API29 async FSK, API30 mic, API31 RX.
++if [ "${K6_SOTTO_RESOURCES:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_SOTTO_RESOURCES=1"; fi
++if [ "${K6_SOTTO_ASYNC_FSK:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_SOTTO_ASYNC_FSK=1"; fi
++if [ "${K6_SOTTO_MIC:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_SOTTO_MIC=1"; fi
+ if [ "${K6_FSK4800_RX:-0}" = 1 ]; then
+   [ "${K6_MODE_REGISTRY:-0}" = 1 ] && [ "${K6_PACKET_MAILBOX:-0}" = 1 ] || {
+     echo "API31 module loader requires mode registry + packet mailbox" >&2
+     exit 1
+   }
+-  CFLAGS="$CFLAGS -DKM_LEVEL=31"
++  CFLAGS="$CFLAGS -DK6_FSK4800_RX=1"
+ fi
+ KM=
+ KM_MODE=
+diff --git a/tools/k6_sotto_module.py b/tools/k6_sotto_module.py
+index b0480826..48c4e9c0 100644
+--- a/tools/k6_sotto_module.py
++++ b/tools/k6_sotto_module.py
+@@ -21,6 +21,10 @@ from tools.k6_sotto_ivf_deck import build_deck,SLIM_CELLS
+ FIXED=ROOT/"c/fixed"
+ SRC=ROOT/"c/k6/mod/sotto_tx_selftest.c"
+ PIN="598f1bce87c22ebada2b9d0d1fcfd89107b33a09"
++SOTTO_LIVE_SCRATCH_REQUIRED=4080
++SOTTO_ARENA_BYTES=14976
++SOTTO_SCRATCH_RESERVE=1040
++SOTTO_MODULE_OVERHEAD=24
+ 
+ def adapt(text):
+     def once(old,new):
+@@ -73,10 +77,11 @@ struct slim_enc {
+          "      /* skip swapping two known-zero imaginary samples */")
+     return text
+ 
+-def build(host_resources=False,live_tx=False,tone_tx=False):
+-    if live_tx and tone_tx:
+-        raise ValueError("Select either live microphone TX or generated tone TX")
+-    if (live_tx or tone_tx) and not host_resources:
++def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False):
++    selected=sum(bool(x) for x in (live_tx,tone_tx,gp0_irq_tx))
++    if selected>1:
++        raise ValueError("Select exactly one Sotto TX input implementation")
++    if selected and not host_resources:
+         raise ValueError("Sotto TX requires typed host resources")
+     import subprocess
+     rev=subprocess.check_output(["git","-C",str(ROOT/"sotto"),"rev-parse","HEAD"],text=True).strip()
+@@ -84,7 +89,8 @@ def build(host_resources=False,live_tx=False,tone_tx=False):
+     with tempfile.TemporaryDirectory() as d:
+         inc=Path(d)/"sotto_slim_context.inc"
+         inc.write_text(adapt((FIXED/"sotto_fx_slim.c").read_text()))
+-        source=SRC.with_name("sotto_tone_tx.c" if tone_tx else "sotto_live_tx.c") if (live_tx or tone_tx) else SRC
++        source=(SRC.with_name("sotto_gp0_irq_tx.c") if gp0_irq_tx else
++                SRC.with_name("sotto_tone_tx.c" if tone_tx else "sotto_live_tx.c")) if selected else SRC
+         code,entry=k6mod.build(str(source),cflags=[*k6mod.CFLAGS,"-I"+d,
+             "-I"+str(FIXED),"-isystem",str(FIXED/"cm4/inc"),
+             "-DSOTTO_V36","-DSOTTO_PITCH_THIRD","-DFX_NARROW_MUL",
+@@ -98,21 +104,31 @@ def main():
+     p.add_argument("--host-resources",action="store_true",help="read only typed K6CB/K6SC resource API")
+     p.add_argument("--live-tx",action="store_true",help="EXPERIMENTAL live Sotto TX level30, no RF on install")
+     p.add_argument("--tone-tx",action="store_true",help="OPT-IN 1 kHz Sotto PCM TX; only a deliberate RUN transmits")
++    p.add_argument("--gp0-irq-tx",action="store_true",help="EXPERIMENTAL Sotto TX using physical GP0 DMA IRQ9 microphone capture")
+     a=p.parse_args()
+-    code,entry=build(a.host_resources,a.live_tx,a.tone_tx)
++    code,entry=build(a.host_resources,a.live_tx,a.tone_tx,a.gp0_irq_tx)
+     deck=build_deck(SLIM_CELLS.read_text())
+     a.out.mkdir(parents=True,exist_ok=False)
+     files={"module.bin":code,"sotto-ivf.k6sc":deck}
+     for f,b in files.items():(a.out/f).write_bytes(b)
+-    manifest={"format":1,"build":"Sotto experimental live TX" if a.live_tx else "Sotto 1 kHz generated PCM TX" if a.tone_tx else "Sotto qualification module (no RF)",
++    selected=a.live_tx or a.tone_tx or a.gp0_irq_tx
++    scratch_available=SOTTO_ARENA_BYTES-SOTTO_SCRATCH_RESERVE-len(code)-SOTTO_MODULE_OVERHEAD
++    if selected and scratch_available<SOTTO_LIVE_SCRATCH_REQUIRED:
++        raise ValueError(f"Sotto live TX needs {SOTTO_LIVE_SCRATCH_REQUIRED} scratch bytes; arena provides {scratch_available}")
++    manifest={"format":1,"build":"Sotto GP0 IRQ microphone TX" if a.gp0_irq_tx else "Sotto experimental live TX" if a.live_tx else "Sotto 1 kHz generated PCM TX" if a.tone_tx else "Sotto qualification module (no RF)",
+               "build_id":"0000000000000000",
+-              "library":[{"id":"sotto-tx-live" if a.live_tx else "sotto-tone" if a.tone_tx else "sotto-test","kind":"module","name":"SOTTO MIC" if a.live_tx else "SOTTO TONE" if a.tone_tx else "SOTTO TEST",
+-                          "file":"module.bin","level":30 if a.live_tx else 31 if a.tone_tx else 5}],
++              "scratch_required":SOTTO_LIVE_SCRATCH_REQUIRED if selected else 0,
++              "arena_14976_scratch_upper":scratch_available,
++              "scratch_margin":scratch_available-SOTTO_LIVE_SCRATCH_REQUIRED if selected else None,
++              "library":[{"id":"sotto-gp0-irq" if a.gp0_irq_tx else "sotto-tx-live" if a.live_tx else "sotto-tone" if a.tone_tx else "sotto-test","kind":"module","name":"SOTTO GP0" if a.gp0_irq_tx else "SOTTO MIC" if a.live_tx else "SOTTO TONE" if a.tone_tx else "SOTTO TEST",
++                          "file":"module.bin","level":30 if (a.live_tx or a.gp0_irq_tx) else 31 if a.tone_tx else 5}],
+               "sha256":{f:hashlib.sha256(b).hexdigest() for f,b in files.items()}}
+     (a.out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+     print(json.dumps({"entry":entry,"module_bytes":len(code),"deck_bytes":len(deck),
+-                      "arena_11776_scratch_upper":11776-len(code)-24,
+-                      "arena_15408_scratch_upper":15408-len(code)-24,
+-                      "sha256":manifest["sha256"],"rf_enabled":a.live_tx or a.tone_tx},indent=2))
++                      "arena_11776_scratch_upper":11776-SOTTO_SCRATCH_RESERVE-len(code)-SOTTO_MODULE_OVERHEAD,
++                      "arena_14976_scratch_upper":scratch_available,
++                      "scratch_required":manifest["scratch_required"],
++                      "scratch_margin":manifest["scratch_margin"],
++                      "sha256":manifest["sha256"],"rf_enabled":selected},indent=2))
+ 
+ if __name__=="__main__":main()

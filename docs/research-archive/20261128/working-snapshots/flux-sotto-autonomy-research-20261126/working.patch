@@ -1,0 +1,132 @@
+diff --git a/firmware/k6-aura/apply-sotto-gp0-fault.py b/firmware/k6-aura/apply-sotto-gp0-fault.py
+index 74515788..68e72fb3 100644
+--- a/firmware/k6-aura/apply-sotto-gp0-fault.py
++++ b/firmware/k6-aura/apply-sotto-gp0-fault.py
+@@ -105,7 +105,12 @@ def strip(source, blocks):
+         raise SystemExit('Unknown GP0 trace marker remains')
+     return source
+ 
+-files={p:strip(p.read_text(),blocks) for p,blocks in BLOCKS.items()}
++# API30 MIC is optional in synthetic-PCM-only live-serial host builds.
++# When trace is disabled, the unused GP0 source is intentionally absent.
++if ENABLED=='1' and not GP0.exists():
++    raise SystemExit('GPF1 requires the GP0 microphone source')
++files={p:strip(p.read_text(),blocks) for p,blocks in BLOCKS.items()
++       if p!=GP0 or p.exists()}
+ 
+ def insert(source,anchor,addition,location='before'):
+     if source.count(anchor)!=1:
+diff --git a/firmware/k6-aura/build-fd6818b.sh b/firmware/k6-aura/build-fd6818b.sh
+index 5d1873ef..f009c8ca 100755
+--- a/firmware/k6-aura/build-fd6818b.sh
++++ b/firmware/k6-aura/build-fd6818b.sh
+@@ -275,6 +275,13 @@ if [ "$K6_SOTTO_MIC" = 1 ]; then
+   python3 "$HERE/apply-sotto-api30-mic.py"
+   python3 "$HERE/apply-mic-result-serial.py"
+ fi
++if [ "${K6_SOTTO_SYNTH_HOST:-0}" = 1 ]; then
++  [ "$K6_SOTTO_MIC" = 0 ] && [ "${K6_RAM0:-0}" = 1 ] &&
++  [ "${K6_LIVE_SERIAL:-0}" = 1 ] || {
++    echo "Synthetic host requires MIC=0, RAM0=1, LIVE_SERIAL=1" >&2; exit 1;
++  }
++  python3 "$HERE/apply-sotto-synth-host-ram0.py"
++fi
+ # Optional foreground-only fault counters, readable through 0x75 after GP0
+ # returns. The original module binary and default firmware stay unchanged.
+ case "${K6_SOTTO_GP0_TRACE:-0}" in
+@@ -323,12 +330,17 @@ if [ "$K6_FSK4800_RX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_fsk4800_rx"; fi
+ if [ "$K6_SOTTO_RESOURCES" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_resources"; fi
+ if [ "$K6_SOTTO_ASYNC_FSK" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_async_fsk"; fi
+ # Experimental bounded FSK preload. Default keeps the bench-qualified
+-# single-call path. Only the opt-in GP0 + expanded-RAM0 host may stage writes.
++# single-call path. API29 can also serve a mic-free synthetic PCM host.
+ case "${K6_SOTTO_FSK_COOP_PRELOAD:-0}" in
+   0) ;;
+   1)
+-    [ "$K6_SOTTO_ASYNC_FSK" = 1 ] && [ "$K6_SOTTO_MIC" = 1 ] && [ "${K6_RAM0:-0}" = 1 ] || {
+-      echo "K6_SOTTO_FSK_COOP_PRELOAD requires API29 FSK, GP0 mic and expanded RAM0=1" >&2; exit 1;
++    [ "$K6_SOTTO_ASYNC_FSK" = 1 ] && [ "${K6_RAM0:-0}" = 1 ] && {
++      [ "$K6_SOTTO_MIC" = 1 ] || {
++        [ "$K6_SOTTO_MIC" = 0 ] && [ "${K6_SOTTO_SYNTH_HOST:-0}" = 1 ] &&
++        [ "${K6_LIVE_SERIAL:-0}" = 1 ] && [ "${K6_LEAN_TXDOG:-0}" = 1 ];
++      }
++    } || {
++      echo "K6_SOTTO_FSK_COOP_PRELOAD requires MIC or explicitly gated live synthetic-TX host (API29, RAM0, TXDOG)" >&2; exit 1;
+     }
+     PACK_CFG="$PACK_CFG --cfg k6_sotto_fsk_coop_preload" ;;
+   *) echo "K6_SOTTO_FSK_COOP_PRELOAD must be 0 or 1" >&2; exit 1 ;;
+@@ -336,6 +348,7 @@ esac
+ if [ "$K6_SOTTO_MIC" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_mic"; fi
+ if [ "${K6_SOTTO_SPI_BENCH:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_spi_bench"; fi
+ if [ "${K6_SOTTO_GP0_TRACE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_trace"; fi
++if [ "${K6_SOTTO_RAM1_DIAGNOSTICS:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_ram1_diagnostics"; fi
+ # Optional GPF1 supplement: precise DMA failure discriminator, bounded
+ # resource-read timing and FSK preload timing; 16 extra protected RAM0 bytes.
+ case "${K6_SOTTO_GP0_TIMING:-0}" in
+@@ -360,7 +373,9 @@ case "${K6_SOTTO_GP0_FAST_ISR:-0}" in
+ esac
+ # Only full expanded RAM0 builds borrow spare protected SRAM0 for API28-31
+ # persistent registers/context. Standard and RAM0=stack images are unchanged.
+-if [ "${K6_RAM0:-0}" = 1 ] && [ "$K6_SOTTO_MIC" = 1 ]; then
++if [ "${K6_RAM0:-0}" = 1 ] && {
++  [ "$K6_SOTTO_MIC" = 1 ] || [ "${K6_SOTTO_SYNTH_HOST:-0}" = 1 ];
++}; then
+   PACK_CFG="$PACK_CFG --cfg k6_sotto_ram0_state"
+ fi
+ if [ "$K6_MODE_RFTEST" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_rftest"; fi
+diff --git a/firmware/k6-aura/sotto-api28-resources.rs.inc b/firmware/k6-aura/sotto-api28-resources.rs.inc
+index a5205f0d..6c126120 100644
+--- a/firmware/k6-aura/sotto-api28-resources.rs.inc
++++ b/firmware/k6-aura/sotto-api28-resources.rs.inc
+@@ -8,7 +8,7 @@ const SOTTO_CB_LEN: u32 = 32 + 30720;
+ #[cfg(k6_sotto_resources)]
+ const SOTTO_K6SC_LEN: u32 = 4182;
+ #[cfg(k6_sotto_resources)]
+-#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
++#[cfg_attr(all(k6_sotto_ram0_state, not(k6_sotto_ram1_diagnostics)), link_section=".ram0")]
+ static mut SOTTO_RESOURCE_DECK: (u32,u32) = (0,0);
+ 
+ #[cfg(k6_sotto_resources)]
+diff --git a/firmware/k6-aura/sotto-api30-mic.rs.inc b/firmware/k6-aura/sotto-api30-mic.rs.inc
+index f0e81604..cedee281 100644
+--- a/firmware/k6-aura/sotto-api30-mic.rs.inc
++++ b/firmware/k6-aura/sotto-api30-mic.rs.inc
+@@ -4,13 +4,13 @@
+ #[cfg(k6_sotto_mic)]
+ static mut SOTTO_MIC_ROUTE: bool=false;
+ #[cfg(k6_sotto_mic)]
+-#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
++#[cfg_attr(all(k6_sotto_ram0_state, not(k6_sotto_ram1_diagnostics)), link_section=".ram0")]
+ static mut SOTTO_GP0_ROUTE: bool=false;
+ #[cfg(k6_sotto_mic)]
+-#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
++#[cfg_attr(all(k6_sotto_ram0_state, not(k6_sotto_ram1_diagnostics)), link_section=".ram0")]
+ static mut SOTTO_GP0_SAVED:[u16;2]=[0;2];
+ #[cfg(k6_sotto_mic)]
+-#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
++#[cfg_attr(all(k6_sotto_ram0_state, not(k6_sotto_ram1_diagnostics)), link_section=".ram0")]
+ static mut SOTTO_MIC_SAVED:[u16;4]=[0;4];
+ #[cfg(k6_sotto_mic)]
+ const SOTTO_MIC_REGS:[u8;4]=[0x30,0x47,0x48,0x7d];
+diff --git a/firmware/k6-aura/sotto-gp0-fault.rs.inc b/firmware/k6-aura/sotto-gp0-fault.rs.inc
+index 2e7a421f..8d4362ab 100644
+--- a/firmware/k6-aura/sotto-gp0-fault.rs.inc
++++ b/firmware/k6-aura/sotto-gp0-fault.rs.inc
+@@ -23,7 +23,7 @@ impl Gp0FaultTrace {
+ #[cfg(k6_sotto_gp0_trace)]
+ const _:()=assert!(core::mem::size_of::<Gp0FaultTrace>()==24);
+ #[cfg(k6_sotto_gp0_trace)]
+-#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
++#[cfg_attr(all(k6_sotto_ram0_state, not(k6_sotto_ram1_diagnostics)), link_section=".ram0")]
+ static mut GP0_FAULT_TRACE:Gp0FaultTrace=Gp0FaultTrace::empty();
+ 
+ // Optional GPF2 supplement: 16 RAM0 bytes, no original GPF1 wire change.
+@@ -46,7 +46,7 @@ impl Gp0Timing {
+ #[cfg(k6_sotto_gp0_timing)]
+ const _:()=assert!(core::mem::size_of::<Gp0Timing>()==16);
+ #[cfg(k6_sotto_gp0_timing)]
+-#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
++#[cfg_attr(all(k6_sotto_ram0_state, not(k6_sotto_ram1_diagnostics)), link_section=".ram0")]
+ static mut GP0_TIMING:Gp0Timing=Gp0Timing::empty();
+ 
+ #[cfg(k6_sotto_gp0_timing)]

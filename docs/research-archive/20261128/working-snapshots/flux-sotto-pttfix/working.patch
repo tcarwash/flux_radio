@@ -1,0 +1,180 @@
+diff --git a/c/k6/k6_mod.h b/c/k6/k6_mod.h
+index 45e36f8e..12b4da14 100644
+--- a/c/k6/k6_mod.h
++++ b/c/k6/k6_mod.h
+@@ -257,6 +257,9 @@ typedef struct k6_api {
+      wait. op 0=start, 1=poll, 2=abort. Caller owns the guarded TX lease.
+      Start returns 0; poll returns 0 busy / 1 completed / negative failure. */
+   int (*fsk_async)(uint32_t op, const uint16_t *words, uint32_t n);
++  /* Experimental API29: mic_stream start into caller-owned 644-byte PCM
++     ring, stop, peak ISR cycles, physical PTT state (ops 0,1,2,3). */
++  int (*mic_stream)(uint32_t op, void *ring, uint32_t bytes);
+ } k6_api_t;
+ 
+ #define KM_SETTINGS_BYTES 212u
+diff --git a/c/k6/mod/sotto_codec_diag.c b/c/k6/mod/sotto_codec_diag.c
+index 778f45a1..f07160e7 100644
+--- a/c/k6/mod/sotto_codec_diag.c
++++ b/c/k6/mod/sotto_codec_diag.c
+@@ -10,6 +10,8 @@
+ #include "../../fixed/fx_tables.c"
+ #include "sotto_live_engine.h"
+ K6_MODULE_NAME("ENC DIAG");
++_Static_assert(sizeof(sl_pcm_t)%_Alignof(slim_enc_t)==0u,
++               "Encoder must follow an aligned PCM ring");
+ static void hx(char *p,unsigned v){
+     static const char hex[]="0123456789ABCDEF";
+     for(unsigned i=0;i<4;i++)p[i]=hex[(v>>(12-4*i))&15];
+diff --git a/c/k6/mod/sotto_mix_diag.c b/c/k6/mod/sotto_mix_diag.c
+index 4499b559..1bc63e45 100644
+--- a/c/k6/mod/sotto_mix_diag.c
++++ b/c/k6/mod/sotto_mix_diag.c
+@@ -27,6 +27,9 @@ static void hex4(char *p,unsigned v){
+     for(unsigned i=0;i<4;i++)p[i]=d[(v>>(12-4*i))&15u];
+     p[4]=0;
+ }
++#ifndef SOTTO_DIAG_REQUIRED_BLOCKS
++#define SOTTO_DIAG_REQUIRED_BLOCKS 100u
++#endif
+ #ifndef SOTTO_DIAG_HOLD_MS
+ #define SOTTO_DIAG_HOLD_MS 7000u
+ #endif
+@@ -101,7 +104,7 @@ int k6_main(const k6_api_t *a){
+             }
+         }else a->delay_us(250u);
+         if(a->ms()-last_progress>100u){why="PCM STALLED";code=-18;goto stop;}
+-        if(started&&ack&&blocks>=100u){why="VOICE ACK";code=77;goto stop;}
++        if(started&&ack&&blocks>=SOTTO_DIAG_REQUIRED_BLOCKS){why="VOICE ACK";code=77;goto stop;}
+     }
+     why=!started?"NO VOICE FRAME":!ack?"FSK NO ACK":"VOICE ACK";
+     code=started&&ack?77:-19;
+diff --git a/tools/k6_sotto_live_install.py b/tools/k6_sotto_live_install.py
+index 121c63ea..9683f043 100644
+--- a/tools/k6_sotto_live_install.py
++++ b/tools/k6_sotto_live_install.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Plan or explicitly provision an API-27 SOTTO TEST module and its K6SC resource.
++"""Plan or explicitly provision Sotto API27/29 modules and their K6SC resource.
+ 
+ Codebook installation is intentionally separate: only an exact pinned K6CB
+ is accepted, and this tool cannot write the codebook, flash firmware, or TX.
+@@ -35,8 +35,8 @@ def load_bundle(path):
+     for filename,blob in (("module.bin",code),("sotto-ivf.k6sc",deck)):
+         if hashlib.sha256(blob).hexdigest()!=manifest["sha256"][filename]:
+             raise InstallError(f"{filename}: SHA256 mismatch")
+-    if manifest["library"][0]["level"]!=27 or k6mod.module_name(code)!="SOTTO TEST":
+-        raise InstallError("Expected API-27 SOTTO TEST qualification bundle")
++    if (manifest["library"][0]["level"],k6mod.module_name(code)) not in ((27,"SOTTO TEST"),(27,"SOTTO LIVE"),(29,"SOTTO TX")):
++        raise InstallError("Expected Sotto qualification or API29 bench TX bundle")
+     if len(deck)!=4182 or deck[:5]!=b"K6SC\x01" or zlib.crc32(deck)!=0x0de43427:
+         raise InstallError("Unexpected search deck")
+     return code,deck
+@@ -48,13 +48,18 @@ def check_codebook(blob):
+         and struct.unpack_from("<II",blob,24)==(0xd5856ecd,zlib.crc32(blob[:28]))
+         and zlib.crc32(blob[32:])==0xd5856ecd)
+ 
+-def provision(link,code,deck,*,install=False,module_slot=None,deck_slot=None):
++def provision(link,code,deck,*,install=False,module_slot=None,deck_slot=None,accept_experimental_tx=False):
++    level=29 if k6mod.module_name(code)=="SOTTO TX" else 27
++    # Never permit RF-capable bench provisioning through the ordinary
++    # non-radiating module installation path by accident.
++    if install and level==29 and not accept_experimental_tx:
++        raise InstallError("Experimental TX module requires --accept-experimental-tx")
+     caps=link.module_capabilities()
+     features=link.capabilities()["features"]
+-    if (caps["module_api_max"]<27 or not caps["cable_only"]
++    if (caps["module_api_max"]<level or not caps["cable_only"]
+         or "resource_deck" not in features or "lib_10k" not in features
+         or link.info()["protocol"]!=5):
+-        raise InstallError("Requires cable-only balanced API-27 packed firmware")
++        raise InstallError("Requires compatible cable-only balanced packed firmware")
+     if not link.status()["standby_idle"]:
+         raise InstallError("Return radio to idle standby")
+     if len(code)+24>link.library_limit(features):
+@@ -80,12 +85,12 @@ def provision(link,code,deck,*,install=False,module_slot=None,deck_slot=None):
+                 return slot,False
+         raise InstallError("No compatible free slot; no existing object will be overwritten")
+     ds,dr=choose(deck,DECK_SLOTS,deck_slot,5,5)
+-    ms,mr=choose(code,MODULE_SLOTS,module_slot,1,27,(ds,))
++    ms,mr=choose(code,MODULE_SLOTS,module_slot,1,level,(ds,))
+     plan={"module_slot":ms,"deck_slot":ds,"module_bytes":len(code)+24,
+           "deck_bytes":len(deck)+24,"module_reused":mr,"deck_reused":dr,
+           "codebook_verified":True,"installed":False}
+     if not install:return plan
+-    for slot,payload,level,flags,reused in ((ds,deck,5,5,dr),(ms,code,27,1,mr)):
++    for slot,payload,level,flags,reused in ((ds,deck,5,5,dr),(ms,code,level,1,mr)):
+         if reused:continue
+         serial=link.serial_watermark()+1
+         if not 0<serial<=0xffffffff:raise InstallError("Serial watermark exhausted")
+@@ -101,6 +106,8 @@ def main():
+     p.add_argument("bundle",type=Path)
+     p.add_argument("--port",required=True)
+     p.add_argument("--install",action="store_true")
++    p.add_argument("--accept-experimental-tx",action="store_true",
++                   help="explicitly authorize installing TX-capable bench module (no RF by installer)")
+     p.add_argument("--module-slot",type=int)
+     p.add_argument("--deck-slot",type=int)
+     a=p.parse_args()
+@@ -108,7 +115,8 @@ def main():
+     with serial_lock(a.port),open_port(SimpleNamespace(port=a.port)) as port:
+         link=LiveLink(port)
+         print(json.dumps(provision(link,code,deck,install=a.install,
+-                   module_slot=a.module_slot,deck_slot=a.deck_slot),indent=2))
+-    print("Qualification module only. No RF or firmware flash.")
++                   module_slot=a.module_slot,deck_slot=a.deck_slot,
++                   accept_experimental_tx=a.accept_experimental_tx),indent=2))
++    print("Installation only; no RF or firmware flash. SOTTO TX is bench-only, requires dummy load and physical PTT.")
+ 
+ if __name__=="__main__":main()
+diff --git a/tools/k6_sotto_module.py b/tools/k6_sotto_module.py
+index 74e4f8e9..8655e15e 100644
+--- a/tools/k6_sotto_module.py
++++ b/tools/k6_sotto_module.py
+@@ -72,7 +72,8 @@ struct slim_enc {
+          "    int16_t *z = e->w;\n    memset(z, 0, HOP * sizeof(*z));")
+     return text
+ 
+-def build(host_resources=False,live_test=False):
++def build(host_resources=False,live_test=False,live_tx=False):
++    if live_tx and (not host_resources or live_test):raise ValueError("live TX requires API29 resources and separate build")
+     if live_test and not host_resources:raise ValueError("live test requires API 27")
+     import subprocess
+     rev=subprocess.check_output(["git","-C",str(ROOT/"sotto"),"rev-parse","HEAD"],text=True).strip()
+@@ -80,7 +81,7 @@ def build(host_resources=False,live_test=False):
+     with tempfile.TemporaryDirectory() as d:
+         inc=Path(d)/"sotto_slim_context.inc"
+         inc.write_text(adapt((FIXED/"sotto_fx_slim.c").read_text()))
+-        code,entry=k6mod.build(str(SRC),cflags=[*k6mod.CFLAGS,"-I"+d,
++        code,entry=k6mod.build(str(SRC.with_name("sotto_live_tx.c") if live_tx else SRC),cflags=[*k6mod.CFLAGS,"-I"+d,
+             "-I"+str(FIXED),"-isystem",str(FIXED/"cm4/inc"),
+             "-DSOTTO_V36","-DSOTTO_PITCH_THIRD","-DFX_NARROW_MUL",
+             "-Wno-unused-function","-Wno-unused-const-variable","-Wno-unused-variable"] + (["-DSOTTO_HOST_RESOURCES"] if host_resources else []) + (["-DSOTTO_LIVE_TEST"] if live_test else []))
+@@ -92,21 +93,22 @@ def main():
+     p.add_argument("--out",required=True,type=Path)
+     p.add_argument("--host-resources",action="store_true",help="build API 27 balanced host module")
+     p.add_argument("--live-test",action="store_true",help="bounded streaming qualification, no RF")
++    p.add_argument("--live-tx",action="store_true",help="EXPERIMENTAL attended physical PTT TX module")
+     a=p.parse_args()
+-    code,entry=build(a.host_resources,a.live_test)
++    code,entry=build(a.host_resources,a.live_test,a.live_tx)
+     deck=build_deck(SLIM_CELLS.read_text())
+     a.out.mkdir(parents=True,exist_ok=False)
+     files={"module.bin":code,"sotto-ivf.k6sc":deck}
+     for f,b in files.items():(a.out/f).write_bytes(b)
+-    manifest={"format":1,"build":"Sotto qualification module (no RF)",
++    manifest={"format":1,"build":"Sotto experimental attended TX" if a.live_tx else "Sotto qualification module (no RF)",
+               "build_id":"0000000000000000",
+-              "library":[{"id":"sotto-live-test" if a.live_test else "sotto-test","kind":"module","name":"SOTTO LIVE" if a.live_test else "SOTTO TEST",
+-                          "file":"module.bin","level":27 if a.host_resources else 5}],
++              "library":[{"id":"sotto-tx-bench" if a.live_tx else "sotto-live-test" if a.live_test else "sotto-test","kind":"module","name":"SOTTO TX" if a.live_tx else "SOTTO LIVE" if a.live_test else "SOTTO TEST",
++                          "file":"module.bin","level":29 if a.live_tx else 27 if a.host_resources else 5}],
+               "sha256":{f:hashlib.sha256(b).hexdigest() for f,b in files.items()}}
+     (a.out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+     print(json.dumps({"entry":entry,"module_bytes":len(code),"deck_bytes":len(deck),
+                       "arena_11776_scratch_upper":11776-len(code)-24,
+                       "arena_15408_scratch_upper":15408-len(code)-24,
+-                      "sha256":manifest["sha256"],"rf_enabled":False},indent=2))
++                      "sha256":manifest["sha256"],"rf_enabled":a.live_tx},indent=2))
+ 
+ if __name__=="__main__":main()

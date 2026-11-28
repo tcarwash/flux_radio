@@ -1,0 +1,219 @@
+{
+  "bootstrap_replicates": 50000,
+  "bootstrap_seed": 20261128,
+  "comparisons": {
+    "stationary": {
+      "causal_quantile_tracker/q=0.2/previous_weight=0.5": {
+        "case_count": 24,
+        "cases_better_than_static": 15,
+        "mean_paired_estoi_delta": -0.0007742,
+        "mean_paired_pesq_nb_delta": -0.035083,
+        "per_voice_mean_estoi_delta": {
+          "2428_m": -0.00635,
+          "251_m": 0.0009033,
+          "3081_f": -0.00595,
+          "3536_f": -0.0009433,
+          "6313_f": 0.00819,
+          "652_m": -0.0072833,
+          "777_m": 0.0080833,
+          "8842_f": -0.0028433
+        },
+        "voice_cluster_bootstrap_95pct_ci_estoi": [
+          -0.0045533,
+          0.0033918
+        ],
+        "voice_cluster_bootstrap_95pct_ci_pesq_nb": [
+          -0.048071,
+          -0.021913
+        ],
+        "voices_with_positive_mean_estoi_delta": 3
+      },
+      "causal_quantile_tracker/q=0.2/previous_weight=0.75": {
+        "case_count": 24,
+        "cases_better_than_static": 14,
+        "mean_paired_estoi_delta": 0.0001175,
+        "mean_paired_pesq_nb_delta": -0.031242,
+        "per_voice_mean_estoi_delta": {
+          "2428_m": -0.0022267,
+          "251_m": -0.0001,
+          "3081_f": -0.0084067,
+          "3536_f": -0.00174,
+          "6313_f": 0.0091967,
+          "652_m": -0.0011567,
+          "777_m": 0.0067233,
+          "8842_f": -0.00135
+        },
+        "voice_cluster_bootstrap_95pct_ci_estoi": [
+          -0.0032729,
+          0.0037458
+        ],
+        "voice_cluster_bootstrap_95pct_ci_pesq_nb": [
+          -0.041992,
+          -0.020892
+        ],
+        "voices_with_positive_mean_estoi_delta": 2
+      },
+      "causal_quantile_tracker/q=0.2/previous_weight=0.9": {
+        "case_count": 24,
+        "cases_better_than_static": 13,
+        "mean_paired_estoi_delta": 0.0013554,
+        "mean_paired_pesq_nb_delta": -0.018808,
+        "per_voice_mean_estoi_delta": {
+          "2428_m": -0.0014367,
+          "251_m": -0.0005433,
+          "3081_f": -0.0045333,
+          "3536_f": -0.0009567,
+          "6313_f": 0.0082933,
+          "652_m": 0.0043867,
+          "777_m": 0.00643,
+          "8842_f": -0.0007967
+        },
+        "voice_cluster_bootstrap_95pct_ci_estoi": [
+          -0.0013913,
+          0.0043442
+        ],
+        "voice_cluster_bootstrap_95pct_ci_pesq_nb": [
+          -0.026755,
+          -0.011021
+        ],
+        "voices_with_positive_mean_estoi_delta": 3
+      },
+      "causal_quantile_tracker/q=0.35/previous_weight=0.75": {
+        "case_count": 24,
+        "cases_better_than_static": 14,
+        "mean_paired_estoi_delta": -0.0002433,
+        "mean_paired_pesq_nb_delta": -0.031617,
+        "per_voice_mean_estoi_delta": {
+          "2428_m": -0.0031033,
+          "251_m": 0.0045133,
+          "3081_f": -0.01063,
+          "3536_f": -0.0033833,
+          "6313_f": 0.0066,
+          "652_m": -0.00055,
+          "777_m": 0.0077433,
+          "8842_f": -0.0031367
+        },
+        "voice_cluster_bootstrap_95pct_ci_estoi": [
+          -0.0043396,
+          0.0036621
+        ],
+        "voice_cluster_bootstrap_95pct_ci_pesq_nb": [
+          -0.04305,
+          -0.020979
+        ],
+        "voices_with_positive_mean_estoi_delta": 3
+      }
+    },
+    "step_down_6db": {
+      "causal_quantile_tracker/q=0.2/previous_weight=0.5": {
+        "case_count": 24,
+        "cases_better_than_static": 23,
+        "mean_paired_estoi_delta": 0.0199121,
+        "mean_paired_pesq_nb_delta": 0.060475,
+        "per_voice_mean_estoi_delta": {
+          "2428_m": 0.0114333,
+          "251_m": 0.0127,
+          "3081_f": 0.0267033,
+          "3536_f": 0.02173,
+          "6313_f": 0.0344967,
+          "652_m": 0.0238167,
+          "777_m": 0.0143633,
+          "8842_f": 0.0140533
+        },
+        "voice_cluster_bootstrap_95pct_ci_estoi": [
+          0.0149512,
+          0.0254529
+        ],
+        "voice_cluster_bootstrap_95pct_ci_pesq_nb": [
+          0.048679,
+          0.0736
+        ],
+        "voices_with_positive_mean_estoi_delta": 8
+      },
+      "causal_quantile_tracker/q=0.2/previous_weight=0.75": {
+        "case_count": 24,
+        "cases_better_than_static": 23,
+        "mean_paired_estoi_delta": 0.0225083,
+        "mean_paired_pesq_nb_delta": 0.068496,
+        "per_voice_mean_estoi_delta": {
+          "2428_m": 0.01909,
+          "251_m": 0.0187233,
+          "3081_f": 0.0260067,
+          "3536_f": 0.0206867,
+          "6313_f": 0.0417633,
+          "652_m": 0.0231567,
+          "777_m": 0.0162767,
+          "8842_f": 0.0143633
+        },
+        "voice_cluster_bootstrap_95pct_ci_estoi": [
+          0.0178733,
+          0.0287171
+        ],
+        "voice_cluster_bootstrap_95pct_ci_pesq_nb": [
+          0.055862,
+          0.082417
+        ],
+        "voices_with_positive_mean_estoi_delta": 8
+      },
+      "causal_quantile_tracker/q=0.2/previous_weight=0.9": {
+        "case_count": 24,
+        "cases_better_than_static": 24,
+        "mean_paired_estoi_delta": 0.0259404,
+        "mean_paired_pesq_nb_delta": 0.080854,
+        "per_voice_mean_estoi_delta": {
+          "2428_m": 0.0207867,
+          "251_m": 0.01585,
+          "3081_f": 0.0348567,
+          "3536_f": 0.0266233,
+          "6313_f": 0.0375467,
+          "652_m": 0.0282533,
+          "777_m": 0.0178367,
+          "8842_f": 0.02577
+        },
+        "voice_cluster_bootstrap_95pct_ci_estoi": [
+          0.021095,
+          0.030938
+        ],
+        "voice_cluster_bootstrap_95pct_ci_pesq_nb": [
+          0.069213,
+          0.092833
+        ],
+        "voices_with_positive_mean_estoi_delta": 8
+      },
+      "causal_quantile_tracker/q=0.35/previous_weight=0.75": {
+        "case_count": 24,
+        "cases_better_than_static": 24,
+        "mean_paired_estoi_delta": 0.0242887,
+        "mean_paired_pesq_nb_delta": 0.068088,
+        "per_voice_mean_estoi_delta": {
+          "2428_m": 0.0194767,
+          "251_m": 0.0197167,
+          "3081_f": 0.02615,
+          "3536_f": 0.0225533,
+          "6313_f": 0.04333,
+          "652_m": 0.02237,
+          "777_m": 0.0238967,
+          "8842_f": 0.0168167
+        },
+        "voice_cluster_bootstrap_95pct_ci_estoi": [
+          0.0200596,
+          0.0302759
+        ],
+        "voice_cluster_bootstrap_95pct_ci_pesq_nb": [
+          0.056658,
+          0.079213
+        ],
+        "voices_with_positive_mean_estoi_delta": 8
+      }
+    }
+  },
+  "limitations": [
+    "Only eight speech vectors are available, so the voice-cluster bootstrap interval is approximate.",
+    "The analysis inherits the modeled banded noise, one SNR, and fixed Sotto codec conditions.",
+    "Metric uncertainty does not establish human preference or physical-radio performance."
+  ],
+  "offline_only": true,
+  "schema": 1,
+  "source_report": "recovery/gp0_raw/gp0-tracker-response-sweep-20261128.json",
+  "unit_of_resampling": "speech voice; all noise seeds for a sampled voice travel together"
+}

@@ -1,0 +1,480 @@
+{
+  "actual_firmware_fractional_decimator": true,
+  "capture_manifest": {
+    "gen-1000-20261127-01": {
+      "all_missing": [
+        8,
+        72
+      ],
+      "complete": false,
+      "crc_verified_packets": 84,
+      "groups_per_second": 93302.96127562643,
+      "source": "gen-1000-20261127-01",
+      "timing_ticks_100us": 439,
+      "verified_raw_groups": 3024,
+      "verified_run": [
+        9,
+        71
+      ]
+    },
+    "gen-2800-20261127-01": {
+      "complete": true,
+      "crc_verified_packets": 86,
+      "groups_per_second": 93302.96127562643,
+      "source": "gen-2800-20261127-01",
+      "timing_ticks_100us": 439,
+      "verified_raw_groups": 4096,
+      "verified_run": [
+        0,
+        85
+      ]
+    },
+    "gen-500-20261127-01": {
+      "complete": true,
+      "crc_verified_packets": 86,
+      "groups_per_second": 93302.96127562643,
+      "source": "gen-500-20261127-01",
+      "timing_ticks_100us": 439,
+      "verified_raw_groups": 4096,
+      "verified_run": [
+        0,
+        85
+      ]
+    },
+    "gen-500-20261127-03": {
+      "complete": true,
+      "crc_verified_packets": 86,
+      "groups_per_second": 93302.96127562643,
+      "source": "gen-500-20261127-03",
+      "timing_ticks_100us": 439,
+      "verified_raw_groups": 4096,
+      "verified_run": [
+        0,
+        85
+      ]
+    },
+    "gen-off-20261127-01": {
+      "all_missing": [
+        9,
+        10,
+        18,
+        23
+      ],
+      "complete": false,
+      "crc_verified_packets": 82,
+      "groups_per_second": 92044.94382022473,
+      "source": "gen-off-20261127-01",
+      "timing_ticks_100us": 445,
+      "verified_raw_groups": 2944,
+      "verified_run": [
+        24,
+        85
+      ]
+    }
+  },
+  "clock_weight": 7500,
+  "custom_long_fir": "Q15 Kaiser beta 5 lowpass, 3.8kHz cutoff, applied to raw group counts before the unchanged host Rust decimator",
+  "denominator": 87260,
+  "filters": {
+    "aa3": {
+      "analytical_response": null,
+      "noise_controls": {
+        "gen-500-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0294825,
+          "pcm_samples": 352
+        },
+        "gen-off-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0305105,
+          "pcm_samples": 253
+        }
+      },
+      "tone_results": {
+        "1000": {
+          "fitted_hz": 1000.346,
+          "residual_rms_fs": 0.0309155,
+          "snr_db": 18.913657354944537,
+          "snr_gain_vs_legacy_db": 1.8553,
+          "tone_attenuation_vs_legacy_db": -0.7043,
+          "tone_peak_fs": 0.3858109
+        },
+        "2800": {
+          "fitted_hz": 2800.0829,
+          "residual_rms_fs": 0.0282835,
+          "snr_db": 13.528637018242138,
+          "snr_gain_vs_legacy_db": -1.5736,
+          "tone_attenuation_vs_legacy_db": -4.6088,
+          "tone_peak_fs": 0.1898801
+        },
+        "500": {
+          "fitted_hz": 500.0436,
+          "residual_rms_fs": 0.0305062,
+          "snr_db": 19.12979526261765,
+          "snr_gain_vs_legacy_db": 2.6043,
+          "tone_attenuation_vs_legacy_db": -0.1783,
+          "tone_peak_fs": 0.3902945
+        }
+      }
+    },
+    "fir11": {
+      "analytical_response": null,
+      "noise_controls": {
+        "gen-500-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0341485,
+          "pcm_samples": 352
+        },
+        "gen-off-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0343997,
+          "pcm_samples": 253
+        }
+      },
+      "tone_results": {
+        "1000": {
+          "fitted_hz": 1000.3697,
+          "residual_rms_fs": 0.0351553,
+          "snr_db": 18.28120604371344,
+          "snr_gain_vs_legacy_db": 1.2228,
+          "tone_attenuation_vs_legacy_db": -0.2204,
+          "tone_peak_fs": 0.4079116
+        },
+        "2800": {
+          "fitted_hz": 2800.1012,
+          "residual_rms_fs": 0.0333494,
+          "snr_db": 15.093962827095194,
+          "snr_gain_vs_legacy_db": -0.0083,
+          "tone_attenuation_vs_legacy_db": -1.6124,
+          "tone_peak_fs": 0.268103
+        },
+        "500": {
+          "fitted_hz": 500.0414,
+          "residual_rms_fs": 0.0358172,
+          "snr_db": 17.854464403763348,
+          "snr_gain_vs_legacy_db": 1.329,
+          "tone_attenuation_vs_legacy_db": -0.0595,
+          "tone_peak_fs": 0.3956667
+        }
+      }
+    },
+    "fir11_late": {
+      "analytical_response": null,
+      "noise_controls": {
+        "gen-500-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0342773,
+          "pcm_samples": 352
+        },
+        "gen-off-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0345095,
+          "pcm_samples": 253
+        }
+      },
+      "tone_results": {
+        "1000": {
+          "fitted_hz": 1000.3702,
+          "residual_rms_fs": 0.0351662,
+          "snr_db": 18.283954059831096,
+          "snr_gain_vs_legacy_db": 1.2256,
+          "tone_attenuation_vs_legacy_db": -0.215,
+          "tone_peak_fs": 0.4081678
+        },
+        "2800": {
+          "fitted_hz": 2800.1012,
+          "residual_rms_fs": 0.0333603,
+          "snr_db": 15.098487094243648,
+          "snr_gain_vs_legacy_db": -0.0038,
+          "tone_attenuation_vs_legacy_db": -1.605,
+          "tone_peak_fs": 0.2683301
+        },
+        "500": {
+          "fitted_hz": 500.0407,
+          "residual_rms_fs": 0.0358306,
+          "snr_db": 17.85736114492969,
+          "snr_gain_vs_legacy_db": 1.3319,
+          "tone_attenuation_vs_legacy_db": -0.0534,
+          "tone_peak_fs": 0.3959473
+        }
+      }
+    },
+    "fir127_kaiser3800": {
+      "analytical_response": {
+        "note": "Analytical FIR response; white-noise stopband metric is a filter property, not a measured GP0 improvement.",
+        "passband_ripple_0_3200hz_db": 1.179,
+        "response_db_at_hz": {
+          "1000": -0.012,
+          "12000": -69.35,
+          "2000": -0.023,
+          "20000": -80.984,
+          "2800": -0.166,
+          "3200": -1.179,
+          "3500": -2.972,
+          "3800": -6.039,
+          "4000": -8.996,
+          "4500": -21.15,
+          "500": -0.019,
+          "6000": -72.043,
+          "8000": -76.444
+        },
+        "white_noise_power_rejection_above_4khz_db": -32.29
+      },
+      "noise_controls": {
+        "gen-500-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0346416,
+          "pcm_samples": 352
+        },
+        "gen-off-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0353753,
+          "pcm_samples": 253
+        }
+      },
+      "tone_results": {
+        "1000": {
+          "fitted_hz": 1000.3395,
+          "residual_rms_fs": 0.0357928,
+          "snr_db": 18.321776086358298,
+          "snr_gain_vs_legacy_db": 1.2634,
+          "tone_attenuation_vs_legacy_db": -0.0238,
+          "tone_peak_fs": 0.4172526
+        },
+        "2800": {
+          "fitted_hz": 2800.0762,
+          "residual_rms_fs": 0.0334621,
+          "snr_db": 16.532095356652153,
+          "snr_gain_vs_legacy_db": 1.4298,
+          "tone_attenuation_vs_legacy_db": -0.1449,
+          "tone_peak_fs": 0.3174486
+        },
+        "500": {
+          "fitted_hz": 500.0637,
+          "residual_rms_fs": 0.0361787,
+          "snr_db": 17.80629558828216,
+          "snr_gain_vs_legacy_db": 1.2808,
+          "tone_attenuation_vs_legacy_db": -0.0205,
+          "tone_peak_fs": 0.3974504
+        }
+      }
+    },
+    "fir255_kaiser3800": {
+      "analytical_response": {
+        "note": "Analytical FIR response; white-noise stopband metric is a filter property, not a measured GP0 improvement.",
+        "passband_ripple_0_3200hz_db": 0.032,
+        "response_db_at_hz": {
+          "1000": 0.01,
+          "12000": -69.28,
+          "2000": 0.006,
+          "20000": -64.996,
+          "2800": -0.004,
+          "3200": -0.001,
+          "3500": -1.142,
+          "3800": -6.009,
+          "4000": -12.932,
+          "4500": -56.573,
+          "500": 0.01,
+          "6000": -59.479,
+          "8000": -79.638
+        },
+        "white_noise_power_rejection_above_4khz_db": -40.276
+      },
+      "noise_controls": {
+        "gen-500-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0352654,
+          "pcm_samples": 352
+        },
+        "gen-off-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0361638,
+          "pcm_samples": 253
+        }
+      },
+      "tone_results": {
+        "1000": {
+          "fitted_hz": 1000.2398,
+          "residual_rms_fs": 0.035181,
+          "snr_db": 18.526535849607153,
+          "snr_gain_vs_legacy_db": 1.4681,
+          "tone_attenuation_vs_legacy_db": 0.0312,
+          "tone_peak_fs": 0.4199037
+        },
+        "2800": {
+          "fitted_hz": 2800.0856,
+          "residual_rms_fs": 0.0337174,
+          "snr_db": 16.62949505869587,
+          "snr_gain_vs_legacy_db": 1.5272,
+          "tone_attenuation_vs_legacy_db": 0.0185,
+          "tone_peak_fs": 0.3234774
+        },
+        "500": {
+          "fitted_hz": 500.0256,
+          "residual_rms_fs": 0.0368321,
+          "snr_db": 17.69428445636333,
+          "snr_gain_vs_legacy_db": 1.1688,
+          "tone_attenuation_vs_legacy_db": 0.023,
+          "tone_peak_fs": 0.399444
+        }
+      }
+    },
+    "fir31_kaiser3800": {
+      "analytical_response": {
+        "note": "Analytical FIR response; white-noise stopband metric is a filter property, not a measured GP0 improvement.",
+        "passband_ripple_0_3200hz_db": 3.77,
+        "response_db_at_hz": {
+          "1000": -0.352,
+          "12000": -56.039,
+          "2000": -1.429,
+          "20000": -62.612,
+          "2800": -2.854,
+          "3200": -3.773,
+          "3500": -4.559,
+          "3800": -5.434,
+          "4000": -6.069,
+          "4500": -7.853,
+          "500": -0.088,
+          "6000": -15.262,
+          "8000": -34.091
+        },
+        "white_noise_power_rejection_above_4khz_db": -22.41
+      },
+      "noise_controls": {
+        "gen-500-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0314284,
+          "pcm_samples": 352
+        },
+        "gen-off-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0322042,
+          "pcm_samples": 253
+        }
+      },
+      "tone_results": {
+        "1000": {
+          "fitted_hz": 1000.3217,
+          "residual_rms_fs": 0.0324354,
+          "snr_db": 18.835959638792854,
+          "snr_gain_vs_legacy_db": 1.7776,
+          "tone_attenuation_vs_legacy_db": -0.3651,
+          "tone_peak_fs": 0.4011737
+        },
+        "2800": {
+          "fitted_hz": 2800.1091,
+          "residual_rms_fs": 0.0308773,
+          "snr_db": 14.526738760484289,
+          "snr_gain_vs_legacy_db": -0.5755,
+          "tone_attenuation_vs_legacy_db": -2.8486,
+          "tone_peak_fs": 0.2325368
+        },
+        "500": {
+          "fitted_hz": 500.0455,
+          "residual_rms_fs": 0.0332644,
+          "snr_db": 18.459401171075122,
+          "snr_gain_vs_legacy_db": 1.9339,
+          "tone_attenuation_vs_legacy_db": -0.0968,
+          "tone_peak_fs": 0.3939709
+        }
+      }
+    },
+    "fir63_kaiser3800": {
+      "analytical_response": {
+        "note": "Analytical FIR response; white-noise stopband metric is a filter property, not a measured GP0 improvement.",
+        "passband_ripple_0_3200hz_db": 3.015,
+        "response_db_at_hz": {
+          "1000": 0.044,
+          "12000": -67.468,
+          "2000": -0.307,
+          "20000": -66.491,
+          "2800": -1.673,
+          "3200": -2.975,
+          "3500": -4.305,
+          "3800": -5.992,
+          "4000": -7.343,
+          "4500": -11.663,
+          "500": 0.019,
+          "6000": -40.843,
+          "8000": -67.215
+        },
+        "white_noise_power_rejection_above_4khz_db": -27.087
+      },
+      "noise_controls": {
+        "gen-500-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0334227,
+          "pcm_samples": 352
+        },
+        "gen-off-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0344475,
+          "pcm_samples": 253
+        }
+      },
+      "tone_results": {
+        "1000": {
+          "fitted_hz": 1000.3359,
+          "residual_rms_fs": 0.0349372,
+          "snr_db": 18.59079560150875,
+          "snr_gain_vs_legacy_db": 1.5324,
+          "tone_attenuation_vs_legacy_db": 0.0351,
+          "tone_peak_fs": 0.4200899
+        },
+        "2800": {
+          "fitted_hz": 2800.0758,
+          "residual_rms_fs": 0.0321011,
+          "snr_db": 15.378629495925471,
+          "snr_gain_vs_legacy_db": 0.2763,
+          "tone_attenuation_vs_legacy_db": -1.6591,
+          "tone_peak_fs": 0.2666656
+        },
+        "500": {
+          "fitted_hz": 500.0688,
+          "residual_rms_fs": 0.0347733,
+          "snr_db": 18.183298948826625,
+          "snr_gain_vs_legacy_db": 1.6578,
+          "tone_attenuation_vs_legacy_db": 0.0124,
+          "tone_peak_fs": 0.3989565
+        }
+      }
+    },
+    "legacy": {
+      "analytical_response": null,
+      "noise_controls": {
+        "gen-500-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0383191,
+          "pcm_samples": 352
+        },
+        "gen-off-20261127-01": {
+          "pcm_rms_fs_after_trim": 0.0423111,
+          "pcm_samples": 253
+        }
+      },
+      "tone_results": {
+        "1000": {
+          "fitted_hz": 1000.4205,
+          "residual_rms_fs": 0.0415101,
+          "snr_db": 17.058395213754515,
+          "snr_gain_vs_legacy_db": 0.0,
+          "tone_attenuation_vs_legacy_db": 0.0,
+          "tone_peak_fs": 0.4183966
+        },
+        "2800": {
+          "fitted_hz": 2800.1453,
+          "residual_rms_fs": 0.0401135,
+          "snr_db": 15.102279940759809,
+          "snr_gain_vs_legacy_db": 0.0,
+          "tone_attenuation_vs_legacy_db": 0.0,
+          "tone_peak_fs": 0.3227898
+        },
+        "500": {
+          "fitted_hz": 500.0234,
+          "residual_rms_fs": 0.0420259,
+          "snr_db": 16.525491627475162,
+          "snr_gain_vs_legacy_db": 0.0,
+          "tone_attenuation_vs_legacy_db": 0.0,
+          "tone_peak_fs": 0.3983881
+        }
+      }
+    }
+  },
+  "input_stage_fir_host_only": true,
+  "offline_only": true,
+  "schema": 1,
+  "startup_trim_pcm_samples": 32,
+  "warnings": [
+    "32-44ms physical captures remain too short for population-level noise estimates.",
+    "Filter ranking uses only these measured tones and one generator-off span; it is exploratory and may overfit.",
+    "The long history state and per-group MAC count are not MCU RAM/ISR-qualified.",
+    "The source is grouped popcount, not the original 1-bit PDM stream.",
+    "Analytical stopband response assumes white noise; measured source noise is only approximately flat by broad-band PSD.",
+    "A 3.8kHz FIR cutoff places the 3.2kHz response near its transition region; use response values, not cutoff label, for speech-band claims."
+  ]
+}

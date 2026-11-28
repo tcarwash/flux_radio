@@ -1,0 +1,89 @@
+{
+  "decimator": "unchanged Rust production fractional decimator and denominator 87260; integration weight doubled to 15000 for half-rate samples",
+  "filter": "Q15 Kaiser beta 5 factor-2 decimation lowpass (16kHz), then Q15 Kaiser 3.8kHz lowpass",
+  "group_rate_hz": "per-capture CRC metadata (~92.0 or 93.3kHz)",
+  "intermediate_rate_hz": "per-capture metadata / 2",
+  "offline_only": true,
+  "results": {
+    "31": {
+      "generator_off_groups_in": 2944,
+      "generator_off_rms_ratio_db": -0.232,
+      "mean_tone_snr_gain_db": 0.3525,
+      "theoretical_dense_macs_per_second": 4338589,
+      "tone_results": {
+        "1000": {
+          "baseline_snr_db": 17.04619383808144,
+          "candidate_snr_db": 18.110500985501126,
+          "output_samples": 259,
+          "snr_gain_db": 1.0643,
+          "source_groups": 3024,
+          "tone_level_change_db": -0.0353
+        },
+        "2800": {
+          "baseline_snr_db": 15.155915501511256,
+          "candidate_snr_db": 14.05048819925054,
+          "output_samples": 352,
+          "snr_gain_db": -1.1054,
+          "source_groups": 4096,
+          "tone_level_change_db": -1.7949
+        },
+        "500": {
+          "baseline_snr_db": 16.491366807384193,
+          "candidate_snr_db": 17.59009281517157,
+          "output_samples": 352,
+          "snr_gain_db": 1.0987,
+          "source_groups": 4096,
+          "tone_level_change_db": -0.0792
+        }
+      },
+      "worst_tone_snr_gain_db": -1.1054
+    },
+    "63": {
+      "generator_off_groups_in": 2944,
+      "generator_off_rms_ratio_db": -0.317,
+      "mean_tone_snr_gain_db": 0.7903,
+      "theoretical_dense_macs_per_second": 5831437,
+      "tone_results": {
+        "1000": {
+          "baseline_snr_db": 17.022757305779916,
+          "candidate_snr_db": 17.822731277745493,
+          "output_samples": 259,
+          "snr_gain_db": 0.8,
+          "source_groups": 3024,
+          "tone_level_change_db": -0.0629
+        },
+        "2800": {
+          "baseline_snr_db": 15.12440197066066,
+          "candidate_snr_db": 16.00961512573052,
+          "output_samples": 352,
+          "snr_gain_db": 0.8852,
+          "source_groups": 4096,
+          "tone_level_change_db": -0.2532
+        },
+        "500": {
+          "baseline_snr_db": 16.546985188768396,
+          "candidate_snr_db": 17.232707818662888,
+          "output_samples": 352,
+          "snr_gain_db": 0.6857,
+          "source_groups": 4096,
+          "tone_level_change_db": -0.1164
+        }
+      },
+      "worst_tone_snr_gain_db": 0.6857
+    }
+  },
+  "rounding": "fractional first-stage outputs retained through stage two, then rounded to 0..64 counts once",
+  "schema": 1,
+  "stage1_cutoff_hz": 16000.0,
+  "stage1_taps": 31,
+  "stage2_tap_counts": [
+    31,
+    63
+  ],
+  "warnings": [
+    "Source spans are 32-44ms; these are preliminary tone results, not population-level evidence.",
+    "Host preprocessing does not establish ARM cycles, latency, ISR fit, or exact MCU rounding behavior.",
+    "The 31-tap first-stage filter is intentionally non-halfband to leave a guard band before factor-two aliasing.",
+    "Two filtering stages add phase/group delay; paired comparisons align the same source-time window after the 32 PCM startup trim."
+  ]
+}

@@ -1,0 +1,1372 @@
+{
+  "conditions": {
+    "2428_m": {
+      "clean_model": {
+        "counts": [
+          447,
+          480,
+          273,
+          0
+        ]
+      },
+      "snr_0db": [
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            748,
+            197,
+            255,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            491,
+            387,
+            322,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            732,
+            202,
+            266,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            484,
+            429,
+            287,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            735,
+            196,
+            269,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            495,
+            412,
+            293,
+            0
+          ]
+        }
+      ],
+      "snr_12db": [
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            543,
+            425,
+            232,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            449,
+            484,
+            267,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            551,
+            426,
+            223,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            471,
+            474,
+            255,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            545,
+            433,
+            222,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            468,
+            486,
+            246,
+            0
+          ]
+        }
+      ],
+      "snr_6db": [
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            611,
+            360,
+            229,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            466,
+            456,
+            278,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            611,
+            357,
+            232,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            479,
+            468,
+            253,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            603,
+            357,
+            240,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            473,
+            472,
+            255,
+            0
+          ]
+        }
+      ]
+    },
+    "251_m": {
+      "clean_model": {
+        "counts": [
+          464,
+          567,
+          169,
+          0
+        ]
+      },
+      "snr_0db": [
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            659,
+            254,
+            287,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            451,
+            475,
+            274,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            651,
+            251,
+            298,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            455,
+            494,
+            251,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            652,
+            252,
+            296,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            458,
+            497,
+            245,
+            0
+          ]
+        }
+      ],
+      "snr_12db": [
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            496,
+            528,
+            176,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            459,
+            569,
+            172,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            495,
+            524,
+            181,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            456,
+            572,
+            172,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            498,
+            523,
+            179,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            441,
+            571,
+            188,
+            0
+          ]
+        }
+      ],
+      "snr_6db": [
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            533,
+            454,
+            213,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            451,
+            559,
+            190,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            530,
+            448,
+            222,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            460,
+            553,
+            187,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            537,
+            455,
+            208,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            447,
+            560,
+            193,
+            0
+          ]
+        }
+      ]
+    },
+    "3081_f": {
+      "clean_model": {
+        "counts": [
+          371,
+          462,
+          367,
+          0
+        ]
+      },
+      "snr_0db": [
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            724,
+            144,
+            332,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            499,
+            447,
+            254,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            719,
+            131,
+            350,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            487,
+            456,
+            257,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            723,
+            135,
+            342,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            517,
+            462,
+            221,
+            0
+          ]
+        }
+      ],
+      "snr_12db": [
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            528,
+            398,
+            274,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            474,
+            443,
+            283,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            538,
+            399,
+            263,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            475,
+            431,
+            294,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            521,
+            392,
+            287,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            473,
+            443,
+            284,
+            0
+          ]
+        }
+      ],
+      "snr_6db": [
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            613,
+            324,
+            263,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            492,
+            439,
+            269,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            615,
+            322,
+            263,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            483,
+            440,
+            277,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            617,
+            317,
+            266,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            494,
+            450,
+            256,
+            0
+          ]
+        }
+      ]
+    },
+    "3536_f": {
+      "clean_model": {
+        "counts": [
+          368,
+          647,
+          185,
+          0
+        ]
+      },
+      "snr_0db": [
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            747,
+            143,
+            310,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            443,
+            585,
+            172,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            722,
+            133,
+            345,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            398,
+            607,
+            195,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            746,
+            132,
+            322,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            450,
+            591,
+            159,
+            0
+          ]
+        }
+      ],
+      "snr_12db": [
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            483,
+            542,
+            175,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            416,
+            683,
+            101,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            483,
+            547,
+            170,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            404,
+            698,
+            98,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            485,
+            546,
+            169,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            405,
+            698,
+            97,
+            0
+          ]
+        }
+      ],
+      "snr_6db": [
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            562,
+            390,
+            248,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            416,
+            677,
+            107,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            557,
+            399,
+            244,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            408,
+            688,
+            104,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            573,
+            387,
+            240,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            399,
+            681,
+            120,
+            0
+          ]
+        }
+      ]
+    },
+    "6313_f": {
+      "clean_model": {
+        "counts": [
+          539,
+          491,
+          170,
+          0
+        ]
+      },
+      "snr_0db": [
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            952,
+            94,
+            154,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            594,
+            394,
+            212,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            962,
+            84,
+            154,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            625,
+            365,
+            210,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            961,
+            89,
+            150,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            605,
+            397,
+            198,
+            0
+          ]
+        }
+      ],
+      "snr_12db": [
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            631,
+            342,
+            227,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            523,
+            518,
+            159,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            634,
+            329,
+            237,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            534,
+            521,
+            145,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            623,
+            341,
+            236,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            519,
+            515,
+            166,
+            0
+          ]
+        }
+      ],
+      "snr_6db": [
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            787,
+            192,
+            221,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            543,
+            487,
+            170,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            788,
+            196,
+            216,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            555,
+            492,
+            153,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            770,
+            202,
+            228,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            527,
+            489,
+            184,
+            0
+          ]
+        }
+      ]
+    },
+    "652_m": {
+      "clean_model": {
+        "counts": [
+          619,
+          289,
+          292,
+          0
+        ]
+      },
+      "snr_0db": [
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            857,
+            118,
+            225,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            623,
+            223,
+            354,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            853,
+            119,
+            228,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            579,
+            236,
+            385,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            846,
+            119,
+            235,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            596,
+            237,
+            367,
+            0
+          ]
+        }
+      ],
+      "snr_12db": [
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            661,
+            273,
+            266,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            601,
+            291,
+            308,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            655,
+            269,
+            276,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            589,
+            298,
+            313,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            656,
+            273,
+            271,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            592,
+            302,
+            306,
+            0
+          ]
+        }
+      ],
+      "snr_6db": [
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            737,
+            233,
+            230,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            590,
+            274,
+            336,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            729,
+            226,
+            245,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            589,
+            288,
+            323,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            721,
+            222,
+            257,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            586,
+            279,
+            335,
+            0
+          ]
+        }
+      ]
+    },
+    "777_m": {
+      "clean_model": {
+        "counts": [
+          472,
+          452,
+          276,
+          0
+        ]
+      },
+      "snr_0db": [
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            787,
+            189,
+            224,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            535,
+            315,
+            350,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            789,
+            184,
+            227,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            512,
+            311,
+            377,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            793,
+            185,
+            222,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            513,
+            318,
+            369,
+            0
+          ]
+        }
+      ],
+      "snr_12db": [
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            567,
+            375,
+            258,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            501,
+            411,
+            288,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            566,
+            371,
+            263,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            501,
+            420,
+            279,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            560,
+            373,
+            267,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            482,
+            433,
+            285,
+            0
+          ]
+        }
+      ],
+      "snr_6db": [
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            633,
+            304,
+            263,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            509,
+            372,
+            319,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            631,
+            298,
+            271,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            504,
+            379,
+            317,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            634,
+            299,
+            267,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            471,
+            384,
+            345,
+            0
+          ]
+        }
+      ]
+    },
+    "8842_f": {
+      "clean_model": {
+        "counts": [
+          427,
+          628,
+          145,
+          0
+        ]
+      },
+      "snr_0db": [
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            678,
+            203,
+            319,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            405,
+            605,
+            190,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            674,
+            199,
+            327,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            391,
+            615,
+            194,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 0.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            677,
+            193,
+            330,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            435,
+            608,
+            157,
+            0
+          ]
+        }
+      ],
+      "snr_12db": [
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            460,
+            575,
+            165,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            400,
+            649,
+            151,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            452,
+            577,
+            171,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            394,
+            654,
+            152,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 12.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            458,
+            576,
+            166,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            411,
+            646,
+            143,
+            0
+          ]
+        }
+      ],
+      "snr_6db": [
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            509,
+            474,
+            217,
+            0
+          ],
+          "seed": 17,
+          "wiener_counts": [
+            397,
+            648,
+            155,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            516,
+            462,
+            222,
+            0
+          ],
+          "seed": 83,
+          "wiener_counts": [
+            386,
+            660,
+            154,
+            0
+          ]
+        },
+        {
+          "actual_input_snr_db": 6.0,
+          "clip_fraction": 0.0,
+          "noisy_counts": [
+            507,
+            463,
+            230,
+            0
+          ],
+          "seed": 211,
+          "wiener_counts": [
+            405,
+            655,
+            140,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "encoder_source": "repository c/fixed/sotto_fx_slim.c, temporary host build with class-count-only instrumentation",
+  "experiment": "fixed-point Sotto slim encoder voiced/unvoiced decision response to GP0 noise and causal Wiener prefilter",
+  "input_vpp": 0.1,
+  "limitations": [
+    "The injected GP0 noise is modeled, not sample-exact physical capture noise.",
+    "A class count does not establish decoded speech intelligibility or quality.",
+    "Host execution does not qualify Cortex-M0 memory, cycles, or firmware integration."
+  ],
+  "noise_source": "RFSim measured-response GP0 PCM model plus seeded GP0 noise",
+  "offline_only": true,
+  "schema": 1,
+  "target_snr_db": [
+    0.0,
+    6.0,
+    12.0
+  ]
+}

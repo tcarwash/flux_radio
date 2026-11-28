@@ -1,0 +1,40 @@
+{
+  "actual_linked_rust_arm": true,
+  "all_counts_0_to_64": true,
+  "consumed": 0,
+  "firmware_bytes": 118476,
+  "firmware_sha256": "bd74b0270b41ea21ce43c1db176244fdc1b91ea478b4553d68ac2da4496299e6",
+  "first_irq_instructions": [
+    768,
+    772,
+    768,
+    772,
+    768,
+    772,
+    768,
+    772
+  ],
+  "irq_count": 512,
+  "irq_halves": 512,
+  "last_irq_instructions": [
+    768,
+    772,
+    768,
+    772,
+    768,
+    772,
+    768,
+    776
+  ],
+  "lost": 0,
+  "max_instructions": 776,
+  "mean_instructions": 770.01,
+  "not_cycle_accurate": true,
+  "offline_only": true,
+  "produced": 1,
+  "raw_buffer_exact": true,
+  "raw_popcounts_sha256": "0c6f9eeadd6c193a0868f69bd5280ffe2a8e1382ebde219a646f6a230190efda",
+  "samples": 4096,
+  "source": "synthetic GPIO DMA half-buffer bit patterns",
+  "stop_needed_in_module": true
+}

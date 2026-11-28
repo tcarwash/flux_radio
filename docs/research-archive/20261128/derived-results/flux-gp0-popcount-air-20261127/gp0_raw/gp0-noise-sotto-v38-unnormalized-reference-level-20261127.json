@@ -1,0 +1,3685 @@
+{
+  "codec": "Sotto v3.8 float C encoder/decoder, 8kHz input path; temporary build",
+  "codec2_source_revision": "598f1bce87c22ebada2b9d0d1fcfd89107b33a09",
+  "conditions": {
+    "librispeech_2428_m__0.025Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0045204,
+      "modeled_source_snr_db_at_measured_noise": -19.426,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.60741,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.9867
+      },
+      "reference_file": "librispeech_2428_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00608,
+            "level_match_gain_db": -111.708,
+            "pesq_nb": 1.8805,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01993,
+            "level_match_gain_db": -111.736,
+            "pesq_nb": 1.2554,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01688,
+            "level_match_gain_db": -111.703,
+            "pesq_nb": 1.259,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.60741,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.9867
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00132,
+            "level_match_gain_db": -111.074,
+            "pesq_nb": 1.2314,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02556,
+            "level_match_gain_db": -111.108,
+            "pesq_nb": 1.2954,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01789,
+            "level_match_gain_db": -111.139,
+            "pesq_nb": 1.3447,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00656,
+            "level_match_gain_db": -110.081,
+            "pesq_nb": 1.166,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02354,
+            "level_match_gain_db": -110.105,
+            "pesq_nb": 1.262,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02356,
+            "level_match_gain_db": -110.114,
+            "pesq_nb": 1.2609,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09579,
+            "level_match_gain_db": -101.737,
+            "pesq_nb": 1.2398,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.11512,
+            "level_match_gain_db": -101.826,
+            "pesq_nb": 1.2959,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09348,
+            "level_match_gain_db": -101.861,
+            "pesq_nb": 1.3156,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07321,
+            "level_match_gain_db": -103.691,
+            "pesq_nb": 1.272,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08389,
+            "level_match_gain_db": -103.72,
+            "pesq_nb": 1.2715,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06059,
+            "level_match_gain_db": -103.725,
+            "pesq_nb": 1.2603,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_2428_m__0.050Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0090408,
+      "modeled_source_snr_db_at_measured_noise": -13.405,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.61321,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 3.2354
+      },
+      "reference_file": "librispeech_2428_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04379,
+            "level_match_gain_db": -105.709,
+            "pesq_nb": 1.2641,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06278,
+            "level_match_gain_db": -105.796,
+            "pesq_nb": 1.2006,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04765,
+            "level_match_gain_db": -105.727,
+            "pesq_nb": 1.2619,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.61321,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 3.2354
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04772,
+            "level_match_gain_db": -105.083,
+            "pesq_nb": 1.5099,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06275,
+            "level_match_gain_db": -105.18,
+            "pesq_nb": 1.3991,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05141,
+            "level_match_gain_db": -105.155,
+            "pesq_nb": 1.312,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05746,
+            "level_match_gain_db": -104.156,
+            "pesq_nb": 1.2905,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0737,
+            "level_match_gain_db": -104.278,
+            "pesq_nb": 1.4109,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05914,
+            "level_match_gain_db": -104.262,
+            "pesq_nb": 1.3109,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20895,
+            "level_match_gain_db": -96.123,
+            "pesq_nb": 1.3204,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.22455,
+            "level_match_gain_db": -96.164,
+            "pesq_nb": 1.3901,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.21688,
+            "level_match_gain_db": -96.118,
+            "pesq_nb": 1.3084,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1551,
+            "level_match_gain_db": -97.9,
+            "pesq_nb": 1.3097,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17517,
+            "level_match_gain_db": -97.904,
+            "pesq_nb": 1.3022,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1663,
+            "level_match_gain_db": -97.927,
+            "pesq_nb": 1.3034,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_2428_m__0.100Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0180817,
+      "modeled_source_snr_db_at_measured_noise": -7.384,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.61112,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 3.3102
+      },
+      "reference_file": "librispeech_2428_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14971,
+            "level_match_gain_db": -99.837,
+            "pesq_nb": 1.2903,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14698,
+            "level_match_gain_db": -99.89,
+            "pesq_nb": 1.3145,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14143,
+            "level_match_gain_db": -99.898,
+            "pesq_nb": 1.3254,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.61112,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 3.3102
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16623,
+            "level_match_gain_db": -99.243,
+            "pesq_nb": 1.309,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17776,
+            "level_match_gain_db": -99.342,
+            "pesq_nb": 1.4079,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.13918,
+            "level_match_gain_db": -99.313,
+            "pesq_nb": 1.2342,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15906,
+            "level_match_gain_db": -98.496,
+            "pesq_nb": 1.4058,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1833,
+            "level_match_gain_db": -98.512,
+            "pesq_nb": 1.7254,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16888,
+            "level_match_gain_db": -98.486,
+            "pesq_nb": 1.3315,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34009,
+            "level_match_gain_db": -92.436,
+            "pesq_nb": 1.4185,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34726,
+            "level_match_gain_db": -92.438,
+            "pesq_nb": 1.4298,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34866,
+            "level_match_gain_db": -92.485,
+            "pesq_nb": 1.4205,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3001,
+            "level_match_gain_db": -93.363,
+            "pesq_nb": 1.3928,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31869,
+            "level_match_gain_db": -93.33,
+            "pesq_nb": 1.3976,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32071,
+            "level_match_gain_db": -93.347,
+            "pesq_nb": 1.3896,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_251_m__0.025Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0060695,
+      "modeled_source_snr_db_at_measured_noise": -16.866,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.64696,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.669
+      },
+      "reference_file": "librispeech_251_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02782,
+            "level_match_gain_db": -109.032,
+            "pesq_nb": 1.697,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00845,
+            "level_match_gain_db": -109.078,
+            "pesq_nb": 1.1111,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0258,
+            "level_match_gain_db": -109.023,
+            "pesq_nb": 1.3209,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.64696,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.669
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02826,
+            "level_match_gain_db": -108.402,
+            "pesq_nb": 1.1462,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01439,
+            "level_match_gain_db": -108.457,
+            "pesq_nb": 1.1625,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0322,
+            "level_match_gain_db": -108.461,
+            "pesq_nb": 1.1592,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0428,
+            "level_match_gain_db": -107.402,
+            "pesq_nb": 1.2343,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01981,
+            "level_match_gain_db": -107.434,
+            "pesq_nb": 1.2153,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04583,
+            "level_match_gain_db": -107.45,
+            "pesq_nb": 1.2054,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1686,
+            "level_match_gain_db": -99.143,
+            "pesq_nb": 1.1661,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.13544,
+            "level_match_gain_db": -99.2,
+            "pesq_nb": 1.1769,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15424,
+            "level_match_gain_db": -99.237,
+            "pesq_nb": 1.1723,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.12369,
+            "level_match_gain_db": -101.02,
+            "pesq_nb": 1.2185,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08521,
+            "level_match_gain_db": -101.081,
+            "pesq_nb": 1.1868,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.12433,
+            "level_match_gain_db": -101.123,
+            "pesq_nb": 1.219,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_251_m__0.050Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0121389,
+      "modeled_source_snr_db_at_measured_noise": -10.845,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.64991,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.726
+      },
+      "reference_file": "librispeech_251_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09154,
+            "level_match_gain_db": -103.042,
+            "pesq_nb": 1.1954,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06602,
+            "level_match_gain_db": -103.049,
+            "pesq_nb": 1.199,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0988,
+            "level_match_gain_db": -103.082,
+            "pesq_nb": 1.1648,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.64991,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.726
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10496,
+            "level_match_gain_db": -102.417,
+            "pesq_nb": 1.134,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06505,
+            "level_match_gain_db": -102.551,
+            "pesq_nb": 1.1574,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09489,
+            "level_match_gain_db": -102.515,
+            "pesq_nb": 1.2219,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10377,
+            "level_match_gain_db": -101.548,
+            "pesq_nb": 1.1205,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08543,
+            "level_match_gain_db": -101.646,
+            "pesq_nb": 1.1582,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1168,
+            "level_match_gain_db": -101.581,
+            "pesq_nb": 1.1941,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32441,
+            "level_match_gain_db": -94.125,
+            "pesq_nb": 1.2544,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30188,
+            "level_match_gain_db": -94.143,
+            "pesq_nb": 1.2181,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3122,
+            "level_match_gain_db": -94.176,
+            "pesq_nb": 1.2162,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25724,
+            "level_match_gain_db": -95.476,
+            "pesq_nb": 1.1939,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.22637,
+            "level_match_gain_db": -95.626,
+            "pesq_nb": 1.19,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25277,
+            "level_match_gain_db": -95.573,
+            "pesq_nb": 1.1988,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_251_m__0.100Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0242779,
+      "modeled_source_snr_db_at_measured_noise": -4.825,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.6487,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.7359
+      },
+      "reference_file": "librispeech_251_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20859,
+            "level_match_gain_db": -97.326,
+            "pesq_nb": 1.1951,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18706,
+            "level_match_gain_db": -97.34,
+            "pesq_nb": 1.2458,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.21932,
+            "level_match_gain_db": -97.36,
+            "pesq_nb": 1.1868,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.6487,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.7359
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.23354,
+            "level_match_gain_db": -96.819,
+            "pesq_nb": 1.2829,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.21385,
+            "level_match_gain_db": -96.864,
+            "pesq_nb": 1.1937,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.24126,
+            "level_match_gain_db": -96.819,
+            "pesq_nb": 1.1849,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.24549,
+            "level_match_gain_db": -96.031,
+            "pesq_nb": 1.2118,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.22907,
+            "level_match_gain_db": -96.083,
+            "pesq_nb": 1.2056,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.26144,
+            "level_match_gain_db": -96.038,
+            "pesq_nb": 1.1783,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43703,
+            "level_match_gain_db": -91.467,
+            "pesq_nb": 1.3473,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.43155,
+            "level_match_gain_db": -91.592,
+            "pesq_nb": 1.3343,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.45067,
+            "level_match_gain_db": -91.594,
+            "pesq_nb": 1.3412,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.40654,
+            "level_match_gain_db": -92.172,
+            "pesq_nb": 1.2916,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.3848,
+            "level_match_gain_db": -92.149,
+            "pesq_nb": 1.287,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.40367,
+            "level_match_gain_db": -92.102,
+            "pesq_nb": 1.2904,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_3081_f__0.025Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0033917,
+      "modeled_source_snr_db_at_measured_noise": -21.921,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.48357,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.4733
+      },
+      "reference_file": "librispeech_3081_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.0034,
+            "level_match_gain_db": -114.806,
+            "pesq_nb": 1.3845,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00148,
+            "level_match_gain_db": -114.87,
+            "pesq_nb": 1.2493,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.00276,
+            "level_match_gain_db": -114.829,
+            "pesq_nb": 1.2852,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.48357,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.4733
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.00213,
+            "level_match_gain_db": -114.129,
+            "pesq_nb": 1.7123,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00272,
+            "level_match_gain_db": -114.216,
+            "pesq_nb": 1.1255,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.00163,
+            "level_match_gain_db": -114.162,
+            "pesq_nb": 1.1883,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.00453,
+            "level_match_gain_db": -113.179,
+            "pesq_nb": 1.3354,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00231,
+            "level_match_gain_db": -113.202,
+            "pesq_nb": 1.1087,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.00419,
+            "level_match_gain_db": -113.213,
+            "pesq_nb": 1.1242,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02955,
+            "level_match_gain_db": -104.786,
+            "pesq_nb": 1.2381,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02467,
+            "level_match_gain_db": -104.895,
+            "pesq_nb": 1.2561,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02324,
+            "level_match_gain_db": -104.882,
+            "pesq_nb": 1.2035,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01494,
+            "level_match_gain_db": -106.643,
+            "pesq_nb": 1.323,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01394,
+            "level_match_gain_db": -106.758,
+            "pesq_nb": 1.2108,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01227,
+            "level_match_gain_db": -106.769,
+            "pesq_nb": 1.4068,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_3081_f__0.050Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0067833,
+      "modeled_source_snr_db_at_measured_noise": -15.9,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.48825,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.4634
+      },
+      "reference_file": "librispeech_3081_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00593,
+            "level_match_gain_db": -108.764,
+            "pesq_nb": 1.126,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00892,
+            "level_match_gain_db": -108.809,
+            "pesq_nb": 1.1009,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00452,
+            "level_match_gain_db": -108.782,
+            "pesq_nb": 1.1502,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.48825,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.4634
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01185,
+            "level_match_gain_db": -108.137,
+            "pesq_nb": 1.2898,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0085,
+            "level_match_gain_db": -108.195,
+            "pesq_nb": 1.2406,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00732,
+            "level_match_gain_db": -108.163,
+            "pesq_nb": 1.205,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01483,
+            "level_match_gain_db": -107.172,
+            "pesq_nb": 1.2343,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01388,
+            "level_match_gain_db": -107.203,
+            "pesq_nb": 1.1363,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00994,
+            "level_match_gain_db": -107.215,
+            "pesq_nb": 1.109,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08284,
+            "level_match_gain_db": -98.971,
+            "pesq_nb": 1.2163,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08615,
+            "level_match_gain_db": -98.979,
+            "pesq_nb": 1.655,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0841,
+            "level_match_gain_db": -99.008,
+            "pesq_nb": 1.2042,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06956,
+            "level_match_gain_db": -100.845,
+            "pesq_nb": 1.2147,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04687,
+            "level_match_gain_db": -100.992,
+            "pesq_nb": 1.2626,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05605,
+            "level_match_gain_db": -100.866,
+            "pesq_nb": 1.3773,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_3081_f__0.100Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0135666,
+      "modeled_source_snr_db_at_measured_noise": -9.88,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.4873,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.4859
+      },
+      "reference_file": "librispeech_3081_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05731,
+            "level_match_gain_db": -102.871,
+            "pesq_nb": 1.2785,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04278,
+            "level_match_gain_db": -102.905,
+            "pesq_nb": 1.2315,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03061,
+            "level_match_gain_db": -102.957,
+            "pesq_nb": 1.3456,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.4873,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.4859
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05481,
+            "level_match_gain_db": -102.331,
+            "pesq_nb": 1.2689,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05608,
+            "level_match_gain_db": -102.398,
+            "pesq_nb": 1.2186,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05049,
+            "level_match_gain_db": -102.401,
+            "pesq_nb": 1.2625,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06474,
+            "level_match_gain_db": -101.439,
+            "pesq_nb": 1.2046,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05856,
+            "level_match_gain_db": -101.503,
+            "pesq_nb": 1.2165,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04235,
+            "level_match_gain_db": -101.438,
+            "pesq_nb": 1.2684,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.22547,
+            "level_match_gain_db": -94.032,
+            "pesq_nb": 1.4922,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20506,
+            "level_match_gain_db": -94.085,
+            "pesq_nb": 1.4131,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.216,
+            "level_match_gain_db": -94.078,
+            "pesq_nb": 1.316,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.189,
+            "level_match_gain_db": -95.402,
+            "pesq_nb": 1.2816,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1652,
+            "level_match_gain_db": -95.467,
+            "pesq_nb": 1.5026,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16109,
+            "level_match_gain_db": -95.272,
+            "pesq_nb": 1.2704,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_3536_f__0.025Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0040319,
+      "modeled_source_snr_db_at_measured_noise": -20.419,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.58045,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.6401
+      },
+      "reference_file": "librispeech_3536_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01485,
+            "level_match_gain_db": -113.122,
+            "pesq_nb": 1.1147,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02852,
+            "level_match_gain_db": -113.144,
+            "pesq_nb": 1.1281,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02031,
+            "level_match_gain_db": -113.122,
+            "pesq_nb": 1.1294,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.58045,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.6401
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01719,
+            "level_match_gain_db": -112.448,
+            "pesq_nb": 1.1141,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02981,
+            "level_match_gain_db": -112.481,
+            "pesq_nb": 1.1447,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02643,
+            "level_match_gain_db": -112.459,
+            "pesq_nb": 1.4453,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01825,
+            "level_match_gain_db": -111.451,
+            "pesq_nb": 1.2028,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0322,
+            "level_match_gain_db": -111.463,
+            "pesq_nb": 1.212,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02495,
+            "level_match_gain_db": -111.523,
+            "pesq_nb": 1.199,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06081,
+            "level_match_gain_db": -103.153,
+            "pesq_nb": 1.134,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0744,
+            "level_match_gain_db": -103.32,
+            "pesq_nb": 1.2274,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06464,
+            "level_match_gain_db": -103.305,
+            "pesq_nb": 1.1346,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05001,
+            "level_match_gain_db": -105.025,
+            "pesq_nb": 1.1692,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05964,
+            "level_match_gain_db": -105.063,
+            "pesq_nb": 1.183,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05449,
+            "level_match_gain_db": -105.153,
+            "pesq_nb": 1.1326,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_3536_f__0.050Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0080637,
+      "modeled_source_snr_db_at_measured_noise": -14.398,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.58393,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.9507
+      },
+      "reference_file": "librispeech_3536_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03777,
+            "level_match_gain_db": -106.966,
+            "pesq_nb": 1.6005,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04823,
+            "level_match_gain_db": -106.991,
+            "pesq_nb": 1.4357,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03839,
+            "level_match_gain_db": -106.982,
+            "pesq_nb": 1.191,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.58393,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.9507
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04059,
+            "level_match_gain_db": -106.323,
+            "pesq_nb": 1.2735,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0546,
+            "level_match_gain_db": -106.388,
+            "pesq_nb": 1.1553,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04351,
+            "level_match_gain_db": -106.414,
+            "pesq_nb": 1.1318,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0398,
+            "level_match_gain_db": -105.419,
+            "pesq_nb": 1.1354,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06155,
+            "level_match_gain_db": -105.43,
+            "pesq_nb": 1.1454,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05318,
+            "level_match_gain_db": -105.5,
+            "pesq_nb": 1.1418,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15347,
+            "level_match_gain_db": -97.349,
+            "pesq_nb": 1.1861,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16479,
+            "level_match_gain_db": -97.391,
+            "pesq_nb": 1.1746,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14341,
+            "level_match_gain_db": -97.435,
+            "pesq_nb": 1.2015,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.11293,
+            "level_match_gain_db": -99.173,
+            "pesq_nb": 1.185,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.11358,
+            "level_match_gain_db": -99.24,
+            "pesq_nb": 1.1496,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10768,
+            "level_match_gain_db": -99.245,
+            "pesq_nb": 1.2282,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_3536_f__0.100Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0161275,
+      "modeled_source_snr_db_at_measured_noise": -8.378,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.58765,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.959
+      },
+      "reference_file": "librispeech_3536_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0878,
+            "level_match_gain_db": -101.179,
+            "pesq_nb": 1.1516,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09747,
+            "level_match_gain_db": -101.243,
+            "pesq_nb": 1.1545,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09631,
+            "level_match_gain_db": -101.219,
+            "pesq_nb": 1.1518,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.58765,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.959
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09846,
+            "level_match_gain_db": -100.58,
+            "pesq_nb": 1.172,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09717,
+            "level_match_gain_db": -100.716,
+            "pesq_nb": 1.1455,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08793,
+            "level_match_gain_db": -100.604,
+            "pesq_nb": 1.1522,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.11322,
+            "level_match_gain_db": -99.721,
+            "pesq_nb": 1.1491,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.11331,
+            "level_match_gain_db": -99.759,
+            "pesq_nb": 1.1477,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09537,
+            "level_match_gain_db": -99.726,
+            "pesq_nb": 1.1932,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27456,
+            "level_match_gain_db": -93.043,
+            "pesq_nb": 1.3122,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27869,
+            "level_match_gain_db": -93.13,
+            "pesq_nb": 1.3227,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27754,
+            "level_match_gain_db": -93.14,
+            "pesq_nb": 1.3126,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.2152,
+            "level_match_gain_db": -94.115,
+            "pesq_nb": 1.2428,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.23929,
+            "level_match_gain_db": -94.189,
+            "pesq_nb": 1.2599,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.22658,
+            "level_match_gain_db": -94.225,
+            "pesq_nb": 1.2516,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_6313_f__0.025Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0027444,
+      "modeled_source_snr_db_at_measured_noise": -23.76,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.54462,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.3486
+      },
+      "reference_file": "librispeech_6313_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.00022,
+            "level_match_gain_db": -116.81,
+            "pesq_nb": 1.2126,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01041,
+            "level_match_gain_db": -116.822,
+            "pesq_nb": 1.1226,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04322,
+            "level_match_gain_db": -116.824,
+            "pesq_nb": 1.3546,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.54462,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.3486
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.00201,
+            "level_match_gain_db": -116.11,
+            "pesq_nb": 1.1687,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00918,
+            "level_match_gain_db": -116.126,
+            "pesq_nb": 1.3606,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04383,
+            "level_match_gain_db": -116.144,
+            "pesq_nb": 1.191,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": -0.00046,
+            "level_match_gain_db": -115.178,
+            "pesq_nb": 1.1035,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01145,
+            "level_match_gain_db": -115.168,
+            "pesq_nb": 1.1722,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04424,
+            "level_match_gain_db": -115.186,
+            "pesq_nb": 1.1086,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0033,
+            "level_match_gain_db": -106.709,
+            "pesq_nb": 1.1527,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03245,
+            "level_match_gain_db": -106.772,
+            "pesq_nb": 1.2716,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06497,
+            "level_match_gain_db": -106.765,
+            "pesq_nb": 1.1585,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02372,
+            "level_match_gain_db": -108.641,
+            "pesq_nb": 1.1985,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02756,
+            "level_match_gain_db": -108.658,
+            "pesq_nb": 1.1394,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05202,
+            "level_match_gain_db": -108.649,
+            "pesq_nb": 1.225,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_6313_f__0.050Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0054887,
+      "modeled_source_snr_db_at_measured_noise": -17.74,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.5557,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.6792
+      },
+      "reference_file": "librispeech_6313_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01119,
+            "level_match_gain_db": -110.613,
+            "pesq_nb": 1.2127,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02173,
+            "level_match_gain_db": -110.609,
+            "pesq_nb": 1.247,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05171,
+            "level_match_gain_db": -110.629,
+            "pesq_nb": 1.1124,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.5557,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.6792
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01454,
+            "level_match_gain_db": -109.928,
+            "pesq_nb": 1.2039,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02347,
+            "level_match_gain_db": -109.965,
+            "pesq_nb": 1.3033,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04928,
+            "level_match_gain_db": -109.979,
+            "pesq_nb": 1.2302,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0194,
+            "level_match_gain_db": -109.001,
+            "pesq_nb": 1.1474,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02634,
+            "level_match_gain_db": -108.999,
+            "pesq_nb": 1.1658,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04692,
+            "level_match_gain_db": -109.021,
+            "pesq_nb": 1.1919,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06163,
+            "level_match_gain_db": -100.793,
+            "pesq_nb": 1.2613,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06593,
+            "level_match_gain_db": -100.86,
+            "pesq_nb": 1.2077,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10257,
+            "level_match_gain_db": -100.812,
+            "pesq_nb": 1.1845,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05114,
+            "level_match_gain_db": -102.646,
+            "pesq_nb": 1.1687,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04872,
+            "level_match_gain_db": -102.726,
+            "pesq_nb": 1.1811,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0934,
+            "level_match_gain_db": -102.722,
+            "pesq_nb": 1.1922,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_6313_f__0.100Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0109775,
+      "modeled_source_snr_db_at_measured_noise": -11.719,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.55504,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.6925
+      },
+      "reference_file": "librispeech_6313_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02645,
+            "level_match_gain_db": -104.735,
+            "pesq_nb": 1.157,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02843,
+            "level_match_gain_db": -104.785,
+            "pesq_nb": 1.1548,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08362,
+            "level_match_gain_db": -104.831,
+            "pesq_nb": 1.2846,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.55504,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.6925
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03849,
+            "level_match_gain_db": -104.132,
+            "pesq_nb": 1.2661,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04715,
+            "level_match_gain_db": -104.197,
+            "pesq_nb": 1.1632,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0835,
+            "level_match_gain_db": -104.213,
+            "pesq_nb": 1.2303,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04044,
+            "level_match_gain_db": -103.263,
+            "pesq_nb": 1.1635,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05111,
+            "level_match_gain_db": -103.287,
+            "pesq_nb": 1.1708,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08193,
+            "level_match_gain_db": -103.281,
+            "pesq_nb": 1.1783,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14347,
+            "level_match_gain_db": -95.77,
+            "pesq_nb": 1.2853,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16687,
+            "level_match_gain_db": -95.858,
+            "pesq_nb": 1.3239,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19005,
+            "level_match_gain_db": -95.801,
+            "pesq_nb": 1.3045,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.13731,
+            "level_match_gain_db": -97.323,
+            "pesq_nb": 1.3337,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.13374,
+            "level_match_gain_db": -97.324,
+            "pesq_nb": 1.2656,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16009,
+            "level_match_gain_db": -97.338,
+            "pesq_nb": 1.2528,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_652_m__0.025Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0047124,
+      "modeled_source_snr_db_at_measured_noise": -19.064,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.57168,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.6123
+      },
+      "reference_file": "librispeech_652_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0231,
+            "level_match_gain_db": -111.489,
+            "pesq_nb": 2.5669,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00589,
+            "level_match_gain_db": -111.494,
+            "pesq_nb": 1.1621,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03192,
+            "level_match_gain_db": -111.465,
+            "pesq_nb": 1.1379,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.57168,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.6123
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02334,
+            "level_match_gain_db": -110.773,
+            "pesq_nb": 1.1197,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00334,
+            "level_match_gain_db": -110.811,
+            "pesq_nb": 1.1169,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0345,
+            "level_match_gain_db": -110.845,
+            "pesq_nb": 1.2221,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02798,
+            "level_match_gain_db": -109.831,
+            "pesq_nb": 1.1427,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.00935,
+            "level_match_gain_db": -109.853,
+            "pesq_nb": 1.5016,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03691,
+            "level_match_gain_db": -109.873,
+            "pesq_nb": 1.2269,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09378,
+            "level_match_gain_db": -101.421,
+            "pesq_nb": 1.1627,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08103,
+            "level_match_gain_db": -101.603,
+            "pesq_nb": 1.1818,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10377,
+            "level_match_gain_db": -101.626,
+            "pesq_nb": 1.1704,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07721,
+            "level_match_gain_db": -103.369,
+            "pesq_nb": 1.2057,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05673,
+            "level_match_gain_db": -103.412,
+            "pesq_nb": 1.2116,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07538,
+            "level_match_gain_db": -103.459,
+            "pesq_nb": 1.1549,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_652_m__0.050Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0094248,
+      "modeled_source_snr_db_at_measured_noise": -13.044,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.57549,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.7646
+      },
+      "reference_file": "librispeech_652_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06132,
+            "level_match_gain_db": -105.485,
+            "pesq_nb": 1.2319,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04766,
+            "level_match_gain_db": -105.493,
+            "pesq_nb": 1.1452,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06767,
+            "level_match_gain_db": -105.471,
+            "pesq_nb": 1.1956,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.57549,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.7646
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06697,
+            "level_match_gain_db": -104.883,
+            "pesq_nb": 1.2487,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04454,
+            "level_match_gain_db": -104.909,
+            "pesq_nb": 1.1657,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07115,
+            "level_match_gain_db": -104.931,
+            "pesq_nb": 1.2648,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07721,
+            "level_match_gain_db": -103.88,
+            "pesq_nb": 1.169,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04361,
+            "level_match_gain_db": -103.954,
+            "pesq_nb": 1.136,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07855,
+            "level_match_gain_db": -104.013,
+            "pesq_nb": 1.1755,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20404,
+            "level_match_gain_db": -95.967,
+            "pesq_nb": 1.2425,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.21642,
+            "level_match_gain_db": -96.024,
+            "pesq_nb": 1.2246,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.2158,
+            "level_match_gain_db": -95.957,
+            "pesq_nb": 1.2159,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15727,
+            "level_match_gain_db": -97.651,
+            "pesq_nb": 1.3572,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16801,
+            "level_match_gain_db": -97.726,
+            "pesq_nb": 1.3848,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18493,
+            "level_match_gain_db": -97.627,
+            "pesq_nb": 1.1677,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_652_m__0.100Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0188495,
+      "modeled_source_snr_db_at_measured_noise": -7.023,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.57147,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.7585
+      },
+      "reference_file": "librispeech_652_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14339,
+            "level_match_gain_db": -99.648,
+            "pesq_nb": 1.313,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.13426,
+            "level_match_gain_db": -99.604,
+            "pesq_nb": 1.2921,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15,
+            "level_match_gain_db": -99.621,
+            "pesq_nb": 1.1845,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.57147,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.7585
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14953,
+            "level_match_gain_db": -99.026,
+            "pesq_nb": 1.303,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.13614,
+            "level_match_gain_db": -99.078,
+            "pesq_nb": 1.1597,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16671,
+            "level_match_gain_db": -99.052,
+            "pesq_nb": 1.1523,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15951,
+            "level_match_gain_db": -98.261,
+            "pesq_nb": 1.1689,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16083,
+            "level_match_gain_db": -98.316,
+            "pesq_nb": 1.3831,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16616,
+            "level_match_gain_db": -98.23,
+            "pesq_nb": 1.3031,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31685,
+            "level_match_gain_db": -92.467,
+            "pesq_nb": 1.2962,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30051,
+            "level_match_gain_db": -92.483,
+            "pesq_nb": 1.3017,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31857,
+            "level_match_gain_db": -92.39,
+            "pesq_nb": 1.3092,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28149,
+            "level_match_gain_db": -93.221,
+            "pesq_nb": 1.2668,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27061,
+            "level_match_gain_db": -93.38,
+            "pesq_nb": 1.2663,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.28225,
+            "level_match_gain_db": -93.308,
+            "pesq_nb": 1.2768,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_777_m__0.025Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0062192,
+      "modeled_source_snr_db_at_measured_noise": -16.654,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.56395,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.8835
+      },
+      "reference_file": "librispeech_777_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01893,
+            "level_match_gain_db": -108.882,
+            "pesq_nb": 2.1768,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01277,
+            "level_match_gain_db": -108.942,
+            "pesq_nb": 1.1776,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03917,
+            "level_match_gain_db": -108.91,
+            "pesq_nb": 1.3267,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.56395,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.8835
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02151,
+            "level_match_gain_db": -108.251,
+            "pesq_nb": 1.8167,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0183,
+            "level_match_gain_db": -108.276,
+            "pesq_nb": 1.3166,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04429,
+            "level_match_gain_db": -108.343,
+            "pesq_nb": 1.5913,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03101,
+            "level_match_gain_db": -107.321,
+            "pesq_nb": 1.298,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01972,
+            "level_match_gain_db": -107.308,
+            "pesq_nb": 1.3658,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05015,
+            "level_match_gain_db": -107.326,
+            "pesq_nb": 1.1816,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.13916,
+            "level_match_gain_db": -98.944,
+            "pesq_nb": 1.2277,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10512,
+            "level_match_gain_db": -99.014,
+            "pesq_nb": 1.2043,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15488,
+            "level_match_gain_db": -99.002,
+            "pesq_nb": 1.1791,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10872,
+            "level_match_gain_db": -100.817,
+            "pesq_nb": 1.2,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07119,
+            "level_match_gain_db": -100.961,
+            "pesq_nb": 1.2496,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1152,
+            "level_match_gain_db": -100.935,
+            "pesq_nb": 1.2339,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_777_m__0.050Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0124383,
+      "modeled_source_snr_db_at_measured_noise": -10.634,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.57786,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 3.1018
+      },
+      "reference_file": "librispeech_777_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0862,
+            "level_match_gain_db": -102.939,
+            "pesq_nb": 1.1932,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07443,
+            "level_match_gain_db": -102.951,
+            "pesq_nb": 1.1818,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08869,
+            "level_match_gain_db": -102.973,
+            "pesq_nb": 1.3219,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.57786,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 3.1018
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10007,
+            "level_match_gain_db": -102.316,
+            "pesq_nb": 1.1717,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0694,
+            "level_match_gain_db": -102.408,
+            "pesq_nb": 1.1442,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.10387,
+            "level_match_gain_db": -102.423,
+            "pesq_nb": 1.2355,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09541,
+            "level_match_gain_db": -101.408,
+            "pesq_nb": 1.179,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08168,
+            "level_match_gain_db": -101.537,
+            "pesq_nb": 1.286,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0956,
+            "level_match_gain_db": -101.525,
+            "pesq_nb": 1.7009,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25188,
+            "level_match_gain_db": -94.017,
+            "pesq_nb": 1.2912,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.23358,
+            "level_match_gain_db": -94.088,
+            "pesq_nb": 1.2853,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25645,
+            "level_match_gain_db": -94.049,
+            "pesq_nb": 1.2745,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.2024,
+            "level_match_gain_db": -95.379,
+            "pesq_nb": 1.2608,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20563,
+            "level_match_gain_db": -95.524,
+            "pesq_nb": 1.2538,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.22251,
+            "level_match_gain_db": -95.481,
+            "pesq_nb": 1.2441,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_777_m__0.100Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0248767,
+      "modeled_source_snr_db_at_measured_noise": -4.613,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.57308,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 3.2356
+      },
+      "reference_file": "librispeech_777_m__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18569,
+            "level_match_gain_db": -97.111,
+            "pesq_nb": 1.2304,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16739,
+            "level_match_gain_db": -97.204,
+            "pesq_nb": 1.225,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19401,
+            "level_match_gain_db": -97.291,
+            "pesq_nb": 1.2347,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.57308,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 3.2356
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17659,
+            "level_match_gain_db": -96.724,
+            "pesq_nb": 1.2223,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20326,
+            "level_match_gain_db": -96.699,
+            "pesq_nb": 1.2126,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20458,
+            "level_match_gain_db": -96.768,
+            "pesq_nb": 1.2335,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.21424,
+            "level_match_gain_db": -96.015,
+            "pesq_nb": 1.226,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.18944,
+            "level_match_gain_db": -95.997,
+            "pesq_nb": 1.2382,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.22715,
+            "level_match_gain_db": -96.019,
+            "pesq_nb": 1.2612,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33389,
+            "level_match_gain_db": -91.492,
+            "pesq_nb": 1.4078,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.33042,
+            "level_match_gain_db": -91.508,
+            "pesq_nb": 1.4295,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34079,
+            "level_match_gain_db": -91.448,
+            "pesq_nb": 1.4217,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30603,
+            "level_match_gain_db": -92.101,
+            "pesq_nb": 1.3063,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30888,
+            "level_match_gain_db": -92.033,
+            "pesq_nb": 1.3612,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31833,
+            "level_match_gain_db": -92.054,
+            "pesq_nb": 1.379,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_8842_f__0.025Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0042521,
+      "modeled_source_snr_db_at_measured_noise": -19.957,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.56505,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.4691
+      },
+      "reference_file": "librispeech_8842_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.01915,
+            "level_match_gain_db": -112.621,
+            "pesq_nb": 1.0874,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03445,
+            "level_match_gain_db": -112.632,
+            "pesq_nb": 1.1797,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02838,
+            "level_match_gain_db": -112.607,
+            "pesq_nb": 1.1085,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.56505,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.4691
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02264,
+            "level_match_gain_db": -111.943,
+            "pesq_nb": 1.1441,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03216,
+            "level_match_gain_db": -111.935,
+            "pesq_nb": 1.2431,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03005,
+            "level_match_gain_db": -112.029,
+            "pesq_nb": 1.1113,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.02845,
+            "level_match_gain_db": -110.956,
+            "pesq_nb": 1.1094,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.04042,
+            "level_match_gain_db": -111.004,
+            "pesq_nb": 1.113,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.03087,
+            "level_match_gain_db": -110.998,
+            "pesq_nb": 1.2158,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08623,
+            "level_match_gain_db": -102.701,
+            "pesq_nb": 1.2261,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09042,
+            "level_match_gain_db": -102.94,
+            "pesq_nb": 1.2466,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0772,
+            "level_match_gain_db": -102.924,
+            "pesq_nb": 1.2696,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07606,
+            "level_match_gain_db": -104.581,
+            "pesq_nb": 1.309,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07314,
+            "level_match_gain_db": -104.687,
+            "pesq_nb": 1.2607,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.08063,
+            "level_match_gain_db": -104.707,
+            "pesq_nb": 1.2509,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_8842_f__0.050Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0085042,
+      "modeled_source_snr_db_at_measured_noise": -13.936,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.5678,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.6121
+      },
+      "reference_file": "librispeech_8842_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.0544,
+            "level_match_gain_db": -106.791,
+            "pesq_nb": 1.1037,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05926,
+            "level_match_gain_db": -106.875,
+            "pesq_nb": 1.3206,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.05809,
+            "level_match_gain_db": -106.843,
+            "pesq_nb": 1.0825,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.5678,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.6121
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06051,
+            "level_match_gain_db": -106.166,
+            "pesq_nb": 1.1774,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06237,
+            "level_match_gain_db": -106.261,
+            "pesq_nb": 1.1921,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06266,
+            "level_match_gain_db": -106.247,
+            "pesq_nb": 1.1404,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.06279,
+            "level_match_gain_db": -105.258,
+            "pesq_nb": 1.115,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07072,
+            "level_match_gain_db": -105.319,
+            "pesq_nb": 1.2628,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.07107,
+            "level_match_gain_db": -105.318,
+            "pesq_nb": 1.1594,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.17956,
+            "level_match_gain_db": -97.396,
+            "pesq_nb": 1.2267,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19541,
+            "level_match_gain_db": -97.575,
+            "pesq_nb": 1.2245,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15551,
+            "level_match_gain_db": -97.502,
+            "pesq_nb": 1.2218,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14521,
+            "level_match_gain_db": -99.159,
+            "pesq_nb": 1.2138,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14171,
+            "level_match_gain_db": -99.264,
+            "pesq_nb": 1.2013,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.13044,
+            "level_match_gain_db": -99.325,
+            "pesq_nb": 1.2144,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    },
+    "librispeech_8842_f__0.100Vpp": {
+      "duration_s": 12.0,
+      "modeled_clean_signal_rms_fs": 0.0170085,
+      "modeled_source_snr_db_at_measured_noise": -7.916,
+      "noise_free_gp0_model_baseline": {
+        "clipped_samples_after_level_match": 0,
+        "estoi": 0.56588,
+        "level_match_gain_db": -90.309,
+        "pesq_nb": 2.7054
+      },
+      "reference_file": "librispeech_8842_f__original16.flac",
+      "scenarios": {
+        "measured_noise": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1269,
+            "level_match_gain_db": -101.001,
+            "pesq_nb": 1.2072,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.12377,
+            "level_match_gain_db": -101.124,
+            "pesq_nb": 1.1847,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.09621,
+            "level_match_gain_db": -101.063,
+            "pesq_nb": 1.2427,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_free": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.56588,
+            "level_match_gain_db": -90.309,
+            "pesq_nb": 2.7054
+          }
+        ],
+        "noise_minus_0.6dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.12441,
+            "level_match_gain_db": -100.487,
+            "pesq_nb": 1.1783,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.12609,
+            "level_match_gain_db": -100.525,
+            "pesq_nb": 1.1701,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.11195,
+            "level_match_gain_db": -100.454,
+            "pesq_nb": 1.1927,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_1.4dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.14246,
+            "level_match_gain_db": -99.639,
+            "pesq_nb": 1.2153,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.15079,
+            "level_match_gain_db": -99.78,
+            "pesq_nb": 1.1817,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.11927,
+            "level_match_gain_db": -99.776,
+            "pesq_nb": 1.2021,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_10dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29924,
+            "level_match_gain_db": -92.882,
+            "pesq_nb": 1.3471,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31775,
+            "level_match_gain_db": -92.884,
+            "pesq_nb": 1.3585,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29092,
+            "level_match_gain_db": -92.891,
+            "pesq_nb": 1.3531,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ],
+        "noise_minus_8dB": [
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25668,
+            "level_match_gain_db": -94.035,
+            "pesq_nb": 1.3615,
+            "seed": 17,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.26717,
+            "level_match_gain_db": -94.097,
+            "pesq_nb": 1.2914,
+            "seed": 83,
+            "source_clip_fraction": 0.0
+          },
+          {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.24898,
+            "level_match_gain_db": -94.063,
+            "pesq_nb": 1.2978,
+            "seed": 211,
+            "source_clip_fraction": 0.0
+          }
+        ]
+      }
+    }
+  },
+  "input_vpp_scenario_values": [
+    0.025,
+    0.05,
+    0.1
+  ],
+  "limitations": [
+    "The GP0 model is a statistical approximation from three tone points and short noise captures; it is not sample-exact hardware noise.",
+    "Input Vpp values only scale the laboratory reference; they are not a calibrated mapping from acoustic speech SPL to mic voltage.",
+    "Noise reductions emulate a lower broadband PCM noise RMS; they do not simulate a particular filter's frequency response or MCU implementation.",
+    "The 8kHz codec path omits the v3.8 4-8kHz hiss band and does not include radio-channel loss.",
+    "PESQ and ESTOI are objective proxies, not human listening results.",
+    "No firmware, radio, or production build was changed; Codec2/Sotto are compiled only in a temporary directory."
+  ],
+  "noise_model": "banded",
+  "noise_reductions_db_vs_measured_model": [
+    0.0,
+    0.6,
+    1.4,
+    8.0,
+    10.0
+  ],
+  "offline_only": true,
+  "random_seeds": [
+    17,
+    83,
+    211
+  ],
+  "reference_and_metrics": "clean 16kHz reference downsampled to 8kHz; narrowband PESQ and ESTOI",
+  "schema": 1,
+  "source_model": "rfsim.k6_mic.k6_gp0_pcm with measured response points and banded simulated noise",
+  "source_model_noise_rms_fs": 0.0423111
+}

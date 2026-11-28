@@ -1,0 +1,57 @@
+{
+  "adc_cycles_per_irq": 4000,
+  "all_reliability_gates_pass": false,
+  "cases": [
+    {
+      "codec_exact_vs_unfiltered_oracle": false,
+      "codec_frames": 0,
+      "cpi": 2.5,
+      "lease_expired": false,
+      "logs": [
+        "GP0 ENGINE"
+      ],
+      "module_bytes": 9998,
+      "module_return": -12,
+      "module_sha256": "d422545a563835d97c6ec2fb7fe96589b88da121ed291129f71a8c847010aaa0",
+      "no_drops": false,
+      "packet_path_complete": false,
+      "pcm_lost": false,
+      "profile": "multitone",
+      "reliability_gate_pass": false,
+      "rx_received": 0,
+      "samples": 509,
+      "samples_expected": 8293,
+      "scratch_available": 3914,
+      "scratch_margin": 30,
+      "scratch_required": 3884,
+      "session_complete": false,
+      "session_invalid": 0,
+      "session_valid": 0,
+      "tx_active_on_exit": false
+    }
+  ],
+  "cpi_cases": [
+    2.5
+  ],
+  "experiment": "15-tap Q15 Wiener FIR inside GP0 TX module; Cortex-M0 virtual RF/receiver path",
+  "limitations": [
+    "Unicorn timing model is not calibrated physical K6 timing.",
+    "No physical microphone, radio, serial, PTT, or RF was used.",
+    "Codec exactness is compared to unfiltered reference and is expected to differ.",
+    "FIR was trained on a statistical GP0 source model; no listener or on-air benefit proven."
+  ],
+  "module_bytes": 9998,
+  "module_sha256": "d422545a563835d97c6ec2fb7fe96589b88da121ed291129f71a8c847010aaa0",
+  "module_stack_window": 1040,
+  "offline_only": true,
+  "profiles": [
+    "multitone"
+  ],
+  "ram_micro": true,
+  "schema": 1,
+  "scratch_available": 3914,
+  "scratch_margin": 30,
+  "scratch_required": 3884,
+  "spi_byte_us": 0.9403935185185185,
+  "spi_call_us": 6.19212962962963
+}

@@ -1,0 +1,104 @@
+diff --git a/firmware/k6-aura/apply-boot-app-stack.py b/firmware/k6-aura/apply-boot-app-stack.py
+index 38931fb6..1b78b9ae 100644
+--- a/firmware/k6-aura/apply-boot-app-stack.py
++++ b/firmware/k6-aura/apply-boot-app-stack.py
+@@ -127,7 +127,7 @@ old = '''    let mut app: &'static mut app::App = place_app(
+         flashlight,
+         fm_radio,
+         ChannelConfig {'''
+-if "km_call_on_stack(" not in text and old in text:
++if "let mut args = BootAppArgs {" not in text and old in text:
+     text = text.replace(old, '''    #[cfg(feature = "blowfang-host")]
+     let mut app: &'static mut app::App = {
+         let mut args = BootAppArgs {
+@@ -191,7 +191,7 @@ if "km_call_on_stack(" not in text and old in text:
+         &mut cp.SYST,
+     );''', 1)
+ else:
+-    if "km_call_on_stack(" not in text:
++    if "let mut args = BootAppArgs {" not in text:
+         raise SystemExit("could not find App::new call site")
+ helpers_anchor = "/// The boot logo's 1 KB buffer exists only during this call"
+ helper_addition = addition[addition.index("#[cfg(feature = \"blowfang-host\")]\nstruct UiDrawArgs"):]
+diff --git a/firmware/k6-aura/apply-cw-bk-in-only.py b/firmware/k6-aura/apply-cw-bk-in-only.py
+index 2d5a92bc..25e84db1 100644
+--- a/firmware/k6-aura/apply-cw-bk-in-only.py
++++ b/firmware/k6-aura/apply-cw-bk-in-only.py
+@@ -12,7 +12,7 @@ new = '''            let want_tx = app.settings.bk_in != 0;
+ '''
+ if old in text:
+     text = text.replace(old, new, 1)
+-elif new not in text:
++elif new not in text and "let want_tx = app.settings.bk_in != 0\n                && (!cfg!(k6_clean_cw)" not in text:
+     raise SystemExit("tx.rs: cannot locate CW/CWF BK-IN transmit gate")
+ 
+ skip = '''            let want_tx = app.settings.bk_in != 0;
+@@ -26,7 +26,7 @@ skip_diag = '''            let want_tx = app.settings.bk_in != 0;
+ '''
+ if skip in text:
+     text = text.replace(skip, skip_diag, 1)
+-elif skip_diag not in text:
++elif skip_diag not in text and "let want_tx = app.settings.bk_in != 0\n                && (!cfg!(k6_clean_cw)" not in text:
+     raise SystemExit("tx.rs: cannot locate CW/CWF TX decision for diagnostics")
+ 
+ entered = '''                app.cw_tx_active = app.radio.enter_tx_keyed(syst);
+diff --git a/firmware/k6-aura/apply-lean-txdog.py b/firmware/k6-aura/apply-lean-txdog.py
+index 6a11a7c9..79035dc7 100644
+--- a/firmware/k6-aura/apply-lean-txdog.py
++++ b/firmware/k6-aura/apply-lean-txdog.py
+@@ -6,8 +6,31 @@ p=root/'hal/txdog.rs';s=p.read_text()
+ s=s.replace('#[cfg(not(feature = "lean"))]', '#[cfg(any(not(feature = "lean"), k6_lean_txdog))]')
+ s=s.replace('#[cfg(feature = "lean")]', '#[cfg(all(feature = "lean", not(k6_lean_txdog)))]')
+ # Do not permit a second key-up to replace an already armed deadline.
+-s=s.replace('    arm(ARM_TX, true);\n    LIMIT.store', '    if KEYED_AT.load(Ordering::Relaxed) != 0 { return; }\n    arm(ARM_TX, true);\n    LIMIT.store')
++if 'if KEYED_AT.load(Ordering::Relaxed) != 0 { return; }' not in s:
++    s=s.replace('    arm(ARM_TX, true);\n    LIMIT.store', '    if KEYED_AT.load(Ordering::Relaxed) != 0 { return; }\n    arm(ARM_TX, true);\n    LIMIT.store')
+ # Explicit readiness for fail-closed TX in the opt-in build.
++# Record the initialization branch and vector readback before restoring mapping.
++# No changes to the remap or watchdog acceptance criteria.
++if 'static INSTALL_STAGE:' not in s:
++    s=s.replace('static LIVE: AtomicBool', '''static INSTALL_STAGE: AtomicU32 = AtomicU32::new(0);
++static INSTALL_READBACK: AtomicU32 = AtomicU32::new(0);
++static LIVE: AtomicBool''',1)
++    s=s.replace('    let n = note_addr();','    INSTALL_STAGE.store(1, Ordering::Relaxed);\n    let n = note_addr();',1)
++    s=s.replace('        return (note, cfgr1, false); // system flash','        INSTALL_STAGE.store(2, Ordering::Relaxed);\n        return (note, cfgr1, false); // system flash',1)
++    s=s.replace('    if !ok {\n        remap(cfgr1);','''    let bits = (rd(4 * V_HARDFAULT) == rd(SRAM0 + 4 * V_HARDFAULT)) as u32
++        | (((rd(4 * V_TIM14) == rd(SRAM0 + 4 * V_TIM14)) as u32)<<1)
++        | (((rd(4 * V_HARDFAULT) != rd(BOOT_VEC + 4 * V_HARDFAULT)) as u32)<<2);
++    INSTALL_READBACK.store(bits | ((rd(SYSCFG_CFGR1)&3)<<8), Ordering::Relaxed);
++    if !ok {
++        INSTALL_STAGE.store(3, Ordering::Relaxed);
++        remap(cfgr1);''',1)
++    s=s.replace('    LIVE.store(true, Ordering::Relaxed);','    INSTALL_STAGE.store(4, Ordering::Relaxed);\n    LIVE.store(true, Ordering::Relaxed);',1)
++    s += '''\n#[cfg(k6_lean_txdog)]
++pub fn install_status() -> [u32;5] {
++    [INSTALL_STAGE.load(Ordering::Relaxed), BOOT.load(Ordering::Relaxed),
++     INSTALL_READBACK.load(Ordering::Relaxed), rd(SYSCFG_CFGR1), REMAP as u32]
++}
++'''
+ if 'pub fn ready()' not in s:s+='\n#[cfg(k6_lean_txdog)]\npub fn ready() -> bool { LIVE.load(Ordering::Relaxed) }\n'
+ p.write_text(s)
+ p=root/'main.rs';s=p.read_text();import re
+diff --git a/firmware/k6-aura/build-fd6818b.sh b/firmware/k6-aura/build-fd6818b.sh
+index 6e0d8f00..4fc66a16 100755
+--- a/firmware/k6-aura/build-fd6818b.sh
++++ b/firmware/k6-aura/build-fd6818b.sh
+@@ -133,6 +133,7 @@ python3 "$HERE/apply-compact-settings.py"
+ 
+ python3 "$HERE/apply-lean-txdog.py"
+ python3 "$HERE/apply-el-power.py"
++python3 "$HERE/apply-clean-cw.py"
+ python3 "$HERE/apply-ram0.py"
+ python3 "$HERE/apply-system-partition.py"
+ python3 "$HERE/apply-system-demo.py"
+@@ -194,6 +195,10 @@ if [ "${K6_CONFIG_FSK:-0}" = 1 ]; then
+   [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] && [ "${K6_LEAN_TXDOG:-0}" = 1 ] || { echo "Config FSK requires Data and watchdog" >&2; exit 1; }
+   PACK_CFG="$PACK_CFG --cfg k6_config_fsk"
+ fi
++if [ "${K6_CLEAN_CW:-0}" = 1 ]; then
++  [ "${K6_LEAN_TXDOG:-0}" = 1 ] || { echo "Clean CW experiment requires TX watchdog" >&2; exit 1; }
++  PACK_CFG="$PACK_CFG --cfg k6_clean_cw"
++fi
+ if [ "${K6_EL_POWER:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_el_power"; fi
+ if [ "${K6_LEAN_TXDOG:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_lean_txdog"; fi
+ if [ "${K6_HEALTH_TELEMETRY:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_health_telemetry"; fi

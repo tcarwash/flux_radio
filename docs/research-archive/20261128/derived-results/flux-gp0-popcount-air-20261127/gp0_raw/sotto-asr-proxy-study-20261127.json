@@ -1,0 +1,132 @@
+{
+  "asr_model": "faster-whisper base.en, local CTranslate2 model, CPU int8, beam 5",
+  "conditions": {
+    "female_librispeech_198": {
+      "clean_asr_reference_word_count": 46,
+      "decoded_file": "encoder/female_libri198_14s__No_radio_channel__sotto_v35.flac",
+      "duration_s": 13.9,
+      "reference_file": "female_libri198_14s__original.flac",
+      "variants": {
+        "focused": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 0.596,
+          "word_count": 46,
+          "word_error_rate_vs_clean_asr": 0.1087
+        },
+        "gentle": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 0.19,
+          "word_count": 49,
+          "word_error_rate_vs_clean_asr": 0.2174
+        },
+        "original": {
+          "clipped_samples": 0,
+          "level_match_gain_db": -0.0,
+          "word_count": 48,
+          "word_error_rate_vs_clean_asr": 0.1739
+        },
+        "presence": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 0.095,
+          "word_count": 48,
+          "word_error_rate_vs_clean_asr": 0.2174
+        },
+        "strong": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 0.934,
+          "word_count": 46,
+          "word_error_rate_vs_clean_asr": 0.0652
+        }
+      }
+    },
+    "male_librispeech_3436": {
+      "clean_asr_reference_word_count": 42,
+      "decoded_file": "encoder/male_libri3436_15s__No_radio_channel__sotto_v35.flac",
+      "duration_s": 14.98,
+      "reference_file": "male_libri3436_15s__original.flac",
+      "variants": {
+        "focused": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 1.397,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0714
+        },
+        "gentle": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 0.74,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0476
+        },
+        "original": {
+          "clipped_samples": 0,
+          "level_match_gain_db": -0.0,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0238
+        },
+        "presence": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 0.649,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0238
+        },
+        "strong": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 1.743,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0952
+        }
+      }
+    },
+    "male_ve9qrp": {
+      "clean_asr_reference_word_count": 42,
+      "decoded_file": "encoder/male_ve9qrp_15s__No_radio_channel__sotto_v35.flac",
+      "duration_s": 14.98,
+      "reference_file": "male_ve9qrp_15s__original.flac",
+      "variants": {
+        "focused": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 0.248,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0476
+        },
+        "gentle": {
+          "clipped_samples": 0,
+          "level_match_gain_db": -0.1,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0476
+        },
+        "original": {
+          "clipped_samples": 0,
+          "level_match_gain_db": -0.175,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0476
+        },
+        "presence": {
+          "clipped_samples": 0,
+          "level_match_gain_db": -0.488,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0476
+        },
+        "strong": {
+          "clipped_samples": 0,
+          "level_match_gain_db": 0.562,
+          "word_count": 42,
+          "word_error_rate_vs_clean_asr": 0.0476
+        }
+      }
+    }
+  },
+  "filter_source": "existing playback-only preview filters applied to public no-channel Sotto v3.5 decoded samples",
+  "level_matching": "preview variants RMS-matched to their unfiltered decoded sample before ASR",
+  "limitations": [
+    "ASR word error rate is only a comparative proxy; it is not human intelligibility or a speech-quality metric.",
+    "The clean transcript is model-generated, so ASR mistakes in the pseudo-reference affect every comparison.",
+    "These are public Sotto v3.5 no-channel decodes, not GP0 captures or Flux/K6 recordings.",
+    "Playback filters are downstream of the codec and cannot establish GP0 sampling or decimation fidelity.",
+    "Only three speakers, one codec condition and one recognizer/model configuration are included."
+  ],
+  "offline_only": true,
+  "reference_method": "clean-source transcript from the same ASR model (pseudo-reference; not a human-verified LibriSpeech transcript)",
+  "sample_rate_input_hz": 8000,
+  "schema": 1
+}

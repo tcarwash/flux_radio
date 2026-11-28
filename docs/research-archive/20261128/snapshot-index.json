@@ -1,0 +1,333 @@
+{
+  "snapshots": [
+    {
+      "worktree": "ag7su-blowfang",
+      "base_commit": "cdb3ddb2faf7676d0a55a7a72ff9445125b1c27c",
+      "files": [
+        "untracked/c/k6/mod/tx29_openloop_env_probe.c",
+        "untracked/c/k6/mod/tx32_wideband_dac_probe.c",
+        "untracked/docs/k6-tx-waveform-and-cw-research-20261123.md",
+        "untracked/external_findings.md",
+        "untracked/tests/test_k6_tx29_openloop_env.py",
+        "untracked/tests/test_k6_tx32_wideband_dac.py",
+        "untracked/tools/k6_tx29_openloop_env_analyze.py",
+        "untracked/tools/k6_tx32_wideband_dac_analyze.py"
+      ]
+    },
+    {
+      "worktree": "muse-15ea7a5fa53f",
+      "base_commit": "db20c1450e74add0789522cb8ee9d0ba56dab933",
+      "files": [
+        "untracked/docs/k6-afsk-audio-bench.md",
+        "untracked/tests/test_k6_afsk_audio_bench.py",
+        "untracked/tools/k6_afsk_audio_bench.py"
+      ]
+    },
+    {
+      "worktree": "muse-e4783ecb07e2",
+      "base_commit": "db20c1450e74add0789522cb8ee9d0ba56dab933",
+      "files": [
+        "untracked/c/k6/mod/pa11adc.h",
+        "untracked/c/k6/mod/pa11rx.c",
+        "untracked/docs/k6-pa11-rx-probe.md",
+        "untracked/tests/test_k6_pa11rx.py"
+      ]
+    },
+    {
+      "worktree": "flux-apc-envelope",
+      "base_commit": "c2bc48f9a52a28fddbff78ff1e60f44466b2ecce",
+      "files": [
+        "working.patch",
+        "untracked/c/k6/mod/apc_fingerprint.c",
+        "untracked/firmware/k6-aura/apply-apc-tx-api.py",
+        "untracked/tests/test_k6_apc_fingerprint.py",
+        "untracked/tests/test_k6_apc_tx_patch.py"
+      ]
+    },
+    {
+      "worktree": "flux-autobuild-30-b43c480f16-20261124",
+      "base_commit": "b43c480f16c5c462d7a8ec718d6ae633d8735f16",
+      "files": [
+        "untracked/c/k6/mod/fdv1_six_frame_probe.c",
+        "untracked/docs/k6-fdv1-sotto-physical-sixframe.md",
+        "untracked/tests/test_k6_fdv1_six_frame_bench.py",
+        "untracked/tools/k6_fdv1_six_frame_bench.py"
+      ]
+    },
+    {
+      "worktree": "flux-fsk09sh-cwid-20261124",
+      "base_commit": "e7c3ee786b6c81a97f895975b874c581ec920d7e",
+      "files": [
+        "untracked/c/k6/mod/fsk_bchip_ae_qual_cwid.c",
+        "untracked/c/k6/mod/fsk_bchip_ae_qual_cwid_armed.c",
+        "untracked/tests/test_k6_fsk09s_packed_cwid_bench.py",
+        "untracked/tools/k6_fsk09s_packed_cwid_bench.py"
+      ]
+    },
+    {
+      "worktree": "flux-gp0-build-20261125",
+      "base_commit": "9241a61e373e07823612b3a6137a9f58eb2b0126",
+      "files": [
+        "working.patch",
+        "untracked/c/k6/mod/sotto_gp0_irq_tx.c",
+        "untracked/firmware/k6-aura/apply-boot-phase-probe.py",
+        "untracked/firmware/k6-aura/sotto-api30-gp0-capture.rs"
+      ]
+    },
+    {
+      "worktree": "flux-gp0-live",
+      "base_commit": "bf12baecd23487fcb750fad4c1d9432bfc73eb37",
+      "files": [
+        "untracked/tests/test_k6_70cm_survey.py",
+        "untracked/tools/k6_70cm_survey.py"
+      ]
+    },
+    {
+      "worktree": "flux-gp0-phase-probe-20261125",
+      "base_commit": "61624042bf58f7f6740f18c739ea0155332de322",
+      "files": [
+        "working.patch"
+      ]
+    },
+    {
+      "worktree": "flux-gp0-popcount-air-20261127",
+      "base_commit": "95b4f429b688863bbca95d62c527558f9663d280",
+      "files": [
+        "untracked/capture.py"
+      ]
+    },
+    {
+      "worktree": "flux-live-cw-check",
+      "base_commit": "d3ddd6b104b1facb5f43ada13f2931a5290f200f",
+      "files": [
+        "working.patch",
+        "untracked/firmware/k6-aura/apply-clean-cw.py"
+      ]
+    },
+    {
+      "worktree": "flux-live-default",
+      "base_commit": "6a4d98d990a7f1373f27806d0f759cdc8b24d824",
+      "files": [
+        "working.patch",
+        "untracked/tools/k6_stack_probe.py"
+      ]
+    },
+    {
+      "worktree": "flux-native-fsk-pdm",
+      "base_commit": "207e538942977b3f60654a77a78bc2d31c13d961",
+      "files": [
+        "untracked/docs/k6-modulation-vector-catalog-20261122.md",
+        "untracked/docs/k6-tx15w-gain-physical-20261122.md",
+        "untracked/tests/test_k6_modulation_vector_catalog.py",
+        "untracked/tools/k6_tx15z_candidate_search.py"
+      ]
+    },
+    {
+      "worktree": "flux-pa11-digital-audio",
+      "base_commit": "94bd21ddf233542d5f80088340acf27d9b599376",
+      "files": [
+        "untracked/docs/k6-fd6818-programming-guide-review.md"
+      ]
+    },
+    {
+      "worktree": "flux-serial-throughput",
+      "base_commit": "03c2f904de8ba9e47b2b87010bd24b5216d9743a",
+      "files": [
+        "untracked/docs/manual/hardware-test-plan.md",
+        "untracked/tests/test_k6_memory_fault_matrix.py",
+        "untracked/tools/k6_hardware_test_prep.py"
+      ]
+    },
+    {
+      "worktree": "flux-sotto-api29-irq-fifo-mock-20261125",
+      "base_commit": "2220d17de76f0779595a5c56fb604452a4727084",
+      "files": [
+        "working.patch",
+        "untracked/firmware/k6-aura/apply-boot-phase-probe.py"
+      ]
+    },
+    {
+      "worktree": "flux-sotto-api31-synth-20261126",
+      "base_commit": "13e70a7e2ed6ae01eb88cc59d6a5bb8967f35477",
+      "files": [
+        "untracked/tools/k6_sotto_sdr_capture.py"
+      ]
+    },
+    {
+      "worktree": "flux-sotto-autonomy-research-20261126",
+      "base_commit": "36cc10350ea40b3743905a06910f4fe3976b5283",
+      "files": [
+        "working.patch",
+        "untracked/firmware/k6-aura/apply-sotto-synth-host-ram0.py"
+      ]
+    },
+    {
+      "worktree": "flux-sotto-coop-buildcheck-20261126",
+      "base_commit": "530d6759127e345a4d14849bfe140daead3e083a",
+      "files": [
+        "working.patch"
+      ]
+    },
+    {
+      "worktree": "flux-sotto-gp0-fir8-ema-20261126",
+      "base_commit": "5e75e53fdd8214b661546fa854f17897777f4cd9",
+      "files": [
+        "working.patch"
+      ]
+    },
+    {
+      "worktree": "flux-sotto-headroom-20261124",
+      "base_commit": "58671da2b85f0a8ad894548135cd67d1bff5069e",
+      "files": [
+        "untracked/c/k6/build-rxplay-bench/cb_bench_image.c"
+      ]
+    },
+    {
+      "worktree": "flux-sotto-kul2-catalog-20261126",
+      "base_commit": "53b5198c396fc8a04ca42d3da7cfbf8fffd8df33",
+      "files": [
+        "untracked/tools/k6_sotto_sdr_capture.py"
+      ]
+    },
+    {
+      "worktree": "flux-sotto-pttfix",
+      "base_commit": "e3c93ff7db1a84aa89d94757b0d21783cab12b41",
+      "files": [
+        "working.patch",
+        "untracked/c/k6/mod/sotto_live_tx.c",
+        "untracked/tests/test_k6_sotto_mix_irq_sim.py"
+      ]
+    },
+    {
+      "worktree": "flux-system-lz4-20261127",
+      "base_commit": "823d97e604529bed947d0a8e425dfb78860414eb",
+      "files": [
+        "working.patch"
+      ]
+    },
+    {
+      "worktree": "flux-tx-injection-matrix",
+      "base_commit": "5658fafe999dbef954963e25859277bc4ae87335",
+      "files": [
+        "working.patch",
+        "untracked/tests/test_k6_tx_combined_sim.py"
+      ]
+    },
+    {
+      "worktree": "flux-tx-waveform-superset",
+      "base_commit": "5d48c4b5d4919442b0791a6e14eaa0659ec3e7e2",
+      "files": [
+        "working.patch",
+        "untracked/c/k6/mod/fsk_lab_vector.h",
+        "untracked/c/k6/mod/fsk_pdm300_vector.h",
+        "untracked/c/k6/mod/fsklab.c",
+        "untracked/c/k6/mod/fsklab_armed.c",
+        "untracked/c/k6/mod/fsklab_gain16.c",
+        "untracked/c/k6/mod/fsklab_gain21.c",
+        "untracked/c/k6/mod/fsklab_gain24.c",
+        "untracked/c/k6/mod/fsklab_gain32.c",
+        "untracked/c/k6/mod/fsklab_gain40.c",
+        "untracked/c/k6/mod/fsklab_pdm300.c",
+        "untracked/docs/k6-fsk-lab-vector.json",
+        "untracked/docs/k6-fsk-pdm300-vector.json",
+        "untracked/tests/test_k6_fsklab.py",
+        "untracked/tests/test_k6_tx_combined_sim.py",
+        "untracked/tests/test_k6_tx_pdm_analyze.py",
+        "untracked/tests/test_k6_tx_sdr_bench.py",
+        "untracked/tools/k6_fsk_lab_vector.py",
+        "untracked/tools/k6_fsk_rf_activity.py",
+        "untracked/tools/k6_fsk_rf_record.py",
+        "untracked/tools/k6_tx_pdm_analyze.py",
+        "untracked/tools/k6_tx_pdm_vector.py",
+        "untracked/tools/k6_tx_sdr_bench.py"
+      ]
+    },
+    {
+      "worktree": "flux-tx16-subaudio-modulation",
+      "base_commit": "797880287a9a6034c5d11d04364e5dd0b57d79a6",
+      "files": [
+        "untracked/docs/k6-tx16m-polsrc-physical-20261123.md"
+      ]
+    },
+    {
+      "worktree": "flux-whisper8-mfsk-offline",
+      "base_commit": "60426ddabaf8483df7ebace7db3709f214b7c9e9",
+      "files": [
+        "untracked/tests/test_k6_whisper8_emulator.py"
+      ]
+    }
+  ],
+  "derived_results": [
+    "flux-gp0-popcount-air-20261127/fm_source_qualification/uhf-sweep-idle-20261127-01.json",
+    "flux-gp0-popcount-air-20261127/fm_source_qualification/uhf-sweep-tx-20261127-01.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/empirical-noise-injection-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/empirical-noise-injection-aligned-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/fidelity-sweep-v1.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/fidelity-sweep-v2.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/fidelity-sweep-v3.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/fir-wiener-15-sweep-20261128/report.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/fir-wiener-screen-v1/report.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/fir-wiener-sweep-v1/report.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-1000-20261127-01.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-2800-20261127-01-real-count-replay.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-2800-20261127-01.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-500-20261127-01.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-500-20261127-02.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-500-20261127-03-real-count-replay.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-500-20261127-03.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-off-20261127-01-phy-metadata.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gen-off-20261127-01.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-asymmetric-tracker-study-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-causal-asr-mask-sweep-0p1vpp-v38-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-causal-denoise-sotto-v38-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-dd-alpha-sweep-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-noise-level-tracker-study-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-noise-sotto-v38-peaknorm-banded-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-noise-sotto-v38-peaknorm-white-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-noise-sotto-v38-unnormalized-reference-level-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-nonstationary-noise-study-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-oracle-denoise-sotto-v38-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-preamble-denoise-sotto-v38-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-preamble-denoise-sotto-v38-independent-preamble-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-slim-voicing-study-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-snr-logmmse-study-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-speech-gate-tracker-diagnostics-20261128-oracle.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-speech-gate-tracker-diagnostics-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-tracker-estimator-diagnostics-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-tracker-response-analysis-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-tracker-response-sweep-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-wiener-high-scale-sweep-corrected-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-wiener-high-scale-sweep-v38-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-wiener-listener-neighborhood-sweep-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-wiener-param-sweep-v38-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-wiener-temporal-smoothing-sweep-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/gp0-wiener-temporal-smoothing-sweep-corrected-20261128.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/listening-tracker-stepdown-v1/scores-summary.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/long-fir-study-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/multistage-filter-study-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/multistage-filter-study-centered-aligned-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/sotto-asr-proxy-study-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/sotto-gp0-fir15-debug-20261128/report.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/sotto-gp0-fir15-debug3-20261128/report.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/sotto-gp0-fir15-pressure-20261128/report.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/sotto-perceptual-proxy-study-20261127.json",
+    "flux-gp0-popcount-air-20261127/gp0_raw/wiener-framesize-study-20261128.json",
+    "flux-gp0-popcount-air-20261127/popcount_prepare/raw-arm-linked-report.json",
+    "flux-gp0-popcount-air-20261127/sotto_onair_test_candidate_wiener_fir15_20261128/evidence/gp0-fir15-offline-sweep.json",
+    "flux-sotto-gp0-cic3-20261126/cic3-dense-alias-sweep.json",
+    "flux-sotto-gp0-kul2-verified-release-20261126/autonomous-pcm-virtual-tests-20261126/pcm-matrix-four-waveforms/matrix-report.json",
+    "flux-sotto-gp0-kul2-verified-release-20261126/autonomous-pcm-virtual-tests-20261126/synth-full-virtual-arm-rf-matrix/report.json",
+    "flux-sotto-gp0-kul2-verified-release-20261126/autonomous-pcm-virtual-tests-20261126/synth-hardware-flash-20261126/synth-slot22-install-result.json",
+    "flux-sotto-gp0-kul2-verified-release-20261126/coop-preload-flash-20261126/postflash-result.json",
+    "flux-sotto-gp0-kul2-verified-release-20261126/gp0-timing-candidate-gate-20261126.json",
+    "flux-sotto-gp0-kul2-verified-release-20261126/gp0-timing-hardware-empty-20261126.json",
+    "flux-sotto-gp0-kul2-verified-release-20261126/mic-to-sdr-decode-20261126/ram-micro-combined/report.json",
+    "flux-sotto-gp0-kul2-verified-release-20261126/slot24-install-result-20261126.json",
+    "flux-sotto-gp0-pcm-telemetry-20261126/pcm_air/gen-1000-01.json",
+    "flux-sotto-gp0-pcm-telemetry-20261126/pcm_air/gen-500-01.json",
+    "flux-sotto-gp0-pcm-telemetry-20261126/pcm_air/gen-500-02.json",
+    "flux-sotto-gp0-pcm-telemetry-20261126/pcm_air/gen-off-01.json"
+  ],
+  "excluded_by_checks": [],
+  "excluded_private_goal_workspaces": 3
+}

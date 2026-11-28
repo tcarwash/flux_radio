@@ -1,0 +1,190 @@
+diff --git a/firmware/k6-aura/build-fd6818b.sh b/firmware/k6-aura/build-fd6818b.sh
+index e04ab804..82ec7a67 100755
+--- a/firmware/k6-aura/build-fd6818b.sh
++++ b/firmware/k6-aura/build-fd6818b.sh
+@@ -397,6 +397,12 @@ fi
+ if [ "$K6_SOTTO_SERVICE" = 0 ]; then
+   PACK_CFG="$PACK_CFG --cfg k6_no_sotto"
+ fi
++# Optional boot-stage LCD diagnostics. Included only in an explicit experiment;
++# it never modifies the production firmware build by default.
++if [ "${K6_BOOT_PHASE_PROBE:-0}" = 1 ]; then
++  python3 "$HERE/apply-boot-phase-probe.py"
++  PACK_CFG="$PACK_CFG --cfg k6_boot_phase_probe"
++fi
+ if [ -n "$PACK_CFG" ]; then
+   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
+ else
+diff --git a/firmware/k6-aura/sotto-api30-gp0-capture.rs b/firmware/k6-aura/sotto-api30-gp0-capture.rs
+index 4054d323..8b476283 100644
+--- a/firmware/k6-aura/sotto-api30-gp0-capture.rs
++++ b/firmware/k6-aura/sotto-api30-gp0-capture.rs
+@@ -46,8 +46,11 @@ const _:()=assert!(core::mem::size_of::<PcmRing>()==644);
+ 
+ #[repr(C)]
+ #[derive(Clone,Copy)]
+-struct Decimator {fs:u32,phase:u32,area:i32,dc:i32,samples:u32,clipped:u32}
+-impl Decimator {const fn empty()->Self{Self{fs:0,phase:0,area:0,dc:0,samples:0,clipped:0}}}
++// The GP0 microphone service is fixed to the physically calibrated rate.
++// Eliminate transient counters from protected SRAM0: IRQ count, peak and
++// failure telemetry are already separately tracked. No PCM ring is shrunk.
++struct Decimator {phase:u32,area:i32,dc:i32}
++impl Decimator {const fn empty()->Self{Self{phase:0,area:0,dc:0}}}
+ 
+ #[repr(C)]
+ struct State {
+@@ -63,9 +66,6 @@ struct State {
+ }
+ impl State {const fn empty()->Self{Self{armed:0,expect_tc:0,failed:0,_pad:0,old_priority:0,_pad2:[0;3],old_ahb:0,old_apb2:0,dec:Decimator::empty()}}}
+ 
+-#[cfg_attr(k6_sotto_ram0_state,link_section=".ram0")]
+-#[no_mangle]
+-pub static mut SOTTO_GP0_RAW_RING:*mut u8=core::ptr::null_mut();
+ #[cfg_attr(k6_sotto_ram0_state,link_section=".ram0")]
+ #[no_mangle]
+ pub static mut SOTTO_GP0_PCM_RING:*mut PcmRing=core::ptr::null_mut();
+@@ -74,13 +74,13 @@ pub static mut SOTTO_GP0_PCM_RING:*mut PcmRing=core::ptr::null_mut();
+ pub static mut SOTTO_GP0_IRQ_COUNT:u32=0;
+ #[cfg_attr(k6_sotto_ram0_state,link_section=".ram0")]
+ #[no_mangle]
+-pub static mut SOTTO_GP0_PEAK_TICKS:u32=0;
++pub static mut SOTTO_GP0_PEAK_TICKS:u16=0;
+ #[cfg_attr(k6_sotto_ram0_state,link_section=".ram0")]
+ #[no_mangle]
+-pub static mut SOTTO_GP0_MISSED_HALVES:u32=0;
++pub static mut SOTTO_GP0_MISSED_HALVES:u8=0;
+ #[cfg_attr(k6_sotto_ram0_state,link_section=".ram0")]
+ #[no_mangle]
+-pub static mut SOTTO_GP0_ERROR:u32=0;
++pub static mut SOTTO_GP0_ERROR:u8=0;
+ #[cfg_attr(k6_sotto_ram0_state,link_section=".ram0")]
+ static mut STATE:State=State::empty();
+ 
+@@ -99,22 +99,21 @@ fn udiv(mut n:u32,mut d:u32)->u32{
+ }
+ #[inline(always)]
+ fn dec_push(d:&mut Decimator,bits:u32,out:&mut i16)->i32{
+-    if d.fs<=16000||d.fs>160000||bits>64{return -1;}
++    if bits>64{return -1;}
+     let x=2*(bits as i32)-64;
+     let newphase=d.phase+8000;
+-    if newphase<d.fs{d.area+=x*8000;d.phase=newphase;return 0;}
+-    let left=d.fs-d.phase;
++    if newphase<FS{d.area+=x*8000;d.phase=newphase;return 0;}
++    let left=FS-d.phase;
+     let area=d.area+x*(left as i32);
+     let mag=area.unsigned_abs();
+-    let q=udiv(mag<<8,d.fs) as i32;
++    let q=udiv(mag<<8,FS) as i32;
+     let centered=if area<0{-q}else{q};
+     d.dc+=((centered<<8)-d.dc)>>7;
+     let mut sample=(centered-(d.dc>>8))*8;
+-    if sample>32767{sample=32767;d.clipped+=1;}
+-    if sample< -32768{sample=-32768;d.clipped+=1;}
+-    d.phase=newphase-d.fs;
++    if sample>32767{sample=32767;}
++    if sample< -32768{sample=-32768;}
++    d.phase=newphase-FS;
+     d.area=x*(d.phase as i32);
+-    d.samples+=1;
+     *out=sample as i16;
+     1
+ }
+@@ -136,7 +135,7 @@ unsafe fn pcm_sample(p:*mut PcmRing,sample:i16)->bool{
+     true
+ }
+ unsafe fn fail(code:u32,p:*mut PcmRing){
+-    SOTTO_GP0_ERROR=code;
++    SOTTO_GP0_ERROR=code as u8;
+     if !p.is_null(){wrv(core::ptr::addr_of_mut!((*p).lost),1);}
+     wr(DMA_CCR1,0);wr(DMA_IFCR,15);
+ }
+@@ -166,7 +165,9 @@ pub unsafe extern "C" fn sotto_gp0_dma_irq(){
+     wr(DMA_IFCR,15);
+     let off=if (*st).expect_tc!=0{HALF}else{0};
+     (*st).expect_tc^=1;
+-    let raw=SOTTO_GP0_RAW_RING;
++    // The aligned ring borrows the arena's callback stack only while no
++    // LCD callback executes. No mutable pointer is needed in RAM0.
++    let raw=(super::arena::end()-RAW_BYTES) as *const u8;
+     for i in 0..8usize{
+         let mut acc=0u32;
+         for j in 0..16usize{
+@@ -185,7 +186,7 @@ pub unsafe extern "C" fn sotto_gp0_dma_irq(){
+     }
+     SOTTO_GP0_IRQ_COUNT=SOTTO_GP0_IRQ_COUNT.wrapping_add(1);
+     let elapsed=(rd(TIM17_CNT)&0xffff).wrapping_sub(start)&0xffff;
+-    if elapsed>SOTTO_GP0_PEAK_TICKS{SOTTO_GP0_PEAK_TICKS=elapsed;}
++    if elapsed>SOTTO_GP0_PEAK_TICKS as u32{SOTTO_GP0_PEAK_TICKS=elapsed as u16;}
+     if elapsed>PERIOD_LIMIT{(*st).failed=4;fail(4,p);}
+ }
+ 
+@@ -194,7 +195,7 @@ pub fn active()->bool{unsafe{rdv(core::ptr::addr_of!(STATE.armed))!=0}}
+ pub fn start(ptr:*mut u8,fs:u32)->bool{
+     cortex_m::interrupt::free(|_|unsafe{
+         let st=core::ptr::addr_of_mut!(STATE);
+-        if (*st).armed!=0||ptr.is_null()||(ptr as usize&3)!=0||fs<35000||fs>130000
++        if (*st).armed!=0||ptr.is_null()||(ptr as usize&3)!=0||fs!=FS
+            ||super::pcm_capture::active(){return false;}
+         let old_ahb=rd(RCC_AHB);let old_apb2=rd(RCC_APB2);
+         if old_apb2&TIM17_CLOCK!=0{return false;}
+@@ -214,10 +215,9 @@ pub fn start(ptr:*mut u8,fs:u32)->bool{
+         let old_priority=rd8(NVIC_IPR9);
+         (*st).old_ahb=old_ahb;(*st).old_apb2=old_apb2;
+         (*st).old_priority=old_priority;
+-        (*st).dec=Decimator{fs,phase:0,area:0,dc:0,samples:0,clipped:0};
++        (*st).dec=Decimator::empty();
+         (*st).expect_tc=0;(*st).failed=0;(*st).armed=1;
+         SOTTO_GP0_PCM_RING=ptr.cast::<PcmRing>();
+-        SOTTO_GP0_RAW_RING=raw;
+         SOTTO_GP0_IRQ_COUNT=0;SOTTO_GP0_PEAK_TICKS=0;SOTTO_GP0_MISSED_HALVES=0;SOTTO_GP0_ERROR=0;
+         let p=SOTTO_GP0_PCM_RING;
+         wrv(core::ptr::addr_of_mut!((*p).produced),0);
+@@ -231,7 +231,7 @@ pub fn start(ptr:*mut u8,fs:u32)->bool{
+         wr(TIM17,0);wr(TIM17+0x28,0);wr(TIM17+0x2c,0xffff);
+         wr(TIM17+0x14,1);wr(TIM17+0x10,0);wr(TIM17+0x0c,1<<8);wr(TIM17,1);
+         if !super::txdog::gp0_vector(true,sotto_gp0_dma_irq as *const () as usize as u32|1){
+-            (*st).armed=0;SOTTO_GP0_PCM_RING=core::ptr::null_mut();SOTTO_GP0_RAW_RING=core::ptr::null_mut();
++            (*st).armed=0;SOTTO_GP0_PCM_RING=core::ptr::null_mut();
+             wr(TIM17,0);wr(TIM17+0x0c,0);
+             wr(RCC_APB2,old_apb2);wr(RCC_AHB,old_ahb);return false;
+         }
+@@ -253,7 +253,6 @@ pub fn stop(){
+         wr(DMA_CCR1,0);wr(NVIC_ICER,IRQ);wr(DMA_IFCR,15);wr(NVIC_ICPR,IRQ);
+         let _=super::txdog::gp0_vector(false,0);
+         SOTTO_GP0_PCM_RING=core::ptr::null_mut();
+-        SOTTO_GP0_RAW_RING=core::ptr::null_mut();
+         wr(DMA_CNDTR1,0);wr(DMA_CPAR1,0);wr(DMA_CMAR1,0);wr(DMA_CCR1,0);
+         wr8(NVIC_IPR9,(*st).old_priority);
+         wr(TIM17,0);wr(TIM17+0x0c,0);wr(TIM17+0x10,0);wr(TIM17+0x24,0);
+diff --git a/tools/k6_sotto_gp0_irq_service_arm_gate.py b/tools/k6_sotto_gp0_irq_service_arm_gate.py
+index c8dec42a..0962176d 100644
+--- a/tools/k6_sotto_gp0_irq_service_arm_gate.py
++++ b/tools/k6_sotto_gp0_irq_service_arm_gate.py
+@@ -45,7 +45,7 @@ def run(elf:Path,image:Path,tree:Path)->dict:
+             nm=subprocess.check_output(['llvm-nm','--demangle',str(elf)],text=True)
+             required=('aura::app::pager::mod_sotto_mic_stream',
+                       'SOTTO_GP0_PCM_RING',
+-                      'SOTTO_GP0_RAW_RING')
++                      'SOTTO_GP0_IRQ_COUNT')
+             sym={}
+             for l in nm.splitlines():
+                 f=l.split(maxsplit=2)
+@@ -60,7 +60,7 @@ def run(elf:Path,image:Path,tree:Path)->dict:
+                     route_before_cleanup=b.fd_regs.get(0x34,0)&15,
+                     mic_adc_enabled=bool(b.fd_regs.get(0x30,0)&4),
+                     pcm_ptr=word(sym[required[1]]),
+-                    raw_ptr=word(sym[required[2]]),
++                    raw_ptr=b.regs.get(0x40020014,0),
+                     dma_ccr=b.regs.get(0x40020008,0),
+                     dma_ndtr=b.regs.get(0x4002000c,0),
+                     vector=word(0x20000064),
+@@ -80,7 +80,7 @@ def run(elf:Path,image:Path,tree:Path)->dict:
+             assert b.fd_regs.get(0x36)==before_pa,'PA restore failed'
+             assert int.from_bytes(b.uc.mem_read(0x20000064,4),'little')==before_vector,'IRQ9 vector leak'
+             assert int.from_bytes(b.uc.mem_read(sym[required[1]],4),'little')==0,'PCM pointer leak'
+-            assert int.from_bytes(b.uc.mem_read(sym[required[2]],4),'little')==0,'Raw DMA pointer leak'
++            assert b.regs.get(0x40020014,0)==0,'Raw DMA target not cleared'
+             assert not b.regs.get(0x40020008,0)&1,'DMA channel left enabled'
+             return {'result':'PASS','firmware_sha256':sha,'firmware_bytes':size,
+                     'module_bytes':len(code),'api_level':30,'real_arm_firmware':True,

@@ -1,0 +1,341 @@
+{
+  "experiment": "held-out 15-tap fixed FIR candidate screen through real Sotto v3.8",
+  "floors": [
+    0.1
+  ],
+  "heldout": {
+    "6313_f": [
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.22082,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.4346
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.16437,
+            "level_match_gain_db": -5.006,
+            "pesq_nb": 1.3016
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.26548,
+            "level_match_gain_db": 2.094,
+            "pesq_nb": 1.5048
+          }
+        },
+        "seed": 17
+      },
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.19669,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.4424
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.1622,
+            "level_match_gain_db": -5.24,
+            "pesq_nb": 1.3595
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.24297,
+            "level_match_gain_db": 2.386,
+            "pesq_nb": 1.5241
+          }
+        },
+        "seed": 83
+      },
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25018,
+            "level_match_gain_db": 5.105,
+            "pesq_nb": 1.4777
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.20482,
+            "level_match_gain_db": -5.172,
+            "pesq_nb": 1.3337
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30357,
+            "level_match_gain_db": 2.056,
+            "pesq_nb": 1.5078
+          }
+        },
+        "seed": 211
+      }
+    ],
+    "652_m": [
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29655,
+            "level_match_gain_db": 3.921,
+            "pesq_nb": 1.4825
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25605,
+            "level_match_gain_db": -4.325,
+            "pesq_nb": 1.3356
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32484,
+            "level_match_gain_db": 1.768,
+            "pesq_nb": 1.5469
+          }
+        },
+        "seed": 17
+      },
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29055,
+            "level_match_gain_db": 3.91,
+            "pesq_nb": 1.5179
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.2588,
+            "level_match_gain_db": -4.352,
+            "pesq_nb": 1.2575
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32702,
+            "level_match_gain_db": 1.614,
+            "pesq_nb": 1.5081
+          }
+        },
+        "seed": 83
+      },
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29102,
+            "level_match_gain_db": 3.831,
+            "pesq_nb": 1.514
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.26424,
+            "level_match_gain_db": -4.356,
+            "pesq_nb": 1.2416
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34394,
+            "level_match_gain_db": 1.691,
+            "pesq_nb": 1.5009
+          }
+        },
+        "seed": 211
+      }
+    ],
+    "777_m": [
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29493,
+            "level_match_gain_db": 3.888,
+            "pesq_nb": 1.588
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.24845,
+            "level_match_gain_db": -4.134,
+            "pesq_nb": 1.2618
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29268,
+            "level_match_gain_db": 1.801,
+            "pesq_nb": 1.5149
+          }
+        },
+        "seed": 17
+      },
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.27143,
+            "level_match_gain_db": 3.969,
+            "pesq_nb": 1.6275
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.23293,
+            "level_match_gain_db": -4.128,
+            "pesq_nb": 1.2724
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.29384,
+            "level_match_gain_db": 1.718,
+            "pesq_nb": 1.5225
+          }
+        },
+        "seed": 83
+      },
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.30633,
+            "level_match_gain_db": 3.986,
+            "pesq_nb": 1.6217
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25414,
+            "level_match_gain_db": -4.1,
+            "pesq_nb": 1.2759
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31295,
+            "level_match_gain_db": 1.973,
+            "pesq_nb": 1.5116
+          }
+        },
+        "seed": 211
+      }
+    ],
+    "8842_f": [
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32737,
+            "level_match_gain_db": 4.25,
+            "pesq_nb": 1.3519
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25127,
+            "level_match_gain_db": -4.774,
+            "pesq_nb": 1.2723
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.35258,
+            "level_match_gain_db": 2.368,
+            "pesq_nb": 1.4193
+          }
+        },
+        "seed": 17
+      },
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.32547,
+            "level_match_gain_db": 4.062,
+            "pesq_nb": 1.3663
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.25424,
+            "level_match_gain_db": -4.801,
+            "pesq_nb": 1.2776
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34787,
+            "level_match_gain_db": 2.244,
+            "pesq_nb": 1.4466
+          }
+        },
+        "seed": 83
+      },
+      {
+        "scores": {
+          "fir_s1.5_f0.1_n15": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.31819,
+            "level_match_gain_db": 4.139,
+            "pesq_nb": 1.3441
+          },
+          "noisy": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.23258,
+            "level_match_gain_db": -4.696,
+            "pesq_nb": 1.2703
+          },
+          "stft_wiener": {
+            "clipped_samples_after_level_match": 0,
+            "estoi": 0.34827,
+            "level_match_gain_db": 2.374,
+            "pesq_nb": 1.4747
+          }
+        },
+        "seed": 211
+      }
+    ]
+  },
+  "heldout_voices": [
+    "6313_f",
+    "652_m",
+    "777_m",
+    "8842_f"
+  ],
+  "input_vpp": 0.1,
+  "limitations": [
+    "statistical noise model, not a long physical GP0 silence capture",
+    "no MCU cycle/RAM or radio test"
+  ],
+  "offline_only": true,
+  "scales": [
+    1.5
+  ],
+  "schema": 1,
+  "seeds": [
+    17,
+    83,
+    211
+  ],
+  "source_model": "RFSim GP0 measured-response source plus banded noise",
+  "summary": {
+    "fir_s1.5_f0.1_n15": {
+      "case_count": 12,
+      "mean_estoi": 0.28246,
+      "mean_pesq_nb": 1.4807
+    },
+    "noisy": {
+      "case_count": 12,
+      "mean_estoi": 0.23201,
+      "mean_pesq_nb": 1.2883
+    },
+    "stft_wiener": {
+      "case_count": 12,
+      "mean_estoi": 0.313,
+      "mean_pesq_nb": 1.4985
+    }
+  },
+  "taps": [
+    15
+  ],
+  "target_snr_db": -1.0,
+  "train_voices": [
+    "2428_m",
+    "251_m",
+    "3081_f",
+    "3536_f"
+  ]
+}

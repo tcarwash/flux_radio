@@ -1,0 +1,4690 @@
+{
+  "alpha_values": [
+    0.5,
+    0.7,
+    0.85,
+    0.95,
+    0.98
+  ],
+  "codec": "Sotto v3.8 C CLI, 8kHz input; temporary build",
+  "conditions": {
+    "2428_m": [
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 17,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32366,
+              "level_match_gain_db": -90.548,
+              "pesq_nb": 1.4672
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43747,
+              "level_match_gain_db": -90.86,
+              "pesq_nb": 1.4871
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32444,
+              "level_match_gain_db": -90.284,
+              "pesq_nb": 1.4638
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44288,
+              "level_match_gain_db": -90.563,
+              "pesq_nb": 1.5035
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32878,
+              "level_match_gain_db": -89.884,
+              "pesq_nb": 1.47
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44882,
+              "level_match_gain_db": -90.099,
+              "pesq_nb": 1.5317
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32885,
+              "level_match_gain_db": -89.04,
+              "pesq_nb": 1.5046
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45189,
+              "level_match_gain_db": -89.369,
+              "pesq_nb": 1.5811
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33007,
+              "level_match_gain_db": -88.273,
+              "pesq_nb": 1.4825
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44407,
+              "level_match_gain_db": -88.814,
+              "pesq_nb": 1.5908
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3339,
+              "level_match_gain_db": -90.172,
+              "pesq_nb": 1.4881
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43968,
+              "level_match_gain_db": -90.557,
+              "pesq_nb": 1.5067
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3343,
+              "level_match_gain_db": -89.922,
+              "pesq_nb": 1.5199
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44439,
+              "level_match_gain_db": -90.227,
+              "pesq_nb": 1.5318
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33879,
+              "level_match_gain_db": -89.434,
+              "pesq_nb": 1.552
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44885,
+              "level_match_gain_db": -89.758,
+              "pesq_nb": 1.5767
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34384,
+              "level_match_gain_db": -88.617,
+              "pesq_nb": 1.558
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45284,
+              "level_match_gain_db": -89.092,
+              "pesq_nb": 1.6389
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33434,
+              "level_match_gain_db": -87.875,
+              "pesq_nb": 1.4751
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44089,
+              "level_match_gain_db": -88.581,
+              "pesq_nb": 1.5936
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28361,
+              "level_match_gain_db": -94.534,
+              "pesq_nb": 1.3523
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39433,
+              "level_match_gain_db": -93.846,
+              "pesq_nb": 1.3757
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35831,
+              "level_match_gain_db": -88.49,
+              "pesq_nb": 1.5823
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43768,
+              "level_match_gain_db": -89.185,
+              "pesq_nb": 1.5482
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34148,
+              "level_match_gain_db": -89.116,
+              "pesq_nb": 1.518
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43762,
+              "level_match_gain_db": -89.593,
+              "pesq_nb": 1.5434
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 83,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3498,
+              "level_match_gain_db": -90.716,
+              "pesq_nb": 1.4675
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45197,
+              "level_match_gain_db": -90.842,
+              "pesq_nb": 1.4965
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3472,
+              "level_match_gain_db": -90.342,
+              "pesq_nb": 1.4695
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45902,
+              "level_match_gain_db": -90.542,
+              "pesq_nb": 1.5135
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35223,
+              "level_match_gain_db": -89.789,
+              "pesq_nb": 1.4837
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46689,
+              "level_match_gain_db": -90.071,
+              "pesq_nb": 1.5405
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35816,
+              "level_match_gain_db": -88.961,
+              "pesq_nb": 1.499
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4697,
+              "level_match_gain_db": -89.327,
+              "pesq_nb": 1.574
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35479,
+              "level_match_gain_db": -88.069,
+              "pesq_nb": 1.47
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45843,
+              "level_match_gain_db": -88.751,
+              "pesq_nb": 1.5762
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35324,
+              "level_match_gain_db": -90.209,
+              "pesq_nb": 1.5038
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45645,
+              "level_match_gain_db": -90.536,
+              "pesq_nb": 1.5164
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36421,
+              "level_match_gain_db": -89.863,
+              "pesq_nb": 1.5179
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46368,
+              "level_match_gain_db": -90.201,
+              "pesq_nb": 1.5433
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36713,
+              "level_match_gain_db": -89.297,
+              "pesq_nb": 1.5398
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47134,
+              "level_match_gain_db": -89.725,
+              "pesq_nb": 1.5855
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37045,
+              "level_match_gain_db": -88.343,
+              "pesq_nb": 1.518
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47484,
+              "level_match_gain_db": -89.042,
+              "pesq_nb": 1.6259
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34218,
+              "level_match_gain_db": -87.563,
+              "pesq_nb": 1.4395
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45786,
+              "level_match_gain_db": -88.508,
+              "pesq_nb": 1.5727
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29691,
+              "level_match_gain_db": -94.639,
+              "pesq_nb": 1.3744
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40123,
+              "level_match_gain_db": -93.85,
+              "pesq_nb": 1.3809
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39246,
+              "level_match_gain_db": -88.356,
+              "pesq_nb": 1.5418
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46045,
+              "level_match_gain_db": -89.137,
+              "pesq_nb": 1.5511
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37242,
+              "level_match_gain_db": -88.894,
+              "pesq_nb": 1.5115
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4579,
+              "level_match_gain_db": -89.554,
+              "pesq_nb": 1.5482
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 211,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33142,
+              "level_match_gain_db": -90.628,
+              "pesq_nb": 1.4375
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43722,
+              "level_match_gain_db": -90.85,
+              "pesq_nb": 1.4878
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33149,
+              "level_match_gain_db": -90.273,
+              "pesq_nb": 1.4634
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44429,
+              "level_match_gain_db": -90.549,
+              "pesq_nb": 1.5052
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33074,
+              "level_match_gain_db": -89.731,
+              "pesq_nb": 1.465
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45218,
+              "level_match_gain_db": -90.077,
+              "pesq_nb": 1.5341
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32127,
+              "level_match_gain_db": -88.85,
+              "pesq_nb": 1.4914
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45571,
+              "level_match_gain_db": -89.333,
+              "pesq_nb": 1.5869
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32538,
+              "level_match_gain_db": -88.133,
+              "pesq_nb": 1.4732
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44554,
+              "level_match_gain_db": -88.757,
+              "pesq_nb": 1.5963
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32775,
+              "level_match_gain_db": -90.125,
+              "pesq_nb": 1.4799
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43952,
+              "level_match_gain_db": -90.543,
+              "pesq_nb": 1.5057
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34282,
+              "level_match_gain_db": -89.749,
+              "pesq_nb": 1.5046
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44666,
+              "level_match_gain_db": -90.207,
+              "pesq_nb": 1.5345
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34411,
+              "level_match_gain_db": -89.234,
+              "pesq_nb": 1.5358
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45509,
+              "level_match_gain_db": -89.73,
+              "pesq_nb": 1.587
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34792,
+              "level_match_gain_db": -88.322,
+              "pesq_nb": 1.559
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46103,
+              "level_match_gain_db": -89.048,
+              "pesq_nb": 1.6464
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34144,
+              "level_match_gain_db": -87.577,
+              "pesq_nb": 1.4665
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44366,
+              "level_match_gain_db": -88.515,
+              "pesq_nb": 1.5966
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28263,
+              "level_match_gain_db": -94.544,
+              "pesq_nb": 1.3453
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39464,
+              "level_match_gain_db": -93.857,
+              "pesq_nb": 1.378
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36153,
+              "level_match_gain_db": -88.341,
+              "pesq_nb": 1.5246
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43977,
+              "level_match_gain_db": -89.148,
+              "pesq_nb": 1.5636
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3588,
+              "level_match_gain_db": -88.907,
+              "pesq_nb": 1.5143
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43788,
+              "level_match_gain_db": -89.564,
+              "pesq_nb": 1.5489
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      }
+    ],
+    "251_m": [
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 17,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37454,
+              "level_match_gain_db": -90.634,
+              "pesq_nb": 1.3273
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48438,
+              "level_match_gain_db": -90.858,
+              "pesq_nb": 1.346
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36534,
+              "level_match_gain_db": -90.352,
+              "pesq_nb": 1.3448
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49092,
+              "level_match_gain_db": -90.569,
+              "pesq_nb": 1.3674
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38148,
+              "level_match_gain_db": -90.003,
+              "pesq_nb": 1.3611
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49822,
+              "level_match_gain_db": -90.122,
+              "pesq_nb": 1.4066
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38309,
+              "level_match_gain_db": -89.256,
+              "pesq_nb": 1.4294
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.50097,
+              "level_match_gain_db": -89.435,
+              "pesq_nb": 1.4713
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37105,
+              "level_match_gain_db": -88.686,
+              "pesq_nb": 1.416
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.489,
+              "level_match_gain_db": -88.929,
+              "pesq_nb": 1.4873
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39656,
+              "level_match_gain_db": -90.228,
+              "pesq_nb": 1.3673
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48825,
+              "level_match_gain_db": -90.559,
+              "pesq_nb": 1.3765
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38834,
+              "level_match_gain_db": -89.989,
+              "pesq_nb": 1.3916
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4953,
+              "level_match_gain_db": -90.238,
+              "pesq_nb": 1.4122
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40218,
+              "level_match_gain_db": -89.56,
+              "pesq_nb": 1.4424
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.50345,
+              "level_match_gain_db": -89.79,
+              "pesq_nb": 1.4758
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40125,
+              "level_match_gain_db": -88.934,
+              "pesq_nb": 1.4804
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.50833,
+              "level_match_gain_db": -89.173,
+              "pesq_nb": 1.5683
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39224,
+              "level_match_gain_db": -88.28,
+              "pesq_nb": 1.4136
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48646,
+              "level_match_gain_db": -88.718,
+              "pesq_nb": 1.5262
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33144,
+              "level_match_gain_db": -94.403,
+              "pesq_nb": 1.238
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43939,
+              "level_match_gain_db": -93.837,
+              "pesq_nb": 1.2199
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42554,
+              "level_match_gain_db": -88.754,
+              "pesq_nb": 1.5116
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49467,
+              "level_match_gain_db": -89.191,
+              "pesq_nb": 1.4883
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41332,
+              "level_match_gain_db": -89.287,
+              "pesq_nb": 1.4442
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49051,
+              "level_match_gain_db": -89.599,
+              "pesq_nb": 1.4545
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 83,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35468,
+              "level_match_gain_db": -90.738,
+              "pesq_nb": 1.3121
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47937,
+              "level_match_gain_db": -90.848,
+              "pesq_nb": 1.3388
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36285,
+              "level_match_gain_db": -90.448,
+              "pesq_nb": 1.3124
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48467,
+              "level_match_gain_db": -90.558,
+              "pesq_nb": 1.3586
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36449,
+              "level_match_gain_db": -89.985,
+              "pesq_nb": 1.3366
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49048,
+              "level_match_gain_db": -90.108,
+              "pesq_nb": 1.3935
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36325,
+              "level_match_gain_db": -89.213,
+              "pesq_nb": 1.372
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49008,
+              "level_match_gain_db": -89.411,
+              "pesq_nb": 1.4507
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35141,
+              "level_match_gain_db": -88.571,
+              "pesq_nb": 1.3551
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47423,
+              "level_match_gain_db": -88.892,
+              "pesq_nb": 1.4686
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36996,
+              "level_match_gain_db": -90.333,
+              "pesq_nb": 1.3354
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48317,
+              "level_match_gain_db": -90.546,
+              "pesq_nb": 1.3629
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37888,
+              "level_match_gain_db": -89.994,
+              "pesq_nb": 1.3623
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48879,
+              "level_match_gain_db": -90.223,
+              "pesq_nb": 1.3941
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37916,
+              "level_match_gain_db": -89.541,
+              "pesq_nb": 1.4109
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49546,
+              "level_match_gain_db": -89.773,
+              "pesq_nb": 1.4522
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37428,
+              "level_match_gain_db": -88.846,
+              "pesq_nb": 1.4111
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49634,
+              "level_match_gain_db": -89.147,
+              "pesq_nb": 1.5476
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35963,
+              "level_match_gain_db": -88.293,
+              "pesq_nb": 1.3532
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47507,
+              "level_match_gain_db": -88.681,
+              "pesq_nb": 1.524
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32158,
+              "level_match_gain_db": -94.411,
+              "pesq_nb": 1.2225
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43488,
+              "level_match_gain_db": -93.842,
+              "pesq_nb": 1.2194
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39705,
+              "level_match_gain_db": -88.761,
+              "pesq_nb": 1.434
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48755,
+              "level_match_gain_db": -89.162,
+              "pesq_nb": 1.4554
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.397,
+              "level_match_gain_db": -89.21,
+              "pesq_nb": 1.3942
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48437,
+              "level_match_gain_db": -89.576,
+              "pesq_nb": 1.4266
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 211,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37961,
+              "level_match_gain_db": -90.72,
+              "pesq_nb": 1.3117
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48462,
+              "level_match_gain_db": -90.825,
+              "pesq_nb": 1.3332
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38262,
+              "level_match_gain_db": -90.448,
+              "pesq_nb": 1.3333
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49169,
+              "level_match_gain_db": -90.532,
+              "pesq_nb": 1.3547
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38887,
+              "level_match_gain_db": -89.878,
+              "pesq_nb": 1.3459
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49989,
+              "level_match_gain_db": -90.076,
+              "pesq_nb": 1.3924
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38025,
+              "level_match_gain_db": -89.128,
+              "pesq_nb": 1.3836
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.50192,
+              "level_match_gain_db": -89.373,
+              "pesq_nb": 1.4544
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37279,
+              "level_match_gain_db": -88.502,
+              "pesq_nb": 1.3983
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48623,
+              "level_match_gain_db": -88.847,
+              "pesq_nb": 1.4709
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38827,
+              "level_match_gain_db": -90.297,
+              "pesq_nb": 1.3427
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49023,
+              "level_match_gain_db": -90.52,
+              "pesq_nb": 1.3569
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39451,
+              "level_match_gain_db": -89.888,
+              "pesq_nb": 1.3628
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49835,
+              "level_match_gain_db": -90.193,
+              "pesq_nb": 1.3903
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40356,
+              "level_match_gain_db": -89.392,
+              "pesq_nb": 1.4222
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.50772,
+              "level_match_gain_db": -89.736,
+              "pesq_nb": 1.4502
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39456,
+              "level_match_gain_db": -88.736,
+              "pesq_nb": 1.4592
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.50946,
+              "level_match_gain_db": -89.108,
+              "pesq_nb": 1.5448
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38165,
+              "level_match_gain_db": -88.218,
+              "pesq_nb": 1.4063
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47844,
+              "level_match_gain_db": -88.632,
+              "pesq_nb": 1.5219
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.331,
+              "level_match_gain_db": -94.45,
+              "pesq_nb": 1.2208
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43518,
+              "level_match_gain_db": -93.839,
+              "pesq_nb": 1.2175
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42315,
+              "level_match_gain_db": -88.72,
+              "pesq_nb": 1.4608
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49684,
+              "level_match_gain_db": -89.104,
+              "pesq_nb": 1.452
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42009,
+              "level_match_gain_db": -89.204,
+              "pesq_nb": 1.4104
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49392,
+              "level_match_gain_db": -89.529,
+              "pesq_nb": 1.4243
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      }
+    ],
+    "3081_f": [
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 17,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30428,
+              "level_match_gain_db": -90.693,
+              "pesq_nb": 1.4139
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46306,
+              "level_match_gain_db": -90.823,
+              "pesq_nb": 1.4207
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29763,
+              "level_match_gain_db": -90.349,
+              "pesq_nb": 1.4079
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46947,
+              "level_match_gain_db": -90.503,
+              "pesq_nb": 1.4377
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30151,
+              "level_match_gain_db": -89.872,
+              "pesq_nb": 1.4354
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47625,
+              "level_match_gain_db": -89.993,
+              "pesq_nb": 1.4638
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29626,
+              "level_match_gain_db": -88.957,
+              "pesq_nb": 1.4354
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47529,
+              "level_match_gain_db": -89.158,
+              "pesq_nb": 1.503
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27508,
+              "level_match_gain_db": -88.231,
+              "pesq_nb": 1.4001
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45511,
+              "level_match_gain_db": -88.488,
+              "pesq_nb": 1.4931
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29808,
+              "level_match_gain_db": -90.258,
+              "pesq_nb": 1.422
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46606,
+              "level_match_gain_db": -90.51,
+              "pesq_nb": 1.431
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30718,
+              "level_match_gain_db": -89.921,
+              "pesq_nb": 1.4418
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47258,
+              "level_match_gain_db": -90.151,
+              "pesq_nb": 1.4516
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31393,
+              "level_match_gain_db": -89.351,
+              "pesq_nb": 1.471
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47895,
+              "level_match_gain_db": -89.626,
+              "pesq_nb": 1.4871
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2943,
+              "level_match_gain_db": -88.507,
+              "pesq_nb": 1.4451
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47265,
+              "level_match_gain_db": -88.839,
+              "pesq_nb": 1.5367
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27197,
+              "level_match_gain_db": -87.758,
+              "pesq_nb": 1.3771
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43661,
+              "level_match_gain_db": -88.203,
+              "pesq_nb": 1.5001
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.19747,
+              "level_match_gain_db": -94.859,
+              "pesq_nb": 1.3762
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4181,
+              "level_match_gain_db": -93.865,
+              "pesq_nb": 1.3249
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3243,
+              "level_match_gain_db": -88.458,
+              "pesq_nb": 1.4569
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46503,
+              "level_match_gain_db": -88.992,
+              "pesq_nb": 1.4466
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32349,
+              "level_match_gain_db": -89.046,
+              "pesq_nb": 1.4652
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46528,
+              "level_match_gain_db": -89.454,
+              "pesq_nb": 1.4545
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 83,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27967,
+              "level_match_gain_db": -90.679,
+              "pesq_nb": 1.398
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44343,
+              "level_match_gain_db": -90.758,
+              "pesq_nb": 1.4098
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28436,
+              "level_match_gain_db": -90.382,
+              "pesq_nb": 1.3845
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4496,
+              "level_match_gain_db": -90.426,
+              "pesq_nb": 1.4265
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28625,
+              "level_match_gain_db": -89.857,
+              "pesq_nb": 1.4087
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45708,
+              "level_match_gain_db": -89.89,
+              "pesq_nb": 1.4532
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2846,
+              "level_match_gain_db": -88.841,
+              "pesq_nb": 1.416
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45752,
+              "level_match_gain_db": -88.995,
+              "pesq_nb": 1.4819
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26985,
+              "level_match_gain_db": -88.083,
+              "pesq_nb": 1.3811
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43789,
+              "level_match_gain_db": -88.266,
+              "pesq_nb": 1.4774
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27928,
+              "level_match_gain_db": -90.228,
+              "pesq_nb": 1.4011
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44549,
+              "level_match_gain_db": -90.435,
+              "pesq_nb": 1.415
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29118,
+              "level_match_gain_db": -89.864,
+              "pesq_nb": 1.427
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45177,
+              "level_match_gain_db": -90.059,
+              "pesq_nb": 1.4346
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30134,
+              "level_match_gain_db": -89.242,
+              "pesq_nb": 1.4588
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45909,
+              "level_match_gain_db": -89.504,
+              "pesq_nb": 1.4688
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28523,
+              "level_match_gain_db": -88.34,
+              "pesq_nb": 1.4224
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45659,
+              "level_match_gain_db": -88.651,
+              "pesq_nb": 1.5188
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27101,
+              "level_match_gain_db": -87.601,
+              "pesq_nb": 1.3745
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42779,
+              "level_match_gain_db": -87.968,
+              "pesq_nb": 1.4852
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.19783,
+              "level_match_gain_db": -94.903,
+              "pesq_nb": 1.309
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40623,
+              "level_match_gain_db": -93.858,
+              "pesq_nb": 1.3234
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29961,
+              "level_match_gain_db": -88.337,
+              "pesq_nb": 1.4364
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44424,
+              "level_match_gain_db": -88.839,
+              "pesq_nb": 1.4279
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31797,
+              "level_match_gain_db": -88.975,
+              "pesq_nb": 1.4552
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44504,
+              "level_match_gain_db": -89.327,
+              "pesq_nb": 1.4309
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 211,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27942,
+              "level_match_gain_db": -90.711,
+              "pesq_nb": 1.354
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43142,
+              "level_match_gain_db": -90.738,
+              "pesq_nb": 1.3964
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28509,
+              "level_match_gain_db": -90.361,
+              "pesq_nb": 1.3798
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43821,
+              "level_match_gain_db": -90.405,
+              "pesq_nb": 1.4116
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28174,
+              "level_match_gain_db": -89.82,
+              "pesq_nb": 1.3721
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44541,
+              "level_match_gain_db": -89.869,
+              "pesq_nb": 1.4353
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27254,
+              "level_match_gain_db": -88.944,
+              "pesq_nb": 1.3781
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44514,
+              "level_match_gain_db": -88.978,
+              "pesq_nb": 1.4671
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2607,
+              "level_match_gain_db": -88.105,
+              "pesq_nb": 1.361
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42652,
+              "level_match_gain_db": -88.254,
+              "pesq_nb": 1.4622
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27761,
+              "level_match_gain_db": -90.224,
+              "pesq_nb": 1.3839
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43194,
+              "level_match_gain_db": -90.413,
+              "pesq_nb": 1.3999
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28973,
+              "level_match_gain_db": -89.882,
+              "pesq_nb": 1.3854
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43789,
+              "level_match_gain_db": -90.037,
+              "pesq_nb": 1.4174
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28785,
+              "level_match_gain_db": -89.297,
+              "pesq_nb": 1.4054
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44327,
+              "level_match_gain_db": -89.483,
+              "pesq_nb": 1.4459
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28015,
+              "level_match_gain_db": -88.38,
+              "pesq_nb": 1.3871
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43929,
+              "level_match_gain_db": -88.639,
+              "pesq_nb": 1.4895
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26086,
+              "level_match_gain_db": -87.599,
+              "pesq_nb": 1.3472
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41281,
+              "level_match_gain_db": -87.956,
+              "pesq_nb": 1.4628
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.20219,
+              "level_match_gain_db": -94.888,
+              "pesq_nb": 1.3077
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39355,
+              "level_match_gain_db": -93.846,
+              "pesq_nb": 1.3202
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2956,
+              "level_match_gain_db": -88.401,
+              "pesq_nb": 1.4073
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42695,
+              "level_match_gain_db": -88.821,
+              "pesq_nb": 1.4058
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29663,
+              "level_match_gain_db": -89.043,
+              "pesq_nb": 1.3865
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42801,
+              "level_match_gain_db": -89.309,
+              "pesq_nb": 1.4133
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      }
+    ],
+    "3536_f": [
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 17,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30093,
+              "level_match_gain_db": -90.845,
+              "pesq_nb": 1.3984
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40483,
+              "level_match_gain_db": -90.962,
+              "pesq_nb": 1.398
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29928,
+              "level_match_gain_db": -90.553,
+              "pesq_nb": 1.4035
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41355,
+              "level_match_gain_db": -90.691,
+              "pesq_nb": 1.4253
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31342,
+              "level_match_gain_db": -90.146,
+              "pesq_nb": 1.4333
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42478,
+              "level_match_gain_db": -90.273,
+              "pesq_nb": 1.4714
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31806,
+              "level_match_gain_db": -89.391,
+              "pesq_nb": 1.4808
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43341,
+              "level_match_gain_db": -89.629,
+              "pesq_nb": 1.5474
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30147,
+              "level_match_gain_db": -88.616,
+              "pesq_nb": 1.4716
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42374,
+              "level_match_gain_db": -89.137,
+              "pesq_nb": 1.5698
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30185,
+              "level_match_gain_db": -90.408,
+              "pesq_nb": 1.4305
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41359,
+              "level_match_gain_db": -90.675,
+              "pesq_nb": 1.4336
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31482,
+              "level_match_gain_db": -90.159,
+              "pesq_nb": 1.4666
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42433,
+              "level_match_gain_db": -90.376,
+              "pesq_nb": 1.4748
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31741,
+              "level_match_gain_db": -89.727,
+              "pesq_nb": 1.5095
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43752,
+              "level_match_gain_db": -89.965,
+              "pesq_nb": 1.5455
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31759,
+              "level_match_gain_db": -89.036,
+              "pesq_nb": 1.5432
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44548,
+              "level_match_gain_db": -89.402,
+              "pesq_nb": 1.6375
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30639,
+              "level_match_gain_db": -88.376,
+              "pesq_nb": 1.4692
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41906,
+              "level_match_gain_db": -88.97,
+              "pesq_nb": 1.5929
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.21303,
+              "level_match_gain_db": -94.807,
+              "pesq_nb": 1.2368
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3446,
+              "level_match_gain_db": -93.842,
+              "pesq_nb": 1.2479
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33044,
+              "level_match_gain_db": -88.986,
+              "pesq_nb": 1.5276
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4275,
+              "level_match_gain_db": -89.544,
+              "pesq_nb": 1.5543
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32312,
+              "level_match_gain_db": -89.422,
+              "pesq_nb": 1.5116
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42256,
+              "level_match_gain_db": -89.865,
+              "pesq_nb": 1.5228
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 83,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31542,
+              "level_match_gain_db": -90.881,
+              "pesq_nb": 1.4343
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4207,
+              "level_match_gain_db": -90.957,
+              "pesq_nb": 1.4165
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3347,
+              "level_match_gain_db": -90.626,
+              "pesq_nb": 1.4428
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4302,
+              "level_match_gain_db": -90.687,
+              "pesq_nb": 1.4439
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32897,
+              "level_match_gain_db": -90.243,
+              "pesq_nb": 1.4455
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.44304,
+              "level_match_gain_db": -90.269,
+              "pesq_nb": 1.4914
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32874,
+              "level_match_gain_db": -89.351,
+              "pesq_nb": 1.472
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.454,
+              "level_match_gain_db": -89.624,
+              "pesq_nb": 1.564
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31528,
+              "level_match_gain_db": -88.717,
+              "pesq_nb": 1.4795
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4443,
+              "level_match_gain_db": -89.13,
+              "pesq_nb": 1.581
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33455,
+              "level_match_gain_db": -90.441,
+              "pesq_nb": 1.4524
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4279,
+              "level_match_gain_db": -90.67,
+              "pesq_nb": 1.4518
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33648,
+              "level_match_gain_db": -90.142,
+              "pesq_nb": 1.4723
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43866,
+              "level_match_gain_db": -90.373,
+              "pesq_nb": 1.4927
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3381,
+              "level_match_gain_db": -89.848,
+              "pesq_nb": 1.5211
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.45252,
+              "level_match_gain_db": -89.962,
+              "pesq_nb": 1.557
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33663,
+              "level_match_gain_db": -88.875,
+              "pesq_nb": 1.4964
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.46016,
+              "level_match_gain_db": -89.397,
+              "pesq_nb": 1.6376
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31973,
+              "level_match_gain_db": -88.177,
+              "pesq_nb": 1.435
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43778,
+              "level_match_gain_db": -88.96,
+              "pesq_nb": 1.5982
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.20288,
+              "level_match_gain_db": -94.846,
+              "pesq_nb": 1.2312
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36147,
+              "level_match_gain_db": -93.84,
+              "pesq_nb": 1.2531
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35333,
+              "level_match_gain_db": -89.228,
+              "pesq_nb": 1.5295
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43765,
+              "level_match_gain_db": -89.54,
+              "pesq_nb": 1.5586
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34412,
+              "level_match_gain_db": -89.547,
+              "pesq_nb": 1.5131
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43225,
+              "level_match_gain_db": -89.862,
+              "pesq_nb": 1.5314
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 211,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29754,
+              "level_match_gain_db": -91.041,
+              "pesq_nb": 1.3607
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39939,
+              "level_match_gain_db": -90.968,
+              "pesq_nb": 1.3969
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30315,
+              "level_match_gain_db": -90.778,
+              "pesq_nb": 1.3941
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40714,
+              "level_match_gain_db": -90.697,
+              "pesq_nb": 1.4229
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30797,
+              "level_match_gain_db": -90.199,
+              "pesq_nb": 1.4096
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41709,
+              "level_match_gain_db": -90.278,
+              "pesq_nb": 1.4669
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31581,
+              "level_match_gain_db": -89.508,
+              "pesq_nb": 1.4514
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42469,
+              "level_match_gain_db": -89.633,
+              "pesq_nb": 1.5378
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29829,
+              "level_match_gain_db": -88.787,
+              "pesq_nb": 1.4533
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41443,
+              "level_match_gain_db": -89.144,
+              "pesq_nb": 1.5536
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30295,
+              "level_match_gain_db": -90.632,
+              "pesq_nb": 1.391
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40719,
+              "level_match_gain_db": -90.68,
+              "pesq_nb": 1.4262
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30866,
+              "level_match_gain_db": -90.233,
+              "pesq_nb": 1.4172
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41643,
+              "level_match_gain_db": -90.381,
+              "pesq_nb": 1.4637
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3217,
+              "level_match_gain_db": -89.778,
+              "pesq_nb": 1.476
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42791,
+              "level_match_gain_db": -89.97,
+              "pesq_nb": 1.5298
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31315,
+              "level_match_gain_db": -89.207,
+              "pesq_nb": 1.5012
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43614,
+              "level_match_gain_db": -89.407,
+              "pesq_nb": 1.6187
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28883,
+              "level_match_gain_db": -88.547,
+              "pesq_nb": 1.436
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41232,
+              "level_match_gain_db": -88.978,
+              "pesq_nb": 1.5871
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.20566,
+              "level_match_gain_db": -94.792,
+              "pesq_nb": 1.2329
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3447,
+              "level_match_gain_db": -93.852,
+              "pesq_nb": 1.2506
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30844,
+              "level_match_gain_db": -89.242,
+              "pesq_nb": 1.4821
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41757,
+              "level_match_gain_db": -89.551,
+              "pesq_nb": 1.5381
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3131,
+              "level_match_gain_db": -89.549,
+              "pesq_nb": 1.451
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41337,
+              "level_match_gain_db": -89.872,
+              "pesq_nb": 1.5042
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      }
+    ],
+    "6313_f": [
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 17,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.21603,
+              "level_match_gain_db": -90.531,
+              "pesq_nb": 1.4888
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32907,
+              "level_match_gain_db": -90.844,
+              "pesq_nb": 1.5562
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.20896,
+              "level_match_gain_db": -90.155,
+              "pesq_nb": 1.4871
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33406,
+              "level_match_gain_db": -90.534,
+              "pesq_nb": 1.5902
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.22895,
+              "level_match_gain_db": -89.755,
+              "pesq_nb": 1.5443
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33999,
+              "level_match_gain_db": -90.04,
+              "pesq_nb": 1.6422
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.23469,
+              "level_match_gain_db": -88.69,
+              "pesq_nb": 1.5358
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34364,
+              "level_match_gain_db": -89.233,
+              "pesq_nb": 1.6994
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.22778,
+              "level_match_gain_db": -87.591,
+              "pesq_nb": 1.4842
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33564,
+              "level_match_gain_db": -88.585,
+              "pesq_nb": 1.6885
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2283,
+              "level_match_gain_db": -89.891,
+              "pesq_nb": 1.507
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33068,
+              "level_match_gain_db": -90.533,
+              "pesq_nb": 1.5688
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.23505,
+              "level_match_gain_db": -89.586,
+              "pesq_nb": 1.5265
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33477,
+              "level_match_gain_db": -90.188,
+              "pesq_nb": 1.6026
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25039,
+              "level_match_gain_db": -89.08,
+              "pesq_nb": 1.5364
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33947,
+              "level_match_gain_db": -89.69,
+              "pesq_nb": 1.652
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25376,
+              "level_match_gain_db": -87.983,
+              "pesq_nb": 1.5165
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33749,
+              "level_match_gain_db": -88.959,
+              "pesq_nb": 1.7007
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.24009,
+              "level_match_gain_db": -87.083,
+              "pesq_nb": 1.4529
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31617,
+              "level_match_gain_db": -88.384,
+              "pesq_nb": 1.6519
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.16437,
+              "level_match_gain_db": -95.315,
+              "pesq_nb": 1.3016
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2864,
+              "level_match_gain_db": -93.837,
+              "pesq_nb": 1.3451
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25525,
+              "level_match_gain_db": -88.235,
+              "pesq_nb": 1.489
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3267,
+              "level_match_gain_db": -89.265,
+              "pesq_nb": 1.5693
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.24892,
+              "level_match_gain_db": -88.936,
+              "pesq_nb": 1.5089
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32785,
+              "level_match_gain_db": -89.632,
+              "pesq_nb": 1.5985
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 83,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.22287,
+              "level_match_gain_db": -90.731,
+              "pesq_nb": 1.56
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32763,
+              "level_match_gain_db": -90.827,
+              "pesq_nb": 1.5591
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.21975,
+              "level_match_gain_db": -90.364,
+              "pesq_nb": 1.5112
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33174,
+              "level_match_gain_db": -90.516,
+              "pesq_nb": 1.5908
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.22755,
+              "level_match_gain_db": -89.673,
+              "pesq_nb": 1.5708
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33676,
+              "level_match_gain_db": -90.021,
+              "pesq_nb": 1.6391
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.22605,
+              "level_match_gain_db": -88.587,
+              "pesq_nb": 1.5507
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33741,
+              "level_match_gain_db": -89.215,
+              "pesq_nb": 1.6916
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2243,
+              "level_match_gain_db": -87.584,
+              "pesq_nb": 1.5457
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32788,
+              "level_match_gain_db": -88.573,
+              "pesq_nb": 1.6914
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.22727,
+              "level_match_gain_db": -90.279,
+              "pesq_nb": 1.5693
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32931,
+              "level_match_gain_db": -90.516,
+              "pesq_nb": 1.5758
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.24852,
+              "level_match_gain_db": -89.785,
+              "pesq_nb": 1.5396
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33332,
+              "level_match_gain_db": -90.17,
+              "pesq_nb": 1.6059
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.24996,
+              "level_match_gain_db": -89.015,
+              "pesq_nb": 1.5844
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33817,
+              "level_match_gain_db": -89.671,
+              "pesq_nb": 1.6457
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25242,
+              "level_match_gain_db": -87.988,
+              "pesq_nb": 1.5457
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33574,
+              "level_match_gain_db": -88.94,
+              "pesq_nb": 1.6963
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.24164,
+              "level_match_gain_db": -87.053,
+              "pesq_nb": 1.4547
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31351,
+              "level_match_gain_db": -88.37,
+              "pesq_nb": 1.6512
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.1622,
+              "level_match_gain_db": -95.549,
+              "pesq_nb": 1.3595
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28987,
+              "level_match_gain_db": -93.823,
+              "pesq_nb": 1.349
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25131,
+              "level_match_gain_db": -88.227,
+              "pesq_nb": 1.5456
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3293,
+              "level_match_gain_db": -89.25,
+              "pesq_nb": 1.5655
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.24388,
+              "level_match_gain_db": -88.745,
+              "pesq_nb": 1.549
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32796,
+              "level_match_gain_db": -89.616,
+              "pesq_nb": 1.596
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 211,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26435,
+              "level_match_gain_db": -91.007,
+              "pesq_nb": 1.5109
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36678,
+              "level_match_gain_db": -90.897,
+              "pesq_nb": 1.5646
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26655,
+              "level_match_gain_db": -90.476,
+              "pesq_nb": 1.5189
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37357,
+              "level_match_gain_db": -90.589,
+              "pesq_nb": 1.5997
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25601,
+              "level_match_gain_db": -89.927,
+              "pesq_nb": 1.5502
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38065,
+              "level_match_gain_db": -90.098,
+              "pesq_nb": 1.6525
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25314,
+              "level_match_gain_db": -88.757,
+              "pesq_nb": 1.5508
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3806,
+              "level_match_gain_db": -89.295,
+              "pesq_nb": 1.7119
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25199,
+              "level_match_gain_db": -87.516,
+              "pesq_nb": 1.5185
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36764,
+              "level_match_gain_db": -88.654,
+              "pesq_nb": 1.6933
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27178,
+              "level_match_gain_db": -90.363,
+              "pesq_nb": 1.5601
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36775,
+              "level_match_gain_db": -90.59,
+              "pesq_nb": 1.5775
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26832,
+              "level_match_gain_db": -89.914,
+              "pesq_nb": 1.5399
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37337,
+              "level_match_gain_db": -90.247,
+              "pesq_nb": 1.6094
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26908,
+              "level_match_gain_db": -89.281,
+              "pesq_nb": 1.5598
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37747,
+              "level_match_gain_db": -89.752,
+              "pesq_nb": 1.6554
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26993,
+              "level_match_gain_db": -88.026,
+              "pesq_nb": 1.5448
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36795,
+              "level_match_gain_db": -89.025,
+              "pesq_nb": 1.6936
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25401,
+              "level_match_gain_db": -86.98,
+              "pesq_nb": 1.4578
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33956,
+              "level_match_gain_db": -88.457,
+              "pesq_nb": 1.6459
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.20482,
+              "level_match_gain_db": -95.481,
+              "pesq_nb": 1.3337
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31485,
+              "level_match_gain_db": -93.865,
+              "pesq_nb": 1.3518
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28721,
+              "level_match_gain_db": -88.411,
+              "pesq_nb": 1.5097
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36176,
+              "level_match_gain_db": -89.344,
+              "pesq_nb": 1.5743
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29751,
+              "level_match_gain_db": -89.027,
+              "pesq_nb": 1.5784
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36415,
+              "level_match_gain_db": -89.704,
+              "pesq_nb": 1.604
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      }
+    ],
+    "652_m": [
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 17,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30381,
+              "level_match_gain_db": -90.616,
+              "pesq_nb": 1.3668
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40043,
+              "level_match_gain_db": -90.814,
+              "pesq_nb": 1.3767
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3049,
+              "level_match_gain_db": -90.363,
+              "pesq_nb": 1.3898
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40653,
+              "level_match_gain_db": -90.505,
+              "pesq_nb": 1.3994
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30074,
+              "level_match_gain_db": -89.816,
+              "pesq_nb": 1.4088
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41346,
+              "level_match_gain_db": -90.016,
+              "pesq_nb": 1.4385
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29922,
+              "level_match_gain_db": -89.0,
+              "pesq_nb": 1.4773
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41546,
+              "level_match_gain_db": -89.226,
+              "pesq_nb": 1.5063
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27557,
+              "level_match_gain_db": -88.36,
+              "pesq_nb": 1.4395
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40631,
+              "level_match_gain_db": -88.601,
+              "pesq_nb": 1.5279
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31478,
+              "level_match_gain_db": -90.2,
+              "pesq_nb": 1.417
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40283,
+              "level_match_gain_db": -90.511,
+              "pesq_nb": 1.4049
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30034,
+              "level_match_gain_db": -89.886,
+              "pesq_nb": 1.4519
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40892,
+              "level_match_gain_db": -90.166,
+              "pesq_nb": 1.4406
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30965,
+              "level_match_gain_db": -89.414,
+              "pesq_nb": 1.5173
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41526,
+              "level_match_gain_db": -89.667,
+              "pesq_nb": 1.5048
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3094,
+              "level_match_gain_db": -88.605,
+              "pesq_nb": 1.5564
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41537,
+              "level_match_gain_db": -88.928,
+              "pesq_nb": 1.5983
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28649,
+              "level_match_gain_db": -87.986,
+              "pesq_nb": 1.46
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39784,
+              "level_match_gain_db": -88.34,
+              "pesq_nb": 1.5537
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25605,
+              "level_match_gain_db": -94.634,
+              "pesq_nb": 1.3356
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36061,
+              "level_match_gain_db": -93.833,
+              "pesq_nb": 1.2409
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32489,
+              "level_match_gain_db": -88.635,
+              "pesq_nb": 1.5493
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40521,
+              "level_match_gain_db": -89.061,
+              "pesq_nb": 1.4957
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32618,
+              "level_match_gain_db": -89.065,
+              "pesq_nb": 1.4921
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40251,
+              "level_match_gain_db": -89.5,
+              "pesq_nb": 1.4688
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 83,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28437,
+              "level_match_gain_db": -90.687,
+              "pesq_nb": 1.3497
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38767,
+              "level_match_gain_db": -90.791,
+              "pesq_nb": 1.3642
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2767,
+              "level_match_gain_db": -90.453,
+              "pesq_nb": 1.3292
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39392,
+              "level_match_gain_db": -90.474,
+              "pesq_nb": 1.3865
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27872,
+              "level_match_gain_db": -89.922,
+              "pesq_nb": 1.3879
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4011,
+              "level_match_gain_db": -89.969,
+              "pesq_nb": 1.425
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27864,
+              "level_match_gain_db": -89.117,
+              "pesq_nb": 1.4329
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40393,
+              "level_match_gain_db": -89.141,
+              "pesq_nb": 1.4861
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27247,
+              "level_match_gain_db": -88.395,
+              "pesq_nb": 1.4286
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39358,
+              "level_match_gain_db": -88.474,
+              "pesq_nb": 1.497
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29311,
+              "level_match_gain_db": -90.299,
+              "pesq_nb": 1.3796
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39104,
+              "level_match_gain_db": -90.48,
+              "pesq_nb": 1.3885
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29341,
+              "level_match_gain_db": -89.985,
+              "pesq_nb": 1.4032
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3982,
+              "level_match_gain_db": -90.124,
+              "pesq_nb": 1.4207
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29789,
+              "level_match_gain_db": -89.538,
+              "pesq_nb": 1.4542
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40714,
+              "level_match_gain_db": -89.606,
+              "pesq_nb": 1.4772
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30037,
+              "level_match_gain_db": -88.688,
+              "pesq_nb": 1.5172
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41229,
+              "level_match_gain_db": -88.827,
+              "pesq_nb": 1.5629
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28595,
+              "level_match_gain_db": -88.015,
+              "pesq_nb": 1.4351
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39298,
+              "level_match_gain_db": -88.197,
+              "pesq_nb": 1.5354
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.2588,
+              "level_match_gain_db": -94.661,
+              "pesq_nb": 1.2575
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34935,
+              "level_match_gain_db": -93.847,
+              "pesq_nb": 1.2368
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32107,
+              "level_match_gain_db": -88.748,
+              "pesq_nb": 1.5014
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.4,
+              "level_match_gain_db": -88.969,
+              "pesq_nb": 1.4629
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31311,
+              "level_match_gain_db": -89.124,
+              "pesq_nb": 1.4609
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39477,
+              "level_match_gain_db": -89.428,
+              "pesq_nb": 1.4425
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 211,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29812,
+              "level_match_gain_db": -90.817,
+              "pesq_nb": 1.3445
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3819,
+              "level_match_gain_db": -90.802,
+              "pesq_nb": 1.3638
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30086,
+              "level_match_gain_db": -90.492,
+              "pesq_nb": 1.3494
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38823,
+              "level_match_gain_db": -90.484,
+              "pesq_nb": 1.3854
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30152,
+              "level_match_gain_db": -89.884,
+              "pesq_nb": 1.3692
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39606,
+              "level_match_gain_db": -89.979,
+              "pesq_nb": 1.4248
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29568,
+              "level_match_gain_db": -89.072,
+              "pesq_nb": 1.4278
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40138,
+              "level_match_gain_db": -89.159,
+              "pesq_nb": 1.4934
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27723,
+              "level_match_gain_db": -88.417,
+              "pesq_nb": 1.4537
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39149,
+              "level_match_gain_db": -88.505,
+              "pesq_nb": 1.5125
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30554,
+              "level_match_gain_db": -90.348,
+              "pesq_nb": 1.3784
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38339,
+              "level_match_gain_db": -90.489,
+              "pesq_nb": 1.3911
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31155,
+              "level_match_gain_db": -89.932,
+              "pesq_nb": 1.4114
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38952,
+              "level_match_gain_db": -90.133,
+              "pesq_nb": 1.425
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31178,
+              "level_match_gain_db": -89.382,
+              "pesq_nb": 1.4658
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39767,
+              "level_match_gain_db": -89.616,
+              "pesq_nb": 1.4838
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30844,
+              "level_match_gain_db": -88.71,
+              "pesq_nb": 1.5074
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.40442,
+              "level_match_gain_db": -88.844,
+              "pesq_nb": 1.5775
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29793,
+              "level_match_gain_db": -88.004,
+              "pesq_nb": 1.4441
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38674,
+              "level_match_gain_db": -88.231,
+              "pesq_nb": 1.5446
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26424,
+              "level_match_gain_db": -94.665,
+              "pesq_nb": 1.2416
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34292,
+              "level_match_gain_db": -93.86,
+              "pesq_nb": 1.2362
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33164,
+              "level_match_gain_db": -88.658,
+              "pesq_nb": 1.5161
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.39069,
+              "level_match_gain_db": -88.984,
+              "pesq_nb": 1.4708
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33066,
+              "level_match_gain_db": -89.174,
+              "pesq_nb": 1.4617
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38644,
+              "level_match_gain_db": -89.441,
+              "pesq_nb": 1.4498
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      }
+    ],
+    "777_m": [
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 17,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27495,
+              "level_match_gain_db": -90.588,
+              "pesq_nb": 1.3948
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36216,
+              "level_match_gain_db": -90.897,
+              "pesq_nb": 1.4149
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27868,
+              "level_match_gain_db": -90.324,
+              "pesq_nb": 1.4007
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36811,
+              "level_match_gain_db": -90.616,
+              "pesq_nb": 1.4433
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28363,
+              "level_match_gain_db": -89.928,
+              "pesq_nb": 1.4484
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37498,
+              "level_match_gain_db": -90.183,
+              "pesq_nb": 1.4903
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28076,
+              "level_match_gain_db": -89.113,
+              "pesq_nb": 1.492
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37812,
+              "level_match_gain_db": -89.522,
+              "pesq_nb": 1.568
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26749,
+              "level_match_gain_db": -88.626,
+              "pesq_nb": 1.5121
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36645,
+              "level_match_gain_db": -89.037,
+              "pesq_nb": 1.5905
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28324,
+              "level_match_gain_db": -90.25,
+              "pesq_nb": 1.4253
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36463,
+              "level_match_gain_db": -90.604,
+              "pesq_nb": 1.4324
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28607,
+              "level_match_gain_db": -89.904,
+              "pesq_nb": 1.4848
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37101,
+              "level_match_gain_db": -90.293,
+              "pesq_nb": 1.4693
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29641,
+              "level_match_gain_db": -89.359,
+              "pesq_nb": 1.5214
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3789,
+              "level_match_gain_db": -89.862,
+              "pesq_nb": 1.5373
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29317,
+              "level_match_gain_db": -88.798,
+              "pesq_nb": 1.5287
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.38377,
+              "level_match_gain_db": -89.269,
+              "pesq_nb": 1.6306
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27979,
+              "level_match_gain_db": -88.252,
+              "pesq_nb": 1.4773
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36279,
+              "level_match_gain_db": -88.835,
+              "pesq_nb": 1.5815
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.24845,
+              "level_match_gain_db": -94.443,
+              "pesq_nb": 1.2618
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32583,
+              "level_match_gain_db": -93.841,
+              "pesq_nb": 1.2774
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31049,
+              "level_match_gain_db": -88.598,
+              "pesq_nb": 1.5585
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36823,
+              "level_match_gain_db": -89.293,
+              "pesq_nb": 1.5207
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.302,
+              "level_match_gain_db": -89.14,
+              "pesq_nb": 1.4913
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36545,
+              "level_match_gain_db": -89.681,
+              "pesq_nb": 1.4979
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 83,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27553,
+              "level_match_gain_db": -90.558,
+              "pesq_nb": 1.3839
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35141,
+              "level_match_gain_db": -90.849,
+              "pesq_nb": 1.3937
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26592,
+              "level_match_gain_db": -90.266,
+              "pesq_nb": 1.3796
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35598,
+              "level_match_gain_db": -90.562,
+              "pesq_nb": 1.4189
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26539,
+              "level_match_gain_db": -89.821,
+              "pesq_nb": 1.4152
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36161,
+              "level_match_gain_db": -90.116,
+              "pesq_nb": 1.4607
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27487,
+              "level_match_gain_db": -89.118,
+              "pesq_nb": 1.4466
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36501,
+              "level_match_gain_db": -89.429,
+              "pesq_nb": 1.5267
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.26364,
+              "level_match_gain_db": -88.524,
+              "pesq_nb": 1.4569
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35662,
+              "level_match_gain_db": -88.915,
+              "pesq_nb": 1.5485
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27246,
+              "level_match_gain_db": -90.194,
+              "pesq_nb": 1.3945
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35291,
+              "level_match_gain_db": -90.55,
+              "pesq_nb": 1.4096
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28111,
+              "level_match_gain_db": -89.865,
+              "pesq_nb": 1.4533
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3582,
+              "level_match_gain_db": -90.231,
+              "pesq_nb": 1.4422
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28739,
+              "level_match_gain_db": -89.443,
+              "pesq_nb": 1.5179
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36526,
+              "level_match_gain_db": -89.785,
+              "pesq_nb": 1.5023
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28278,
+              "level_match_gain_db": -88.711,
+              "pesq_nb": 1.5164
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37129,
+              "level_match_gain_db": -89.167,
+              "pesq_nb": 1.5813
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.27058,
+              "level_match_gain_db": -88.094,
+              "pesq_nb": 1.4367
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35953,
+              "level_match_gain_db": -88.699,
+              "pesq_nb": 1.5448
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.23293,
+              "level_match_gain_db": -94.437,
+              "pesq_nb": 1.2724
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31868,
+              "level_match_gain_db": -93.831,
+              "pesq_nb": 1.276
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29309,
+              "level_match_gain_db": -88.625,
+              "pesq_nb": 1.525
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35906,
+              "level_match_gain_db": -89.2,
+              "pesq_nb": 1.4844
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28193,
+              "level_match_gain_db": -89.139,
+              "pesq_nb": 1.4654
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35515,
+              "level_match_gain_db": -89.601,
+              "pesq_nb": 1.4659
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 211,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29286,
+              "level_match_gain_db": -90.648,
+              "pesq_nb": 1.3766
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36765,
+              "level_match_gain_db": -90.853,
+              "pesq_nb": 1.4158
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30291,
+              "level_match_gain_db": -90.272,
+              "pesq_nb": 1.4104
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37145,
+              "level_match_gain_db": -90.564,
+              "pesq_nb": 1.4469
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31002,
+              "level_match_gain_db": -89.767,
+              "pesq_nb": 1.4363
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37532,
+              "level_match_gain_db": -90.116,
+              "pesq_nb": 1.4976
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30008,
+              "level_match_gain_db": -88.868,
+              "pesq_nb": 1.491
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37563,
+              "level_match_gain_db": -89.431,
+              "pesq_nb": 1.5731
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29192,
+              "level_match_gain_db": -88.218,
+              "pesq_nb": 1.4706
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36683,
+              "level_match_gain_db": -88.931,
+              "pesq_nb": 1.5936
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30695,
+              "level_match_gain_db": -90.193,
+              "pesq_nb": 1.4418
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36777,
+              "level_match_gain_db": -90.553,
+              "pesq_nb": 1.439
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30883,
+              "level_match_gain_db": -89.786,
+              "pesq_nb": 1.4618
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37078,
+              "level_match_gain_db": -90.232,
+              "pesq_nb": 1.4801
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31292,
+              "level_match_gain_db": -89.285,
+              "pesq_nb": 1.5059
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37338,
+              "level_match_gain_db": -89.784,
+              "pesq_nb": 1.5472
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30364,
+              "level_match_gain_db": -88.485,
+              "pesq_nb": 1.5443
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.37289,
+              "level_match_gain_db": -89.17,
+              "pesq_nb": 1.6259
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.29293,
+              "level_match_gain_db": -87.823,
+              "pesq_nb": 1.4577
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.35866,
+              "level_match_gain_db": -88.725,
+              "pesq_nb": 1.5726
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25414,
+              "level_match_gain_db": -94.409,
+              "pesq_nb": 1.2759
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33459,
+              "level_match_gain_db": -93.837,
+              "pesq_nb": 1.2783
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31731,
+              "level_match_gain_db": -88.299,
+              "pesq_nb": 1.5246
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36568,
+              "level_match_gain_db": -89.204,
+              "pesq_nb": 1.5279
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31462,
+              "level_match_gain_db": -88.931,
+              "pesq_nb": 1.5118
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36457,
+              "level_match_gain_db": -89.605,
+              "pesq_nb": 1.5094
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      }
+    ],
+    "8842_f": [
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 17,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31098,
+              "level_match_gain_db": -90.503,
+              "pesq_nb": 1.403
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47766,
+              "level_match_gain_db": -90.756,
+              "pesq_nb": 1.4293
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32453,
+              "level_match_gain_db": -90.183,
+              "pesq_nb": 1.4102
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48324,
+              "level_match_gain_db": -90.43,
+              "pesq_nb": 1.4509
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31932,
+              "level_match_gain_db": -89.611,
+              "pesq_nb": 1.4309
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48921,
+              "level_match_gain_db": -89.907,
+              "pesq_nb": 1.4883
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31682,
+              "level_match_gain_db": -88.593,
+              "pesq_nb": 1.4573
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48922,
+              "level_match_gain_db": -89.052,
+              "pesq_nb": 1.5544
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30072,
+              "level_match_gain_db": -87.782,
+              "pesq_nb": 1.4183
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47297,
+              "level_match_gain_db": -88.39,
+              "pesq_nb": 1.5637
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32787,
+              "level_match_gain_db": -89.996,
+              "pesq_nb": 1.4218
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48108,
+              "level_match_gain_db": -90.431,
+              "pesq_nb": 1.4471
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33805,
+              "level_match_gain_db": -89.646,
+              "pesq_nb": 1.4599
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48713,
+              "level_match_gain_db": -90.063,
+              "pesq_nb": 1.4776
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33597,
+              "level_match_gain_db": -89.091,
+              "pesq_nb": 1.4869
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49346,
+              "level_match_gain_db": -89.526,
+              "pesq_nb": 1.5315
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32756,
+              "level_match_gain_db": -87.989,
+              "pesq_nb": 1.4692
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49469,
+              "level_match_gain_db": -88.735,
+              "pesq_nb": 1.5966
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30185,
+              "level_match_gain_db": -87.242,
+              "pesq_nb": 1.3353
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47305,
+              "level_match_gain_db": -88.14,
+              "pesq_nb": 1.5409
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25127,
+              "level_match_gain_db": -95.083,
+              "pesq_nb": 1.2723
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.42933,
+              "level_match_gain_db": -93.84,
+              "pesq_nb": 1.3021
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.36124,
+              "level_match_gain_db": -88.112,
+              "pesq_nb": 1.4584
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48427,
+              "level_match_gain_db": -88.947,
+              "pesq_nb": 1.4665
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.3577,
+              "level_match_gain_db": -88.747,
+              "pesq_nb": 1.4947
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48223,
+              "level_match_gain_db": -89.39,
+              "pesq_nb": 1.4854
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 83,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30902,
+              "level_match_gain_db": -90.518,
+              "pesq_nb": 1.393
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48542,
+              "level_match_gain_db": -90.803,
+              "pesq_nb": 1.4319
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31502,
+              "level_match_gain_db": -90.151,
+              "pesq_nb": 1.4236
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49226,
+              "level_match_gain_db": -90.477,
+              "pesq_nb": 1.4546
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32263,
+              "level_match_gain_db": -89.591,
+              "pesq_nb": 1.4427
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49985,
+              "level_match_gain_db": -89.953,
+              "pesq_nb": 1.4929
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30911,
+              "level_match_gain_db": -88.627,
+              "pesq_nb": 1.4607
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.50131,
+              "level_match_gain_db": -89.092,
+              "pesq_nb": 1.562
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28924,
+              "level_match_gain_db": -87.557,
+              "pesq_nb": 1.3437
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48744,
+              "level_match_gain_db": -88.424,
+              "pesq_nb": 1.5818
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32563,
+              "level_match_gain_db": -90.065,
+              "pesq_nb": 1.4408
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48948,
+              "level_match_gain_db": -90.479,
+              "pesq_nb": 1.4508
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32542,
+              "level_match_gain_db": -89.645,
+              "pesq_nb": 1.4486
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49722,
+              "level_match_gain_db": -90.111,
+              "pesq_nb": 1.4792
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32937,
+              "level_match_gain_db": -88.931,
+              "pesq_nb": 1.4652
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.50591,
+              "level_match_gain_db": -89.571,
+              "pesq_nb": 1.5289
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32696,
+              "level_match_gain_db": -87.933,
+              "pesq_nb": 1.4178
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.5089,
+              "level_match_gain_db": -88.766,
+              "pesq_nb": 1.5975
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30105,
+              "level_match_gain_db": -87.011,
+              "pesq_nb": 1.297
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48842,
+              "level_match_gain_db": -88.163,
+              "pesq_nb": 1.5556
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.25424,
+              "level_match_gain_db": -95.11,
+              "pesq_nb": 1.2776
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.43482,
+              "level_match_gain_db": -93.875,
+              "pesq_nb": 1.2963
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34922,
+              "level_match_gain_db": -88.109,
+              "pesq_nb": 1.4376
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49342,
+              "level_match_gain_db": -88.994,
+              "pesq_nb": 1.4645
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34497,
+              "level_match_gain_db": -88.6,
+              "pesq_nb": 1.4513
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49087,
+              "level_match_gain_db": -89.439,
+              "pesq_nb": 1.4849
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      },
+      {
+        "actual_source_snr_db": -1.0,
+        "seed": 211,
+        "settings": {
+          "dd_logmmse/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30219,
+              "level_match_gain_db": -90.685,
+              "pesq_nb": 1.3914
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47134,
+              "level_match_gain_db": -90.729,
+              "pesq_nb": 1.4179
+            }
+          },
+          "dd_logmmse/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30629,
+              "level_match_gain_db": -90.275,
+              "pesq_nb": 1.4029
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47783,
+              "level_match_gain_db": -90.395,
+              "pesq_nb": 1.44
+            }
+          },
+          "dd_logmmse/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31047,
+              "level_match_gain_db": -89.549,
+              "pesq_nb": 1.4364
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48493,
+              "level_match_gain_db": -89.857,
+              "pesq_nb": 1.4785
+            }
+          },
+          "dd_logmmse/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.30793,
+              "level_match_gain_db": -88.605,
+              "pesq_nb": 1.4799
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48661,
+              "level_match_gain_db": -88.981,
+              "pesq_nb": 1.5448
+            }
+          },
+          "dd_logmmse/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28223,
+              "level_match_gain_db": -87.874,
+              "pesq_nb": 1.4205
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47061,
+              "level_match_gain_db": -88.309,
+              "pesq_nb": 1.5613
+            }
+          },
+          "dd_wiener/alpha=0.5/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31483,
+              "level_match_gain_db": -90.071,
+              "pesq_nb": 1.4138
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47555,
+              "level_match_gain_db": -90.396,
+              "pesq_nb": 1.4362
+            }
+          },
+          "dd_wiener/alpha=0.7/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.31574,
+              "level_match_gain_db": -89.653,
+              "pesq_nb": 1.4227
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48305,
+              "level_match_gain_db": -90.017,
+              "pesq_nb": 1.4651
+            }
+          },
+          "dd_wiener/alpha=0.85/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32268,
+              "level_match_gain_db": -88.996,
+              "pesq_nb": 1.4762
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49165,
+              "level_match_gain_db": -89.464,
+              "pesq_nb": 1.5108
+            }
+          },
+          "dd_wiener/alpha=0.95/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.32385,
+              "level_match_gain_db": -87.973,
+              "pesq_nb": 1.4372
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.49622,
+              "level_match_gain_db": -88.654,
+              "pesq_nb": 1.5753
+            }
+          },
+          "dd_wiener/alpha=0.98/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.28753,
+              "level_match_gain_db": -87.212,
+              "pesq_nb": 1.3197
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.47394,
+              "level_match_gain_db": -88.054,
+              "pesq_nb": 1.5467
+            }
+          },
+          "noisy": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.23258,
+              "level_match_gain_db": -95.005,
+              "pesq_nb": 1.2703
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.41804,
+              "level_match_gain_db": -93.85,
+              "pesq_nb": 1.2938
+            }
+          },
+          "wiener/scale=2.5/floor=0.03": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.34479,
+              "level_match_gain_db": -87.986,
+              "pesq_nb": 1.4391
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.48107,
+              "level_match_gain_db": -88.881,
+              "pesq_nb": 1.4451
+            }
+          },
+          "wiener/scale=2/floor=0.05": {
+            "post_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.33678,
+              "level_match_gain_db": -88.748,
+              "pesq_nb": 1.4518
+            },
+            "pre_codec": {
+              "clipped_samples_after_level_match": 0,
+              "estoi": 0.478,
+              "level_match_gain_db": -89.334,
+              "pesq_nb": 1.4663
+            }
+          }
+        },
+        "source_clip_fraction": 0.0
+      }
+    ]
+  },
+  "estimators": [
+    "dd_wiener",
+    "dd_logmmse"
+  ],
+  "experiment": "decision-directed alpha sweep at modeled -1dB source SNR",
+  "input_vpp": 0.1,
+  "limitations": [
+    "Statistical noise model, normalized speech and laboratory 0.1Vpp reference; not physical spoken audio.",
+    "PESQ/ESTOI are proxies; no human listening result or K6 MCU qualification.",
+    "The 8kHz codec path excludes the Sotto 4-8kHz hiss band and RF channel effects."
+  ],
+  "mask_floor": 0.05,
+  "noise_power_scale": 1.0,
+  "noise_seeds": [
+    17,
+    83,
+    211
+  ],
+  "offline_only": true,
+  "preamble_ms": 500,
+  "schema": 1,
+  "source_model": "RFSim measured-response GP0 PCM plus independent stationary banded noise",
+  "speech_vectors": [
+    "2428_m",
+    "251_m",
+    "3081_f",
+    "3536_f",
+    "6313_f",
+    "652_m",
+    "777_m",
+    "8842_f"
+  ],
+  "summary": {
+    "dd_logmmse/alpha=0.5/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.30192,
+      "mean_post_codec_gain_vs_noisy": 0.05816,
+      "mean_pre_codec_estoi": 0.41862
+    },
+    "dd_logmmse/alpha=0.7/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.30372,
+      "mean_post_codec_gain_vs_noisy": 0.05995,
+      "mean_pre_codec_estoi": 0.42494
+    },
+    "dd_logmmse/alpha=0.85/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.30714,
+      "mean_post_codec_gain_vs_noisy": 0.06338,
+      "mean_pre_codec_estoi": 0.43225
+    },
+    "dd_logmmse/alpha=0.95/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.30533,
+      "mean_post_codec_gain_vs_noisy": 0.06156,
+      "mean_pre_codec_estoi": 0.43494
+    },
+    "dd_logmmse/alpha=0.98/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.29378,
+      "mean_post_codec_gain_vs_noisy": 0.05002,
+      "mean_pre_codec_estoi": 0.42262
+    },
+    "dd_wiener/alpha=0.5/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.30982,
+      "mean_post_codec_gain_vs_noisy": 0.06606,
+      "mean_pre_codec_estoi": 0.42191
+    },
+    "dd_wiener/alpha=0.7/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.31515,
+      "mean_post_codec_gain_vs_noisy": 0.07138,
+      "mean_pre_codec_estoi": 0.42851
+    },
+    "dd_wiener/alpha=0.85/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.32036,
+      "mean_post_codec_gain_vs_noisy": 0.0766,
+      "mean_pre_codec_estoi": 0.43604
+    },
+    "dd_wiener/alpha=0.95/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.31715,
+      "mean_post_codec_gain_vs_noisy": 0.07339,
+      "mean_pre_codec_estoi": 0.43809
+    },
+    "dd_wiener/alpha=0.98/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.30042,
+      "mean_post_codec_gain_vs_noisy": 0.05666,
+      "mean_pre_codec_estoi": 0.41633
+    },
+    "noisy": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 0,
+      "mean_post_codec_estoi": 0.24376,
+      "mean_post_codec_gain_vs_noisy": 0.0,
+      "mean_pre_codec_estoi": 0.3739
+    },
+    "wiener/scale=2.5/floor=0.03": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.33405,
+      "mean_post_codec_gain_vs_noisy": 0.09029,
+      "mean_pre_codec_estoi": 0.42505
+    },
+    "wiener/scale=2/floor=0.05": {
+      "case_count": 24,
+      "cases_better_than_noisy_post_codec": 24,
+      "mean_post_codec_estoi": 0.32999,
+      "mean_post_codec_gain_vs_noisy": 0.08623,
+      "mean_pre_codec_estoi": 0.42286
+    }
+  },
+  "target_source_snr_db": -1.0
+}

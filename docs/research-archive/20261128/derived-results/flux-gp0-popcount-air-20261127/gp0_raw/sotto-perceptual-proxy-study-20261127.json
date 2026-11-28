@@ -1,0 +1,127 @@
+{
+  "codec_delay_alignment_samples": 160,
+  "conditions": {
+    "female_librispeech_198": {
+      "decoded_file": "encoder/female_libri198_14s__No_radio_channel__sotto_v35.flac",
+      "duration_s": 13.9,
+      "reference_file": "female_libri198_14s__original.flac",
+      "variants": {
+        "focused": {
+          "clipped_samples": 0,
+          "estoi": 0.79429,
+          "level_match_gain_db": 0.596,
+          "pesq_nb": 2.9331
+        },
+        "gentle": {
+          "clipped_samples": 0,
+          "estoi": 0.81171,
+          "level_match_gain_db": 0.19,
+          "pesq_nb": 2.924
+        },
+        "original": {
+          "clipped_samples": 0,
+          "estoi": 0.81213,
+          "level_match_gain_db": 0.0,
+          "pesq_nb": 2.897
+        },
+        "presence": {
+          "clipped_samples": 0,
+          "estoi": 0.8116,
+          "level_match_gain_db": 0.095,
+          "pesq_nb": 2.9217
+        },
+        "strong": {
+          "clipped_samples": 0,
+          "estoi": 0.7769,
+          "level_match_gain_db": 0.934,
+          "pesq_nb": 2.9259
+        }
+      }
+    },
+    "male_librispeech_3436": {
+      "decoded_file": "encoder/male_libri3436_15s__No_radio_channel__sotto_v35.flac",
+      "duration_s": 14.98,
+      "reference_file": "male_libri3436_15s__original.flac",
+      "variants": {
+        "focused": {
+          "clipped_samples": 0,
+          "estoi": 0.81264,
+          "level_match_gain_db": 1.397,
+          "pesq_nb": 3.3958
+        },
+        "gentle": {
+          "clipped_samples": 0,
+          "estoi": 0.85938,
+          "level_match_gain_db": 0.74,
+          "pesq_nb": 3.3561
+        },
+        "original": {
+          "clipped_samples": 0,
+          "estoi": 0.87766,
+          "level_match_gain_db": 0.0,
+          "pesq_nb": 3.3637
+        },
+        "presence": {
+          "clipped_samples": 0,
+          "estoi": 0.85929,
+          "level_match_gain_db": 0.649,
+          "pesq_nb": 3.3517
+        },
+        "strong": {
+          "clipped_samples": 0,
+          "estoi": 0.78401,
+          "level_match_gain_db": 1.743,
+          "pesq_nb": 3.4132
+        }
+      }
+    },
+    "male_ve9qrp": {
+      "decoded_file": "encoder/male_ve9qrp_15s__No_radio_channel__sotto_v35.flac",
+      "duration_s": 14.98,
+      "reference_file": "male_ve9qrp_15s__original.flac",
+      "variants": {
+        "focused": {
+          "clipped_samples": 0,
+          "estoi": 0.76451,
+          "level_match_gain_db": 0.248,
+          "pesq_nb": 3.0868
+        },
+        "gentle": {
+          "clipped_samples": 0,
+          "estoi": 0.78413,
+          "level_match_gain_db": -0.1,
+          "pesq_nb": 3.0518
+        },
+        "original": {
+          "clipped_samples": 0,
+          "estoi": 0.78599,
+          "level_match_gain_db": -0.175,
+          "pesq_nb": 3.0884
+        },
+        "presence": {
+          "clipped_samples": 0,
+          "estoi": 0.78382,
+          "level_match_gain_db": -0.488,
+          "pesq_nb": 3.108
+        },
+        "strong": {
+          "clipped_samples": 0,
+          "estoi": 0.74858,
+          "level_match_gain_db": 0.562,
+          "pesq_nb": 3.03
+        }
+      }
+    }
+  },
+  "limitations": [
+    "These are codec-output playback filters on public no-channel Sotto v3.5 samples, not GP0/K6 recordings.",
+    "PESQ/STOI are objective quality/readability proxies and can disagree with human preference.",
+    "Only three voices and one codec/no-channel condition are included; there are no confidence intervals.",
+    "Filtered playback variants are downstream treatments and cannot establish GP0 sampling or decimation fidelity."
+  ],
+  "metrics": "PESQ narrowband and extended STOI at 8kHz",
+  "offline_only": true,
+  "reference": "Original clean public speech sample; paired no-channel Sotto v3.5 decode",
+  "schema": 1,
+  "variant_level_matching": "Each filtered decoded output is matched to its own unfiltered decoded RMS using the existing preview limiter."
+}

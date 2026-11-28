@@ -1,0 +1,81 @@
+{
+  "actual_rust_filters": {
+    "aa3": {
+      "actual_pcm_rate_hz": 8019.392619757048,
+      "fitted_hz": 2800.03081,
+      "max_abs_fs": 0.2587890625,
+      "mean": 0.002252897123408648,
+      "pcm_samples": 352,
+      "pcm_std_fs": 0.13689640588512778,
+      "peak": 0.18892878746142608,
+      "residual_rms": 0.029348190274462328,
+      "snr_db": 13.164036267346098,
+      "snr_gain_db_vs_legacy": -1.9657640720644078,
+      "tone_attenuation_db_vs_legacy": -4.621689312988187
+    },
+    "fir11": {
+      "actual_pcm_rate_hz": 8019.392619757048,
+      "fitted_hz": 2799.98521,
+      "max_abs_fs": 0.330078125,
+      "mean": 0.0030831223071259017,
+      "pcm_samples": 352,
+      "pcm_std_fs": 0.19194711617511992,
+      "peak": 0.26697536852892756,
+      "residual_rms": 0.03464273778279134,
+      "snr_db": 14.72687980523969,
+      "snr_gain_db_vs_legacy": -0.40292053417081597,
+      "tone_attenuation_db_vs_legacy": -1.6182281652846369
+    },
+    "fir11_late": {
+      "actual_pcm_rate_hz": 8019.392619757048,
+      "fitted_hz": 2799.98524,
+      "max_abs_fs": 0.330322265625,
+      "mean": 0.0030846566071768,
+      "pcm_samples": 352,
+      "pcm_std_fs": 0.19210957021996958,
+      "peak": 0.2672064650209,
+      "residual_rms": 0.03465220284235936,
+      "snr_db": 14.732022316818401,
+      "snr_gain_db_vs_legacy": -0.3977780225921048,
+      "tone_attenuation_db_vs_legacy": -1.6107128264087198
+    },
+    "legacy": {
+      "actual_pcm_rate_hz": 8019.392619757048,
+      "fitted_hz": 2799.98269,
+      "max_abs_fs": 0.39453125,
+      "mean": 0.0035660112188885,
+      "pcm_samples": 352,
+      "pcm_std_fs": 0.230682857740627,
+      "peak": 0.32164929433587147,
+      "residual_rms": 0.03984534469108721,
+      "snr_db": 15.129800339410506,
+      "snr_gain_db_vs_legacy": 0.0,
+      "tone_attenuation_db_vs_legacy": 0.0
+    }
+  },
+  "capture": "gen-2800-20261127-01",
+  "capture_duration_ms": 43.9,
+  "crc_total": 86,
+  "crc_valid": 86,
+  "frequency_set_hz": 2800,
+  "gp0_group_rate_hz": 93302.96,
+  "limitations": [
+    "Short 43.9ms group sample",
+    "Receiver code uses CRC; no interpolation",
+    "No physical anti-alias firmware feature enabled",
+    "1kHz comparison uses contiguous fragment due two corrupt packets"
+  ],
+  "offline_only": true,
+  "raw_count": 4096,
+  "raw_fit": {
+    "fitted_hz": 2799.99429,
+    "mean": 32.079187120790166,
+    "peak": 3.1985655299784828,
+    "residual_rms": 1.263919386356982,
+    "snr_db": 5.054417592089163
+  },
+  "raw_sha256": "f5c21e5b8b586f2c0441023ef4b23f770126db703f92a92b96045251b1026764",
+  "rf_iq_preserved_private": true,
+  "vpp_set": 0.1,
+  "weight": 7500
+}

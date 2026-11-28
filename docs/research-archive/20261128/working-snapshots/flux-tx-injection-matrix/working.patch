@@ -1,0 +1,71 @@
+diff --git a/firmware/k6-aura/apply-micin-tx-api.py b/firmware/k6-aura/apply-micin-tx-api.py
+index 51e1f8ad..b469ef63 100644
+--- a/firmware/k6-aura/apply-micin-tx-api.py
++++ b/firmware/k6-aura/apply-micin-tx-api.py
+@@ -79,3 +79,19 @@ unsafe extern "C" fn mod_micin_tx(_enable: i32) -> i32 { -1 }
+ '''
+ replace_once(func_anchor, func + func_anchor)
+ pager_path.write_text(s)
++
++# The live transport's capability record is generated before this opt-in
++# API-26 overlay. Advertise the newly exposed callback consistently with the
++# actual Rust API table and C KM_LEVEL=26. A false API-25 capability leaves
++# valid API-26 modules unnecessarily unlaunchable.
++record_path = root / "cps/mod.rs"
++if record_path.exists():
++    import re
++    body = record_path.read_text()
++    legacy = (r"(let mut d = \[b'K', b'6', b'C', b'P', 2,\s*\d+,\s*)"
++              r"25(,\s*0,\s*0,\s*0,\s*0,\s*0,\s*0,\s*0,\s*0,\s*0\];)")
++    upgraded, count = re.subn(legacy, r"\g<1>26\g<2>", body)
++    if count == 1:
++        record_path.write_text(upgraded)
++    elif not re.search(legacy.replace("25(", "26("), body):
++        raise SystemExit("MICIN capability record: expected API 25 or 26")
+diff --git a/tests/test_k6_live_control_sim.py b/tests/test_k6_live_control_sim.py
+index bd98043f..45f2cd1a 100644
+--- a/tests/test_k6_live_control_sim.py
++++ b/tests/test_k6_live_control_sim.py
+@@ -369,7 +369,7 @@ def test_compiled_live_coop_cancel_token(simulated_radio,monkeypatch):
+     link=LiveLink(port,timeout=3.0,initial_seq=0)
+     if "coop_cancel" not in link.capabilities()["features"]:
+         pytest.skip("requires new cooperative cancellation feature")
+-    assert link.module_capabilities()["module_api_max"]==25
++    assert link.module_capabilities()["module_api_max"] in (25,26)
+     code,entry=k6mod.build(str(Path(__file__).resolve().parents[1]/
+                                   "c/k6/mod/live_cancel_demo.c"))
+     env=k6mod.image(code,entry,100,None,level=25,lib=26)
+diff --git a/tests/test_k6_micin_tx_patch.py b/tests/test_k6_micin_tx_patch.py
+index 020b117e..b6b56e13 100644
+--- a/tests/test_k6_micin_tx_patch.py
++++ b/tests/test_k6_micin_tx_patch.py
+@@ -64,6 +64,29 @@ def test_adds_append_only_level26_callback_without_touching_old_slots(tmp_path):
+     assert s==p.read_text()
+ 
+ 
++def test_micin_capability_record_is_upgraded_and_idempotent(tmp_path):
++    # The live host creates its capability record before MICIN is added.
++    run,p,env=apply(tmp_path)
++    assert run.returncode==0,run.stderr
++    caps=tmp_path/"src/cps"
++    caps.mkdir()
++    record=caps/"mod.rs"
++    previous="""fn module_capability_record() -> [u8; 16] {
++    let mut d = [b'K', b'6', b'C', b'P', 2, 21, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0];
++}
++"""
++    record.write_text(previous)
++    changed=subprocess.run([sys.executable,str(PATCHER)],env=env,
++                           capture_output=True,text=True,timeout=10)
++    assert changed.returncode==0,changed.stderr
++    assert "2, 21, 26, 0," in record.read_text()
++    before=record.read_text()
++    repeated=subprocess.run([sys.executable,str(PATCHER)],env=env,
++                            capture_output=True,text=True,timeout=10)
++    assert repeated.returncode==0,repeated.stderr
++    assert record.read_text()==before
++
++
+ def test_patcher_fails_closed_on_unknown_upstream_abi(tmp_path):
+     run,p,env=apply(tmp_path,FIXTURE.replace(
+         "pub cancel_poll: unsafe extern", "pub not_the_api: unsafe extern"))

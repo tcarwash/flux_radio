@@ -1,0 +1,666 @@
+{
+  "asr_model": "faster-whisper base.en, local CTranslate2 model, CPU int8, beam 1",
+  "conditions": {
+    "2428_m__0.100Vpp": {
+      "clean_codec_wer": 0.05,
+      "clean_codec_word_count": 40,
+      "noise_seeds": [
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.8,
+              "word_count": 39
+            },
+            "oversub_1p5": {
+              "wer": 0.75,
+              "word_count": 42
+            },
+            "wiener": {
+              "wer": 0.625,
+              "word_count": 42
+            },
+            "wiener_smoothed": {
+              "wer": 0.9,
+              "word_count": 45
+            }
+          },
+          "noisy_wer": 0.725,
+          "noisy_word_count": 36,
+          "seed": 17
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.6,
+              "word_count": 43
+            },
+            "oversub_1p5": {
+              "wer": 0.625,
+              "word_count": 47
+            },
+            "wiener": {
+              "wer": 0.625,
+              "word_count": 41
+            },
+            "wiener_smoothed": {
+              "wer": 0.6,
+              "word_count": 41
+            }
+          },
+          "noisy_wer": 0.85,
+          "noisy_word_count": 41,
+          "seed": 83
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.775,
+              "word_count": 45
+            },
+            "oversub_1p5": {
+              "wer": 0.875,
+              "word_count": 43
+            },
+            "wiener": {
+              "wer": 0.675,
+              "word_count": 42
+            },
+            "wiener_smoothed": {
+              "wer": 0.65,
+              "word_count": 41
+            }
+          },
+          "noisy_wer": 0.875,
+          "noisy_word_count": 38,
+          "seed": 211
+        }
+      ],
+      "reference_word_count": 40
+    },
+    "251_m__0.100Vpp": {
+      "clean_codec_wer": 0.0882,
+      "clean_codec_word_count": 36,
+      "noise_seeds": [
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.5882,
+              "word_count": 33
+            },
+            "oversub_1p5": {
+              "wer": 0.5,
+              "word_count": 31
+            },
+            "wiener": {
+              "wer": 0.5294,
+              "word_count": 31
+            },
+            "wiener_smoothed": {
+              "wer": 0.5588,
+              "word_count": 32
+            }
+          },
+          "noisy_wer": 0.6176,
+          "noisy_word_count": 31,
+          "seed": 17
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.5588,
+              "word_count": 29
+            },
+            "oversub_1p5": {
+              "wer": 0.7059,
+              "word_count": 33
+            },
+            "wiener": {
+              "wer": 0.3824,
+              "word_count": 30
+            },
+            "wiener_smoothed": {
+              "wer": 0.7941,
+              "word_count": 35
+            }
+          },
+          "noisy_wer": 0.7941,
+          "noisy_word_count": 33,
+          "seed": 83
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.7059,
+              "word_count": 32
+            },
+            "oversub_1p5": {
+              "wer": 0.5588,
+              "word_count": 31
+            },
+            "wiener": {
+              "wer": 0.5,
+              "word_count": 30
+            },
+            "wiener_smoothed": {
+              "wer": 0.4706,
+              "word_count": 33
+            }
+          },
+          "noisy_wer": 0.3529,
+          "noisy_word_count": 31,
+          "seed": 211
+        }
+      ],
+      "reference_word_count": 34
+    },
+    "3081_f__0.100Vpp": {
+      "clean_codec_wer": 0.0,
+      "clean_codec_word_count": 32,
+      "noise_seeds": [
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.8125,
+              "word_count": 36
+            },
+            "oversub_1p5": {
+              "wer": 0.7812,
+              "word_count": 38
+            },
+            "wiener": {
+              "wer": 0.75,
+              "word_count": 35
+            },
+            "wiener_smoothed": {
+              "wer": 0.8125,
+              "word_count": 36
+            }
+          },
+          "noisy_wer": 0.8125,
+          "noisy_word_count": 21,
+          "seed": 17
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.625,
+              "word_count": 32
+            },
+            "oversub_1p5": {
+              "wer": 0.8125,
+              "word_count": 31
+            },
+            "wiener": {
+              "wer": 0.7188,
+              "word_count": 33
+            },
+            "wiener_smoothed": {
+              "wer": 0.5625,
+              "word_count": 34
+            }
+          },
+          "noisy_wer": 1.1875,
+          "noisy_word_count": 43,
+          "seed": 83
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.8438,
+              "word_count": 37
+            },
+            "oversub_1p5": {
+              "wer": 0.6875,
+              "word_count": 34
+            },
+            "wiener": {
+              "wer": 0.8438,
+              "word_count": 33
+            },
+            "wiener_smoothed": {
+              "wer": 0.75,
+              "word_count": 35
+            }
+          },
+          "noisy_wer": 0.9375,
+          "noisy_word_count": 21,
+          "seed": 211
+        }
+      ],
+      "reference_word_count": 32
+    },
+    "3536_f__0.100Vpp": {
+      "clean_codec_wer": 0.0588,
+      "clean_codec_word_count": 34,
+      "noise_seeds": [
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 1.0,
+              "word_count": 33
+            },
+            "oversub_1p5": {
+              "wer": 1.1176,
+              "word_count": 42
+            },
+            "wiener": {
+              "wer": 1.0,
+              "word_count": 38
+            },
+            "wiener_smoothed": {
+              "wer": 0.8824,
+              "word_count": 37
+            }
+          },
+          "noisy_wer": 0.9706,
+          "noisy_word_count": 16,
+          "seed": 17
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 1.0,
+              "word_count": 38
+            },
+            "oversub_1p5": {
+              "wer": 1.0,
+              "word_count": 35
+            },
+            "wiener": {
+              "wer": 0.9412,
+              "word_count": 26
+            },
+            "wiener_smoothed": {
+              "wer": 0.9412,
+              "word_count": 29
+            }
+          },
+          "noisy_wer": 1.0,
+          "noisy_word_count": 14,
+          "seed": 83
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.9706,
+              "word_count": 33
+            },
+            "oversub_1p5": {
+              "wer": 0.9706,
+              "word_count": 38
+            },
+            "wiener": {
+              "wer": 0.9412,
+              "word_count": 34
+            },
+            "wiener_smoothed": {
+              "wer": 0.9118,
+              "word_count": 31
+            }
+          },
+          "noisy_wer": 1.0882,
+          "noisy_word_count": 38,
+          "seed": 211
+        }
+      ],
+      "reference_word_count": 34
+    },
+    "6313_f__0.100Vpp": {
+      "clean_codec_wer": 0.1026,
+      "clean_codec_word_count": 38,
+      "noise_seeds": [
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.8974,
+              "word_count": 31
+            },
+            "oversub_1p5": {
+              "wer": 0.9231,
+              "word_count": 27
+            },
+            "wiener": {
+              "wer": 0.8974,
+              "word_count": 25
+            },
+            "wiener_smoothed": {
+              "wer": 0.9487,
+              "word_count": 39
+            }
+          },
+          "noisy_wer": 1.0,
+          "noisy_word_count": 5,
+          "seed": 17
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.8974,
+              "word_count": 35
+            },
+            "oversub_1p5": {
+              "wer": 0.9231,
+              "word_count": 40
+            },
+            "wiener": {
+              "wer": 1.0,
+              "word_count": 1
+            },
+            "wiener_smoothed": {
+              "wer": 0.9487,
+              "word_count": 36
+            }
+          },
+          "noisy_wer": 0.9487,
+          "noisy_word_count": 19,
+          "seed": 83
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 1.1538,
+              "word_count": 46
+            },
+            "oversub_1p5": {
+              "wer": 1.2308,
+              "word_count": 53
+            },
+            "wiener": {
+              "wer": 0.9487,
+              "word_count": 32
+            },
+            "wiener_smoothed": {
+              "wer": 1.2564,
+              "word_count": 54
+            }
+          },
+          "noisy_wer": 0.9744,
+          "noisy_word_count": 21,
+          "seed": 211
+        }
+      ],
+      "reference_word_count": 39
+    },
+    "652_m__0.100Vpp": {
+      "clean_codec_wer": 0.0606,
+      "clean_codec_word_count": 33,
+      "noise_seeds": [
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.8485,
+              "word_count": 34
+            },
+            "oversub_1p5": {
+              "wer": 0.7879,
+              "word_count": 38
+            },
+            "wiener": {
+              "wer": 0.5758,
+              "word_count": 33
+            },
+            "wiener_smoothed": {
+              "wer": 0.7879,
+              "word_count": 33
+            }
+          },
+          "noisy_wer": 1.2121,
+          "noisy_word_count": 50,
+          "seed": 17
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.7273,
+              "word_count": 40
+            },
+            "oversub_1p5": {
+              "wer": 0.7273,
+              "word_count": 33
+            },
+            "wiener": {
+              "wer": 0.7879,
+              "word_count": 36
+            },
+            "wiener_smoothed": {
+              "wer": 0.4545,
+              "word_count": 31
+            }
+          },
+          "noisy_wer": 1.3333,
+          "noisy_word_count": 51,
+          "seed": 83
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.5455,
+              "word_count": 31
+            },
+            "oversub_1p5": {
+              "wer": 0.8485,
+              "word_count": 36
+            },
+            "wiener": {
+              "wer": 0.8485,
+              "word_count": 35
+            },
+            "wiener_smoothed": {
+              "wer": 0.697,
+              "word_count": 37
+            }
+          },
+          "noisy_wer": 0.8788,
+          "noisy_word_count": 34,
+          "seed": 211
+        }
+      ],
+      "reference_word_count": 33
+    },
+    "777_m__0.100Vpp": {
+      "clean_codec_wer": 0.0909,
+      "clean_codec_word_count": 34,
+      "noise_seeds": [
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 1.0,
+              "word_count": 44
+            },
+            "oversub_1p5": {
+              "wer": 0.8485,
+              "word_count": 40
+            },
+            "wiener": {
+              "wer": 0.7273,
+              "word_count": 34
+            },
+            "wiener_smoothed": {
+              "wer": 1.0,
+              "word_count": 42
+            }
+          },
+          "noisy_wer": 0.7576,
+          "noisy_word_count": 36,
+          "seed": 17
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.8788,
+              "word_count": 40
+            },
+            "oversub_1p5": {
+              "wer": 0.8788,
+              "word_count": 37
+            },
+            "wiener": {
+              "wer": 0.8788,
+              "word_count": 41
+            },
+            "wiener_smoothed": {
+              "wer": 0.6667,
+              "word_count": 37
+            }
+          },
+          "noisy_wer": 0.9091,
+          "noisy_word_count": 40,
+          "seed": 83
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.7576,
+              "word_count": 37
+            },
+            "oversub_1p5": {
+              "wer": 0.9091,
+              "word_count": 41
+            },
+            "wiener": {
+              "wer": 0.697,
+              "word_count": 36
+            },
+            "wiener_smoothed": {
+              "wer": 0.4545,
+              "word_count": 32
+            }
+          },
+          "noisy_wer": 1.1515,
+          "noisy_word_count": 42,
+          "seed": 211
+        }
+      ],
+      "reference_word_count": 33
+    },
+    "8842_f__0.100Vpp": {
+      "clean_codec_wer": 0.0833,
+      "clean_codec_word_count": 36,
+      "noise_seeds": [
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.7222,
+              "word_count": 26
+            },
+            "oversub_1p5": {
+              "wer": 0.4722,
+              "word_count": 33
+            },
+            "wiener": {
+              "wer": 0.7222,
+              "word_count": 33
+            },
+            "wiener_smoothed": {
+              "wer": 0.6389,
+              "word_count": 32
+            }
+          },
+          "noisy_wer": 1.0,
+          "noisy_word_count": 0,
+          "seed": 17
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.75,
+              "word_count": 33
+            },
+            "oversub_1p5": {
+              "wer": 0.8611,
+              "word_count": 39
+            },
+            "wiener": {
+              "wer": 1.2222,
+              "word_count": 50
+            },
+            "wiener_smoothed": {
+              "wer": 0.8611,
+              "word_count": 44
+            }
+          },
+          "noisy_wer": 0.9444,
+          "noisy_word_count": 26,
+          "seed": 83
+        },
+        {
+          "masks": {
+            "magnitude_smoothed": {
+              "wer": 0.8889,
+              "word_count": 40
+            },
+            "oversub_1p5": {
+              "wer": 0.8056,
+              "word_count": 39
+            },
+            "wiener": {
+              "wer": 0.8333,
+              "word_count": 41
+            },
+            "wiener_smoothed": {
+              "wer": 0.7778,
+              "word_count": 39
+            }
+          },
+          "noisy_wer": 1.0,
+          "noisy_word_count": 19,
+          "seed": 211
+        }
+      ],
+      "reference_word_count": 36
+    }
+  },
+  "input_vpp_scenarios": [
+    0.1
+  ],
+  "limitations": [
+    "The GP0 noise and test levels are statistical model inputs, not physical speech captures or calibrated speech SPL.",
+    "ASR WER against a same-model pseudo-reference is only a comparative proxy, not human intelligibility.",
+    "Mask selection is only a small sweep at fixed 500ms preamble; alpha, floor and tracker tuning are not exhausted.",
+    "Host CPU processing and 32ms frame lookahead are not K6 MCU or end-to-end radio qualifications.",
+    "The experiment omits the Sotto 4-8kHz hiss band and radio/channel impairments."
+  ],
+  "method_parameters": {
+    "frame_lookahead_ms": 32.0,
+    "noise_preamble_seed_offset": 1000003,
+    "preamble_ms": 500
+  },
+  "methods": [
+    "wiener",
+    "wiener_smoothed",
+    "magnitude_smoothed",
+    "oversub_1p5"
+  ],
+  "offline_only": true,
+  "reference": "same ASR model transcript from clean 8kHz-downsampled speech (pseudo-reference)",
+  "schema": 1,
+  "summary": {
+    "0.100Vpp": {
+      "case_count": 24,
+      "masks": {
+        "magnitude_smoothed": {
+          "cases_improved_vs_noisy": 17,
+          "mean_wer": 0.8061,
+          "mean_wer_delta_vs_noisy": -0.1239
+        },
+        "oversub_1p5": {
+          "cases_improved_vs_noisy": 17,
+          "mean_wer": 0.8167,
+          "mean_wer_delta_vs_noisy": -0.1134
+        },
+        "wiener": {
+          "cases_improved_vs_noisy": 20,
+          "mean_wer": 0.778,
+          "mean_wer_delta_vs_noisy": -0.1521
+        },
+        "wiener_smoothed": {
+          "cases_improved_vs_noisy": 17,
+          "mean_wer": 0.7636,
+          "mean_wer_delta_vs_noisy": -0.1664
+        }
+      },
+      "mean_clean_codec_wer": 0.0668,
+      "mean_noisy_wer": 0.93
+    }
+  }
+}
