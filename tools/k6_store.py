@@ -448,6 +448,9 @@ def create_app(store: ModuleStore | None = None):
     # Persist only the last port on the local server, not the signing key.
     # Restored preferences are a suggestion until explicitly confirmed.
     app.config["device_settings_path"] = Path(getattr(catalog, "config", default_config())).with_name("device-settings.json")
+    # Independent SDR preferences: changing or forgetting the serial port
+    # never overwrites the optional SDR receiver selection.
+    app.config["sdr_settings_path"] = Path(getattr(catalog, "config", default_config())).with_name("rtl-sdr-settings.json")
 
     def saved_port():
         try:
@@ -461,6 +464,21 @@ def create_app(store: ModuleStore | None = None):
         return {"port": session.get("radio_port", ""),
                 "saved_port": saved_port(),
                 "key_file": session.get("radio_key_file", "")}
+
+    def sdr_settings():
+        saved = {}
+        try:
+            source = json.loads(app.config["sdr_settings_path"].read_text())
+            if (source.get("format") == 1 and type(source.get("index")) is int
+                    and 0 <= source["index"] <= 15 and type(source.get("enabled")) is bool):
+                saved = {"index": source["index"], "enabled": source["enabled"]}
+        except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            pass
+        active = session.get("sdr_selected", {})
+        if not isinstance(active,dict) or type(active.get("index")) is not int or type(active.get("enabled")) is not bool:
+            active = {"index": saved.get("index",0),"enabled":False}
+        return {"index":active["index"], "enabled":active["enabled"],
+                "saved":bool(saved), "saved_index":saved.get("index")}
 
     def serial_devices():
         try:
@@ -683,7 +701,8 @@ def create_app(store: ModuleStore | None = None):
 
     @app.get("/settings")
     def settings_page():
-        return render_template("settings.html", settings=radio_settings(), devices=serial_devices(), return_job=device_return_job(request.args.get("build")))
+        return render_template("settings.html", settings=radio_settings(), devices=serial_devices(),
+                               sdr=sdr_settings(), return_job=device_return_job(request.args.get("build")))
 
     @app.post("/settings")
     def save_settings():
@@ -692,7 +711,7 @@ def create_app(store: ModuleStore | None = None):
         key_file = request.form.get("key_file", "").strip()
         if not port:
             flash("Enter the serial device, such as /dev/ttyUSB0 or COM5.", "error")
-            return render_template("settings.html", settings={"port": port, "key_file": key_file, "saved_port": saved_port()}, devices=serial_devices(), return_job=return_job), 400
+            return render_template("settings.html", settings={"port": port, "key_file": key_file, "saved_port": saved_port()}, devices=serial_devices(), sdr=sdr_settings(), return_job=return_job), 400
         session["radio_port"] = port
         session["radio_key_file"] = key_file
         if request.form.get("remember_port") == "yes":
@@ -716,6 +735,60 @@ def create_app(store: ModuleStore | None = None):
                 flash("Could not clear the remembered port.", "error")
         flash("Radio port selected. Confirm the cable is still connected before writing.", "success")
         return redirect(url_for("build_status", job_id=return_job)) if return_job else redirect(url_for("settings_page"))
+
+    @app.post("/settings/sdr")
+    def save_sdr_settings():
+        # Explicit, CSRF-protected user opt-in. No tuner is opened and radio
+        # serial settings are completely independent of this optional value.
+        if not coop_allowed():
+            return jsonify(error="RTL-SDR settings are restricted to local Catalog clients"), 403
+        token = session.get("live_radio_token", "")
+        if not token or not secrets.compare_digest(token,str(request.form.get("token",""))):
+            abort(403)
+        index = request.form.get("index", "0")
+        mode = request.form.get("enabled", "no")
+        remember = request.form.get("remember", "no")
+        if (not isinstance(index,str) or not index.isascii() or not index.isdigit()
+                or len(index)>2 or not 0 <= int(index) <= 15 or
+                mode not in ("yes","no") or remember not in ("yes","no")):
+            return jsonify(error="Select a valid RTL-SDR index (0–15) and option"), 400
+        selected = {"index":int(index),"enabled":mode == "yes"}
+        path = app.config["sdr_settings_path"]
+        try:
+            if remember == "yes":
+                import tempfile
+                path.parent.mkdir(parents=True,exist_ok=True)
+                fd,temp = tempfile.mkstemp(prefix=".rtl-sdr-",dir=path.parent)
+                try:
+                    with os.fdopen(fd,"w") as file:
+                        json.dump({"format":1,**selected},file)
+                    os.chmod(temp,0o600)
+                    os.replace(temp,path)
+                finally:
+                    Path(temp).unlink(missing_ok=True)
+            else:
+                path.unlink(missing_ok=True)
+        except OSError as exc:
+            return jsonify(error="Could not update optional SDR preferences: "+str(exc)), 500
+        session["sdr_selected"] = selected
+        return jsonify({**selected,"remembered":remember == "yes",
+                        "note":"Receiver selection only; no SDR capture or radio control started"})
+
+    @app.post("/settings/sdr/discover")
+    def sdr_discover():
+        if not coop_allowed():
+            return jsonify(error="RTL-SDR discovery is restricted to local Catalog clients"), 403
+        data = request.get_json(silent=True)
+        token = session.get("live_radio_token", "")
+        if not isinstance(data,dict) or not token or not secrets.compare_digest(token,str(data.get("token",""))):
+            abort(403)
+        from k6_rtlsdr_devices import enumerate_receivers
+        try:
+            devices = enumerate_receivers()
+            return jsonify(devices=devices,opened=False,
+                           note="USB discovery only; receivers may be in use by another program")
+        except (RuntimeError,OSError) as exc:
+            return jsonify(error=str(exc),devices=[],opened=False), 503
 
     @app.get("/")
     def index():

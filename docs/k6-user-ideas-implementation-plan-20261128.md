@@ -273,3 +273,19 @@ and whether the inbox is an independent page or a read-only secondary pane.
 Native VFO data migration, recovery UI and bench verification are explicitly
 out of scope for this checkpoint. Preserve the dual-VFO path until the
 replacement is demonstrably reversible.
+
+## Optional RTL-SDR Catalog receiver (2026-11-28)
+
+- [x] Add a separate, opt-in **Device settings** RTL-SDR selector (session vs
+  remembered) and explicitly requested read-only USB enumeration. No tuner
+  opening or automatic polling. Existing K6 serial settings remain intact.
+  Mocked native-library and browser security tests pass. See
+  `docs/k6-catalog-rtlsdr-device-design-20261128.md`.
+- [ ] Add exclusive bounded read-only RF capture and a shared receiver lease;
+  resolve USB serial changes, competing Sotto Monitor, RF metadata and cleanup.
+- [ ] Decode CardLink and optional transmitted screen captures from real RF.
+  SDR hardware alone cannot transmit and cannot read a radio LCD that was not
+  sent over the air. Keep all K6 TX actions independently authorized.
+- [ ] Implement inbox sync/dedup with explicit privacy and activity control.
+- [ ] Bench-qualify RTL receiving and CardLink interoperability before closing
+  the parent feature.

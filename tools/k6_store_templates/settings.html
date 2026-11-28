@@ -9,7 +9,7 @@
 </head>
 <body>
   {% with nav_section = 'settings' %}{% include '_navbar.html' %}{% endwith %}
-  <main class="layout detail-layout">
+  <main class="layout detail-layout" data-token="{{ live_radio_token }}">
     {% if return_job %}<a href="{{ url_for('build_status', job_id=return_job) }}">Back to firmware pack</a>{% endif %}
     <p class="eyebrow">RADIO CONNECTION</p>
     <div class="detail-title"><div><h1>Device connection</h1><p class="summary">Select your programming cable before using radio tools. The last device can be remembered, but USB port names may change when you reconnect.</p></div></div>
@@ -28,8 +28,24 @@
         <button type="submit">Confirm serial device <span>→</span></button>
       </form>
     </section>
-    <section class="panel notice radio-capability"><strong>Key handling:</strong> the browser session stores the key-file path, never the key contents. Only the serial device path is remembered across sessions; the key-file path is session-only.</section>
+    <section class="panel radio-connect session-settings" aria-label="Optional RTL-SDR receiver">
+      <p class="eyebrow">OPTIONAL RECEIVER</p><h2>RTL-SDR</h2>
+      <p class="summary">Receiver discovery happens only on request and never opens or tunes a device.</p>
+      <button type="button" class="quiet" id="sdr-discover">Discover RTL-SDR devices</button>
+      <p id="sdr-discovery-status" role="status">No USB scan requested.</p>
+      <form id="sdr-settings-form" class="settings-form">
+        <label>Device index<input id="sdr-device-index" name="index" type="number" min="0" max="15" value="{{ sdr.index }}" list="sdr-index-list" required>
+          <datalist id="sdr-index-list"></datalist><small>Indexes may change after reconnecting USB.</small></label>
+        <label><input id="sdr-enabled" name="enabled" type="checkbox" value="yes"{% if sdr.enabled %} checked{% endif %}> Enable optional receiver selection</label>
+        <label>Remember selection<select name="remember"><option value="no">Session only</option><option value="yes"{% if sdr.saved %} selected{% endif %}>Remember on this computer</option></select></label>
+        <button type="submit" id="sdr-settings-save">Save RTL-SDR selection</button>
+        <p id="sdr-settings-status" role="status">Configuration only; no capture started.</p>
+      </form>
+      <details><summary>CardLink, screenshots and inbox sync?</summary><p>These are future receive/decoding integrations. Choosing a receiver does not yet enable them or change the K6 cable and radio controls.</p></details>
+    </section>
+    <section class="panel notice radio-capability"><strong>Key handling:</strong> the browser session stores the key-file path, never the key contents. The serial device path and an independently opted-in SDR index can be remembered; the key-file path is session-only.</section>
     <footer><span class="footer-brand"><span class="brand-mark">F</span> FLUX</span><span>Connection preferences stay on this computer.</span></footer>
   </main>
+<script src="{{ url_for('static', filename='sdr-device-settings.js') }}" defer></script>
 </body>
 </html>
