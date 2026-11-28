@@ -69,7 +69,7 @@ def test_confirmed_modules_keep_preflight_without_experimental_ack():
 def test_native_flux_origin_is_independent_of_hardware_status():
     root = Path(__file__).resolve().parents[1]
     policy = json.loads((root/'config/flux-catalog.json').read_text())['local_metadata']
-    assert {slug for slug, meta in policy.items() if meta.get('native_flux')} == {'aprs','aprs-gps-sync','cardlink','aprs-beacon','flux-tnc'}
+    assert {slug for slug, meta in policy.items() if meta.get('native_flux')} == {'aprs','aprs-gps-sync','cardlink','aprs-beacon','flux-tnc','arcade-nim'}
     for slug in ('aprs','aprs-gps-sync','aprs-beacon'):
         info = store.local_compatibility(policy[slug], None)
         assert info['native_flux'] and info['status'] == 'tested'

@@ -433,6 +433,15 @@
     },
     "wfilab": {
       "audience": "bench"
+    },
+    "arcade-nim": {
+      "title": "Radio Arcade: Nim",
+      "summary": "Compact local two-player take-1-to-3-stones game. M0-emulator-tested; no RF multiplayer or transmit path.",
+      "status": "experimental",
+      "required_packs": [],
+      "source_module": "arcade_nim",
+      "expected_api": 6,
+      "native_flux": true
     }
   }
 }

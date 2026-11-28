@@ -299,7 +299,11 @@ replacement is demonstrably reversible.
 - [x] Simulate a full two-peer Nim game through a virtual packet queue, including
   lost ACKs, identical retransmission, replay, corrupted wire data and denial
   of unsupported modem providers. Not an RF or Cortex-M0 game UI test.
-- [ ] Build a playable hot-seat arcade module, then add host-managed, qualified
-  packet RX/TX integrations and separate RF virtual-channel tests.
+- [x] Build a playable, no-RF API6 hot-seat Nim module for the Cortex-M0.
+  Full key-controlled game, illegal move refusal, restart, LCD redraw and
+  no-transmit assertions passed in 5 emulated module tests. Package for
+  optional Catalog installation; hardware testing remains open.
+- [ ] Add host-managed, qualified bidirectional packet RX/TX integrations and
+  separate RF virtual-channel tests.
 - [ ] Validate real over-the-air turn exchange on reviewed hardware workflow.
   Existing Groundwave's legacy FFSK RF path must stay disabled.

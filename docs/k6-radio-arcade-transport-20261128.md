@@ -67,9 +67,14 @@ or take user actions from unauthenticated packets.
 
 ### Next integration milestones (open)
 
-1. Add a Cortex-M0 arcade game module (start with Nim) that uses the shared
-   deterministic rules and existing LCD/key input APIs for **local hot-seat**.
-   It should not request TX, and must pass module-size, emulator and key tests.
+1. **Implemented in M0 emulator:** `c/k6/mod/arcade_nim.c` is a 1,901-byte
+   hot-seat Nim module (K6 API6) that uses the standard 6-line LCD and shared
+   keypad scanner. `1/2/3` or UP/DOWN select, MENU commits, MENU after a win
+   restarts, and EXIT returns to Aura. The 5 targeted M0 tests cover the
+   entire game, illegal moves, restart, screen text and zero TX commands.
+   It is **not yet physically installed or validated** on a K6. Its locally
+   generated Catalog package has a distinct `arcade-nim` slug and stays
+   experimental, with no RF multiplayer claim.
 2. Design host-owned bidirectional packet services (possibly via a future
    Data-pack FSK provider, or a separately qualified installed modem). The
    host owns a single foreground module and must not launch nested modules.

@@ -18,7 +18,7 @@ import k6_install
 def make_repo(name, source, output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    aliases = {"aprsapp": "aprs", "aprsbeacon": "aprs-beacon", "aprsgpssync": "aprs-gps-sync", "aprskissrx": "aprs-kiss-rx", "fluxtnc": "flux-tnc", "gw_flux": "gw"}
+    aliases = {"aprsapp": "aprs", "aprsbeacon": "aprs-beacon", "aprsgpssync": "aprs-gps-sync", "aprskissrx": "aprs-kiss-rx", "fluxtnc": "flux-tnc", "gw_flux": "gw", "arcade_nim": "arcade-nim"}
     dest = output / aliases.get(name,name)
     if dest.exists():
         raise FileExistsError(f"{dest} already exists; not overwriting it")
@@ -34,6 +34,16 @@ def make_repo(name, source, output):
         manifest.write_text(json.dumps(data, indent=2) + "\n")
         if name == "gw_flux":
             readme = "# Groundwave\n\nCompact local two-player artillery game. No RF multiplayer or transmit path. Local play confirmed on FD6818B hardware.\n"
+        elif name == "arcade_nim":
+            readme = ("# Radio Arcade: Nim\n\n"
+                      "Local-only two-player hot-seat game for the Flux K6, using module API 6. "
+                      "Players take turns removing 1–3 stones from a pile of 12. "
+                      "Whoever removes the final stone wins.\n\n"
+                      "Keys: 1/2/3 or UP/DOWN choose stones; MENU confirms your move; "
+                      "MENU after winning restarts; EXIT returns to the radio. "
+                      "It does NOT transmit, alter the RF chip, touch SPI storage, or provide "
+                      "a packet modem. Two-radio play is NOT implemented or bench-validated. "
+                      "The current M0 emulator verifies local play only.\n\n")
         elif name == "explore_scan":
             readme = (
                 "# EXPLORE_SCAN\n\n"
@@ -103,7 +113,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     # Keep the local starter catalog aligned with the current FD6818B Flux host.
     # Other upstream modules can be added when they are ported and validated there.
-    names = ["surf", "vfo", "gw_flux", "cardlink", "explore_scan", "aprsapp", "aprsbeacon", "aprsgpssync", "aprskissrx", "fluxtnc", "rflimits", "rffskrx", "rffsktx", "rfbaseb"]
+    names = ["surf", "vfo", "gw_flux", "arcade_nim", "cardlink", "explore_scan", "aprsapp", "aprsbeacon", "aprsgpssync", "aprskissrx", "fluxtnc", "rflimits", "rffskrx", "rffsktx", "rfbaseb"]
     failed = []
     for name in names:
         source = ROOT / "c/k6/mod" / (name + ".c")
