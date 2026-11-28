@@ -189,6 +189,7 @@ $CC $CFLAGS -Oz $KM_MODE -DK6_SHARED_CRC32 ${KM:+-DKM_KEY=$KM} -c "$ROOT/c/k6/k6
 $CC $CFLAGS -Oz -DK6_SHARED_CRC32 -c "$ROOT/c/k6/user_store.c" -o "$OUT/user_store.o"
 $CC $CFLAGS -Oz -c "$ROOT/c/k6/k6_lib.c" -o "$OUT/k6_lib.o"
 $CC $CFLAGS -Oz -c "$ROOT/c/k6/system_page.c" -o "$OUT/system_page.o"
+$CC $CFLAGS -Oz -c "$ROOT/c/common/lz4d.c" -o "$OUT/lz4d.o"
 # PXK6 full-color PixelQSO card record validator and monochrome LCD preview renderer.
 # This is linked only into images/modules that use the card-sync feature.
 $CC $CFLAGS -Oz -DK6_SHARED_CRC32 -c "$ROOT/c/k6/card_record.c" -o "$OUT/card_record.o"
@@ -261,7 +262,7 @@ if [ "${K6_EXPLORE_HOST:-0}" = 1 ]; then
     LIBOBJS="$LIBOBJS $OUT/scan_host_unavailable.o"
   fi
 fi
-LIBOBJS="$LIBOBJS $OUT/crc32.o $OUT/system_page.o $OUT/user_store.o $OUT/k6_lib.o $OUT/card_record.o $OUT/card_store.o $OUT/card_air.o"
+LIBOBJS="$LIBOBJS $OUT/crc32.o $OUT/system_page.o $OUT/lz4d.o $OUT/user_store.o $OUT/k6_lib.o $OUT/card_record.o $OUT/card_store.o $OUT/card_air.o"
 if [ -n "$LR" ]; then     # not hot (field unpacking and shape sums once per 40 ms): -Oz
   $CC $CFLAGS -Oz -Dcalloc=sp_calloc -Dfree=sp_free -c "$ROOT/c/fixed/sotto_fx_lr.c" -o "$OUT/sotto_fx_lr.o"
   LIBOBJS="$LIBOBJS $OUT/sotto_fx_lr.o"

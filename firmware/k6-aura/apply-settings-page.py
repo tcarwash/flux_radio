@@ -52,4 +52,4 @@ p.write_text(s)
 # Share the channel page loader instead of duplicating the validation machinery.
 p=p.with_name('chanmgr.rs');s=p.read_text();a='fn load_channel_page(app:&mut App)->Option<*mut u8>{';b='''fn load_channel_page(app:&mut App)->Option<*mut u8>{load_system_page(app,18,2)}
 #[cfg(k6_channel_page)]
-pub(super) fn load_system_page(app:&mut App,id:u32,functions:u32)->Option<*mut u8>{''';assert a in s;s=s.replace(a,b,1).replace('0x19c010+18*8','0x19c010+id*8').replace('n as u32,18,2,build','n as u32,id,functions,build');p.write_text(s)
+pub(super) fn load_system_page(app:&mut App,id:u32,functions:u32)->Option<*mut u8>{''';assert a in s;s=s.replace(a,b,1).replace('0x19c010+18*8','0x19c010+id*8').replace('CAP as u32,18,2,build','CAP as u32,id,functions,build');p.write_text(s)

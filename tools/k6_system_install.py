@@ -1,12 +1,50 @@
 """Packed, build-bound system bank provisioning. CRC is integrity, not authentication."""
 import hashlib
 import struct
-from modem import k6mod
+from modem import k6mod, lz4
 
 BASE, END, SECTOR = 0x19C000, 0x200000, 4096
 PAYLOAD=BASE+SECTOR
 BEGIN, ERASE, STAGE, DATA, COMMIT, FINISH = range(0x80,0x86)
 
+
+def _raw_page(image, build, cap):
+    """Validate a raw or packed page envelope; return its original K6S bytes."""
+    if not 46<=len(image)<=cap:
+        raise ValueError('system page exceeds arena')
+    if image[:4] not in (b'K6S\x01',b'K6Z\x01') or image[13:16]!=b'\x03\0\0' or image[6:8]!=b'\0\0' or int.from_bytes(image[4:6],'little')+24!=len(image):
+        raise ValueError('invalid system envelope')
+    if image[-16:-8]!=build or image[-8:]!=k6mod.image_tag(None,image[:-8]):
+        raise ValueError('system page CRC or build mismatch')
+    if image[:3]==b'K6Z':
+        raw_n=int.from_bytes(image[20:22],'little')
+        if image[18]==19 or not 46<=raw_n<=cap-len(image):
+            raise ValueError('packed system page exceeds disjoint arena')
+        raw=lz4.decompress(image[22:-16],raw_n)
+        if raw[:3]!=b'K6S' or raw[16:20]!=image[16:20]:
+            raise ValueError('packed system page identity mismatch')
+        return _raw_page(raw,build,cap)
+    return image
+
+
+def compress_page(image, cap=8192):
+    """Keep a compressed page only if it is smaller and both buffers fit.
+    K6Z is distinct from the user library's existing module flag namespace.
+    """
+    image=bytes(image)
+    build=image[-16:-8]
+    raw=_raw_page(image,build,cap)
+    if raw!=image or image[18]==19:
+        return image
+    body=image[16:20]+struct.pack('<H',len(image))+lz4.compress(image)+build
+    header=bytearray(image[:16]);header[2]=ord('Z')
+    struct.pack_into('<H',header,4,len(body))
+    packed=bytes(header)+body
+    packed+=k6mod.image_tag(None,packed)
+    if len(packed)>=len(image) or len(packed)+len(image)>cap:
+        return image
+    assert _raw_page(packed,build,cap)==image
+    return packed
 
 def pack(firmware, images, arena):
     from k6_build_identity import image_build_id
@@ -14,11 +52,9 @@ def pack(firmware, images, arena):
     if isinstance(images,(bytes,bytearray)):images=[images]
     for image in images:
         image=bytes(image)
-        if not 46<=len(image)<=min(arena,8192):raise ValueError('system page exceeds arena')
-        if image[:3]!=b'K6S' or image[13:16]!=b'\x03\0\0' or int.from_bytes(image[4:6],'little')+24!=len(image):raise ValueError('invalid system envelope')
-        if image[-16:-8]!=build or image[-8:]!=k6mod.image_tag(None,image[:-8]):raise ValueError('system page CRC or build mismatch')
-        magic,id,functions=struct.unpack_from('<HBB',image,16)
-        if magic!=0x504b or not id or not functions or id in pages or len(image)<42+4*functions:raise ValueError('invalid or duplicate page ID')
+        raw=_raw_page(image,build,min(arena,8192))
+        magic,id,functions=struct.unpack_from('<HBB',raw,16)
+        if magic!=0x504b or not id or not functions or id in pages or len(raw)<42+4*functions:raise ValueError('invalid or duplicate page ID')
         pages[id]=image
     pos=PAYLOAD;bank=bytearray(b'\xff'*(END-BASE));bank[:12]=b'KSD1'+build
     for id,image in sorted(pages.items()):

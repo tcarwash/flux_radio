@@ -28,7 +28,7 @@ struct SystemInstall {active:bool, erased:u8, id:u8, committed:bool, len:u16, ne
 impl SystemInstall {
     #[inline(never)]
     fn command(&mut self,app:&mut App,cmd:u8,addr:u16,data:&[u8])->i32 {
-        unsafe extern "C" {static k6_build_id:[u8;8];fn ks_validate(slot:u32,dst:*mut u8,total:u32,id:u32,functions:u32,build:*const u8)->i32;fn km_cable_begin();}
+        unsafe extern "C" {static k6_build_id:[u8;8];fn ks_prepare(slot:u32,dst:*mut u8,total:u32,cap:u32,id:u32,functions:u32,build:*const u8)->i32;fn km_cable_begin();}
         let build=unsafe{&*core::ptr::addr_of!(k6_build_id)};
         let base=crate::hal::arena::base();let nor=&mut app.storage_mut().norflash;
         match cmd {
@@ -62,9 +62,12 @@ impl SystemInstall {
                     if n>crate::hal::arena::ARENA_BYTES-11000{return -2;}
                     unsafe{core::ptr::copy(base,base.add(11000),n);base.add(11000)}
                 }else{base};
-                let bytes=unsafe{core::slice::from_raw_parts(base,n)};
-                let functions=bytes[19] as u32;
-                let r=unsafe{ks_validate(0,base,n as u32,u32::from(self.id),functions,build.as_ptr())};if r<0{return r;}
+                let cap=if cfg!(k6_iq_page) && self.id==19 {crate::hal::arena::ARENA_BYTES-11000}else{8192};
+                let packed=unsafe{*base.add(2)==b'Z'};
+                let functions=unsafe{*base.add(19)} as u32;
+                let r=unsafe{ks_prepare(0,base,n as u32,cap as u32,u32::from(self.id),functions,build.as_ptr())};if r<0{return r;}
+                let src=if packed{unsafe{base.add(cap-n)}}else{base};
+                let bytes=unsafe{core::slice::from_raw_parts(src,n)};
                 if !system_write_verified(nor,self.pos,bytes){return -5;}
                 let mut e=[0u8;8];e[..4].copy_from_slice(&self.pos.to_le_bytes());e[4..].copy_from_slice(&(n as u32).to_le_bytes());
                 if !system_write_verified(nor,0x19c010+8*u32::from(self.id),&e){return -5;}

@@ -25,7 +25,7 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=False, theme_name='', system_page=None, packed=False, system_pages=()):
+def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=False, theme_name='', system_page=None, packed=False, system_pages=(), compress_pages=False):
     """Stage a deterministic lockfile and module bundles from a prebuilt firmware image."""
     output = Path(output)
     firmware = Path(firmware)
@@ -66,11 +66,14 @@ def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=F
     if packed or pages:
         lock['storage']={'format':2,'system_pages':[]}
     if pages:
-        from k6_system_install import pack as pack_system
-        pack_system(dest.read_bytes(),[Path(p).read_bytes() for p in pages],8192)
-        for page in pages:
+        from k6_system_install import pack as pack_system, compress_page
+        payloads=[Path(p).read_bytes() for p in pages]
+        if compress_pages:
+            payloads=[compress_page(data) for data in payloads]
+        pack_system(dest.read_bytes(),payloads,8192)
+        for page,data in zip(pages,payloads):
             page=Path(page);target=output/page.name
-            if page.resolve()!=target.resolve():shutil.copyfile(page,target)
+            if page.resolve()!=target.resolve() or target.read_bytes()!=data:target.write_bytes(data)
             lock['storage']['system_pages'].append({'path':target.name,'sha256':digest(target),'bytes':target.stat().st_size})
     if 'designer' in plan['packs']:
         from k6_theme_package import pack, display_name
@@ -145,7 +148,7 @@ def main():
                 if not budget['pass']:
                     raise ValueError(f'firmware exceeds {budget["policy"]}: {budget["used"]} > {budget["limit"]}')
                 image_build_id(image.read_bytes())  # new linked builds must carry an ID
-                lock = assemble(plan, args.output, image, verified_firmware=False, theme_name=args.theme_name, system_page=image.parent/'channel-system.bin' if env.get('K6_CHANNEL_PAGE')=='1' else None, packed=env.get('K6_USER_STORE')=='1',system_pages=[image.parent/n for n,gate in [('iq-system.bin','K6_IQ_PAGE'),('settings-system.bin','K6_SETTINGS_PAGE')] if env.get(gate)=='1'])
+                lock = assemble(plan, args.output, image, verified_firmware=False, theme_name=args.theme_name, system_page=image.parent/'channel-system.bin' if env.get('K6_CHANNEL_PAGE')=='1' else None, packed=env.get('K6_USER_STORE')=='1',system_pages=[image.parent/n for n,gate in [('iq-system.bin','K6_IQ_PAGE'),('settings-system.bin','K6_SETTINGS_PAGE')] if env.get(gate)=='1'],compress_pages=True)
                 if args.iq:lock['optional_services']=['serial-iq']
                 lock['flash_budget'] = budget
                 (args.output / 'pack.lock.json').write_text(json.dumps(lock, indent=2) + '\n')
