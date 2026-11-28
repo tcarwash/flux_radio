@@ -1,0 +1,227 @@
+{
+  "date": "2026-11-28",
+  "base_commit": "0b7c329a",
+  "scope": "bench-only opt-in Designer scoped read lease; native K6M modules are not sandboxed; Sotto excluded",
+  "source_files": [
+    "tools/k6_theme_lease_probe.py",
+    "c/k6/mod/designer_lease_check.c",
+    "c/k6/mod/designer_lease_spoof_probe.c",
+    "tools/k6_theme_lease_fullboard.py"
+  ],
+  "selected_image_sha256": "fdba7ab700e685a560e3743f2ada7575ce1310a83ffebbdd0968e4b7cd751783",
+  "module_sha256": "f7be362dec5ed3ada9aba98f25deb59bcb1009ec2b343a326b00507ba2e70291",
+  "module_bytes": 3648,
+  "module_entry": 24,
+  "spoof_module_bytes": 194,
+  "spoof_module_entry": 24,
+  "selected_firmware": {
+    "allowed": true,
+    "resident_address": "0x200047b0",
+    "resident_bytes": 976,
+    "mailbox_bytes": 708,
+    "mailbox_owner_count": 1,
+    "api27_callbacks": 6,
+    "flash_bytes": 122824,
+    "flash_free": 56,
+    "layout": {
+      "arena_base": "0x20001808",
+      "arena_bytes": 11776,
+      "ram0_used": 3484,
+      "ram0_free": 356,
+      "stack_reservation": 5220
+    },
+    "runtime_stack_qualified": false
+  },
+  "comparison": {
+    "baseline_flash_bytes": 122132,
+    "experimental_flash_bytes": 122824,
+    "flash_delta_bytes": 692,
+    "experimental_flash_free_bytes": 56,
+    "baseline_flash_free_bytes": 748,
+    "unflagged_flash_bytes": 122132,
+    "unflagged_differing_bytes": 8,
+    "unflagged_difference_offsets": [
+      122036,
+      122037,
+      122038,
+      122039,
+      122040,
+      122041,
+      122042,
+      122043
+    ],
+    "unflagged_differences_only_in_GNU_build_ID_note": true
+  },
+  "virtual_fullboard": {
+    "passed": true,
+    "scenario_count": 7,
+    "cases": [
+      {
+        "mode": "action",
+        "passed": true,
+        "dispatched": 1,
+        "return_code": 36,
+        "second_run": null,
+        "spi_unchanged": true,
+        "cpu_fault": null,
+        "virtual_cycles": 172312320.0
+      },
+      {
+        "mode": "key",
+        "passed": true,
+        "dispatched": 1,
+        "return_code": 36,
+        "second_run": null,
+        "spi_unchanged": true,
+        "cpu_fault": null,
+        "virtual_cycles": 221422944.0
+      },
+      {
+        "mode": "ordinary",
+        "passed": true,
+        "dispatched": 1,
+        "return_code": -6,
+        "second_run": null,
+        "spi_unchanged": true,
+        "cpu_fault": null,
+        "virtual_cycles": 166839456.0
+      },
+      {
+        "mode": "factory",
+        "passed": true,
+        "dispatched": 1,
+        "return_code": -6,
+        "second_run": null,
+        "spi_unchanged": true,
+        "cpu_fault": null,
+        "virtual_cycles": 234665376.0
+      },
+      {
+        "mode": "corrupt",
+        "passed": true,
+        "dispatched": 1,
+        "return_code": -6,
+        "second_run": null,
+        "spi_unchanged": true,
+        "cpu_fault": null,
+        "virtual_cycles": 233692512.0
+      },
+      {
+        "mode": "spoof",
+        "passed": true,
+        "dispatched": 1,
+        "return_code": -6,
+        "second_run": null,
+        "spi_unchanged": true,
+        "cpu_fault": null,
+        "virtual_cycles": 164923680.0
+      },
+      {
+        "mode": "reuse",
+        "passed": true,
+        "dispatched": 2,
+        "return_code": 36,
+        "second_run": {
+          "dispatched": true,
+          "return_code": -6,
+          "stale_manifest_denied": true
+        },
+        "spi_unchanged": true,
+        "cpu_fault": null,
+        "virtual_cycles": 180850656.0
+      }
+    ]
+  },
+  "virtual_lcd": {
+    "passed": true,
+    "healthy_unread": 0,
+    "healthy_marker_pixels": 0,
+    "low_battery_unread": 1,
+    "low_battery_marker_pixels": 5
+  },
+  "virtual_modules": {
+    "passed": true,
+    "scenarios": [
+      {
+        "scenario": "host",
+        "return_code": 42,
+        "main_stack_margin_from_bss": 2620,
+        "module_stack_free_reported": 3748,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "kiss",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2620,
+        "module_stack_free_reported": 3748,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "api27",
+        "return_code": 27,
+        "main_stack_margin_from_bss": 2620,
+        "module_stack_free_reported": 3748,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "afsk",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2620,
+        "module_stack_free_reported": 3748,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "serialstress",
+        "return_code": 64,
+        "main_stack_margin_from_bss": 2620,
+        "module_stack_free_reported": 3748,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "afskburst",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2620,
+        "module_stack_free_reported": 3748,
+        "cpu_fault": null
+      }
+    ]
+  },
+  "virtual_cable": {
+    "passed": true,
+    "designer_capability": true,
+    "capability_api_max": 27,
+    "protocol": 5,
+    "main_stack_margin_observed": 2916,
+    "virtual_install": {
+      "bytes": 252,
+      "result": 3,
+      "chunks": 5,
+      "readback_match": true
+    }
+  },
+  "tests": {
+    "related": {
+      "passed": 191,
+      "skipped": 11
+    },
+    "lease_and_corruption_smoke": {
+      "passed": 8,
+      "skipped": 0
+    }
+  },
+  "security_limits": [
+    "CRC-only laboratory loader, real signing key unverified",
+    "native modules not sandboxed from MMIO",
+    "matching identity is not stronger than native code signing",
+    "no real flash saving",
+    "56 bytes remaining not release-worthy"
+  ],
+  "unchanged": {
+    "production_feature_flags": true,
+    "designer_vfo_renderer": true,
+    "sotto_and_api28_31": true,
+    "physical_hardware": true,
+    "no_rf_ptt": true,
+    "no_push": true
+  }
+}
