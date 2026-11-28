@@ -231,3 +231,45 @@ The current plan intentionally does **not** promise a firmware flash or on-air
 radio test, and does not consume size-critical resident code until protocol
 and simulated acceptance gates are established. The precise priorities can
 change as the user adds items to their local `plan.md`.
+
+## SURF optional compact waterfall (2026-11-28)
+
+- [x] Prototype 21 completed-sweep history rows at 2 bits per each of 63
+  frequency bins. A row is 16 bytes, so 336 bytes of scratch RAM retain
+  intensity across the visible axis with no firmware, SPI or native radio ABI
+  changes. A short press of **2** switches between the existing spectrum bars
+  and the waterfall, retaining receiver mode and selected frequency.
+- [x] Clear history on any center retune, band change or zoom. Interrupted
+  sweeps are never appended. The current frequency marker, band boundaries,
+  saved station dots and axis survive in both views. Emulator LCD-pixel tests
+  verify toggle, frequency invalidation and bargraph restoration; module
+  budget checks pass with a conservative 912-byte spare estimate.
+- [ ] Rebuild/install the module on physical K6 and inspect readability,
+  sweep progression, memory use, key responsiveness and restoration, including
+  long A/B and the old normal bar view. This remains an experimental option,
+  not an IQ waterfall or an RF calibrated display.
+
+## Single-VFO UX / optional second-pane integration (design, not implemented)
+
+The new local idea proposes replacing the familiar VFO B *visual pane* with
+optional module-backed surfaces (SURF, waterfall, inbox) while retaining a
+single primary tuning view. This is substantially different from using a
+module as the entire screen: the current A/B long-press handoff explicitly
+activates VFO B and the native radio has two saved side configurations.
+
+**Safe staged approach:** keep both saved VFO state records, transmit limits,
+memory recall semantics and module API unchanged initially. Add a
+**presentation-level secondary pane** with states such as VFO details / SURF
+preview / messages. Native VFO B remains addressable for existing workflows;
+users must choose a new default single-VFO layout rather than accidentally
+losing B's settings. The module pane should initially be a bounded,
+receive-only cooperative provider or host-owned snapshot rather than nested
+exclusive module execution. PTT and RX ownership remain solely with the host.
+
+**Open design decisions before native work:** how A/B and long-A/B behave when
+B's view is hidden, how shared memory selection and alternate VFO frequency
+are accessed, which receiver continues monitoring while SURF owns scanning,
+and whether the inbox is an independent page or a read-only secondary pane.
+Native VFO data migration, recovery UI and bench verification are explicitly
+out of scope for this checkpoint. Preserve the dual-VFO path until the
+replacement is demonstrably reversible.

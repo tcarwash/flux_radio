@@ -951,3 +951,48 @@ def test_ab_tap_and_unavailable_long_handoff_do_not_exit_early():
     assert 'surf tuned VFO B' not in said
     assert lcd['st']['us'] >= 3_900_000
     assert any(f['text'][5].startswith('fall ') for f in lcd['frames'])
+
+
+@need_clang
+def test_key_2_uses_completed_sweep_waterfall_then_restores_bars():
+    # Receive-only signal, not a fake screenshot. The real M0 module executes
+    # against the receiver model and keypad; we inspect actual 128x64 LCD bits.
+    signal = [(441_200_000, -75, 0, FOREVER)]
+    keys = taps('2', 4_000_000) + taps('2', 8_000_000) + [(10_000_000, 10_300_000, 'X')]
+    ret, said, regs, writes, lcd = go(signal, keys)
+    frames = lcd['frames']
+    before = at(frames, 3_700_000)
+    during = at(frames, 6_800_000)
+    after = at(frames, 8_600_000)
+    assert 'WF' not in before['text'][0] and 'WF' in during['text'][0]
+    assert 'WF' not in after['text'][0]
+    assert before['text'][5] == labels(400)
+    assert during['text'][5] == labels(400)  # the axis still means frequency
+    assert ticks(during) == ticks(before)
+    assert marks(during) == marks(before)   # repeater marks remain independent
+    station_bin = bin_for(441_200_000,440_600_000)
+    # A real completed sweep produces nonzero history for an active carrier.
+    assert any(lit(during, row, 2*station_bin) or lit(during,row,2*station_bin+1)
+               for row in range(6,27))
+    assert height(after, station_bin) > 6  # bars are restored, not wiped
+    assert all(regs[reg] == AURA[reg] for reg in (0x13,0x73,0x7E))
+    assert all(reg not in (0x40,0x41) for reg, value in writes)
+
+
+@need_clang
+def test_waterfall_history_invalidated_by_recenter_and_band_change():
+    signal = [(441_200_000, -72, 0, FOREVER)]
+    keys = taps('2', 3_000_000) + taps('U', 6_000_000) + taps('N', 8_000_000) + [(9_500_000,9_800_000,'X')]
+    _,_,_,_,lcd = go(signal,keys)
+    frames=lcd['frames']
+    first = at(frames,5_200_000)
+    assert 'WF' in first['text'][0]
+    oldbin=bin_for(441_200_000,440_600_000)
+    assert any(lit(first,r,2*oldbin) or lit(first,r,2*oldbin+1) for r in range(6,27))
+    # The first frame at the new center is drawn immediately after the key;
+    # stale frequencies may not remain in a relocated time-frequency plot.
+    after_recenter=next(f for f in frames if f['text'][1].startswith('440.6250 '))
+    assert not any(lit(after_recenter,r,2*oldbin) or lit(after_recenter,r,2*oldbin+1) for r in range(6,27))
+    after_band=next(f for f in frames if 'WF' in f['text'][0] and 'GMRS' in f['text'][0])
+    assert not any(lit(after_band,r,2*oldbin) or lit(after_band,r,2*oldbin+1) for r in range(6,27))
+    assert 'WF' in after_band['text'][0]  # toggle survives band selection

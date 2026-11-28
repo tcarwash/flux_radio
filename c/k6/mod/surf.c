@@ -47,6 +47,9 @@
      BAND            next band: 2m, 1.25m, 70cm, GMRS, marine + NOAA WX, airband (AM, 118-137
                      MHz, receive only); each starts at its centre (MAR/WX: on NOAA weather's
                      162.475, with the marine coast channels below) with its default step and span
+     2               toggle the normal spectrum bargraph and a 21-sweep waterfall; the newest
+                     completed sweep is at the top and older sweeps scroll down. A retune,
+                     zoom or band change resets history to avoid mislabeling frequencies
      #               next channel step: 1, 5, 6.25, 8.33, 10, 12.5, 20, 25, 50, 100 kHz (the middle
                      stays; UP / DOWN then move onto the new raster; BAND resets the step)
      5               the band's centre (MAR/WX: 162.475)
@@ -123,6 +126,12 @@ K6_ACTION(K6_ACTION_SURF_OPEN);
 #define BAR0 6                  /* first bar row: the middle's caret rows 1-3 */
 #define AX 27                   /* the axis: its line, then ticks in rows 28 (all) and 29 (major) */
 #define BARH (AX - BAR0)
+/* Waterfall: 21 time rows, 63 bins with four 2-bit intensity values per
+   byte (16 bytes per sweep). Separate from the output LCD bitmap; keeps
+   current bargraph behavior fully unchanged until the user presses 2. */
+#define WF_ROWS BARH
+#define WF_STRIDE 16
+#define WF_BYTES (WF_ROWS * WF_STRIDE)
 #define SETTLE_US 3000          /* a sweep read after its tune (Aura's spectrum, wide) */
 #define CHECK_US 12000          /* a settled read */
 #define CHK_MS 70               /* sweeping: a check of the bar's channel this often */
@@ -280,6 +289,7 @@ typedef struct {
   uint8_t sc;                   /* surfkeys: the script's next key */
   uint8_t fall;                 /* FALL_MS index */
   uint8_t md, zif;              /* key 4: the demodulator (MD_FM, MD_DSB, MD_AM); REG_3D written */
+  uint8_t wf_view, wf_next, wf_count; /* key 2, ring index and filled sweep count */
   uint32_t t_fall;              /* the carets' fall: worked up to here */
   uint32_t rw;                  /* a jump's refine: how far (Hz) from the middle it may look */
   pm_t *pm;                     /* the remembered peaks (npm of them; none with no room) */
@@ -302,6 +312,7 @@ typedef struct {
   int16_t old[NV];              /* recentre: peak offset from cen, in 500 Hz units */
   uint8_t tmp[NB];              /* floor_q's sort, draw's carets */
   uint8_t bm[16 * ROWS];        /* the bitmap (KM_WF_ROWS rows) */
+  uint8_t wf[WF_BYTES];         /* 2-bit signal history; always in module scratch */
 } sf_t;
 
 static uint32_t udiv(uint32_t n, uint32_t d) {
@@ -645,8 +656,12 @@ static void recentre(sf_t *s, uint32_t hz) {
   int i, j;
   if (hz < b->lo) hz = b->lo;
   if (hz > b->hi) hz = b->hi;
-  s->cen = b->lo + udiv(hz - b->lo + s->ch / 2, s->ch) * s->ch;
-  if (s->cen > b->hi) s->cen -= s->ch;
+  {
+    uint32_t previous = s->cen;
+    s->cen = b->lo + udiv(hz - b->lo + s->ch / 2, s->ch) * s->ch;
+    if (s->cen > b->hi) s->cen -= s->ch;
+    if (s->cen != previous) s->wf_count = s->wf_next = 0;
+  }
   for (i = 0; i < NV; i++) {
     uint32_t o = L_HZ * s->off[dist(i)], f = i < C ? s->cen - o : s->cen + o;
     {
@@ -675,6 +690,7 @@ static void recentre(sf_t *s, uint32_t hz) {
 /* a fresh scale on hz at the span SPANS[si] */
 static void window(sf_t *s, uint32_t hz) {
   int i;
+  s->wf_count = s->wf_next = 0; /* band/scale identity changed */
   s->ch = STEPS[s->st];
   lens(s);
   for (i = 0; i < NB; i++) s->lvl[i] = 0;
@@ -905,6 +921,10 @@ static void on_key(sf_t *s, int k) {
     break;
   case 'A': jump(s, 1); break;
   case 'B': jump(s, -1); break;
+  case '2':                           /* alternate bargraph and completed-sweep waterfall */
+    s->wf_view ^= 1;
+    note(s, s->wf_view ? "waterfall" : "bars");
+    break;
   case 'W':                           /* A/B short press: caret fall speed */
     s->fall = (uint8_t)(s->fall + 1 == NFALL ? 0 : s->fall + 1);
     put(put(s->msg, "fall "), FALL[s->fall])[0] = 0;
@@ -938,6 +958,7 @@ static void on_key(sf_t *s, int k) {
   case '3':
     if (k == '1' ? s->si == 0 : s->si == NSPANS - 1) break;
     s->si = (uint8_t)(s->si + (k == '1' ? -1 : 1));
+    s->wf_count = s->wf_next = 0;
     lens(s);
     recentre(s, s->cen);
     break;
@@ -1052,11 +1073,30 @@ static int refine_lens(sf_t *s) {
   return 1;
 }
 
+/* One history row only after a complete sweep. Quantize from the measured
+   quick-RSSI floor; neither sweep timing nor RF dBm is encoded in the row.
+   Recentre/zoom/band always invalidates old frequency coordinates. */
+static void wf_push(sf_t *s) {
+  uint8_t *row = s->wf + WF_STRIDE * s->wf_next;
+  int i;
+  for (i = 0; i < WF_STRIDE; i++) row[i] = 0;
+  for (i = 0; i < NV; i++) {
+    int v, delta, q;
+    if (!bin_hz(s, i) || !(v = s->lvl[i]) || !s->qfl) continue;
+    delta = v - s->qfl;
+    q = delta < 4 ? 0 : delta < 9 ? 1 : delta < 16 ? 2 : 3;
+    row[i >> 2] |= (uint8_t)(q << (6 - 2 * (i & 3)));
+  }
+  if (++s->wf_next == WF_ROWS) s->wf_next = 0;
+  if (s->wf_count < WF_ROWS) s->wf_count++;
+}
+
 static void sweep_done(sf_t *s) {
   s->sweeps++;
   s->full = 1;
   s->stale = 0;
   floor_q(s);
+  wf_push(s);  /* completed snapshot, never a partial/aborted sweep */
   pm_push(s);
   s->ncf = NCONF;
   if (s->refine) refine_lens(s);
@@ -1150,6 +1190,26 @@ static void xpx(uint8_t *b, int x, int r) {
 /* bin i's two pixels in row r */
 static void pair(uint8_t *b, int i, int r) { b[16 * r + (i >> 2)] |= (uint8_t)(0xC0 >> (2 * (i & 3))); }
 
+/* Draw newest completed sweep at the top, then older sweeps below it.
+   1/2/3 use sparse/half/full pixel density to show relative intensity on
+   the monochrome LCD. The upper markers and lower frequency ruler remain. */
+static void wf_paint(sf_t *s, uint8_t *b) {
+  int age, i;
+  for (age = 0; age < s->wf_count; age++) {
+    int r = BAR0 + age;
+    unsigned slot = s->wf_next + WF_ROWS - 1u - (unsigned)age;
+    const uint8_t *row;
+    if (slot >= WF_ROWS) slot -= WF_ROWS;
+    row = s->wf + WF_STRIDE * slot;
+    for (i = 0; i < NV; i++) {
+      int q = (row[i >> 2] >> (6 - 2 * (i & 3))) & 3;
+      if (q == 3) pair(b, i, r);
+      else if (q == 2) px(b, 2 * i + ((i + age) & 1), r);
+      else if (q == 1 && !((i + age) & 3)) px(b, 2 * i, r);
+    }
+  }
+}
+
 /* the explorer's repeater table (c/k6/rt.h, level 5's fl_read): every valid record's rx_hz and
    slot, read once at the start (1024 reads of 8 bytes, ~0.1 s) */
 static void rt_load(sf_t *s) {
@@ -1204,10 +1264,12 @@ static int draw(sf_t *s) {
   for (i = 0; i < 16 * ROWS; i++) b[i] = 0;
   for (i = 0; i < NV; i++) {
     if (!bin_hz(s, i)) continue;
-    for (r = AX - bar_h(s, i); r < AX; r++) pair(b, i, r);
+    if (!s->wf_view)
+      for (r = AX - bar_h(s, i); r < AX; r++) pair(b, i, r);
     pair(b, i, AX);                       /* the axis line */
   }
-  {
+  if (s->wf_view) wf_paint(s, b);
+  else {
     /* the remembered peaks' carets, XOR over the bars: a bin's highest one, its tip (2 px) in row
        AX - 2 - h / 8 and its feet (2 more px) under it, "^"; one that would sit inside its own
        bar rides on top of it instead (inside a tall bar it was a notch Jeff couldn't see) */
@@ -1273,6 +1335,7 @@ static int draw(sf_t *s) {
   p = put(p, s->bd->name);
   *p++ = ' ';
   p = stepn(p, s->ch);
+  if (s->wf_view && p <= s->ln + 14) *p++ = ' ', *p++ = 'W', *p++ = 'F';
   if (s->mon || s->hold) {
     *p++ = ' ';
     *p++ = s->mon ? (x ? (char)0x81 : '*') : (x ? (char)0x82 : '=');
