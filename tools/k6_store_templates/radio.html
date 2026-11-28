@@ -29,9 +29,9 @@
     </section>
     <section class="panel radio-connect">
       <div class="section-heading"><div><p class="eyebrow">CONNECT OVER THE PROGRAMMING CABLE</p><h2>Read installed slots</h2></div><span class="badge">Local USB serial</span></div>
-      <p class="radio-note">Live reads are the default and do not reboot the radio. For older firmware, explicitly select the legacy cable session (reboots). Close other radio control sessions before reading. Protected firmware data and unknown objects cannot be removed as ordinary modules.</p>
+      <p class="radio-note">Live reads are the default and do not reboot the radio. Close other radio control sessions before reading. Protected firmware data and unknown objects cannot be removed as ordinary modules.</p>
       {% if radio_settings.port %}<p class="radio-note">Using <strong>{{ radio_settings.port }}</strong>{% if radio_settings.key_file %} · key file <code>{{ radio_settings.key_file }}</code>{% else %} · default key{% endif %}. <a href="{{ url_for('settings_page') }}">Change connection settings</a></p>
-      <form method="post" action="{{ url_for('inspect_radio') }}" class="session-action-form"><label><input type="checkbox" name="legacy" value="1"> Legacy mode (reboots)</label><button type="submit">Read radio library <span>→</span></button></form>
+      <form method="post" action="{{ url_for('inspect_radio') }}" class="session-action-form"><details class="readme"><summary>Advanced connection options</summary><label><input type="checkbox" name="legacy" value="1"> Legacy mode (reboots)</label><p class="radio-note">For recovery or older firmware only. This restarts the radio.</p></details><button type="submit">Read radio library <span>→</span></button></form>
       {% else %}<p class="radio-note">Set the serial device once before connecting.</p><a class="primary-link" href="{{ url_for('settings_page') }}">Set device connection <span>→</span></a>{% endif %}
     </section>
 
@@ -52,6 +52,7 @@
           </div>
         {% endif %}
         {% if inventory.ok and inventory.slots %}
+          {% if inventory.slots|selectattr('kind','equalto','unknown')|list %}<p class="radio-note">Unrecognized objects are occupied library records whose contents could not be identified as a supported module or theme. They may be preserved data from older storage layouts. They are not safe to remove as ordinary modules.</p>{% endif %}
           {% if inventory.protocol >= 2 %}
           <form id="remove-selected-form" method="post" action="{{ url_for('erase_radio_slot') }}" data-confirm="Remove the selected modules from the radio? This cannot be undone.">{% if inventory.legacy %}<input type="hidden" name="legacy" value="1">{% endif %}</form>
           <div class="radio-remove-toolbar"><label><input type="checkbox" data-select-all> Select all modules</label><button type="submit" form="remove-selected-form" name="action" value="selected" data-remove-selected disabled>Remove selected</button><form method="post" action="{{ url_for('erase_radio_slot') }}" data-confirm="Remove all removable modules from the radio? This cannot be undone.">{% if inventory.legacy %}<input type="hidden" name="legacy" value="1">{% endif %}<input type="hidden" name="action" value="all"><button class="danger-button" type="submit">Remove all modules</button></form><span data-selection-count>0 selected</span></div>
@@ -91,7 +92,7 @@
       {% else %}<p class="radio-note">Select a serial port in <a href="{{ url_for('settings_page') }}">Device settings</a> before starting a module.</p>{% endif %}
       <p class="radio-note">The Catalog holds the serial port exclusively until the module returns or the connection fails. Closing this tab does not cancel a job. If execution becomes uncertain, inspect the radio before attempting another launch.</p>
     </section>
-    <section class="panel notice radio-capability"><strong>Module erasure is permanent.</strong> Cable protocol 2 firmware accepts only module slots (0–8 and 16–31), verifies the slot type, erases and reads back the entire 16 KB slot. Themes require Designer protocol 4 for removal and are excluded from bulk module operations. EXPLORE pages and help decks remain protected. Live module removal requires packed storage and does not reboot. If the inventory was read in explicitly selected legacy mode, removal also uses that mode and restarts the radio.</section>
+    <section class="panel notice radio-capability"><strong>Module erasure is permanent.</strong> Live module removal does not reboot. Themes are excluded from bulk module operations; firmware data, help decks and unrecognized objects remain protected. <details class="readme"><summary>Advanced removal and recovery details</summary>Cable protocol 2 supports fixed module slots (0–8 and 16–31), verifies the slot type, erases and reads back the entire 16 KB slot. Themes require Designer protocol 4 for removal. If inventory was read in legacy mode, removal uses that mode and restarts the radio.</details></section>
     <footer><span class="footer-brand"><span class="brand-mark">F</span> FLUX</span><span>Device status is read over your local programming cable.</span></footer>
   </main>
   <script src="{{ url_for('static', filename='radio.js') }}" defer></script>

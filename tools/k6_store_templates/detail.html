@@ -29,8 +29,8 @@
         <form method="post" action="{{ url_for('install', repo_id=repo.id) }}" class="install-form">
           {% if repo.status == 'experimental' %}<label class="check"><input type="checkbox" name="experimental" value="yes" required> I understand this module is experimental and not fully hardware validated.</label>{% endif %}
           <p class="radio-note">Live installation verifies every write and does not reboot. Requires live-enabled packed firmware.</p>
-          <label class="check"><input type="checkbox" name="legacy" value="1"> Use legacy loader (reboots; required for older firmware or system bundles)</label>
-          <label class="check"><input type="checkbox" name="verify" value="yes"> Also verify legacy installs</label>
+          <details class="readme"><summary>Advanced installation options</summary><label class="check"><input type="checkbox" name="legacy" value="1"> Use legacy loader (reboots; required for older firmware or system bundles)</label>
+          <label class="check"><input type="checkbox" name="verify" value="yes"> Also verify legacy installs</label></details>
           <button type="submit" {% if not radio_settings.port %}disabled{% endif %}>Install on radio</button>
         </form>{% endif %}
         {% if result %}<pre class="install-result {{ 'ok' if result.ok else 'failed' }}">{{ result.output or 'Installer finished without output.' }}</pre>{% endif %}

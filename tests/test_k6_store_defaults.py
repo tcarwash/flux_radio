@@ -277,3 +277,11 @@ def test_radio_inventory_shows_storage_usage(tmp_path,monkeypatch):
     page=client.post('/radio').data
     assert b'4,096 / 516,096 bytes allocated' in page
     assert b'512,000 bytes largest contiguous free extent' in page
+
+
+def test_legacy_radio_options_are_collapsed_by_default(tmp_path):
+    client=k6_store.create_app(k6_store.ModuleStore(config=tmp_path/'config')).test_client()
+    client.post('/settings',data={'port':'COM5'})
+    page=client.get('/radio').data
+    assert b'<details class="readme"><summary>Advanced connection options</summary><label><input type="checkbox" name="legacy" value="1">' in page
+    assert b'<details class="readme"><summary>Advanced removal and recovery details</summary>' in page
