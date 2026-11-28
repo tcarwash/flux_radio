@@ -13,3 +13,15 @@
 .control-message { height:64px;min-height:64px;max-height:64px;overflow:auto; }
 .control-lcd-bezel { aspect-ratio:1.85;min-height:0; }
 .control-lcd-bezel img { width:100%;height:100%;max-height:100%;aspect-ratio:auto;object-fit:contain; }
+/* Offline IQ analysis is separate from live-serial Radio Control state. */
+.iq-panel { margin-top:20px; }
+.iq-analyze-form { display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:15px; }
+.iq-analyze-form label { display:grid;gap:6px;font-size:11px;color:var(--muted);flex:1 1 215px; }
+.iq-analyze-form input[type=file] { width:100%;font:11px var(--mono);padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg); }
+.iq-analyze-form .iq-fm-toggle { display:flex;align-items:center;gap:8px;flex:1 1 250px; }
+.iq-analyze-form .iq-fm-toggle input { margin:0;min-width:0; }
+.iq-visuals { display:grid;grid-template-columns:1fr 1fr;gap:14px; }
+.iq-visuals h3 { margin:12px 0 8px; }
+.iq-visuals canvas { width:100%;height:auto;display:block;background:#101710;border:1px solid var(--line);border-radius:7px; }
+#iq-audio-section audio { max-width:100%;width:380px;margin:9px 0; }
+@media(max-width:800px){.iq-visuals{grid-template-columns:1fr;}}

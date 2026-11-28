@@ -442,6 +442,8 @@ def create_app(store: ModuleStore | None = None):
     app.config["cooperative_jobs"] = CoopJobs()
     from k6_radio_control import ManagedRigctld
     app.config["rigctld_manager"] = ManagedRigctld()
+    from k6_iq_jobs import IQCaptureJobs
+    app.config["iq_capture_jobs"] = IQCaptureJobs()
 
     # Persist only the last port on the local server, not the signing key.
     # Restored preferences are a suggestion until explicitly confirmed.
@@ -969,7 +971,86 @@ def create_app(store: ModuleStore | None = None):
 
     @app.get("/control")
     def radio_control():
-        return render_template("radio_control.html", rigctld=app.config["rigctld_manager"].status())
+        return render_template("radio_control.html", rigctld=app.config["rigctld_manager"].status(),
+                               iq_live_enabled=os.environ.get("FLUX_CATALOG_IQ_LIVE_ENABLED") == "1")
+
+    @app.after_request
+    def no_cache_iq(response):
+        if request.path.startswith("/control/iq/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post("/control/iq/analyze")
+    def iq_analyze():
+        """Local, opt-in offline analysis of an existing verified IQ pair."""
+        import tempfile
+        from k6_iq_view import analyze
+        from k6_iq_fm_decode import CAPTURE_LIMIT
+        if not coop_allowed():
+            return jsonify(error="IQ analysis is restricted to local clients"), 403
+        token = session.get("live_radio_token", "")
+        if not token or not secrets.compare_digest(token, str(request.form.get("token", ""))):
+            abort(403)
+        if request.content_length is not None and request.content_length > CAPTURE_LIMIT + 2 * 1024 * 1024:
+            return jsonify(error="IQ upload exceeds 10 MB"), 413
+        try:
+            source = request.files["capture"]
+            report = request.files["report"]
+            if not (isinstance(source.filename, str) and source.filename.lower().endswith(".npz")
+                    and isinstance(report.filename, str) and report.filename.lower().endswith(".json")):
+                raise ValueError("Choose a verified .npz and its matching .json report")
+            blob = source.read(CAPTURE_LIMIT + 1)
+            if len(blob) > CAPTURE_LIMIT:
+                raise ValueError("IQ archive exceeds 8 MB")
+            metadata = report.read(1024 * 1024 + 1)
+            if len(metadata) > 1024 * 1024:
+                raise ValueError("Capture report exceeds 1 MB")
+            with tempfile.TemporaryDirectory(prefix="flux-iq-offline-") as directory:
+                npz_path = Path(directory) / "capture.npz"
+                report_path = Path(directory) / "capture.json"
+                npz_path.write_bytes(blob)
+                report_path.write_bytes(metadata)
+                result = analyze(npz_path, report_path, fm=request.form.get("fm") == "yes")
+            return jsonify(result)
+        except (ValueError, TypeError, KeyError, IndexError, OSError, zipfile.BadZipFile) as exc:
+            return jsonify(error=str(exc)), 400
+
+    @app.post("/control/iq/job/<action>")
+    def iq_capture_job(action):
+        if action not in ("start", "status", "current", "recheck"):
+            return jsonify(error="Unknown IQ capture operation"), 404
+        if not coop_allowed():
+            return jsonify(error="IQ capture is restricted to local clients"), 403
+        data = request.get_json(silent=True)
+        token = session.get("live_radio_token", "")
+        if not isinstance(data, dict) or not token or not secrets.compare_digest(token, str(data.get("token", ""))):
+            abort(403)
+        jobs = app.config["iq_capture_jobs"]
+        if action == "current":
+            return jsonify(jobs.current(token))
+        if action == "status":
+            try: return jsonify(jobs.snapshot(token, data.get("id")))
+            except KeyError: return jsonify(error="Unknown IQ capture job"), 404
+        port = radio_settings()["port"]
+        if not port: return jsonify(error="Set a serial port in Device settings first"), 400
+        if action == "recheck":
+            if data.get("confirm") != "recheck":
+                return jsonify(error="Confirm the read-only RX standby recheck"), 400
+            try: return jsonify(jobs.recheck(token, port))
+            except RuntimeError as exc: return jsonify(error=str(exc)), 409
+            except (OSError, ValueError) as exc: return jsonify(error=str(exc)), 502
+        if os.environ.get("FLUX_CATALOG_IQ_LIVE_ENABLED") != "1":
+            return jsonify(error="Live IQ capture is disabled on this Catalog host (FLUX_CATALOG_IQ_LIVE_ENABLED=1 required)"), 403
+        if data.get("confirm") != "capture" or data.get("rx_only_ack") is not True:
+            return jsonify(error="Confirm exclusive RX-only capture and possible device restart first"), 400
+        manager = app.config["rigctld_manager"]
+        if manager.status()["state"] != "stopped":
+            return jsonify(error="Stop the Hamlib bridge manually before IQ capture"), 409
+        try:
+            return jsonify(jobs.start(owner=token,port=port,hz=data.get("hz"),
+                                      ms=data.get("ms",1200),fm=data.get("fm",False))), 202
+        except ValueError as exc: return jsonify(error=str(exc)), 400
+        except RuntimeError as exc: return jsonify(error=str(exc)), 409
 
     @app.post("/control/api/<action>")
     def control_api(action):
@@ -988,6 +1069,8 @@ def create_app(store: ModuleStore | None = None):
         port = radio_settings()["port"]
         if not port:
             return jsonify(error="Select a serial device in Device settings"), 400
+        if app.config["iq_capture_jobs"].unsafe_active():
+            return jsonify(error="IQ capture is active or its return is unresolved; check IQ capture status"), 409
         try:
             if action == "status":
                 operation = lambda link: link.status()
@@ -1044,6 +1127,8 @@ def create_app(store: ModuleStore | None = None):
         manager = app.config["rigctld_manager"]
         if action == "status":
             return jsonify(manager.status())
+        if action == "start" and app.config["iq_capture_jobs"].unsafe_active():
+            return jsonify(error="IQ capture is active or unresolved. Recheck before starting Hamlib."), 409
         try:
             if action == "start":
                 if data.get("confirm") != "start":

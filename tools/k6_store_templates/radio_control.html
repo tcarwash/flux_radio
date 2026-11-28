@@ -65,7 +65,51 @@
   </div>
   <pre id="control-message" class="control-message" role="status" aria-live="polite"></pre>
   {% endif %}
+  <section class="control-panel iq-panel" id="iq-offline-panel" aria-labelledby="iq-offline-title">
+    <div class="control-panel-head"><div><p class="eyebrow">OPTIONAL · IQ LAB</p>
+      <h2 id="iq-offline-title">Inspect an IQ capture</h2></div><span class="control-muted">Offline · no radio access</span></div>
+    <p class="control-help">Load an existing verified Flux IQ capture and its matching report. See relative spectrum, a short waterfall and optional experimental FM audio. Files stay on this Catalog host only for the analysis request; no serial cable or transmitter is used.</p>
+    {% if live_coop_allowed %}
+    <form id="iq-analyze-form" class="iq-analyze-form" enctype="multipart/form-data">
+      <label>IQ samples (.npz)<input type="file" id="iq-capture-file" name="capture" accept=".npz" required></label>
+      <label>Capture report (.json)<input type="file" id="iq-report-file" name="report" accept=".json" required></label>
+      <label class="iq-fm-toggle"><input type="checkbox" id="iq-fm-preview" checked> Include experimental narrowband FM audio</label>
+      <button type="submit" id="iq-analyze-start">Analyze capture</button>
+    </form>
+    <p id="iq-analyze-state" class="control-hint" role="status" aria-live="polite">Choose a verified capture to inspect. An incomplete capture is rejected rather than interpolated.</p>
+    {% else %}
+    <p class="control-hint">Offline IQ analysis is restricted to a local Catalog client. No files have been uploaded.</p>
+    {% endif %}
+    {% if iq_live_enabled and live_coop_allowed and radio_settings.port %}
+    <details id="iq-live-panel" class="control-advanced">
+      <summary>Experimental live receive-only IQ capture</summary>
+      <p>Requires firmware built with the IQ feature and the matching SPI system pages. The receiver/cable is exclusive during a capture. Stop rigctld manually, allow the radio to finish any active module, and expect the serial session to reset the radio afterward. No transmit command is sent.</p>
+      <form id="iq-live-form" class="iq-analyze-form">
+        <label>Receive frequency (MHz)<input type="number" id="iq-live-frequency" min="136" max="480" step="0.00001" placeholder="443.50000" required></label>
+        <label>Capture duration<select id="iq-live-duration"><option value="800">0.8 seconds</option><option value="1200" selected>1.2 seconds</option><option value="2000">2 seconds</option><option value="3000">3 seconds</option></select></label>
+        <label class="iq-fm-toggle"><input type="checkbox" id="iq-live-fm"> Include experimental FM audio</label>
+        <label class="iq-fm-toggle"><input type="checkbox" id="iq-live-ack" required> I confirm idle RX, an exclusive cable, and possible radio restart</label>
+        <button type="submit" id="iq-live-start">Start receive-only capture</button>
+      </form>
+      <p id="iq-live-state" class="control-hint" role="status" aria-live="polite">Off until you explicitly start a bounded capture.</p>
+      <button type="button" id="iq-live-recheck" class="quiet" hidden>Recheck radio RX standby after an uncertain capture</button>
+    </details>
+    {% else %}
+    <p class="control-hint">Live IQ capture is off by default. Local administrators can enable this experimental host-side feature with <code>FLUX_CATALOG_IQ_LIVE_ENABLED=1</code> on a radio with matching IQ-enabled firmware. Offline analysis above does not need a connected radio.</p>
+    {% endif %}
+    <div id="iq-analysis-results" hidden>
+      <p id="iq-capture-summary" class="control-hint"></p>
+      <div class="iq-visuals">
+        <div><h3>Relative spectrum</h3><canvas id="iq-spectrum" width="768" height="204" role="img" aria-label="IQ amplitude across relative frequency"></canvas></div>
+        <div><h3>Waterfall</h3><canvas id="iq-waterfall" width="768" height="204" role="img" aria-label="IQ activity over approximate time"></canvas></div>
+      </div>
+      <p id="iq-analysis-caution" class="control-hint">Measured-rate estimates only. Relative I/Q amplitude is not calibrated RF power or frequency.</p>
+      <div id="iq-audio-section" hidden><h3>Experimental FM monitor</h3><audio id="iq-fm-audio" controls preload="none"></audio>
+        <p class="control-hint">Offline audio preview only; there is no verified off-air intelligibility or calibrated FM deviation.</p></div>
+    </div>
+  </section>
   <footer class="control-footer">Part of Flux Catalog · <a href="{{ url_for('button_guide') }}">Button guide</a> · <a href="{{ url_for('radio') }}">SPI library</a> · <a href="{{ url_for('settings_page') }}">Connection settings</a></footer>
 </main>
 <script src="{{ url_for('static', filename='radio-control.js') }}" defer></script>
+<script src="{{ url_for('static', filename='iq-view.js') }}" defer></script>
 </body></html>

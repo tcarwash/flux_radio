@@ -10,7 +10,7 @@
   const controls = [...document.querySelectorAll('[data-key], [data-vfo], #capture-screen, #refresh-status, #tune-form button, #mode-form button')];
   const lcd = $('radio-lcd');
   let imageURL = null;
-  let busy = false, bridgeBusy = false, runningBridge = false, bridgeState = 'stopped';
+  let busy = false, bridgeBusy = false, runningBridge = false, bridgeState = 'stopped', iqBusy = false;
   let autoTimer = null, failures = 0, disposed = false;
 
   function tell(text, error = false) {
@@ -24,12 +24,12 @@
     $('control-activity').classList.toggle('is-busy', active);
     $('control-spinner').hidden = !active;
     $('control-activity-text').textContent = active ? label : 'No radio request in progress';
-    controls.forEach(button => { button.disabled = active; });
+    controls.forEach(button => { button.disabled = active || iqBusy; });
     bridgeButtons();
   }
   function bridgeButtons() {
-    rigStart.disabled = busy || bridgeBusy || ['running', 'starting', 'stopping'].includes(bridgeState);
-    rigStop.disabled = busy || bridgeBusy || bridgeState !== 'running';
+    rigStart.disabled = busy || iqBusy || bridgeBusy || ['running', 'starting', 'stopping'].includes(bridgeState);
+    rigStop.disabled = busy || iqBusy || bridgeBusy || bridgeState !== 'running';
   }
   async function request(route, payload = {}, image = false) {
     const response = await fetch(route, {
@@ -51,13 +51,13 @@
   }
   function scheduleAuto() {
     clearAuto();
-    if (disposed || document.hidden || !Number(interval.value)) return;
+    if (disposed || document.hidden || iqBusy || !Number(interval.value)) return;
     // No fixed setInterval: schedule AFTER completion, so slow serial calls
     // cannot overlap. Back off slightly if another process holds the cable.
     const delay = failures >= 3 ? Math.max(20000, Number(interval.value)) : Number(interval.value);
     autoTimer = setTimeout(() => {
       autoTimer = null;
-      if (!busy && !bridgeBusy && !document.hidden) perform('screenshot', {}, {automatic:true});
+      if (!busy && !bridgeBusy && !iqBusy && !document.hidden) perform('screenshot', {}, {automatic:true});
       else scheduleAuto();
     }, delay);
   }
@@ -94,7 +94,7 @@
     if (document.activeElement !== $('tune-hz')) $('tune-hz').value = (v.hz / 1e6).toFixed(5);
   }
   async function perform(action, payload = {}, opts = {}) {
-    if (busy || bridgeBusy || disposed) {
+    if (busy || bridgeBusy || iqBusy || disposed) {
       if (!opts.automatic) tell('The radio is busy. Try again when the current command finishes.');
       return false;
     }
@@ -174,7 +174,7 @@
     bridgeButtons();
   }
   async function bridge(action, payload = {}) {
-    if (bridgeBusy || busy || disposed) return;
+    if (bridgeBusy || busy || iqBusy || disposed) return;
     bridgeBusy = true;
     clearAuto();
     setBusy(true, action === 'status' ? 'Checking Hamlib bridge…' : `${action === 'start' ? 'Starting' : 'Stopping'} Hamlib bridge…`);
@@ -189,7 +189,7 @@
   rigStop.onclick = () => bridge('stop', {confirm:'stop'});
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearAuto();
-    else if (!busy && Number(interval.value)) perform('screenshot', {}, {automatic:true});
+    else if (!busy && !iqBusy && Number(interval.value)) perform('screenshot', {}, {automatic:true});
   });
   window.addEventListener('pagehide', () => {
     disposed = true;
@@ -201,8 +201,16 @@
     if (event.persisted && disposed) {
       disposed = false;
       imageURL = null;
-      if (!document.hidden && !busy && Number(interval.value)) perform('screenshot', {}, {automatic:true});
+      if (!document.hidden && !busy && !iqBusy && Number(interval.value)) perform('screenshot', {}, {automatic:true});
     }
+  });
+  // A live IQ capture temporarily owns the UART. Pause all automatic LCD
+  // polls and local key/bridge actions until it releases or is rechecked.
+  window.addEventListener('flux-iq-session', event => {
+    iqBusy = !!(event.detail && event.detail.active);
+    if (iqBusy) clearAuto(); else if (!busy) scheduleAuto();
+    controls.forEach(button => { button.disabled = busy || iqBusy; });
+    bridgeButtons();
   });
   // Initial LCD and telemetry appear without requiring a manual first click.
   (async () => {

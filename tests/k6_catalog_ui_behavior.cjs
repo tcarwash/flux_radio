@@ -107,6 +107,16 @@ async function testControl() {
   assert.equal(buttons[0].disabled,false);
   assert.equal(els.get('control-activity').hidden,false);
   assert.equal(els.get('control-spinner').hidden,true);
+  // An exclusive IQ capture suspends timer polling and local UI gestures.
+  const iqBefore=requests.length;
+  handlers['flux-iq-session']({detail:{active:true}});
+  assert.equal([...timers.values()].filter(t=>t.ms===5000).length,0);
+  assert.equal(buttons[0].disabled,true);
+  buttons[0].onclick();await tick();
+  assert.equal(requests.length,iqBefore,'No radio gesture while IQ session owns the cable');
+  handlers['flux-iq-session']({detail:{active:false}});
+  assert.equal(buttons[0].disabled,false);
+  assert.equal([...timers.values()].filter(t=>t.ms===5000).length,1);
   visible=false;handlers['visibilitychange']();
   assert.equal([...timers.values()].filter(t=>t.ms===5000).length,0);
   visible=true;handlers['visibilitychange']();await tick();

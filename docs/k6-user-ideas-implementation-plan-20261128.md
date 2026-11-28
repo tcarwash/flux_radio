@@ -25,17 +25,27 @@ RF I/Q interface nor a calibrated exact-rate sampler.
   serial ownership, pause screen polling, stop/cleanup verification and
   recoverable error/status states. Never silently stop an existing Hamlib
   server. Protect captures from leaking into the Git repository.
-- [ ] Render measured-time spectrum and waterfall from **verified** captures,
-  with sample/drop/overload indicators; do not interpolate missing samples,
-  invent precise sample clock, or imply calibrated signal levels.
+- [x] Render a mean-sample-rate-relative spectrum and waterfall from
+  **verified** local IQ captures, with gap/drop/overload indicators and an
+  explicit uncalibrated scale. Synthetic and browser request tests pass;
+  actual GP0 capture calibration is still pending. See
+  `docs/k6-catalog-iq-workflow-20261128.md`.
 - [x] Choose first decoder: **narrowband FM** (confirmed 2026-11-28).
 - [x] Implement a strictly offline NFM discriminator reference with measured
   sample-rate metadata, loss/CRC qualification gate, bounded WAV output,
   de-emphasis, file overwrite protection and synthetic tone regression.
   `tools/k6_iq_fm_decode.py` never opens serial or keys RF.
-- [ ] Add the decoder to the optional Radio Control IQ capture tab after a
-  managed exclusive cable session exists. Add spectral view and explicit
-  failure/partial status; no fake audio when samples are missing.
+- [x] Integrate the verified offline NFM decoder, spectrum, waterfall and
+  optional audio playback into a local Radio Control IQ panel; reject invalid
+  captures rather than filling gaps. Synthetic/browser tests passed.
+- [x] Implement a **default-disabled**, explicitly authorized live RX-only
+  capture job behind `FLUX_CATALOG_IQ_LIVE_ENABLED=1`, with mutual exclusion
+  against rigctld, local UI polling suspension, shared port locking, bounded
+  request and owner-scoped results. Injection tests pass; the physical
+  firmware, UART reset and GP0 path have **not** been bench-qualified.
+- [ ] Validate a real live capture with a known RF tone, verify no TX and UART
+  return, and re-enable normal LCD/rigctld workflow afterward. Do not mark
+  capture hardware support or audio fidelity complete from emulator fixtures.
 - [ ] Verify FM audio against a calibrated injected tone and a real off-air
   sample; do not advertise actual audio quality from synthetic IQ alone.
 - [ ] Later add other decoders with independent validation; a waterfall does
