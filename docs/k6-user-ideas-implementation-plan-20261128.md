@@ -158,6 +158,12 @@ bounded cross-module staging and arbitration, rather than separate mailboxes.
   execution), and a conservative SRAM0 linked-ELF gate. The current ELF has
   356 bytes free; the full 976-byte service is refused (−620 projected).
   See `docs/k6-shared-host-event-gate-20261128.md`. Not bound into firmware.
+- [x] Prototype optional KUL2-backed inbox snapshot codec (FIN1: 16–136
+  plaintext bytes, CRC32, only user inbox entries, opt-in required, no fixed
+  logical object ID), with freestanding C codec, read-only consent-gated Python
+  decoder, and fault-injected recovery via the real KUL2 allocator. No SPI
+  writes or object-ID assignment were performed. Details in
+  `docs/k6-inbox-kul2-snapshot-20261128.md`.
 - [ ] Expose read/acknowledge controls in actual K6 UI and Catalog using
   host-owned snapshots and local authorization, then prove cross-module
   lifecycle, persistence/privacy and reset semantics before bench qualification.

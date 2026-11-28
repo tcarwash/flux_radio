@@ -132,6 +132,18 @@ so the gate refuses deployment. See
 `docs/k6-shared-host-event-gate-20261128.md` for the verification steps,
 limits, tests and next stages.
 
+## Opt-in KUL2 inbox snapshot codec (follow-on)
+
+A small FIN1 codec now serializes **only inbox entries** into a 16–136-byte
+payload for a caller-selected KUL2 logical object, with CRC32 and no fixed
+NOR address or object ID. The codec does not perform SPI I/O. A read-only
+Python decoder requires explicit consent before revealing unencrypted
+messages, and C/Python parity tests exercise the real allocator's interrupted
+write recovery while preserving unrelated user objects. This is **not yet
+connected to resident firmware or Catalog persistence**. See
+`docs/k6-inbox-kul2-snapshot-20261128.md` for the on-wire format, privacy
+requirements, opt-in behavior and unimplemented storage ownership.
+
 ## Explicit next stages and acceptance gates
 
 1. **Host memory and ABI audit:** model storage within the current RAM0 budget;
