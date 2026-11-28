@@ -239,9 +239,10 @@ static void screen_frame(explore_t *s, const k6_api_t *api, unsigned view) {
   s->frame.view = (uint8_t)view;
   s->frame.band = s->band;
   s->frame.gaze = s->eyes_right;
+  s->frame.found = total = api->explore_ex_view_n(&s->candidates);
+  if (s->selected >= total) s->selected = total ? (uint8_t)(total - 1) : 0;
   first = s->selected > KM_EXPLORE_ROWS - 1 ? s->selected - (KM_EXPLORE_ROWS - 1) : 0;
   s->frame.selected = (uint8_t)(s->selected - first);
-  s->frame.found = total = api->explore_ex_view_n(&s->candidates);
   s->frame.sweeps = s->scan.sweeps;
   s->frame.scan_hz = view == 2 ? s->parked_hz : api->rx_hz();
   s->frame.level = (int16_t)(((api->fd_read(0x67) >> 1) & 0x1ffu) - 174);
@@ -449,13 +450,17 @@ int k6_main(const k6_api_t *api) {
                next_band == 2 ? "EXPLORE band 70CM" : "EXPLORE band 1.25M");
       if (s->list) screen_list(s, api);
       else screen_scan(s, api);
-    } else if (s->list && key == 'U' && s->selected) {
-      s->selected--;
-      screen_list(s, api);
-    } else if (s->list && key == 'D' &&
-               s->selected + 1 < api->explore_ex_view_n(&s->candidates)) {
-      s->selected++;
-      screen_list(s, api);
+    } else if (key == 'U' || key == 'D') {
+      /* The scan and list frames both display ranked candidates. Let the
+         arrows enter the list directly instead of silently ignoring them. */
+      unsigned total = api->explore_ex_view_n(&s->candidates);
+      if (total) {
+        s->list = 1;
+        if (s->selected >= total) s->selected = (uint8_t)(total - 1);
+        if (key == 'U' && s->selected) s->selected--;
+        else if (key == 'D' && s->selected + 1 < total) s->selected++;
+        screen_list(s, api);
+      }
     } else if (s->list && key == 'A') {
       ex_cand_t *c = (ex_cand_t *)api->explore_ex_view(&s->candidates, s->selected);
       if (c) try_frequency(s, api, c);
