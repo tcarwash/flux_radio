@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Exclusive packed system-bank CPS transaction; activate directory last."""
 from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"tools"))
+from k6_iq_page import SCRATCH
 import re
 p=Path(__file__).parent/'build/aura-fd6818b-port/src/cps/mod.rs';s=p.read_text()
 anchor='    let mut card_commit_reply = [1u8, 0xFF, 0xFF, 0, 0];\n'
@@ -43,7 +46,7 @@ impl SystemInstall {
             0x82 if self.erased==100 && (1..=255).contains(&addr) && data.len()==2 && !self.finished => {
                 let n=u16::from_le_bytes([data[0],data[1]]);
                 if addr==u16::from(self.id){return if n==self.len{0}else{-2};}
-                if addr<u16::from(self.id)||(!self.committed&&self.len!=0)||n<46||n>8192{return -2;}
+                if addr<u16::from(self.id)||(!self.committed&&self.len!=0)||n<46||usize::from(n)>if cfg!(k6_iq_page) && addr==19 {crate::hal::arena::ARENA_BYTES.saturating_sub(IQ_SCRATCH_PLACEHOLDER)} else if cfg!(k6_channel_page) && (addr==18 || addr==20) {4096} else {8192}{return -2;}
                 let pos=self.pos+if self.committed{(u32::from(self.len)+3)&!3}else{0};
                 if pos>=0x200000||u32::from(n)>0x200000-pos{return -2;}
                 self.pos=pos;
@@ -59,8 +62,8 @@ impl SystemInstall {
                 let n=self.len as usize;if self.committed{return n as i32;}
                 #[cfg(k6_iq_page)]
                 let base=if self.id==19 {
-                    if n>crate::hal::arena::ARENA_BYTES-11000{return -2;}
-                    unsafe{core::ptr::copy(base,base.add(11000),n);base.add(11000)}
+                    if n>crate::hal::arena::ARENA_BYTES-IQ_SCRATCH_PLACEHOLDER{return -2;}
+                    unsafe{core::ptr::copy(base,base.add(IQ_SCRATCH_PLACEHOLDER),n);base.add(IQ_SCRATCH_PLACEHOLDER)}
                 }else{base};
                 let bytes=unsafe{core::slice::from_raw_parts(base,n)};
                 let functions=bytes[19] as u32;
@@ -89,4 +92,4 @@ fn system_write_verified(nor:&mut crate::drivers::norflash::NorFlash<'static>,po
 }
 '''
 if 'struct SystemInstall {' in s:s=s[:s.index('#[cfg(k6_system_install)]\nstruct SystemInstall {')].rstrip()+'\n'
-s+=helper;p.write_text(s)
+s+=helper;p.write_text(s.replace("IQ_SCRATCH_PLACEHOLDER",str(SCRATCH)))

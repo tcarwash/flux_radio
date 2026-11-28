@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Use a build-bound field-render page, preserving existing editor and renderer.
-Only called inside keypad/draw stack, page occupies first 8 KiB of 14,976.
+Only called inside keypad/draw stack, page occupies first 4 KiB of the arena.
 Read and validate per draw, never cache a pointer across other arena users.
 """
 from pathlib import Path
@@ -41,7 +41,7 @@ if anchor+check not in s:s=s.replace(anchor,anchor+check)
 extra='''
 #[cfg(k6_channel_page)]
 fn load_channel_page(app:&mut App)->Option<*mut u8>{
-    const CAP:usize=8192;
+    const CAP:usize=4096;
     let dst=crate::hal::arena::base();let nor=&mut app.storage_mut().norflash;
     unsafe extern "C" {fn ks_entry(h:*const u8,e:*const u8,build:*const u8,cap:u32)->i32;fn ks_validate(slot:u32,dst:*mut u8,total:u32,id:u32,functions:u32,build:*const u8)->i32;static k6_build_id:[u8;8];fn km_reset();}
     unsafe {

@@ -515,7 +515,7 @@ if [ "${K6_MEMORY_BANK:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_memory_bank"
 fi
 if [ "${K6_CHANNEL_PAGE:-0}" = 1 ]; then
-  [ "${K6_RAM0:-0}" = 1 ] && [ "${K6_SYSTEM_INSTALL:-0}" = 1 ] && [ "${K6_SYSTEM_DEMO:-0}" = 0 ] && [ "${K6_VFO_PROBE:-0}" = 0 ] && [ "$K6_SOTTO_SERVICE" = 0 ] || { echo "Channel page requires expanded cable-only arena and installer (no resident probe/demo)" >&2; exit 1; }
+  { [ "${K6_RAM0:-0}" = 1 ] || [ "${K6_RAM0:-0}" = stack ]; } && [ "${K6_SYSTEM_INSTALL:-0}" = 1 ] && [ "${K6_SYSTEM_DEMO:-0}" = 0 ] && [ "${K6_VFO_PROBE:-0}" = 0 ] && [ "$K6_SOTTO_SERVICE" = 0 ] || { echo "Channel page requires expanded cable-only arena and installer (no resident probe/demo)" >&2; exit 1; }
   PACK_CFG="$PACK_CFG --cfg k6_channel_page"
 fi
 if [ "${K6_SYSTEM_DEMO:-0}" = 1 ]; then
@@ -551,7 +551,7 @@ if [ "${K6_SETTINGS_PAGE:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_settings_page"
 fi
 if [ "${K6_IQ_PAGE:-0}" = 1 ]; then
-  [ "${K6_SERIAL_IQ:-0}" = 1 ] && [ "${K6_RAM0:-0}" = 1 ] && [ "${K6_SYSTEM_INSTALL:-0}" = 1 ] || { echo "IQ page requires expanded arena and system installer" >&2; exit 1; }
+  [ "${K6_SERIAL_IQ:-0}" = 1 ] && { [ "${K6_RAM0:-0}" = 1 ] || [ "${K6_RAM0:-0}" = stack ]; } && [ "${K6_SYSTEM_INSTALL:-0}" = 1 ] || { echo "IQ page requires expanded arena and system installer" >&2; exit 1; }
   python3 "$HERE/apply-iq-page.py"
   PACK_CFG="$PACK_CFG --cfg k6_iq_page"
 fi

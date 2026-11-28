@@ -102,7 +102,7 @@ def main():
     p.add_argument('--allow-unverified-firmware', action='store_true',
                    help='explicitly allow staging a prebuilt image without verifying capabilities')
     p.add_argument('--theme', type=validate_theme, default=DEFAULT_THEME, metavar="THEME")
-    p.add_argument('--iq', action=argparse.BooleanOptionalAction, default=False, help='opt-in serial IQ; expanded arena disables live module install/run')
+    p.add_argument('--iq', action=argparse.BooleanOptionalAction, default=False, help='opt-in serial IQ with live module install/run retained; exclusive cable capture')
     p.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
     p.add_argument('--tx-profile', type=validate_tx_profile, choices=TX_PROFILES, default=DEFAULT_TX_PROFILE)
     args = p.parse_args()

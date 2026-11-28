@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Build-bound GP0 acquisition overlay, placed after 11000 bytes of DMA scratch."""
-import argparse,struct,subprocess,tempfile,sys
+"""Build-bound GP0 acquisition overlay, placed after the shared DMA scratch allocation."""
+import argparse,struct,subprocess,tempfile,sys,re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from modem import k6mod
 from k6_build_identity import image_build_id
-SCRATCH=11000;ID=19
+# The first definitions in the header are for the SPI overlay build.
+_layout=(ROOT/'c/k6/serial_if_layout.h').read_text()
+SCRATCH=int(re.search(r'^#define K6_IF_SCRATCH_BYTES (\d+)u',_layout,re.M)[1])
+RING=int(re.search(r'^#define K6_IF_RING_BYTES (\d+)u',_layout,re.M)[1])
+ID=19
 
 def build(image,elf,output):
     rows=subprocess.check_output(['llvm-nm','-S',str(elf)],text=True).splitlines()

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Load the receive-only acquisition engine into the non-DMA tail of the arena."""
 from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"tools"))
+from k6_iq_page import SCRATCH
 p=Path(__file__).parent/'build/aura-fd6818b-port/src/cps/mod.rs'
 s=p.read_text()
 marker='\n#[cfg(k6_iq_page)]\n#[inline(never)]\nfn iq_page_capture('
@@ -9,7 +12,7 @@ s+='''
 #[cfg(k6_iq_page)]
 #[inline(never)]
 fn iq_page_capture(app:&mut App,ms:u32,mode:u32,ratio:u32,mix:u32,stats:&mut [u32;24])->i32 {
-    const SCRATCH:usize=11000;
+    const SCRATCH:usize=IQ_SCRATCH_PLACEHOLDER;
     let arena=crate::hal::arena::base();
     let cap=crate::hal::arena::ARENA_BYTES-SCRATCH;
     let nor=&mut app.storage_mut().norflash;
@@ -28,4 +31,4 @@ fn iq_page_capture(app:&mut App,ms:u32,mode:u32,ratio:u32,mix:u32,stats:&mut [u3
     }
 }
 '''
-p.write_text(s)
+p.write_text(s.replace("IQ_SCRATCH_PLACEHOLDER",str(SCRATCH)))

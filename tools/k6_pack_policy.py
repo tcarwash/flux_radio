@@ -53,11 +53,11 @@ def iq_supported(plan):
 def storage_environment(plan, *, iq=False):
     """Catalog Base uses KUL2 and live control with the protected-stack profile.
 
-    Explicit IQ retains its existing expanded-arena profile (no live module
-    mutation until IQ is qualified with the protected-stack layout).
+    Optional IQ uses a compact DMA workspace in the same protected-stack
+    profile. Capture is exclusive cable mode, not concurrent live mutation.
     """
     env={'K6_USER_STORE':'1','K6_MEMORY_BANK':'1','K6_SYSTEM_INSTALL':'0','K6_CHANNEL_PAGE':'0','K6_SETTINGS_PAGE':'0','K6_IQ_PAGE':'0','K6_SERIAL_IQ':'0','K6_SERIAL_LAB':'0','K6_SERIAL_TRANSPORT':'1','K6_LIVE_SERIAL':'1','K6_REMOTE_UI':'1','K6_LEAN_TXDOG':'1','K6_RAM0':'stack'}
     if iq:
         if not iq_supported(plan):raise ValueError('Experimental IQ requires Base and excludes OTA/Sotto')
-        env.update(K6_SYSTEM_INSTALL='1',K6_CHANNEL_PAGE='1',K6_SETTINGS_PAGE='1',K6_IQ_PAGE='1',K6_SERIAL_IQ='1',K6_RAM0='1',K6_SERIAL_TRANSPORT='1',K6_EL_POWER='1',K6_HEALTH_TELEMETRY='1')
+        env.update(K6_SYSTEM_INSTALL='1',K6_CHANNEL_PAGE='1',K6_SETTINGS_PAGE='1',K6_IQ_PAGE='1',K6_SERIAL_IQ='1',K6_RAM0='stack',K6_SERIAL_TRANSPORT='1',K6_EL_POWER='1',K6_HEALTH_TELEMETRY='1')
     return env

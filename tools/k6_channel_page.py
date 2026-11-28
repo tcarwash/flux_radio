@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from modem import k6mod
 from k6_build_identity import image_build_id
-CAP=8192
+CAP=4096
 
 def build(image,elf,output):
     rows=subprocess.check_output(['llvm-nm','-S',str(elf)],text=True).splitlines()

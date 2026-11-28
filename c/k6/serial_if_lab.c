@@ -1,12 +1,13 @@
 /* Receive-only GP0 DMA / concurrent UART IQ acquisition experiment.
- * Caller owns RF setup and supplies >= 11000 bytes of arena memory.
+ * Caller owns RF setup and supplies the scratch allocation declared in serial_if_layout.h.
  * No flash writes, ADC mux writes, or TX keying. Short UART queue critical
  * sections leave the DMA engine running.
  * SPDX-License-Identifier: MIT */
 #include <stdint.h>
 #include "if_iq.h"
 #include "if_cic.h"
-#define RING 8192u
+#include "serial_if_layout.h"
+#define RING K6_IF_RING_BYTES
 #define TIM17 0x40014800u
 #define DMA 0x40020000u
 #define UART 0x40013800u
@@ -85,7 +86,7 @@ int k6_serial_if_lab(uint8_t *mem,uint32_t bytes,uint32_t ms,uint32_t mode,
                      uint32_t ratio,uint32_t mix_step,uint32_t *s) {
   for(unsigned i=0;i<24;i++) s[i]=0;
   s[1]=mode;s[20]=ratio;s[16]=32;s[17]=(uint32_t)-32;
-  if(bytes<11000 || mode>2 || ms<10 || ms>10000 || (mode && (!ratio || ratio>32 || (ratio&(ratio-1))))) return -1;
+  if(bytes<K6_IF_SCRATCH_BYTES || mode>2 || ms<10 || ms>10000 || (mode && (!ratio || ratio>32 || (ratio&(ratio-1))))) return -1;
   uint32_t ahb=REG(0x40021014), apb=REG(0x40021018);
   if(REG(0x48000400)&12u) return -2;
   REG(0x40021014)=ahb|1;

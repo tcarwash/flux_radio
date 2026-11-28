@@ -18,7 +18,7 @@ def build(image,elf,output):
         code=(d/'page.bin').read_bytes()
     magic,org,entry=struct.unpack_from('<III',code);assert magic==0x0114504b and org==base+16 and entry&1 and org+12<=entry-1<org+len(code)
     page=k6mod.image(code+bytes.fromhex(image_build_id(image.read_bytes())),0,1,None,level=1,lib=0,page=True,magic=b'K6S')
-    if len(page)>8192:raise ValueError('settings page exceeds arena')
+    if len(page)>4096:raise ValueError('settings page exceeds arena')
     output.write_bytes(page);print(f'Settings page: {len(page)} bytes')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('image',type=Path);p.add_argument('elf',type=Path);p.add_argument('output',type=Path);a=p.parse_args();build(a.image,a.elf,a.output)
