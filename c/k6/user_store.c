@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 #include "user_store.h"
+#include "crc32.h"
 #define MAGIC 0x324c554bu /* KUL2 */
 static unsigned get32(const uint8_t*p){return (unsigned)p[0]|(unsigned)p[1]<<8|(unsigned)p[2]<<16|(unsigned)p[3]<<24;}
 static void put32(uint8_t*p,unsigned n){for(unsigned i=0;i<4;i++)p[i]=n>>(8*i);}
-static unsigned crc(const uint8_t*p,unsigned n){unsigned c=~0u;while(n--){c^=*p++;for(unsigned i=0;i<8;i++)c=(c>>1)^(0xedb88320u&-(c&1));}return ~c;}
+static unsigned crc(const uint8_t*p,unsigned n){return k6_crc32(0,p,n);}
 static unsigned size(const uint8_t*e){return e[2]|(unsigned)e[3]<<8;}
 static int valid(const uint8_t*b){
  uint8_t used[KU_SECTORS]={0};

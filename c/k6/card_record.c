@@ -1,5 +1,6 @@
 /* PXK6 lossless PixelQSO card record reader. SPDX-License-Identifier: MIT */
 #include "card_record.h"
+#include "crc32.h"
 #ifndef K6_MODULE_NO_LIBC
 #include <string.h>
 #endif
@@ -19,15 +20,7 @@ static unsigned bits_for_palette(unsigned n) {
 }
 
 uint32_t pxk6_crc32(const uint8_t *data, size_t bytes) {
-  uint32_t crc = 0xFFFFFFFFu;
-  size_t i;
-  unsigned b;
-  for (i = 0; i < bytes; ++i) {
-    crc ^= data[i];
-    for (b = 0; b < 8; ++b)
-      crc = (crc >> 1) ^ ((crc & 1u) ? 0xEDB88320u : 0u);
-  }
-  return crc ^ 0xFFFFFFFFu;
+  return k6_crc32(0,data,bytes);
 }
 
 int pxk6_card_open(const uint8_t *r, size_t bytes, pxk6_card_t *out) {

@@ -13,8 +13,8 @@ sys.path.insert(0, str(ROOT / 'tools'))
 from k6_feature_packs import encode_layer, theme_layers, validate_theme
 from k6_theme_package import pack, unpack, migrate
 
-@pytest.fixture(scope='module')
-def reader(tmp_path_factory):
+@pytest.fixture(scope='module', params=['standalone', 'shared'])
+def reader(tmp_path_factory, request):
     if not shutil.which('rustc'):
         pytest.skip('rustc required for device reader test')
     temp = tmp_path_factory.mktemp('k6t')
@@ -42,7 +42,15 @@ fn main() {
 }
 ''')
     out = temp/'reader'
-    subprocess.run(['rustc','--edition=2021','-O',str(path),'-o',str(out)],check=True)
+    args = ['rustc','--edition=2021','-O',str(path),'-o',str(out)]
+    if request.param == 'shared':
+        cc = shutil.which('cc')
+        if not cc:
+            pytest.skip('native C compiler required for shared CRC')
+        obj = temp / 'crc32.o'
+        subprocess.run([cc, '-O2', '-c', str(ROOT/'c/k6/crc32.c'), '-o', str(obj)], check=True)
+        args += ['--cfg', 'k6_shared_crc32', '-C', f'link-arg={obj}']
+    subprocess.run(args, check=True)
     return out
 
 def check(reader,tmp_path,blob):

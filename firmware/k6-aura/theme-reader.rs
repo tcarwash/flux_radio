@@ -33,6 +33,24 @@ pub struct Theme {
 
 fn word(b: &[u8]) -> u16 { u16::from_le_bytes([b[0], b[1]]) }
 
+// The embedded build shares the CRC implementation with the loader and KUL2.
+// Host reader fixtures compile standalone, without the firmware C archive.
+#[cfg(k6_shared_crc32)]
+fn crc_chunk(crc: u32, data: &[u8]) -> u32 {
+    extern "C" { fn k6_crc32(crc: u32, data: *const u8, n: usize) -> u32; }
+    unsafe { k6_crc32(crc, data.as_ptr(), data.len()) }
+}
+#[cfg(not(k6_shared_crc32))]
+fn crc_chunk(crc: u32, data: &[u8]) -> u32 {
+    let mut crc = !crc;
+    for &b in data {
+        crc ^= u32::from(b);
+        for _ in 0..8 { crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1)); }
+    }
+    !crc
+}
+
+
 #[inline(never)]
 fn take(
     read: &mut dyn FnMut(u16, &mut [u8]) -> bool, at: &mut u16, end: u16, dst: &mut [u8],
@@ -41,6 +59,22 @@ fn take(
     if next > end || !read(*at, dst) { return None; }
     *at = next;
     Some(())
+}
+
+// Both the initial validator and the renderer must reject the same malformed
+// layer lengths and spans. Keep these checks independent of the pixel sink.
+#[inline(never)]
+fn layer_len_valid(kind: u8, len: u16) -> bool {
+    match kind {
+        0 => len == 0,
+        1 => len > 0 && len <= 2048 && len % 3 == 0,
+        2 => len == 2048,
+        _ => false,
+    }
+}
+#[inline(never)]
+fn run_valid(last: u16, pos: u16, count: u8) -> bool {
+    pos >= last && pos < 8192 && count != 0 && u16::from(count) <= 128 - pos % 128
 }
 
 // Validate integrity and structure before exposing any offsets to consumers.
@@ -54,17 +88,14 @@ pub fn open(read: &mut dyn FnMut(u16, &mut [u8]) -> bool) -> Option<Theme> {
     if end > MAX_BYTES || end < HEADER + 23 { return None; }
     let expected = u32::from_le_bytes([header[8],header[9],header[10],header[11]]);
     let mut buf = [0u8; 48];
-    let mut crc = !0u32;
+    let mut crc = 0u32;
     let mut at = HEADER;
     while at < end {
         let n = usize::from((end-at).min(48));
         take(read,&mut at,end,&mut buf[..n])?;
-        for &b in &buf[..n] {
-            crc ^= u32::from(b);
-            for _ in 0..8 { crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1)); }
-        }
+        crc = crc_chunk(crc, &buf[..n]);
     }
-    if !crc != expected { return None; }
+    if crc != expected { return None; }
     at = HEADER;
     let mut meta = [0u8;14];
     take(read,&mut at,end,&mut meta)?;
@@ -110,8 +141,7 @@ pub fn open(read: &mut dyn FnMut(u16, &mut [u8]) -> bool) -> Option<Theme> {
         take(read,&mut at,end,&mut buf[..3])?;
         let kind = buf[0];
         let len = word(&buf[1..]);
-        if !match kind { 0 => len == 0, 1 => len > 0 && len <= 2048 && len % 3 == 0,
-            2 => len == 2048, _ => false } { return None; }
+        if !layer_len_valid(kind, len) { return None; }
         let layer = Layer { kind, offset: at, len };
         let mut ink = false;
         let mut last = 0u16;
@@ -125,7 +155,7 @@ pub fn open(read: &mut dyn FnMut(u16, &mut [u8]) -> bool) -> Option<Theme> {
                     let w = u16::from_be_bytes([run[0],run[1]]);
                     let pos = w & 0x7fff;
                     let count = u16::from(run[2]);
-                    if pos < last || pos >= 8192 || count == 0 || count > 128 - pos % 128 { return None; }
+                    if !run_valid(last, pos, run[2]) { return None; }
                     last = pos + count;
                     ink |= w & 0x8000 == 0;
                 }
@@ -171,10 +201,7 @@ pub fn spans<R, F>(read: &mut R, layer: Layer, mut draw: F) -> bool
 where R: FnMut(u16, &mut [u8]) -> bool, F: FnMut(u16, u8, bool) {
     let mut at = layer.offset;
     let Some(end) = at.checked_add(layer.len) else { return false; };
-    if end > MAX_BYTES || !match layer.kind {
-        0 => layer.len == 0, 1 => layer.len > 0 && layer.len <= 2048 && layer.len % 3 == 0,
-        2 => layer.len == 2048, _ => false,
-    } { return false; }
+    if end > MAX_BYTES || !layer_len_valid(layer.kind, layer.len) { return false; }
     let mut buf = [0u8;48];
     let mut last = 0;
     let mut pos = 0u16;
@@ -188,8 +215,7 @@ where R: FnMut(u16, &mut [u8]) -> bool, F: FnMut(u16, u8, bool) {
             for r in buf[..n].chunks_exact(3) {
                 let w = u16::from_be_bytes([r[0],r[1]]);
                 let p = w & 0x7fff;
-                if p < last || p >= 8192 || r[2] == 0 ||
-                    u16::from(r[2]) > 128 - p % 128 { return false; }
+                if !run_valid(last, p, r[2]) { return false; }
                 last = p + u16::from(r[2]);
                 draw(p,r[2],w & 0x8000 == 0);
             }

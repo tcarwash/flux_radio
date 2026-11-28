@@ -586,7 +586,7 @@ if [ "$K6_OTA_SERVICE" = 0 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_no_ota"
 fi
 if [ "${K6_DESIGNER_SERVICE:-0}" = 1 ]; then
-  PACK_CFG="$PACK_CFG --cfg k6_designer"
+  PACK_CFG="$PACK_CFG --cfg k6_designer --cfg k6_shared_crc32"
 fi
 if [ "${K6_FSK_RX_SERVICE:-0}" = 0 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_no_fsk_rx"

@@ -39,8 +39,7 @@ c/k6/vlr_image
 c/k6/pager_host_vlr
 c/k6/pager_host_vlr_cbs
 c/k6/pager_host_vlr_cbi
-firmware/k6-aura/out/
-firmware/k6-aura/lib/
+/firmware/k6-aura/lib/
 c/k6/build-vlrh-cbs/
 c/k6/host-vlrh/
 c/k6/pager_host_vlrh
@@ -59,9 +58,7 @@ c/common/fsk_rx_host
 # Locally generated module repositories contain build artifacts.
 /local-modules/
 /local-modules-archive/
-/firmware/k6-aura/build/
 /firmware/k6-aura/out/
-/firmware/k6-aura/out-fd6818b/
 /blowfang-k6-mine/
 # Local emulator state, including optional SPI data and freeze-debug captures.
 /sim/k6emu/runs/
@@ -82,10 +79,7 @@ c/common/fsk_rx_host
 /c/k6/mod/aprsifbrx.c
 /c/k6/mod/kissprobe.c
 
-/firmware/k6-aura/out-vfo-probe/
-/firmware/k6-aura/out-vfo-spi-probe/
-
-# Generated firmware variants and local art archive.
+# Generated firmware variants (including VFO probes and pack receipts) and local art archive.
 /firmware/k6-aura/out-*/
 /flux-art-kit.zip
 

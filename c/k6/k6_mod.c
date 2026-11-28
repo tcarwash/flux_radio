@@ -1,6 +1,7 @@
 /* k6_mod: run a small native module from the K6's RAM, sent over the air (see k6_mod.h).
    SPDX-License-Identifier: MIT */
 #include "k6_mod.h"
+#include "crc32.h"
 #include "k6_lib.h"
 #include "sotto_pager.h"
 #include "cwid.h"
@@ -115,9 +116,7 @@ int km_capability_proof(const uint8_t record[16], const uint8_t nonce[16], uint8
 
 #else
 static uint32_t image_crc(const uint8_t *p,unsigned n) {
-  uint32_t c=0xffffffffu;
-  while(n--){unsigned i;c^=*p++;for(i=0;i<8;i++)c=(c>>1)^(0xedb88320u & (0u-(c&1)));}
-  return ~c;
+  return k6_crc32(0,p,n);
 }
 int km_capability_proof(const uint8_t record[16],const uint8_t nonce[16],uint8_t tag[8]){
   (void)record;(void)nonce;(void)tag;return KM_NO_KEY;
