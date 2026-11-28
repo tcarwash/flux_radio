@@ -18,18 +18,23 @@ from k6_shared_api27_probe_overlay import apply as patch_overlay
 from k6_shared_api27_module_scenarios import SOURCES
 
 
-def test_three_scenarios_are_source_controlled_and_no_rf(tmp_path):
-    assert set(SOURCES)=={"host","kiss","api27"}
+def test_scenarios_are_source_controlled_and_tx_scoped_to_afsk(tmp_path):
+    assert set(SOURCES)=={"host","kiss","api27","afsk","serialstress","afskburst"}
     for name,(source,level,return_code) in SOURCES.items():
         file=ROOT/"c/k6/mod"/source
         assert file.is_file(),name
         text=file.read_text()
         assert "K6_MODULE_LEVEL "+str(level) in text
         assert "K6_MODULE_NAME" in text
-        assert not any(x in text for x in ("tx_on(", "enter_tx(", "fsk_tx("))
+        if name not in ("afsk", "afskburst"):
+            assert not any(x in text for x in ("tx_on(", "enter_tx(", "fsk_tx("))
+        else:
+            assert "api->tx_on(" in text and "api->tx_off()" in text
     if not shutil.which("clang"):
         pytest.skip("Clang not installed")
-    for name in ("shared_kiss_probe.c","api27_owner_probe.c"):
+    for name in ("shared_kiss_probe.c", "api27_owner_probe.c",
+                 "shared_afsk_probe.c", "shared_kiss_stress_probe.c",
+                 "shared_afsk_burst_probe.c"):
         file=ROOT/"c/k6/mod"/name
         subprocess.run(["clang","--target=thumbv6m-none-eabi","-mcpu=cortex-m0",
                         "-mthumb","-ffreestanding","-O2","-Werror",

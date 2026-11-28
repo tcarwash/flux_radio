@@ -62,7 +62,8 @@ class VirtualPort:
         self.advance(round(seconds*96_000_000/self.board.cpi))
 
 
-def exercise(image:Path,elf:Path,*,install_virtual:bool=False) -> dict:
+def exercise(image:Path,elf:Path,*,install_virtual:bool=False,
+             expected_designer:bool|None=None) -> dict:
     from unicorn import UC_HOOK_MEM_WRITE
     from modem import k6mod
     from sim.k6emu.__main__ import K6Board
@@ -108,6 +109,8 @@ def exercise(image:Path,elf:Path,*,install_virtual:bool=False) -> dict:
                 caps=cable.capabilities()
                 if caps["module_api_max"]!=27 or not caps["cable_only"]:
                     raise RuntimeError("C/Rust loader and cable API levels disagree")
+                if expected_designer is not None and caps["designer"] != expected_designer:
+                    raise RuntimeError("Designer feature and K6CP capability mismatch")
                 info=cable.info()
                 if info["slots"]!=32 or info["protocol"] not in (4,5):
                     raise RuntimeError("unexpected virtual cable protocol")
@@ -136,6 +139,7 @@ def exercise(image:Path,elf:Path,*,install_virtual:bool=False) -> dict:
             if margin<512:
                 raise RuntimeError(f"unsafe virtual main stack margin: {margin}")
             return {"passed":True,"capability_api_max":caps["module_api_max"],
+                    "designer_capability":caps["designer"],
                     "protocol":info["protocol"],"module_slots":info["slots"],
                     "serial_watermark":watermark,
                     "virtual_install":installation,
@@ -155,8 +159,11 @@ def main()->int:
     ap.add_argument("elf",type=Path)
     ap.add_argument("--install-virtual",action="store_true",
                     help="write/readback a test module in in-memory virtual KUL2")
+    ap.add_argument("--expect-designer",choices=("yes","no"),default=None)
     a=ap.parse_args()
-    print(json.dumps(exercise(a.image,a.elf,install_virtual=a.install_virtual),indent=2))
+    expected=None if a.expect_designer is None else a.expect_designer=="yes"
+    print(json.dumps(exercise(a.image,a.elf,install_virtual=a.install_virtual,
+                              expected_designer=expected),indent=2))
     return 0
 
 

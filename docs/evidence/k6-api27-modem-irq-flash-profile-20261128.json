@@ -1,0 +1,145 @@
+{
+  "base_commit": "1d866019",
+  "scope": "offline emulator only, no physical device or RF",
+  "flash_limit": 122880,
+  "profiles": {
+    "designer_enabled": {
+      "image_bytes": 122016,
+      "flash_free": 864,
+      "sha256": "12245fa83fab03c3fb81363ddb174044340872d9473c9ec541973fd4794c3732",
+      "main_stack_reservation": 5244,
+      "ram0_free": 356,
+      "arena_bytes": 11776
+    },
+    "no_raster": {
+      "image_bytes": 122052,
+      "flash_free": 828,
+      "sha256": "16549388170abb02e13bd924d840bfdeac0360a81973af52574c78c6b53e07a1",
+      "main_stack_reservation": 5244,
+      "ram0_free": 356,
+      "arena_bytes": 11776
+    },
+    "no_designer": {
+      "image_bytes": 114380,
+      "flash_free": 8500,
+      "sha256": "0b9871c2fcc1a6ac5ca2f58b28493682925092c4e64a14f494fe042c12df3506",
+      "main_stack_reservation": 5620,
+      "ram0_free": 356,
+      "arena_bytes": 11776,
+      "cable_designer_bit": false,
+      "cable_api_max": 27
+    }
+  },
+  "full_module_scenarios": [
+    {
+      "scenario": "host",
+      "module_abi": 6,
+      "return_code": 42,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "uart_irq_vector_observed": false,
+      "cpu_fault": null,
+      "rf_activity_probed_in_virtual_radio": false
+    },
+    {
+      "scenario": "kiss",
+      "module_abi": 14,
+      "return_code": 0,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "uart_irq_vector_observed": true,
+      "cpu_fault": null,
+      "rf_activity_probed_in_virtual_radio": false
+    },
+    {
+      "scenario": "api27",
+      "module_abi": 27,
+      "return_code": 27,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "uart_irq_vector_observed": false,
+      "cpu_fault": null,
+      "rf_activity_probed_in_virtual_radio": false
+    },
+    {
+      "scenario": "afsk",
+      "module_abi": 13,
+      "return_code": 0,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "uart_irq_vector_observed": true,
+      "cpu_fault": null,
+      "rf_activity_probed_in_virtual_radio": true
+    },
+    {
+      "scenario": "serialstress",
+      "module_abi": 14,
+      "return_code": 64,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "uart_irq_vector_observed": true,
+      "cpu_fault": null,
+      "rf_activity_probed_in_virtual_radio": false
+    },
+    {
+      "scenario": "afskburst",
+      "module_abi": 13,
+      "return_code": 0,
+      "module_stack_free_reported": 3796,
+      "main_stack_margin_from_bss": 2644,
+      "uart_irq_vector_observed": true,
+      "cpu_fault": null,
+      "rf_activity_probed_in_virtual_radio": true
+    }
+  ],
+  "compact_module_scenarios": [
+    {
+      "scenario": "api27",
+      "return_code": 27,
+      "main_stack_margin_from_bss": 3020,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "serialstress",
+      "return_code": 64,
+      "main_stack_margin_from_bss": 3020,
+      "cpu_fault": null
+    },
+    {
+      "scenario": "afskburst",
+      "return_code": 0,
+      "main_stack_margin_from_bss": 3020,
+      "cpu_fault": null
+    }
+  ],
+  "compact_cable": {
+    "protocol": 5,
+    "capability_api_max": 27,
+    "designer_capability": false,
+    "virtual_install": {
+      "bytes": 252,
+      "result": 3,
+      "chunks": 5,
+      "readback_match": true
+    },
+    "main_stack_margin_observed": 3324,
+    "cpu_fault": null
+  },
+  "compact_boot": {
+    "battery_polls": 5,
+    "notice_count": 1,
+    "fault": null
+  },
+  "virtual_uart_burst_bytes": 64,
+  "virtual_afsk_burst_bits": 128,
+  "related_tests_passed": 146,
+  "related_tests_skipped": 23,
+  "not_qualified": [
+    "Sotto API28+ microphone/decoder",
+    "non-USART1 nested IRQ/DMA",
+    "real RF transmission/receive",
+    "physical device/sleep/wakeup",
+    "VFO/LED inbox",
+    "native Designer retained with expanded headroom"
+  ]
+}

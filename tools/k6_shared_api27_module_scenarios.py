@@ -3,12 +3,15 @@
 
 Requires a *copied*, cable-only CRC loader, linked C/Rust shared resident
 object, and a matching image/ELF. Deliberately refuses an unlinked, unqualified
-image. No real radio, serial cable, flash writes, signing keys, PTT or RF.
+image. No physical radio, serial cable, flash writes, signing keys or RF.
+Optional AFSK cases key/unkey only the virtual K6Board and observe virtual
+USART1 ISR handling; this is NOT proof of physical RF or IRQ safety.
 Run after tools/k6_shared_api27_c_loader_probe.py and a fresh Cargo build.
 
 The main SRAM stack and borrowed module arena use different stacks. Paint
 bytes can be reset by firmware after a run, so continuous SP samples and
 the module's own reported stack_free supplement the end watermark.
+Pass --scenarios host,kiss,api27,afsk,serialstress,afskburst for all six.
 """
 from __future__ import annotations
 
@@ -30,6 +33,9 @@ SOURCES = {
     "host": ("hostprobe.c", 6, 42),
     "kiss": ("shared_kiss_probe.c", 14, 0),
     "api27": ("api27_owner_probe.c", 27, 27),
+    "afsk": ("shared_afsk_probe.c", 13, 0),
+    "serialstress": ("shared_kiss_stress_probe.c", 14, 64),
+    "afskburst": ("shared_afsk_burst_probe.c", 13, 0),
 }
 SLOT=29
 SERIAL=0x6B60001D
@@ -51,7 +57,7 @@ def run_case(image: Path, table: dict, name: str) -> dict:
 
     source, level, return_code=SOURCES[name]
     code, entry=k6mod.build(str(ROOT/"c/k6/mod"/source))
-    assert k6mod.module_name(code) in ("HOST PROBE","KISS PROBE","API27 AUDIT")
+    assert k6mod.module_name(code) in ("HOST PROBE","KISS PROBE","API27 AUDIT","AFSK PROBE","KISS IRQ","AFSK BURST")
     # The copied image MUST use KM_CABLE_ONLY; real private signing keys are
     # neither required nor consulted. An incompatible image must FAIL.
     module=k6mod.image(code,entry,SERIAL,None,level=level,lib=SLOT)
@@ -85,6 +91,10 @@ def run_case(image: Path, table: dict, name: str) -> dict:
             if name=="kiss":
                 # Same safe single-byte input as the existing KISS fixture.
                 board.inject_uart_rx(b"\xdb")
+            elif name in ("serialstress", "afsk", "afskburst"):
+                # Exercise real virtual USART1 IRQ traffic during a synchronous
+                # module. The AFSK case also verifies TX eventually unkeys.
+                board.inject_uart_rx(bytes(range(64)))
         board.uc.hook_add(unicorn.UC_HOOK_CODE,entry_hook,begin=km_run,end=km_run)
 
         # Track SP on *every* SRAM write during a module dispatch, not just
@@ -126,6 +136,18 @@ def run_case(image: Path, table: dict, name: str) -> dict:
         if name=="kiss":
             if b"\xc0\x00\xdb\xc0" not in output or board.uart_rx:
                 raise RuntimeError("KISS framing or injected byte delivery failed")
+        if name=="serialstress":
+            if (b"\xc0\x00\x40\xe0\x07\xc0" not in output or board.uart_rx
+                    or board.uart_irq_handler is None):
+                raise RuntimeError("64-byte USART1 IRQ/KISS checksum or drain failure")
+        if name in ("afsk", "afskburst"):
+            if (output.count(b"K6 MOD tx on hz=144390000") != 1
+                    or output.count(b"K6 MOD tx off") != 1):
+                raise RuntimeError("virtual AFSK transmitter did not key and unkey exactly once")
+            if b"K6 MOD tx timeout" in output or board.uart_rx or board.uart_irq_handler is None:
+                raise RuntimeError("virtual AFSK timeout or UART IRQ contention failure")
+            if name=="afskburst" and b"K6 MOD say AFSK burst complete" not in output:
+                raise RuntimeError("128-bit AFSK burst did not complete")
         if name=="host" and b"K6 MOD say host probe done" not in output:
             raise RuntimeError("HOST scratch/LCD probe did not complete")
         if name=="api27":
@@ -155,10 +177,11 @@ def run_case(image: Path, table: dict, name: str) -> dict:
             "static_sp_samples":tracking["static_sp_samples"],
             "captured_main_writes":tracking["main_samples"],
             "captured_arena_writes":tracking["arena_samples"],
+            "uart_irq_vector_observed":board.uart_irq_handler is not None,
             "virtual_ms":round(board.cycles/96000,2),
             "cpu_fault":board.fault,
             "physical_radio_access":False,
-            "rf_activity_probed":False,
+            "rf_activity_probed_in_virtual_radio": name in ("afsk", "afskburst"),
         }
 
 
@@ -176,8 +199,9 @@ def qualify(image: Path, elf: Path, scenarios=tuple(SOURCES)) -> dict:
     with open(os.devnull,'w') as sink, contextlib.redirect_stdout(sink):
         cases=[run_case(image,table,name) for name in scenarios]
     return {"gate":gate,"scenarios":cases,"passed":True,
-            "unqualified":["real UART install/readback","modem RF TX/RX",
-                           "stack under combined IRQ and modem load",
+            "unqualified":["physical UART cable install/readback",
+                           "Sotto mic/decoder DMA and RF RX/TX",
+                           "nested or higher-rate non-USART1 IRQ contention",
                            "hardware current/wakeup behavior"]}
 
 
@@ -186,11 +210,11 @@ def main() -> int:
     p.add_argument("image",type=Path)
     p.add_argument("elf",type=Path)
     p.add_argument("--scenarios",default="host,kiss,api27",
-                   help="Comma-separated: host,kiss,api27")
+                   help="Comma-separated: host,kiss,api27,afsk,serialstress,afskburst")
     a=p.parse_args()
     cases=tuple(a.scenarios.split(","))
     if not cases or len(set(cases))!=len(cases) or any(c not in SOURCES for c in cases):
-        p.error("scenarios must be distinct from host,kiss,api27")
+        p.error("scenarios must be distinct from host,kiss,api27,afsk,serialstress,afskburst")
     print(json.dumps(qualify(a.image,a.elf,cases),indent=2))
     return 0
 

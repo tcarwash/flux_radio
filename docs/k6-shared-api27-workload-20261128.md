@@ -142,6 +142,17 @@ the standard Python environment. The optional full-board Unicorn and
 virtual cable/install runs were executed separately and passed. The
 linked-ELF gate, Cortex-M0 compilation and pure host tests also passed.
 
+## Follow-up: virtual modem/USART1 stress and size profiles
+
+The same compiled API27 image now passes six real module-dispatch
+scenarios including a 64-byte ordered UART IRQ test and a 128-bit
+virtual AFSK burst with simultaneous UART input; no CPU faults,
+stack-boundary violations, or unkey errors were observed. An isolated
+Designer-disabled experimental variant provides 8,500 bytes of flash
+headroom but removes native Designer functionality; default firmware
+is unchanged. Full details and exact profile evidence:
+`docs/k6-api27-modem-irq-and-flash-profile-20261128.md`.
+
 ## Open release blockers
 
 The linked image leaves only **864 bytes of flash**. Any VFO, LED,
