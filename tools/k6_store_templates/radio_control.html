@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radio Control · Flux Catalog</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='store.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='radio-control.css') }}">
+</head>
+<body>
+{% with nav_section = 'control' %}{% include '_navbar.html' %}{% endwith %}
+<main class="layout control-shell" id="control-app" data-token="{{ live_radio_token }}" data-port="{{ radio_settings.port }}" data-allowed="{{ 'yes' if live_coop_allowed else 'no' }}">
+  <header class="control-heading">
+    <div><p class="eyebrow">LIVE SERIAL · K6</p><h1>Radio Control</h1><p class="summary">LCD, keypad, VFO and Hamlib from one place. No firmware changes.</p></div>
+    <span class="control-pill" id="connection-state" role="status">Not connected</span>
+  </header>
+  {% if not live_coop_allowed %}
+  <div class="control-warning">Local access is required to control the radio. Remote clients need an explicitly enabled and authenticated deployment.</div>
+  {% elif not radio_settings.port %}
+  <div class="control-warning">Select a USB serial device in <a href="{{ url_for('settings_page') }}">Device settings</a> first.</div>
+  {% else %}
+  <div class="control-workspace">
+    <section class="control-panel lcd-panel" aria-label="LCD and keypad">
+      <div class="control-panel-head"><div><p class="eyebrow">RADIO DISPLAY</p><h2>Live LCD</h2></div><div class="control-actions"><button type="button" id="capture-screen">Refresh screen</button><button type="button" id="refresh-status" class="quiet">Read status</button></div></div>
+      <div class="control-lcd-bezel"><img id="radio-lcd" width="128" height="64" alt="Latest LCD screenshot from K6" hidden><p id="lcd-placeholder">Refresh screen to see the radio LCD</p></div>
+      <div class="control-facts"><span id="radio-state">State —</span><span id="signal-state">RSSI —</span><span id="battery-state">Battery —</span></div>
+      <h3>Keypad</h3>
+      <p class="control-help">Press a key to send one gesture. Hold the Long toggle for a long press. PTT is deliberately separate.</p>
+      <div class="control-key-row" role="group" aria-label="Navigation buttons">
+        {% for key in ['MENU','UP','DOWN','EXIT','VM','AB','BAND'] %}<button type="button" class="control-key" data-key="{{ key }}">{{ {'VM':'VFO/MR','AB':'A/B'}[key] if key in ('VM','AB') else key }}</button>{% endfor %}
+      </div>
+      <div class="control-key-grid" role="group" aria-label="Numeric keypad">
+        {% for key in ['1','2','3','4','5','6','7','8','9','STAR','0','POUND'] %}<button type="button" class="control-key" data-key="{{ key }}">{{ '*' if key == 'STAR' else '#' if key == 'POUND' else key }}</button>{% endfor %}
+      </div>
+      <div class="control-key-row"><button type="button" class="control-key" data-key="SIDE1">Side 1</button><button type="button" class="control-key" data-key="SIDE2">Side 2</button><label class="control-toggle"><input type="checkbox" id="long-press"> Long press</label></div>
+    </section>
+    <section class="control-panel" aria-label="VFO control">
+      <div class="control-panel-head"><div><p class="eyebrow">RADIO STATE</p><h2>VFO</h2></div><span id="vfo-feedback" class="control-muted">Awaiting status</span></div>
+      <div class="control-vfos">
+        <button type="button" data-vfo="0" class="control-vfo"><span>VFO A</span><strong id="vfo-a">—.—————</strong><small id="vfo-a-mode">—</small></button>
+        <button type="button" data-vfo="1" class="control-vfo"><span>VFO B</span><strong id="vfo-b">—.—————</strong><small id="vfo-b-mode">—</small></button>
+      </div>
+      <form id="tune-form" class="control-form"><label>Frequency, MHz<input type="number" id="tune-hz" min="136" max="480" step="0.00001" placeholder="146.52000" required></label><button type="submit">Tune active VFO</button></form>
+      <form id="mode-form" class="control-form"><label>Mode<select id="radio-mode"><option>FM</option><option>AM</option><option>USB</option><option>CW</option><option>CWF</option></select></label><label>Bandwidth<select id="radio-wide"><option value="false">Narrow</option><option value="true">Wide</option></select></label><button type="submit">Set mode</button></form>
+      <div class="control-panel-head rigctld-head"><div><p class="eyebrow">OPTIONAL · HAMLIB</p><h2>rigctld</h2></div><span id="rigctld-state" class="control-muted">Off</span></div>
+      <p class="control-help">Share this serial connection with Hamlib clients. Stop the bridge before library changes or firmware installation. Remote PTT and module execution are disabled.</p>
+      <form id="rigctld-form" class="control-form"><label>TCP port<input type="number" id="rigctld-port" value="4533" min="1024" max="65535" step="1"></label><button type="submit" id="rigctld-start">Start bridge</button><button type="button" class="quiet" id="rigctld-stop" disabled>Stop</button></form>
+      <p class="control-hint">Loopback only · 127.0.0.1 · Hamlib model 2 (NET rigctl). Port 4533 avoids a common 4532 conflict.</p>
+      <pre id="rigctld-command" class="control-command" hidden></pre>
+      <details class="control-advanced"><summary>Connection and safety</summary><p>Uses {{ radio_settings.port }}. When enabled, this Catalog process owns the port and shares it between its web controls and Hamlib clients. Other Catalog operations that require an exclusive cable session may need the bridge stopped first. A stopped process does not leave a persistent port lock.</p><p>Screen capture reads the last rendered LCD frame. It does not wake the radio or bypass hardware safety checks. Transmit indicators are read-only.</p></details>
+    </section>
+  </div>
+  <pre id="control-message" class="control-message" role="status" aria-live="polite"></pre>
+  {% endif %}
+  <footer class="control-footer">Part of Flux Catalog · <a href="{{ url_for('radio') }}">SPI library</a> · <a href="{{ url_for('settings_page') }}">Connection settings</a></footer>
+</main>
+<script src="{{ url_for('static', filename='radio-control.js') }}" defer></script>
+</body></html>

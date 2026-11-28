@@ -19,7 +19,7 @@
 
     <section class="panel radio-connect">
       <div class="section-heading"><div><p class="eyebrow">LIVE SERIAL</p><h2>Live radio control</h2></div></div>
-      <p class="radio-note">Read status or tune the idle VFO without rebooting.</p>
+      <p class="radio-note">Read status or tune the idle VFO without rebooting. <a href="{{ url_for('radio_control') }}">Open full Radio Control</a>.</p>
       {% if radio_settings.port %}
       <div class="memory-actions"><button type="button" id="live-status" data-token="{{ live_radio_token }}">Read live status</button>
       <label>Frequency (MHz)<input id="live-frequency" type="number" min="136" max="480" step="0.00001" value="146.520"></label>

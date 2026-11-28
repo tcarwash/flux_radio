@@ -403,6 +403,8 @@ def create_app(store: ModuleStore | None = None):
     app.config["theme_library"] = theme_library
     from k6_catalog_coop import CoopJobs
     app.config["cooperative_jobs"] = CoopJobs()
+    from k6_radio_control import ManagedRigctld
+    app.config["rigctld_manager"] = ManagedRigctld()
 
     # Persist only the last port on the local server, not the signing key.
     # Restored preferences are a suggestion until explicitly confirmed.
@@ -528,6 +530,9 @@ def create_app(store: ModuleStore | None = None):
                 (136_000_000 <= hz <= 174_000_000 or 400_000_000 <= hz <= 480_000_000) or hz % 10):
             return jsonify(error="Enter a VHF/UHF frequency in Hz (10 Hz resolution)."), 400
         try:
+            manager = app.config["rigctld_manager"]
+            if manager.status()["state"] == "running":
+                return jsonify(manager.with_link(port, lambda link: link.status() if action == "status" else link.tune(hz)))
             with serial_lock(port), open_port(SimpleNamespace(port=port)) as serial:
                 link = LiveLink(serial)
                 return jsonify(link.status() if action == "status" else link.tune(hz))
@@ -919,6 +924,99 @@ def create_app(store: ModuleStore | None = None):
         except KeyError:
             abort(404)
         return render_template('pack_radio_status.html', job_id=job_id, operation=operation)
+
+    @app.get("/control")
+    def radio_control():
+        return render_template("radio_control.html", rigctld=app.config["rigctld_manager"].status())
+
+    @app.post("/control/api/<action>")
+    def control_api(action):
+        from k6_install import InstallError
+        from k6_live import MODES
+        from k6_radio_control import lcd_png
+        if action not in ("status", "tune", "mode", "vfo", "key", "screenshot", "health", "capabilities"):
+            return jsonify(error="Unknown radio control action"), 404
+        if not coop_allowed():
+            return jsonify(error="Radio control is restricted to local clients"), 403
+        data = request.get_json(silent=True)
+        token = session.get("live_radio_token", "")
+        if not isinstance(data, dict) or not token or not secrets.compare_digest(
+                token, str(data.get("token", ""))):
+            abort(403)
+        port = radio_settings()["port"]
+        if not port:
+            return jsonify(error="Select a serial device in Device settings"), 400
+        try:
+            if action == "status":
+                operation = lambda link: link.status()
+            elif action == "capabilities":
+                operation = lambda link: link.capabilities()
+            elif action == "health":
+                operation = lambda link: link.health()
+            elif action == "screenshot":
+                operation = lambda link: lcd_png(link.screenshot())
+            elif action == "tune":
+                hz = data.get("hz")
+                if type(hz) is not int or not (136000000 <= hz <= 174000000 or 400000000 <= hz <= 480000000) or hz % 10:
+                    raise ValueError("Enter a supported VHF/UHF frequency at 10 Hz resolution")
+                operation = lambda link: link.tune(hz)
+            elif action == "mode":
+                mode, wide = data.get("mode"), data.get("wide", False)
+                if mode not in MODES or type(wide) is not bool:
+                    raise ValueError("Choose a supported mode and bandwidth")
+                operation = lambda link: link.set_mode(mode, wide)
+            elif action == "vfo":
+                index = data.get("index")
+                if type(index) is not int or index not in (0, 1):
+                    raise ValueError("Choose VFO A or B")
+                operation = lambda link: link.select_vfo(index)
+            else:
+                key, long_press = data.get("key"), data.get("long", False)
+                if not isinstance(key, str) or type(long_press) is not bool:
+                    raise ValueError("Choose a key and press type")
+                operation = lambda link: link.virtual_key(key, long=long_press)
+            result = app.config["rigctld_manager"].with_link(port, operation)
+            if action == "screenshot":
+                response = app.response_class(result, mimetype="image/png")
+                response.headers["Cache-Control"] = "no-store"
+                return response
+            return jsonify(result)
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        except BlockingIOError as exc:
+            return jsonify(error=str(exc)), 409
+        except (InstallError, OSError, RuntimeError) as exc:
+            return jsonify(error=str(exc)), 502
+
+    @app.post("/control/rigctld/<action>")
+    def control_rigctld(action):
+        if action not in ("status", "start", "stop"):
+            return jsonify(error="Unknown rigctld action"), 404
+        if not coop_allowed():
+            return jsonify(error="Radio control is restricted to local clients"), 403
+        data = request.get_json(silent=True)
+        token = session.get("live_radio_token", "")
+        if not isinstance(data, dict) or not token or not secrets.compare_digest(
+                token, str(data.get("token", ""))):
+            abort(403)
+        manager = app.config["rigctld_manager"]
+        if action == "status":
+            return jsonify(manager.status())
+        try:
+            if action == "start":
+                if data.get("confirm") != "start":
+                    return jsonify(error="Confirm starting the local bridge"), 400
+                port = radio_settings()["port"]
+                if not port:
+                    return jsonify(error="Choose a serial device first"), 400
+                return jsonify(manager.start(port, data.get("listen_port", 4533)))
+            if data.get("confirm") != "stop":
+                return jsonify(error="Confirm stopping the bridge"), 400
+            return jsonify(manager.stop())
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        except RuntimeError as exc:
+            return jsonify(error=str(exc)), 409
 
     @app.get("/radio")
     def radio():
