@@ -1,5 +1,12 @@
 # Native on-radio notification inbox: emulated end-to-end checkpoint
 
+**Follow-on:** The native inbox can now be built by the opt-in standard
+FD6818B builder with a C-owned packet-failure event source and strict
+post-link gate. See
+`docs/k6-native-inbox-builder-20261128.md`. The measurements below
+remain the original hand-assembled prototype checkpoint, not the
+new 121,864-byte builder image.
+
 **November 28, 2026.** Experimental, opt-in native screen integrated with
 the single C-owned API27 mailbox/notification resident. This is not a
 flash-ready radio image, not a Catalog interface, and not a message

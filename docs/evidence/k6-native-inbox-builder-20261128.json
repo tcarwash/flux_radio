@@ -1,0 +1,192 @@
+{
+  "date": "2026-11-28",
+  "base_commit": "45c5797f",
+  "mode": "clean pinned Aura generated source through normal FD6818B build",
+  "source_rev": "c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac",
+  "flags": {
+    "K6_NATIVE_INBOX": "1",
+    "K6_INBOX_HEADROOM": "1",
+    "K6_DESIGNER_SERVICE": "1",
+    "K6_MODE_REGISTRY": "1",
+    "K6_PACKET_MAILBOX": "1",
+    "K6_RAM0": "stack",
+    "K6_FONT_SUBSET": "1",
+    "K6_NATIVE_FM": "0",
+    "K6_OTA_SERVICE": "0",
+    "K6_SOTTO_RESOURCES": "0",
+    "K6_SOTTO_MIC": "0"
+  },
+  "bin_sha256": "1fd70ad259827bc42edcecdcb16b92cc66f5016a4687a849bc70942d0f16fa59",
+  "bin_bytes": 121864,
+  "builder_link_gate": {
+    "allowed": true,
+    "resident_address": "0x20004798",
+    "resident_bytes": 976,
+    "mailbox_bytes": 708,
+    "mailbox_owner_count": 1,
+    "api27_callbacks": 6,
+    "flash_bytes": 121864,
+    "flash_free": 1016,
+    "layout": {
+      "arena_base": "0x200017d8",
+      "arena_bytes": 11776,
+      "ram0_used": 3484,
+      "ram0_free": 356,
+      "stack_reservation": 5240
+    },
+    "runtime_stack_qualified": false,
+    "native_inbox": true,
+    "required_native_functions": [
+      "k6_inbox_status",
+      "k6_inbox_copy",
+      "k6_inbox_local_action",
+      "k6_shared_probe_init",
+      "k6_shared_probe_battery",
+      "k6_shared_probe_packet_failure",
+      "k6_shared_vfo_unread"
+    ],
+    "min_flash_margin": 512,
+    "simulator_only": true,
+    "hardware_qualified": false
+  },
+  "inbox_keyboard": {
+    "passed": true,
+    "initial": [
+      1,
+      1
+    ],
+    "opened": [
+      1,
+      1
+    ],
+    "ack": [
+      1,
+      0
+    ],
+    "dismissed": [
+      0,
+      0
+    ],
+    "returned": [
+      0,
+      0
+    ],
+    "calls": {
+      "copy": 21,
+      "status": 52,
+      "local": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          4
+        ]
+      ]
+    },
+    "no_automatic_ack": true,
+    "no_spi_mutations": true,
+    "virtual_ms": 14993.0
+  },
+  "host_failed_packet": {
+    "passed": true,
+    "initial": [
+      0,
+      0
+    ],
+    "first_failure": [
+      1,
+      1
+    ],
+    "after_repeat": [
+      1,
+      1
+    ],
+    "after_success": [
+      1,
+      1
+    ],
+    "after_rejection": [
+      2,
+      2
+    ],
+    "notice_text": "MODEM UNAVAILABLE",
+    "host_poll_count": 194,
+    "no_spi_mutation": true
+  },
+  "modules": {
+    "passed": true,
+    "cases": [
+      {
+        "scenario": "host",
+        "return_code": 42,
+        "main_stack_margin_from_bss": 2624,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "kiss",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2624,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "api27",
+        "return_code": 27,
+        "main_stack_margin_from_bss": 2624,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "afsk",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2624,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "serialstress",
+        "return_code": 64,
+        "main_stack_margin_from_bss": 2624,
+        "cpu_fault": null
+      },
+      {
+        "scenario": "afskburst",
+        "return_code": 0,
+        "main_stack_margin_from_bss": 2624,
+        "cpu_fault": null
+      }
+    ]
+  },
+  "cable": {
+    "passed": true,
+    "virtual_install": {
+      "bytes": 252,
+      "result": 3,
+      "chunks": 5,
+      "readback_match": true
+    },
+    "designer_capability": true,
+    "main_stack_margin_observed": 2952
+  },
+  "vfo_lcd": {
+    "passed": true,
+    "low_battery_marker_pixels": 5
+  },
+  "tests": {
+    "passed": 208,
+    "skipped": 5,
+    "builder_targeted_passed": 13
+  },
+  "scope_limits": {
+    "no_actual_rf": true,
+    "no_radio_flash": true,
+    "no_github_push": true,
+    "no_kul2_permissions_change": true,
+    "no_sotto_api28_31": true,
+    "no_catalog_message_disclosure": true,
+    "no_spi_inbox_persistence": true,
+    "native_modules_unsandboxed": true,
+    "hardware_timing_unqualified": true,
+    "modem_failure_state_injected_only_in_emulator": true
+  },
+  "built_artifact_on_remote": "/storage5/dev/flux-inbox-builder-20261128/.local/inbox-build/flux-native-inbox-sim.bin"
+}

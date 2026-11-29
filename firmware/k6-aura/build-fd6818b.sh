@@ -36,6 +36,28 @@ if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
 fi
 export K6_THEME K6_TX_PROFILE K6_OTA_SERVICE K6_SOTTO_SERVICE
 
+# Experimental native radio Inbox: explicit, resource-gated and LOCAL-only.
+# Fail before touching generated firmware or invoking the C builder.
+case "${K6_NATIVE_INBOX:-0}" in
+  0) ;;
+  1)
+    [ "${K6_DESIGNER_SERVICE:-0}" = 1 ] &&
+    [ "${K6_INBOX_HEADROOM:-0}" = 1 ] &&
+    [ "${K6_MODE_REGISTRY:-0}" = 1 ] &&
+    [ "${K6_PACKET_MAILBOX:-0}" = 1 ] &&
+    [ "${K6_RAM0:-0}" = stack ] &&
+    [ "${K6_FONT_SUBSET:-0}" = 1 ] &&
+    [ "${K6_NATIVE_FM:-1}" = 0 ] &&
+    [ "${K6_OTA_SERVICE:-0}" = 0 ] &&
+    [ "${K6_SOTTO_RESOURCES:-0}" = 0 ] &&
+    [ "${K6_SOTTO_ASYNC_FSK:-0}" = 0 ] &&
+    [ "${K6_SOTTO_MIC:-0}" = 0 ] &&
+    [ "${K6_SOTTO_SERVICE:-0}" = 0 ] ||
+      { echo "Native inbox requires Designer, headroom, API26/27, RAM0=stack, font subset, no native FM/OTA/Sotto" >&2; exit 1; }
+    ;;
+  *) echo "K6_NATIVE_INBOX must be 0 or 1" >&2; exit 1 ;;
+esac
+
 case "$FEATURES" in
   *[!a-zA-Z0-9_,-]*) echo "Use a comma-separated list of Cargo features." >&2; exit 1 ;;
 esac
@@ -330,9 +352,15 @@ K6_EXPLORE_HOST="$K6_EXPLORE_HOST" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_PK
   K6_OUT="$OUT/c-build" sh "$ROOT/tools/k6_build.sh"
 mkdir -p "$WORK/lib"
 cp "$OUT/c-build/libsotto_k6.a" "$WORK/lib/libsotto_k6.a"
+if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
+  python3 "$HERE/apply-native-inbox-build.py" "$WORK"
+fi
 PACK_CFG=""
 if [ "$K6_MODE_REGISTRY" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_registry"; fi
 if [ "$K6_PACKET_MAILBOX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_packet_mailbox"; fi
+if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
+  PACK_CFG="$PACK_CFG --cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox"
+fi
 if [ "$K6_FSK4800_RX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_fsk4800_rx"; fi
 if [ "$K6_SOTTO_RESOURCES" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_resources"; fi
 if [ "$K6_SOTTO_ASYNC_FSK" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_async_fsk"; fi
@@ -657,6 +685,9 @@ if [ "${K6_RAM0:-0}" != 0 ]; then
   python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$K6_RAM0" > "$OUT/ram0-layout.json"
 fi
 llvm-objcopy -O binary "$ELF" "$OUT/$IMAGE.bin"
+if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
+  python3 "$ROOT/tools/k6_native_inbox_link_gate.py" "$ELF" "$OUT/$IMAGE.bin" > "$OUT/native-inbox-link-gate.json"
+fi
 if [ "${K6_CHANNEL_PAGE:-0}" = 1 ]; then
   python3 "$ROOT/tools/k6_channel_page.py" "$OUT/$IMAGE.bin" "$ELF" "$OUT/channel-system.bin"
 fi

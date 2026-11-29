@@ -14,17 +14,23 @@ def one(s:str,old:str,new:str)->str:
     if s.count(old)!=1:raise ValueError(f"expected one anchor ({s.count(old)}): {old[:100]!r}")
     return s.replace(old,new,1)
 
-def apply(work:Path):
+def apply(work:Path, *, builder:bool=False):
+    entry=work
     work=work.resolve()
-    if work.name!="aura-native-inbox-copy-20261128":
-        raise ValueError('refusing non-isolated Aura host checkout')
+    allowed=(work.name=="aura-native-inbox-copy-20261128" or
+             (builder and entry.name=="aura-fd6818b-port" and
+              entry.parent.name=="build"))
+    if not allowed:
+        raise ValueError('refusing non-isolated Aura host checkout; builder requires explicit switch')
     root=work/"src"
     def patch(relative, changes):
         file=root/relative
         s=file.read_text()
-        if "K6_NATIVE_INBOX_BEGIN" in s:raise ValueError('native inbox already patched')
-        for old,new in changes:s=one(s,old,new)
-        file.write_text(s)
+        for old,new in changes:
+            if s.count(new)==1:continue  # exact idempotent replay
+            if s.count(new)>1:raise ValueError('duplicate native inbox overlay')
+            s=one(s,old,new)
+        if s!=file.read_text():file.write_text(s)
 
     archive=work/"lib/libsotto_k6.a"
     assert archive.is_file() and (root/"ui/standby.rs").is_file()
