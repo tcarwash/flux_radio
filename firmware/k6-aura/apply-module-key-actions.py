@@ -131,7 +131,7 @@ old = """            let next = clamp_step(cur, up, 0, 12);
                 next
             }"""
 new = """            #[cfg(feature = "blowfang-host")]
-            { keyfn::step_assignment(cur, up) }
+            { keyfn::step_assignment(cur, up, item == SettingItem::BandShort) }
             #[cfg(not(feature = "blowfang-host"))]
             {
                 let next = clamp_step(cur, up, 0, 12);
@@ -141,6 +141,11 @@ new = """            #[cfg(feature = "blowfang-host")]
             }"""
 patch("app/settings_ops.rs", old, new)
 patch("app/settings_ops.rs", '            let idx = current_value(app, item).clamp(0, 11) as u8;\n            let _ = write!(w, "{}", keyfn::from_u8(idx).label());', '''            let idx = current_value(app, item) as u8;
+            #[cfg(feature = "blowfang-host")]
+            if item == SettingItem::BandShort && idx == 9 {
+                let _ = w.write_str("SURF");
+                return;
+            }
             #[cfg(feature = "blowfang-host")]
             if (32..255).contains(&idx) {
                 let _ = write!(w, "{}", super::pager::key_module_label(idx).unwrap_or("UNAVAILABLE"));
@@ -152,17 +157,21 @@ s = p.read_text()
 if "fn step_assignment(" not in s:
     s += '''
 #[cfg(feature = "blowfang-host")]
-pub(super) fn step_assignment(cur: i32, up: bool) -> i32 {
+pub(super) fn step_assignment(cur: i32, up: bool, include_surf: bool) -> i32 {
     let mut v = cur;
     loop {
         v += if up { 1 } else { -1 };
         if !(0..255).contains(&v) { return cur; }
-        if v == 0 || from_u8(v as u8) != KeyFunction::None ||
+        if v == 0 || (include_surf && v == 9) || from_u8(v as u8) != KeyFunction::None ||
             super::pager::key_module_present(v as u8) { return v; }
     }
 }
 '''
     p.write_text(s)
+# A registered module assignment is a real long-press action, not
+# KeyFunction::None. The old long-action beep incorrectly reported it missing.
+patch("app/keys.rs", '                KeyId::Side1 | KeyId::Side2 | KeyId::Band =>\n                    keyfn::from_u8(long_function(app, ev.key)) != keyfn::KeyFunction::None,', '                KeyId::Side1 | KeyId::Side2 | KeyId::Band => {\n                    let raw = long_function(app, ev.key);\n                    keyfn::from_u8(raw) != keyfn::KeyFunction::None ||\n                        ((32..255).contains(&raw) && pager::key_module_present(raw))\n                },')
+
 # Intercept only normal standby single/long actions; retain TX tone, lock,
 # FM close, and all existing native functions.
 patch("app/keys.rs", "    match app.mode {\n        Mode::Standby => dispatch_standby(app, syst, ev),", '''    #[cfg(feature = "blowfang-host")]

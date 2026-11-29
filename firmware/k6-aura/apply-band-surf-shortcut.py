@@ -9,10 +9,25 @@ import re
 
 pattern = re.compile(r'(?ms)^([ \t]*)KeyId::Band => \{\n.*?^\1\}')
 replacement = r"""\1KeyId::Band => {
+                    // Preserve the historical BAND=SEARCH -> SURF shortcut,
+                    // but obey explicit native key assignments. A registered
+                    // 32..254 module action is dispatched by the top-level
+                    // key handler before this branch is reached.
                     #[cfg(all(feature = "blowfang-host", not(k6_no_scan)))]
-                    { pager::host_dispatch_module(app, b"SURF"); }
+                    {
+                        let raw = short_function(app, ev.key);
+                        if raw == 9 {
+                            let _ = pager::host_dispatch_module(app, b"SURF");
+                        } else {
+                            keyfn::invoke(app, syst, keyfn::from_u8(raw));
+                        }
+                    }
                     #[cfg(all(feature = "blowfang-host", k6_no_scan))]
-                    scan::enter(app, syst);
+                    {
+                        let raw = short_function(app, ev.key);
+                        if raw == 9 { scan::enter(app, syst); }
+                        else { keyfn::invoke(app, syst, keyfn::from_u8(raw)); }
+                    }
                     #[cfg(not(feature = "blowfang-host"))]
                     {
                         let func = keyfn::from_u8(short_function(app, ev.key));
