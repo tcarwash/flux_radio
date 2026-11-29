@@ -43,3 +43,9 @@ int k6_shared_probe_packet_failure(void) {
   return k6ss_report_packet_result(&K6_SHARED_RESIDENT,sample_clock,&seq)
            ==K6SN_OK?1:0;
 }
+
+/* Share this TU's k6sn_publish implementation rather than duplicating the
+ * resident notification queue logic in a second diagnostic object. */
+#ifdef K6_INBOX_SERIAL_TEST
+#include "k6_inbox_serial_test.c"
+#endif

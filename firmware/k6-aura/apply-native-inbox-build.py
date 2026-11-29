@@ -7,6 +7,7 @@ The normal image is unchanged; all added Rust code is cfg(k6_native_inbox).
 """
 from __future__ import annotations
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -86,7 +87,10 @@ def patch_badge(work: Path):
 def link_c(work: Path, source: str, name: str):
     archive=work/'lib/libsotto_k6.a'
     obj=work/'lib'/f'{name}.o'
-    subprocess.run(['clang',*FLAGS,'-I',str(ROOT/'c/k6/mod'),
+    diagnostics = (['-DK6_INBOX_SERIAL_TEST=1']
+                   if source == 'k6_shared_resident_probe.c'
+                   and os.environ.get('K6_INBOX_SERIAL_TEST') == '1' else [])
+    subprocess.run(['clang',*FLAGS,*diagnostics,'-I',str(ROOT/'c/k6/mod'),
         '-c',str(ROOT/'c/k6/mod'/source),'-o',str(obj)],check=True)
     subprocess.run(['llvm-ar','r',str(archive),str(obj)],check=True)
     subprocess.run(['llvm-ar','s',str(archive)],check=True)

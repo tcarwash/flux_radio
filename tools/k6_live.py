@@ -20,6 +20,8 @@ BURST, BURST_DATA, BURST_END, INFO = 0x6b, 0x6c, 0x6d, 0x6e
 BURST_LONG = 0x7d
 SCREENSHOT, VIRTUAL_KEY, SCREEN_PAGE, SCREEN_END = 0x82, 0x83, 0x84, 0x85
 MIC_RESULT = 0x86
+# Diagnostic-only, compiled exclusively with K6_INBOX_SERIAL_TEST=1.
+INBOX_TEST = 0x87
 KEY_NAMES = tuple(str(i) for i in range(10)) + (
     "STAR", "POUND", "MENU", "EXIT", "UP", "DOWN", "VM", "AB",
     "BAND", "SIDE1", "SIDE2")
@@ -110,6 +112,26 @@ class LiveLink(CpsLink):
             if str(exc)==ERRORS[2]:
                 raise InstallError("Radio firmware lacks the MIC A/B result mailbox (0x86)") from exc
             raise
+
+    def inbox_test(self, number: int = 1):
+        """Emit only a fixed, untrusted RAM message in a diagnostic Inbox image.
+
+        No text is accepted from the caller. A repeated number is deduped,
+        not reissued. A normal/standard firmware rejects command 0x87.
+        """
+        if type(number) is not int or number not in (1, 2, 3, 4):
+            raise ValueError("Inbox test number must be 1..4")
+        result = self.request(INBOX_TEST, number)
+        if result == b"\x00":
+            state = "created"
+        elif result == b"\x01":
+            state = "duplicate"
+        elif result == b"\x02":
+            raise InstallError("Inbox test queue full or test message rejected")
+        else:
+            raise InstallError("Malformed diagnostic Inbox response")
+        return {"message": "SERIAL TEST " + str(number), "result": state,
+                "ram_only": True, "transmits": False, "spi_writes": False}
 
     def ptt_hold(self, token):
         """Key or renew the same bounded 800 ms firmware PTT lease.
@@ -791,6 +813,9 @@ def main():
     shot.add_argument("--out",type=Path,required=True)
     shot.add_argument("--scale",type=int,default=4)
     shot.add_argument("--invert",action="store_true",help="white glyphs on dark background")
+    inbox_test=sub.add_parser("inbox-test",
+        help="DIAGNOSTIC firmware only: add one fixed RAM-only Inbox notification")
+    inbox_test.add_argument("--number",type=int,choices=(1,2,3,4),default=1)
     key=sub.add_parser("key",help="inject one logical UI key (not PTT)")
     key.add_argument("name",choices=KEY_NAMES)
     key.add_argument("--long",action="store_true")
@@ -887,6 +912,8 @@ def main():
                 print(json.dumps(dict(path=str(a.out),width=128,height=64,scale=a.scale,bytes=len(data))))
             elif a.cmd == "key":
                 print(json.dumps(link.virtual_key(a.name,long=a.long),indent=2))
+            elif a.cmd == "inbox-test":
+                print(json.dumps(link.inbox_test(a.number),indent=2))
             elif a.cmd == "ptt-burst":
                 print(json.dumps(link.ptt_burst(a.seconds), indent=2))
             elif a.cmd == "mode":

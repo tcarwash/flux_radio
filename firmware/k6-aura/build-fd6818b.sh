@@ -58,6 +58,19 @@ case "${K6_NATIVE_INBOX:-0}" in
   *) echo "K6_NATIVE_INBOX must be 0 or 1" >&2; exit 1 ;;
 esac
 
+# The serial Inbox injector must be explicitly requested and can never
+# enter the standard firmware or a native Inbox build without live serial.
+case "${K6_INBOX_SERIAL_TEST:-0}" in
+  0) ;;
+  1)
+    [ "${K6_NATIVE_INBOX:-0}" = 1 ] &&
+    [ "${K6_LIVE_SERIAL:-0}" = 1 ] &&
+    [ "${K6_REMOTE_UI:-0}" = 1 ] ||
+      { echo "Inbox serial diagnostic needs native Inbox, live serial and remote UI" >&2; exit 1; }
+    ;;
+  *) echo "K6_INBOX_SERIAL_TEST must be 0 or 1" >&2; exit 1 ;;
+esac
+
 case "$FEATURES" in
   *[!a-zA-Z0-9_,-]*) echo "Use a comma-separated list of Cargo features." >&2; exit 1 ;;
 esac
@@ -355,12 +368,16 @@ cp "$OUT/c-build/libsotto_k6.a" "$WORK/lib/libsotto_k6.a"
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   python3 "$HERE/apply-native-inbox-build.py" "$WORK"
 fi
+if [ "${K6_INBOX_SERIAL_TEST:-0}" = 1 ]; then
+  python3 "$HERE/apply-inbox-serial-test.py" "$WORK"
+fi
 PACK_CFG=""
 if [ "$K6_MODE_REGISTRY" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_registry"; fi
 if [ "$K6_PACKET_MAILBOX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_packet_mailbox"; fi
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox"
 fi
+if [ "${K6_INBOX_SERIAL_TEST:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_serial_test"; fi
 if [ "$K6_FSK4800_RX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_fsk4800_rx"; fi
 if [ "$K6_SOTTO_RESOURCES" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_resources"; fi
 if [ "$K6_SOTTO_ASYNC_FSK" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_async_fsk"; fi

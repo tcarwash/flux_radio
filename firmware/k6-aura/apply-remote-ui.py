@@ -41,6 +41,13 @@ app_code = '''    /// A logical navigation gesture from the authenticated/local 
             18 => KeyId::Band, 19 => KeyId::Side1,
             20 => KeyId::Side2, _ => return 2,
         };
+        // Native Inbox ACK and DISMISS require physical/local keypad intent.
+        // Serial navigation and screenshot are fine, but a virtual MENU or
+        // # must not become an acknowledgement of private notices.
+        #[cfg(k6_native_inbox)]
+        if self.mode == Mode::Inbox && matches!(key, KeyId::Menu | KeyId::Pound) {
+            return 2;
+        }
         let long = (arg & 0x100) != 0;
         if self.is_transmitting() || self.cw_key_down()
             || self.power_save_is_asleep() || self.radio.ptt_asserted()
