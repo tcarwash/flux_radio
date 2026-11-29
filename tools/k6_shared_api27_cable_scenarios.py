@@ -21,7 +21,7 @@ from types import SimpleNamespace
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/"tools")]
-from k6_shared_api27_link_gate import verify
+from k6_api27_profile_gate import verify
 from k6_user_store_migrate import BASE,END,compact
 
 

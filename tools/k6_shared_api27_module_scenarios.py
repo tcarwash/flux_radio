@@ -26,7 +26,7 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/"tools")]
-from k6_shared_api27_link_gate import verify
+from k6_api27_profile_gate import verify
 from k6_user_store_migrate import BASE, END, compact
 
 SOURCES = {
@@ -61,15 +61,19 @@ def run_case(image: Path, table: dict, name: str) -> dict:
     # The copied image MUST use KM_CABLE_ONLY; real private signing keys are
     # neither required nor consulted. An incompatible image must FAIL.
     module=k6mod.image(code,entry,SERIAL,None,level=level,lib=SLOT)
-    resident, resident_bytes=table["K6_SHARED_RESIDENT"]
+    owner_keys = ["K6_SHARED_RESIDENT"] if "K6_SHARED_RESIDENT" in table else [
+        k for k in table if k.endswith("K6MB_BUS")]
+    if len(owner_keys) != 1:
+        raise ValueError("ambiguous linked API27 owner")
+    resident, resident_bytes = table[owner_keys[0]]
     main_floor=table["__euninit"][0]
     main_top=table["_stack_start"][0]
     arena, arena_size=next(v for k,v in table.items() if
                            k.endswith("::hal::arena::ARENA"))
     pending=next(v[0] for k,v in table.items() if k.endswith("::PENDING_LIB_SLOT"))
     km_run=table["km_run_on_stack"][0]&~1
-    if resident_bytes!=976:
-        raise ValueError("unexpected shared bus layout")
+    if resident_bytes not in (708, 976):
+        raise ValueError("unexpected API27 bus layout")
 
     with tempfile.TemporaryDirectory(prefix="k6-shared-api27-") as tmp:
         spi=bytearray(b"\xff"*(2*1024*1024))
@@ -153,11 +157,13 @@ def run_case(image: Path, table: dict, name: str) -> dict:
         if name=="api27":
             if b"K6 MOD say API27 probe passed" not in output:
                 raise RuntimeError("API27 Rust callbacks did not complete")
-            state=bytes(board.uc.mem_read(resident,976))
+            state=bytes(board.uc.mem_read(resident,resident_bytes))
             if state[1]!=1 or state[2]!=0 or int.from_bytes(state[4:8],"little")!=1:
-                raise RuntimeError(f"API27 Rust/C RX ring mismatch: {state[:16].hex()}")
-            if state[720]!=1 or state[754:765]!=b"LOW BATTERY":
-                raise RuntimeError("C battery notice lost during API27 module execution")
+                raise RuntimeError(f"API27 mailbox RX ring mismatch: {state[:16].hex()}")
+            if resident_bytes==976:
+                # Inbox builds have the extra C-native notification shelf.
+                if state[720]!=1 or state[754:765]!=b"LOW BATTERY":
+                    raise RuntimeError("C battery notice lost during API27 module execution")
         # Actual module stack service reports its own stack_free, a distinct
         # region from the C resident object/main stack.
         import re

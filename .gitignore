@@ -83,6 +83,9 @@ c/common/fsk_rx_host
 /firmware/k6-aura/out-*/
 /flux-art-kit.zip
 
+# Per-worktree generated emulator, release, and build evidence
+/.local/
+
 # Local Python environments and radio/build secrets
 .venv/
 .env

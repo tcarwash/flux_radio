@@ -18,7 +18,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/"tools")]
 from k6_user_store_migrate import BASE,END,compact
 from k6_install import crc16_xmodem
-from k6_shared_api27_link_gate import verify
+from k6_api27_profile_gate import verify
 
 def syms(elf):
     result={}
@@ -71,8 +71,10 @@ def run_case(image, elf, module, case):
                 board.press_key(key,False);advance(7_000_000)
             if case=="menu":
                 tap("MENU")
-                # Standard compact launcher: SETTINGS, CHANNELS, INBOX, CATALOG.
-                for _ in range(3):tap("DOWN")
+                # The opt-in native Inbox inserts a row before CATALOG.
+                # Follow the actual linked image, not a hard-coded menu index.
+                inbox_linked = "k6_inbox_status" in table
+                for _ in range(2 + int(inbox_linked)):tap("DOWN")
                 tap("MENU") # CATALOG
                 advance(8_000_000)
                 tap("DOWN") # second row: installed SURF
