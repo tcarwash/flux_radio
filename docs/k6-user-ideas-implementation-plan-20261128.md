@@ -333,9 +333,15 @@ replacement is demonstrably reversible.
 - [ ] Verify receiver capture on real hardware and coordinate the lease
   with Sotto Monitor/other SDR clients that do not use the Catalog lock;
   characterize USB device changes, RF metadata and shutdown under stress.
-- [ ] Decode CardLink and optional transmitted screen captures from real RF.
-  SDR hardware alone cannot transmit and cannot read a radio LCD that was not
-  sent over the air. Keep all K6 TX actions independently authorized.
+- [x] Build a passive, bounded CardLink **post-demodulation frame layer**:
+  16-byte magic/CRC, FD6818B word-endianness tolerance, stop-and-wait
+  receive sequencing, <=2800-byte PXK6 reassembly and record validation.
+  Real C frame/CRC parity and 11 offline tests pass; no RF or K6 access.
+  See `docs/k6-cardlink-receive-frame-layer-20261128.md`.
+- [ ] Decode CardLink and optional transmitted screen captures from real RF,
+  starting with an RTL-SDR FSK demodulator for the already-demodulated
+  frame layer. SDR hardware alone cannot transmit and cannot read a radio
+  LCD that was not sent over the air. Keep all K6 TX actions authorized.
 - [ ] Implement inbox sync/dedup with explicit privacy and activity control.
 - [ ] Bench-qualify RTL receiving and CardLink interoperability before closing
   the parent feature.
