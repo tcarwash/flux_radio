@@ -324,8 +324,15 @@ replacement is demonstrably reversible.
   opening or automatic polling. Existing K6 serial settings remain intact.
   Mocked native-library and browser security tests pass. See
   `docs/k6-catalog-rtlsdr-device-design-20261128.md`.
-- [ ] Add exclusive bounded read-only RF capture and a shared receiver lease;
-  resolve USB serial changes, competing Sotto Monitor, RF metadata and cleanup.
+- [x] Add an explicitly requested **short receive-only I/Q capture**
+  (128/256/512 ms, max 1 MiB) in local Catalog Device settings, with a
+  cross-process per-serial POSIX lease, session+USB-serial identity checks,
+  driver timeout/cleanup, download or uncached summary, and no server IQ
+  persistence. Fake SDR and Flask tests pass without opening a device.
+  See `docs/k6-catalog-rtlsdr-short-capture-20261128.md`.
+- [ ] Verify receiver capture on real hardware and coordinate the lease
+  with Sotto Monitor/other SDR clients that do not use the Catalog lock;
+  characterize USB device changes, RF metadata and shutdown under stress.
 - [ ] Decode CardLink and optional transmitted screen captures from real RF.
   SDR hardware alone cannot transmit and cannot read a radio LCD that was not
   sent over the air. Keep all K6 TX actions independently authorized.

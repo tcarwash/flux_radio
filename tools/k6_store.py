@@ -772,6 +772,15 @@ def create_app(store: ModuleStore | None = None):
         except OSError as exc:
             return jsonify(error="Could not update optional SDR preferences: "+str(exc)), 500
         session["sdr_selected"] = selected
+        # Bind a capture identity only after explicit USB discovery. An old
+        # persisted numeric index alone is not permission to open a receiver.
+        seen=session.get("sdr_seen_devices",[])
+        matches=[d for d in seen if isinstance(d,dict) and d.get("index")==selected["index"]
+                 and isinstance(d.get("serial"),str) and d["serial"]]
+        if selected["enabled"] and len(matches)==1:
+            session["sdr_capture_identity"] = matches[0]
+        else:
+            session.pop("sdr_capture_identity",None)
         return jsonify({**selected,"remembered":remember == "yes",
                         "note":"Receiver selection only; no SDR capture or radio control started"})
 
@@ -786,10 +795,71 @@ def create_app(store: ModuleStore | None = None):
         from k6_rtlsdr_devices import enumerate_receivers
         try:
             devices = enumerate_receivers()
+            # A fresh local, explicit discovery pins index+USB serial for
+            # one signed browser session. Never persist that pin in settings.
+            seen=[{"index":d["index"],"serial":d["serial"]}
+                  for d in devices if type(d.get("index")) is int
+                  and 0 <= d["index"] <= 15 and isinstance(d.get("serial"),str)
+                  and 0 < len(d["serial"]) <= 100]
+            session["sdr_seen_devices"]=seen
+            selected=sdr_settings()
+            pinned=[d for d in seen if d["index"]==selected["index"] and d["serial"]]
+            if selected["enabled"] and len(pinned)==1:
+                session["sdr_capture_identity"]=pinned[0]
+            else:
+                session.pop("sdr_capture_identity",None)
             return jsonify(devices=devices,opened=False,
                            note="USB discovery only; receivers may be in use by another program")
         except (RuntimeError,OSError) as exc:
+            session.pop("sdr_seen_devices",None)
+            session.pop("sdr_capture_identity",None)
             return jsonify(error=str(exc),devices=[],opened=False), 503
+
+    @app.post("/settings/sdr/capture")
+    def sdr_capture():
+        # More restrictive than cooperative remote access: RF recordings are
+        # never opened through a proxied/public Catalog endpoint.
+        peer=request.remote_addr in ("127.0.0.1","::1")
+        host=request.host.rsplit(":",1)[0].strip("[]").lower() in (
+            "localhost","127.0.0.1","::1")
+        if not peer or not host or not coop_allowed():
+            return jsonify(error="RTL-SDR capture requires a local Catalog client"),403
+        data=request.get_json(silent=True)
+        token=session.get("live_radio_token","")
+        if not isinstance(data,dict) or not token or not secrets.compare_digest(
+                token,str(data.get("token",""))):
+            abort(403)
+        active=sdr_settings()
+        pinned=session.get("sdr_capture_identity",{})
+        if not active["enabled"] or not isinstance(pinned,dict) or (
+                pinned.get("index")!=active["index"] or not pinned.get("serial")):
+            return jsonify(error="Enable and explicitly rediscover the selected RTL-SDR first"),409
+        if data.get("mode") not in ("preview","download"):
+            return jsonify(error="Select a receive-only capture mode"),400
+        from k6_rtlsdr_capture import validate,run_capture_child,receiver_lease_path
+        try:
+            center=data.get("center_hz")
+            duration=data.get("duration_ms")
+            validate(pinned["index"],pinned["serial"],center,duration)
+            lock_path=receiver_lease_path(pinned["serial"])
+            iq,report=run_capture_child(index=pinned["index"],serial=pinned["serial"],
+                                        center_hz=center,duration_ms=duration,
+                                        lock_path=lock_path)
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+        except RuntimeError as exc:
+            return jsonify(error=str(exc)),503
+        if data["mode"]=="preview":
+            return jsonify(captured=True, report=report, no_server_storage=True)
+        from flask import Response
+        response=Response(iq,mimetype="application/octet-stream")
+        response.headers["Content-Disposition"]='attachment; filename="flux-rtl-iq-u8.bin"'
+        response.headers["Cache-Control"]="private, no-store, max-age=0"
+        response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["X-IQ-SHA256"]=report["sha256"]
+        response.headers["X-IQ-Center-Hz"]=str(report["center_hz"])
+        response.headers["X-IQ-Sample-Rate"]=str(report["sample_rate_hz"])
+        return response
 
     @app.get("/")
     def index():

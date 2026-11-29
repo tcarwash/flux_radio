@@ -41,7 +41,27 @@
         <button type="submit" id="sdr-settings-save">Save RTL-SDR selection</button>
         <p id="sdr-settings-status" role="status">Configuration only; no capture started.</p>
       </form>
-      <details><summary>CardLink, screenshots and inbox sync?</summary><p>These are future receive/decoding integrations. Choosing a receiver does not yet enable them or change the K6 cable and radio controls.</p></details>
+      <section class="session-settings" aria-label="Explicit short SDR capture">
+        <h3>Receive-only I/Q sample</h3>
+        <p class="summary">Optional and manual. Discover and enable a receiver above first, then capture a short I/Q sample. Nothing is recorded automatically. Another app (such as Sotto Monitor) may be using the device.</p>
+        <div class="settings-form" id="sdr-capture-controls">
+          <label>Center frequency (Hz)
+            <input id="sdr-capture-frequency" type="number" min="25000000" max="1700000000" step="1" value="443500000">
+          </label>
+          <label>Duration
+            <select id="sdr-capture-duration">
+              <option value="128">128 ms</option>
+              <option value="256" selected>256 ms</option>
+              <option value="512">512 ms</option>
+            </select>
+          </label>
+          <button type="button" class="quiet" id="sdr-capture-preview">Receive and inspect</button>
+          <button type="button" class="quiet" id="sdr-capture-download">Receive and download raw I/Q</button>
+          <p id="sdr-capture-status" role="status">Idle; no SDR opened. A saved receiver index alone is never permission to capture.</p>
+          <small>Uncalibrated uint8 interleaved I/Q at 1,024,000 complex samples/s. No RF transmission, radio serial access, or persistent server capture. Downloads can contain signals from nearby transmitters.</small>
+        </div>
+      </section>
+      <details><summary>CardLink, screenshots and inbox sync?</summary><p>The bounded receive-only I/Q capture is now available; CardLink decoding, screenshot-over-RF and inbox sync remain future integrations. An RTL-SDR cannot transmit or access an LCD image unless the radio separately transmits it.</p></details>
     </section>
     <section class="panel notice radio-capability"><strong>Key handling:</strong> the browser session stores the key-file path, never the key contents. The serial device path and an independently opted-in SDR index can be remembered; the key-file path is session-only.</section>
     <footer><span class="footer-brand"><span class="brand-mark">F</span> FLUX</span><span>Connection preferences stay on this computer.</span></footer>
