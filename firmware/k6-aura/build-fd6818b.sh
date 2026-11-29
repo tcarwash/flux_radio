@@ -60,6 +60,16 @@ esac
 
 # The serial Inbox injector must be explicitly requested and can never
 # enter the standard firmware or a native Inbox build without live serial.
+# Notification LED opt-in is available only when the resident Inbox
+# supplies read-only unread counts. Never add GPIO/PWM to standard images.
+case "${K6_INBOX_LED_BREATHE:-0}" in
+  0) ;;
+  1)
+    [ "${K6_NATIVE_INBOX:-0}" = 1 ] ||
+      { echo "Inbox LED breathing requires native Inbox" >&2; exit 1; }
+    ;;
+  *) echo "K6_INBOX_LED_BREATHE must be 0 or 1" >&2; exit 1 ;;
+esac
 case "${K6_INBOX_SERIAL_TEST:-0}" in
   0) ;;
   1)
@@ -371,6 +381,9 @@ fi
 if [ "${K6_INBOX_SERIAL_TEST:-0}" = 1 ]; then
   python3 "$HERE/apply-inbox-serial-test.py" "$WORK"
 fi
+if [ "${K6_INBOX_LED_BREATHE:-0}" = 1 ]; then
+  python3 "$HERE/apply-inbox-led-breathe.py" "$WORK"
+fi
 PACK_CFG=""
 if [ "$K6_MODE_REGISTRY" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_registry"; fi
 if [ "$K6_PACKET_MAILBOX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_packet_mailbox"; fi
@@ -378,6 +391,7 @@ if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox"
 fi
 if [ "${K6_INBOX_SERIAL_TEST:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_serial_test"; fi
+if [ "${K6_INBOX_LED_BREATHE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_led_breathe"; fi
 if [ "$K6_FSK4800_RX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_fsk4800_rx"; fi
 if [ "$K6_SOTTO_RESOURCES" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_resources"; fi
 if [ "$K6_SOTTO_ASYNC_FSK" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_async_fsk"; fi
