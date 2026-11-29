@@ -1302,13 +1302,35 @@ def create_app(store: ModuleStore | None = None):
             return redirect(url_for("settings_page"))
         settings = radio_settings()
         port, key_file = settings["port"], settings["key_file"]
-        try:
-            result = subprocess.run(command, text=True, capture_output=True, timeout=60)
-        except subprocess.TimeoutExpired as exc:
-            output = (exc.stdout or "") + "\nRadio status timed out after 60 seconds."
-            return render_template("radio.html", inventory={"ok": False, "output": output,
-                                     "slots": [], "protocol": 0}, port=port, key_file=key_file,
-                                   action_result=None), 504
+        # A managed Hamlib session already owns the same serial cable.
+        # Read-only library inventory must share that LiveLink under the
+        # rig's own mutex, never start a competing installer process.
+        manager = app.config["rigctld_manager"]
+        managed = manager.status()
+        if request.form.get("legacy") == "1" and managed["state"] in ("running", "starting", "stopping"):
+            return render_template("radio.html",inventory=None,port=port,key_file=key_file,
+                action_result={"ok":False,"output":
+                    "Stop the Catalog Hamlib bridge before starting an independent legacy cable session."}),409
+        if request.form.get("legacy") != "1" and managed["state"] in ("running", "starting", "stopping"):
+            from types import SimpleNamespace
+            from k6_install import InstallError, report_library
+            lines = []
+            try:
+                def inventory_over_managed_link(link):
+                    link.status()  # reject inactive/nonresponsive firmware
+                    report_library(link, lines.append, live=True)
+                manager.with_link(port, inventory_over_managed_link)
+                result = SimpleNamespace(returncode=0, stdout="\n".join(lines), stderr="")
+            except (InstallError, BlockingIOError, OSError, RuntimeError, ValueError) as exc:
+                result = SimpleNamespace(returncode=1, stdout="", stderr=str(exc))
+        else:
+            try:
+                result = subprocess.run(command, text=True, capture_output=True, timeout=60)
+            except subprocess.TimeoutExpired as exc:
+                output = (exc.stdout or "") + "\nRadio status timed out after 60 seconds."
+                return render_template("radio.html", inventory={"ok": False, "output": output,
+                                         "slots": [], "protocol": 0}, port=port, key_file=key_file,
+                                       action_result=None), 504
         output = result.stdout + ("\n" + result.stderr if result.stderr else "")
         protocol_match = re.search(r"(?:cable session|live serial, storage protocol) (\d+)", result.stdout)
         protocol = int(protocol_match.group(1)) if protocol_match else 0

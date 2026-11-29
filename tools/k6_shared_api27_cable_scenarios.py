@@ -63,7 +63,10 @@ class VirtualPort:
 
 
 def exercise(image:Path,elf:Path,*,install_virtual:bool=False,
+             remove_virtual:bool=False,
              expected_designer:bool|None=None) -> dict:
+    if remove_virtual and not install_virtual:
+        raise ValueError("virtual removal requires an installed virtual test module")
     from unicorn import UC_HOOK_MEM_WRITE
     from modem import k6mod
     from sim.k6emu.__main__ import K6Board
@@ -119,6 +122,7 @@ def exercise(image:Path,elf:Path,*,install_virtual:bool=False,
                 if directory is None or directory:
                     raise RuntimeError("unexpected nonempty simulated KUL2 directory")
                 installation=None
+                removal=None
                 if install_virtual:
                     code,entry=k6mod.build(str(ROOT/"c/k6/mod/hostprobe.c"))
                     signed=k6mod.image(code,entry,0x6B60001D,None,level=6,lib=29)
@@ -129,6 +133,22 @@ def exercise(image:Path,elf:Path,*,install_virtual:bool=False,
                         raise RuntimeError("KUL2 install readback mismatched")
                     installation={"bytes":len(signed),"result":r,
                                   "chunks":total,"readback_match":True}
+                    if remove_virtual:
+                        removal_image=k6mod.image(
+                            b"K6ERASE",0,0x6B60001E,None,level=1,lib=29,remove=True)
+                        r,have,total,put=cable.send_image(removal_image,2)
+                        # A logical KUL2 removal acknowledges zero installed
+                        # payload bytes, not the ERASE envelope length.
+                        if r!=3 or have!=total or put!=0:
+                            raise RuntimeError(
+                                f"KUL2 module removal rejected: {r,have,total,put}")
+                        # Readback checks the directory, not just old raw
+                        # flash contents (KUL2 erase is a logical deletion).
+                        removed_directory=cable.library_directory()
+                        if removed_directory is None or 29 in removed_directory:
+                            raise RuntimeError("KUL2 virtual removal left module in directory")
+                        removal={"bytes":len(removal_image),"result":r,
+                                 "chunks":total,"directory_absent":True}
                 if cable.call(k6_install.CMD_END)!=b"":
                     raise RuntimeError("cable END response unexpected")
             finally:
@@ -142,7 +162,7 @@ def exercise(image:Path,elf:Path,*,install_virtual:bool=False,
                     "designer_capability":caps["designer"],
                     "protocol":info["protocol"],"module_slots":info["slots"],
                     "serial_watermark":watermark,
-                    "virtual_install":installation,
+                    "virtual_install":installation,"virtual_remove":removal,
                     "cable_request_bytes":sum(len(x) for x in port.requests),
                     "main_stack_margin_observed":margin,
                     "virtual_ms":round(board.cycles/96000,2),
@@ -159,10 +179,13 @@ def main()->int:
     ap.add_argument("elf",type=Path)
     ap.add_argument("--install-virtual",action="store_true",
                     help="write/readback a test module in in-memory virtual KUL2")
+    ap.add_argument("--remove-virtual",action="store_true",
+                    help="after virtual install, verify signed removal and directory deletion")
     ap.add_argument("--expect-designer",choices=("yes","no"),default=None)
     a=ap.parse_args()
     expected=None if a.expect_designer is None else a.expect_designer=="yes"
     print(json.dumps(exercise(a.image,a.elf,install_virtual=a.install_virtual,
+                              remove_virtual=a.remove_virtual,
                               expected_designer=expected),indent=2))
     return 0
 

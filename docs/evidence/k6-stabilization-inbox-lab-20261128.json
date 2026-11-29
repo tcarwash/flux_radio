@@ -1,0 +1,64 @@
+{
+  "format": "flux-fd6818b-native-inbox-rc-audit-v1",
+  "image_sha256": "1fd70ad259827bc42edcecdcb16b92cc66f5016a4687a849bc70942d0f16fa59",
+  "image_bytes": 121864,
+  "build_id": "85acc94adb6f4614",
+  "mode": "opt-in FD6818B native inbox + Designer; not a field release",
+  "flash_free_bytes": 1016,
+  "ram0_free_bytes": 356,
+  "module_arena_bytes": 11776,
+  "reserved_main_stack_bytes": 5240,
+  "linked_api27_callbacks": 6,
+  "shared_resident_bytes": 976,
+  "emulator_checks": {
+    "keypad_inbox": {
+      "passed": true,
+      "ack_dismiss": true,
+      "spi_unchanged": true
+    },
+    "host_packet_failure": {
+      "passed": true,
+      "trusted_failure_dedup": true
+    },
+    "api27_modules": {
+      "passed": true,
+      "scenarios": [
+        "afsk",
+        "afskburst",
+        "api27",
+        "host",
+        "kiss",
+        "serialstress"
+      ],
+      "minimum_main_stack_margin": 2624
+    },
+    "virtual_cable": {
+      "passed": true,
+      "virtual_install_readback": true,
+      "virtual_remove_directory_absent": true,
+      "main_stack_margin": 2072
+    }
+  },
+  "simulator_qualified": true,
+  "hardware_qualified": false,
+  "release_ready": false,
+  "physical_verification_required": [
+    "Confirm exact flashed image/build ID and recovery image on this FD6818B radio",
+    "Boot/VFO/LCD/keypad, both VFOs, Designer/Scan/Data menus and persistence",
+    "RX squelch and speaker audio, band locks and settings recovery",
+    "Native inbox local keys, battery warning, unread marker and no unintended SPI writes",
+    "Cable read and V5 capabilities; signed module load/run/remove/readback",
+    "Power switch/USB disconnect and ambiguous-operation recovery",
+    "Local PTT release, independent TIM14 TX watchdog and IRQ/stack margins on dummy load",
+    "Stable device/serial ownership with Hamlib and foreground module sessions"
+  ],
+  "not_proven_by_this_audit": [
+    "signed modules or key identity",
+    "real physical ISR timing",
+    "RF emissions and PTT watchdog behavior",
+    "actual flash/SPI endurance",
+    "LED arbitration",
+    "private Catalog inbox access or persistence",
+    "Sotto/codec API28-31"
+  ]
+}
