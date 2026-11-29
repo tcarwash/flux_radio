@@ -64,6 +64,34 @@ SHA256:
 Linked build ID `676cfb022a3e5b63`; size 120,160 bytes, 2,720 free
 of 122,880 flash bytes.
 
-**No radio flash or live KUL2 changes were performed for this correction.**
-The previously flashed, healthy physical build remains
-`5b635b72abb0dbd9` until the user opts into replacing it.
+## Physical flash follow-up — 2026-11-29
+
+The user authorized replacing the previous standard build. Firmware **was
+flashed** through the stock UPDATE loader using
+`python3 tools/k6_install.py --port /dev/ttyUSB0 flash .local/surf-conditional/flux-standard-surf-conditional.bin`:
+**118/118 KiB sent; exit status 0; restart issued**. No manual power-cycle.
+The tool confirmed no key placeholder and wrote the audited bytes unchanged.
+Flash log: `.local/surf-conditional/hardware-flash-20261129.log`.
+
+After restart:
+- Connected radio **reported the exact new build ID `676cfb022a3e5b63`**
+  (verified through live installer status).
+- RX standby idle and PTT off; battery ~7.79 V.
+- Both VFO frequencies remained 446.000 MHz. A was USB after reboot
+  and B FM. Immediately before flashing live status had reported A FM;
+  the reboot appears to have restored an earlier persisted USB setting.
+  This was documented and left unchanged.
+- Live capabilities `virtual_keys` and `screenshot` were advertised.
+- **All 20** existing KUL2 objects retained, including CARD LINK,
+  FLUX TNC and GPS SYNC.
+- Read-only post-flash 4-KiB factory calibration sector and 512-KiB
+  packed library were both **byte-for-byte identical** to the verified
+  private preflash SPI backup at
+  `/home/tyler/flux-backups/k6-spiflash-prestandard-20261129T1355PST.bin`.
+  This path must remain private; never commit the backup.
+- Cooperative bench lock was released, and the final serial session closed.
+
+The five *compiled-emulator* hotkey cases include absent SURF; the new
+BAND assignment **selection text itself still needs an on-radio UI check**.
+No physical PTT or modem/RF testing was performed; no module was launched.
+The new image is the current installed physical radio firmware.
