@@ -48,7 +48,7 @@ def verify_hotkeys(result: dict) -> dict:
             and result.get("no_radio_tx") is True,
             "hotkeys: missing full-board, virtual-only pass")
     cases = result.get("cases")
-    expected = ("band-default", "band-scan", "side1", "menu")
+    expected = ("band-default", "band-scan", "side1", "menu", "band-missing")
     require(isinstance(cases, list)
             and tuple(case.get("case") for case in cases if isinstance(case, dict)) == expected
             and len(cases) == len(expected), "hotkeys: incomplete compiled key scenarios")
@@ -65,6 +65,10 @@ def verify_hotkeys(result: dict) -> dict:
             require(counts["scan"] >= 1 and counts["run"] == 0
                     and counts["surf"] == 0 and case.get("module_return") is None,
                     "hotkeys: custom BAND bypassed assignment")
+        elif name == "band-missing":
+            require(counts["run"] == counts["surf"] == counts["scan"] == counts["side"] == 0
+                    and case.get("module_return") is None,
+                    "hotkeys: uninstalled SURF was dispatched")
         else:
             require(counts["run"] == 1 and case.get("module_return") == 73,
                     "hotkeys: unexpected module dispatch")

@@ -19,12 +19,12 @@ def hotkey_result():
         "passed": True, "no_physical_hardware": True, "no_radio_tx": True,
         "cases": [
             dict(case=name, passed=True, virtual_spi_unchanged=True,
-                 counts={"run": 0 if name == "band-scan" else 1,
+                 counts={"run": 0 if name in ("band-scan", "band-missing") else 1,
                          "surf": 1 if name == "band-default" else 0,
                          "scan": 1 if name == "band-scan" else 0,
                          "native": 0, "side": 1 if name == "side1" else 0},
-                 module_return=None if name == "band-scan" else 73)
-            for name in ("band-default", "band-scan", "side1", "menu")
+                 module_return=None if name in ("band-scan", "band-missing") else 73)
+            for name in ("band-default", "band-scan", "side1", "menu", "band-missing")
         ],
     }
 
@@ -38,6 +38,7 @@ def hotkey_result():
     lambda data: data["cases"][2]["counts"].update(side=0),
     lambda data: data["cases"][3].update(module_return=0),
     lambda data: data["cases"][0]["counts"].update(surf=0),
+    lambda data: data["cases"][4]["counts"].update(surf=1),
 ])
 def test_hotkey_gate_rejects_unsafe_or_partial_pass(mutator):
     good = hotkey_result()

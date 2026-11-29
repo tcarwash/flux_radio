@@ -88,6 +88,13 @@ pub(super) fn key_module_label(raw:u8)->Option<&'static str>{
 #[cfg(feature = "blowfang-host")]
 pub(super) fn key_module_present(raw:u8)->bool {action_slot(raw).is_some()}
 #[cfg(feature = "blowfang-host")]
+pub(super) fn key_surf_present()->bool {
+    // The historical BAND=9 shortcut is a compatibility alias, not a
+    // built-in key action. Only expose it if the installed SURF module
+    // explicitly registered K6_ACTION_SURF_OPEN (32).
+    key_module_label(32)==Some("SURF")
+}
+#[cfg(feature = "blowfang-host")]
 #[inline(never)]
 pub(super) fn key_module_run(app:&mut App,raw:u8)->bool{
     if app.pager.play_pending || stream_on() || app.transmitting {return false;}
@@ -143,7 +150,13 @@ patch("app/settings_ops.rs", old, new)
 patch("app/settings_ops.rs", '            let idx = current_value(app, item).clamp(0, 11) as u8;\n            let _ = write!(w, "{}", keyfn::from_u8(idx).label());', '''            let idx = current_value(app, item) as u8;
             #[cfg(feature = "blowfang-host")]
             if item == SettingItem::BandShort && idx == 9 {
-                let _ = w.write_str("SURF");
+                // A saved legacy value may outlive removal of SURF.
+                // Never advertise a nonexistent installed module.
+                let _ = w.write_str(if super::pager::key_surf_present() {
+                    "SURF"
+                } else {
+                    "UNAVAILABLE"
+                });
                 return;
             }
             #[cfg(feature = "blowfang-host")]
@@ -162,7 +175,7 @@ pub(super) fn step_assignment(cur: i32, up: bool, include_surf: bool) -> i32 {
     loop {
         v += if up { 1 } else { -1 };
         if !(0..255).contains(&v) { return cur; }
-        if v == 0 || (include_surf && v == 9) || from_u8(v as u8) != KeyFunction::None ||
+        if v == 0 || (include_surf && v == 9 && super::pager::key_surf_present()) || from_u8(v as u8) != KeyFunction::None ||
             super::pager::key_module_present(v as u8) { return v; }
     }
 }

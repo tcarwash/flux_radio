@@ -17,7 +17,7 @@ def test_compiled_band_module_and_menu_paths():
     result=exercise(Path(image),Path(elf))
     assert result["passed"]
     assert [row["case"] for row in result["cases"]]==[
-        "band-default","band-scan","side1","menu"]
+        "band-default","band-scan","side1","menu","band-missing"]
     assert all(row["virtual_spi_unchanged"] for row in result["cases"])
 
 
@@ -28,7 +28,10 @@ def test_builder_keeps_default_surf_and_reachable_key_setting():
     assert 'if raw == 9 {' in band
     assert 'keyfn::invoke(app, syst, keyfn::from_u8(raw))' in band
     assert 'item == SettingItem::BandShort && idx == 9' in keys
-    assert 'let _ = w.write_str("SURF")' in keys
-    assert '(include_surf && v == 9)' in keys
+    assert 'key_module_label(32)==Some("SURF")' in keys
+    assert 'super::pager::key_surf_present()' in keys
+    assert '"UNAVAILABLE"' in keys
+    assert 'pager::key_surf_present()' in band
+    assert '(include_surf && v == 9 && super::pager::key_surf_present())' in keys
     assert 'item == SettingItem::BandShort)' in keys
     assert 'pager::key_module_present(raw)' in keys

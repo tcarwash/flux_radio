@@ -17,7 +17,13 @@ replacement = r"""\1KeyId::Band => {
                     {
                         let raw = short_function(app, ev.key);
                         if raw == 9 {
-                            let _ = pager::host_dispatch_module(app, b"SURF");
+                            // The default compatibility alias is present only
+                            // while SURF itself declares action 32 in KUL2.
+                            // Refresh because live serial may have removed it.
+                            pager::key_catalog_refresh(app);
+                            if pager::key_surf_present() {
+                                let _ = pager::host_dispatch_module(app, b"SURF");
+                            }
                         } else {
                             keyfn::invoke(app, syst, keyfn::from_u8(raw));
                         }

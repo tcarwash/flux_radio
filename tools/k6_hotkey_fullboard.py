@@ -33,7 +33,8 @@ def run_case(image, elf, module, case):
     from sim.k6emu.__main__ import K6Board
     spi=bytearray(b"\xff"*(2*1024*1024))
     spi[0xb000:0xb004]=b"AURA"
-    spi[BASE:END]=compact({22:module})[0]
+    # A stale default BAND=9 must not advertise/launch SURF after uninstall.
+    spi[BASE:END]=compact({} if case=="band-missing" else {22:module})[0]
     # Simulated existing settings: side1_short=19, band_short=23.
     payload=bytearray(212)
     payload[19]=32 if case=="side1" else 0
@@ -88,6 +89,9 @@ def run_case(image, elf, module, case):
             if case=="band-scan":
                 if counts["scan"]<1 or counts["surf"] or counts["run"]:
                     raise RuntimeError(f"{case}: wrong native assignment dispatch: {counts} {out[-200:]!r}")
+            elif case=="band-missing":
+                if counts["surf"] or counts["run"] or counts["side"] or counts["scan"]:
+                    raise RuntimeError(f"{case}: absent SURF was dispatched: {counts} {out[-200:]!r}")
             else:
                 if counts["run"]!=1 or b"K6 MOD ret=73 " not in out:
                     raise RuntimeError(f"{case}: module not executed: {counts} {out[-500:]!r}")
@@ -98,7 +102,7 @@ def run_case(image, elf, module, case):
             if spi!=board.flash_data:
                 raise RuntimeError(f"{case}: virtual SPI was modified")
             return {"case":case,"passed":True,"counts":counts,
-                    "module_return":73 if case!="band-scan" else None,
+                    "module_return":73 if case not in ("band-scan","band-missing") else None,
                     "virtual_spi_unchanged":True}
 
 def exercise(image,elf):
@@ -112,7 +116,7 @@ def exercise(image,elf):
     code,entry=k6mod.build(str(ROOT/"c/k6/mod/hotkey_probe.c"))
     module=k6mod.image(code,entry,0x6B60002A,None,level=6,lib=22)
     cases=[run_case(image,elf,module,case) for case in
-           ("band-default","band-scan","side1","menu")]
+           ("band-default","band-scan","side1","menu","band-missing")]
     return {"passed":True,"cases":cases,"gate":gate,
             "no_physical_hardware":True,"no_radio_tx":True}
 
