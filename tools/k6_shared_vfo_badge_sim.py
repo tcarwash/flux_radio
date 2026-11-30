@@ -89,7 +89,7 @@ def exercise(image:Path,elf:Path) -> dict:
                 image_sha256=hashlib.sha256(image.read_bytes()).hexdigest(),
                 flash_delta_bytes=image.stat().st_size-122016,
                 healthy=healthy,low_battery=low,
-                controls="read only; factory standby indicator; no LED, action, persistence or Designer theme overlay",
+                controls="read only; factory VFO pixels only; themed VFO has a separate exact-image test",
                 physical_radio_access=False)
 
 

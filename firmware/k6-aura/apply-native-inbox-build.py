@@ -15,7 +15,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from k6_native_inbox_probe import apply as apply_inbox
-from k6_shared_vfo_badge_probe import BADGE, ANCHOR as BADGE_ANCHOR
+from k6_shared_vfo_badge_probe import ANCHOR as BADGE_ANCHOR
 
 MAIN_INIT = '''    // K6_NATIVE_INBOX_RESIDENT_BEGIN: only the opt-in host owns notifications.
     #[cfg(k6_native_inbox)]
@@ -73,16 +73,68 @@ def patch_main(work: Path):
         '        let due = scheduler.tick();\n'+MAIN_PACKET.rstrip()+'\n        #[cfg(k6_live_serial)]')
     if s!=main.read_text():main.write_text(s)
 
+# Both the factory and Designer VFO paths must draw the same resident,
+# read-only indicator AFTER their background/widgets have finished.
+SHARED_BADGE_CALL = '''    // K6_SHARED_VFO_BADGE_BEGIN
+    #[cfg(k6_shared_vfo_badge)]
+    draw_unread_badge(lcd);
+    // K6_SHARED_VFO_BADGE_END
+'''
+SHARED_BADGE_DRAW = '''
+// Resident unread count is UI-only. No action, storage or radio access.
+// A solid seven-pixel status patch keeps the symbol visible over custom art.
+#[cfg(k6_shared_vfo_badge)]
+#[inline(never)]
+pub(crate) fn draw_unread_badge<D>(lcd: &mut D)
+where D: DrawTarget<Color=BinaryColor>
+{
+    if unsafe {
+        extern "C" { fn k6_shared_vfo_unread() -> u32; }
+        k6_shared_vfo_unread() != 0
+    } {
+        lcd.fill_solid(&Rectangle::new(Point::new(73,0),Size::new(7,8)), BinaryColor::Off).ok();
+        Text::new("!", Point::new(74, FONT_5X8.baseline as i32),
+                  MonoTextStyle::new(&FONT_5X8, BinaryColor::On))
+            .draw(lcd).ok();
+    }
+}
+'''
+THEMED_BADGE_ANCHOR = '            if !themed { draw_standby(display.as_draw_target(), &*app); }'
+THEMED_BADGE_CALL = '''            if !themed { draw_standby(display.as_draw_target(), &*app); }
+            // A Designer theme draws instead of factory standby. Overlay the
+            // same native unread marker after its background and widgets.
+            #[cfg(k6_shared_vfo_badge)]
+            if themed { standby::draw_unread_badge(display.as_draw_target()); }'''
+
 def patch_badge(work: Path):
     p=work/'src/ui/standby.rs'
     s=p.read_text()
-    if 'K6_SHARED_VFO_BADGE_BEGIN' in s:
-        if s.count('K6_SHARED_VFO_BADGE_BEGIN')!=1 or 'k6_shared_vfo_unread' not in s:
-            raise ValueError('ambiguous previously installed VFO badge')
+    if SHARED_BADGE_CALL in s:
+        if (s.count(SHARED_BADGE_CALL)!=1 or
+            s.count('pub(crate) fn draw_unread_badge')!=1 or
+            s.count('fn k6_shared_vfo_unread() -> u32;')!=1):
+            raise ValueError('partial or duplicated shared VFO badge')
+        # Generated overlay already applied; validate themed call below.
+    elif 'K6_SHARED_VFO_BADGE_BEGIN' in s:
+        raise ValueError('ambiguous existing VFO badge; refusing to overwrite')
+    else:
+        if s.count(BADGE_ANCHOR)!=1 or s.count('pub fn draw_standby<')!=1:
+            raise ValueError('factory VFO status anchor missing or duplicated')
+        s=s.replace(BADGE_ANCHOR,BADGE_ANCHOR+SHARED_BADGE_CALL,1)
+        s+=SHARED_BADGE_DRAW
+        p.write_text(s)
+
+    ui=work/'src/ui/mod.rs'
+    code=ui.read_text()
+    if THEMED_BADGE_CALL in code:
+        if code.count(THEMED_BADGE_CALL)!=1:
+            raise ValueError('duplicated Designer badge draw path')
         return
-    if s.count(BADGE_ANCHOR)!=1:
-        raise ValueError('VFO status bar location missing')
-    p.write_text(s.replace(BADGE_ANCHOR,BADGE_ANCHOR+BADGE,1))
+    if 'standby::draw_unread_badge(' in code:
+        raise ValueError('foreign Designer badge draw path')
+    if code.count(THEMED_BADGE_ANCHOR)!=1:
+        raise ValueError('Designer VFO dispatch anchor missing or duplicated')
+    ui.write_text(code.replace(THEMED_BADGE_ANCHOR,THEMED_BADGE_CALL,1))
 
 def link_c(work: Path, source: str, name: str):
     archive=work/'lib/libsotto_k6.a'
