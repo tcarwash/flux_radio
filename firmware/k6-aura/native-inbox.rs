@@ -131,6 +131,25 @@ fn draw_item<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, index: u8, chosen:
     small(lcd, 0, y, &line[..n.min(32)], !selected);
 }
 
+// Trusted host nonce carries only a fixed, allowlisted reason in its high
+// byte. Never derive SYSTEM/ERROR from module-controlled radio metadata.
+fn system_facility_level(n: &Notice) -> &'static [u8] {
+    if n.source != 0 || (n.kind != 1 && n.kind != 2) {
+        return b"LOCAL SYSTEM";
+    }
+    match n.nonce >> 24 {
+        1 => b"SERIAL WARN",
+        2 => b"SERIAL INFO",
+        3 => b"MODEM WARN",
+        4 => b"MODEM ERROR",
+        5 => b"STORE ERROR",
+        6 => b"POWER WARN",
+        7 => b"SYSTEM INFO",
+        8 => b"STORE ERROR",
+        _ => b"LOCAL SYSTEM",
+    }
+}
+
 #[inline(never)]
 fn draw_details<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, index: u8) {
     let mut record = core::mem::MaybeUninit::<Notice>::uninit();
@@ -145,9 +164,11 @@ fn draw_details<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, index: u8) {
         len = add(&mut field, len, b"FROM ");
         len = add(&mut field, len, caller(&n));
     } else if n.kind == 3 {
-        len = add(&mut field, len, b"MODEM STATUS");
+        len = add(&mut field, len, if n.source != 0 {
+            b"RADIO NOTICE"
+        } else { b"MODEM STATUS" });
     } else {
-        len = add(&mut field, len, b"LOCAL SYSTEM");
+        len = add(&mut field, len, system_facility_level(&n));
     }
     small(lcd, 2, 43, &field[..len], true);
     if n.kind == 4 || n.kind == 3 {

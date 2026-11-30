@@ -70,7 +70,8 @@ int main(void) {
 
 def test_vfo_only_indicator_has_no_radio_actions():
     c=(ROOT/"c/k6/mod/k6_shared_vfo_readout.c").read_text()
-    assert "K6_SHARED_RESIDENT.notifications.unread" in c
+    # Badge reflects the policy-filtered VFO sink, not every quiet INFO.
+    assert "k6ne_unread_vfo(&K6_SHARED_RESIDENT.notifications)" in c
     for forbidden in ("tx_on(", "tx_off(", "gpio", "spi_write",
                       "k6sn_user_action(", "k6sn_publish(", "k6mb_rx_put("):
         assert forbidden not in c

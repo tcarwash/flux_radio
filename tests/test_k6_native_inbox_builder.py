@@ -145,7 +145,13 @@ def test_native_build_has_no_data_exposure_and_no_sotto_tail_edits():
     source=(ROOT/'c/k6/mod/k6_shared_resident_probe.c').read_text()
     assert 'k6ss_report_packet_result' in source
     assert 'observed_failed_generation' in source
-    assert 'k6sn_publish(' not in source
+    # The new host-only RX adapter can publish a fixed metadata notice,
+    # but never accepts a free-form module message or SYSTEM/ERROR origin.
+    assert 'k6sn_publish(' in source
+    assert 'mode_id,K6SN_MODEM,K6SN_ACT_ACK,0,0' in source
+    assert 'msg,8,generation,3600000u' in source
+    assert '!mode_id || mode_id==0xffffu || !generation' in source
+    assert 'serial_radio_mode=mode_id' in source
     for bad in ('tx_on(', 'tx_off(', 'fl_prog(', 'fl_erase(', 'serial_write(', 'api28', 'api29'):
         assert bad not in source
     core=(ROOT/'firmware/k6-aura/apply-native-inbox-build.py').read_text()

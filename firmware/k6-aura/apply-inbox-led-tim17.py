@@ -174,6 +174,89 @@ PAGER = """    // K6_INBOX_TIM17_PWM_BEGIN: never let a module inherit TIM17 or 
     app.notification_led_release_for_module();
 """
 
+# Preserve known v1 overlays in reused generated Aura checkouts, upgrading
+# exactly one complete installation rather than reinserting/duplicating it.
+LEGACY_DEVICE_FIELDS=DEVICE_FIELDS
+LEGACY_INIT=INIT
+LEGACY_HELPERS=HELPERS
+LEGACY_APP=APP
+LEGACY_MAIN=MAIN
+
+DEVICE_FIELDS=DEVICE_FIELDS.replace(
+    "    last_tick: u16,\n",
+    "    last_tick: u16,\n    #[cfg(k6_inbox_tim17_pwm)]\n    last_pattern: u8,\n")
+INIT=INIT.replace(
+    "            last_tick: crate::hal::uptime::now(),\n",
+    "            last_tick: crate::hal::uptime::now(),\n"
+    "            #[cfg(k6_inbox_tim17_pwm)]\n            last_pattern: 0,\n")
+HELPERS=HELPERS.replace(
+    "        &mut self, syst: &mut cortex_m::peripheral::SYST, unread: bool\n",
+    "        &mut self, syst: &mut cortex_m::peripheral::SYST, pattern: u8\n")
+HELPERS=HELPERS.replace(
+    "        self.last_tick = now;\n        if self.on || !unread {\n"
+    "            self.led_pwm_stop();\n            if !unread { self.phase_ticks = 0; }",
+    "        self.last_tick = now;\n"
+    "        if self.last_pattern != pattern {\n"
+    "            self.last_pattern = pattern;\n"
+    "            self.phase_ticks = 0;\n"
+    "        }\n"
+    "        if self.on || pattern == 0 {\n"
+    "            self.led_pwm_stop();\n            if pattern == 0 { self.phase_ticks = 0; }")
+HELPERS=HELPERS.replace(
+    """            let ms = phase / 10;
+            let ramp = if ms <= 2000 { ms } else { 4000 - ms };
+            let step = ramp / 50;
+            let duty = (step * step) / 8;     // 0..200 / 1000 (20% peak)
+            Self::led_wr(0x4001_4834, duty); // TIM17 CCR1""",
+    """            let ms = phase / 10;
+            // Policy-selected envelope; TIM17 remains the only PB7 writer.
+            // 1: familiar quadratic breathe; 2: double pulse (warnings);
+            // 3: rapid repeating pulse (errors). 400/1000 max duty.
+            let duty = match pattern {
+                1 => {
+                    let ramp = if ms <= 2000 { ms } else { 4000 - ms };
+                    let step = ramp / 50;
+                    (step * step) / 8
+                }
+                2 => if ms < 140 || (280..420).contains(&ms) { 300 } else { 0 },
+                3 => if ms % 260 < 120 { 400 } else { 0 },
+                _ => 0,
+            };
+            Self::led_wr(0x4001_4834, duty); // TIM17 CCR1""")
+APP=APP.replace(
+    "syst: &mut SYST, unread: bool)",
+    "syst: &mut SYST, pattern: u8)").replace(
+    "notification_idle_delay(syst, unread)",
+    "notification_idle_delay(syst, pattern)")
+MAIN=MAIN.replace(
+    """            let unread = shared_probe_ready
+                && !app.is_transmitting() && !app.cw_key_down()
+                && !app.power_save_is_asleep()
+                && unsafe { k6_shared_vfo_unread() != 0 };
+            app.notification_led_idle(&mut cp.SYST, unread);""",
+    """            unsafe extern "C" { fn k6_shared_notification_led() -> u32; }
+            let pattern = if shared_probe_ready
+                && !app.is_transmitting() && !app.cw_key_down()
+                && !app.power_save_is_asleep() {
+                unsafe { k6_shared_notification_led() as u8 }
+            } else { 0 };
+            app.notification_led_idle(&mut cp.SYST, pattern);""")
+
+LEGACY_MIGRATIONS = {
+    DEVICE_FIELDS+"    on: bool,\n":
+        LEGACY_DEVICE_FIELDS+"    on: bool,\n",
+    "            on: false,\n"+INIT:
+        "            on: false,\n"+LEGACY_INIT,
+    HELPERS+TOGGLE+"    pub fn toggle(&mut self) {":
+        LEGACY_HELPERS+TOGGLE+"    pub fn toggle(&mut self) {",
+    APP+"    pub fn poll_backlight(":
+        LEGACY_APP+"    pub fn poll_backlight(",
+    MAIN+"        #[cfg(not(k6_inbox_tim17_pwm))]\n"
+         "        delay::ms(&mut cp.SYST, 10);\n    }\n}\n":
+        LEGACY_MAIN+"        #[cfg(not(k6_inbox_tim17_pwm))]\n"
+         "        delay::ms(&mut cp.SYST, 10);\n    }\n}\n",
+}
+
 def replace_one(file:Path, old:str, new:str):
     data=file.read_text()
     # The normal generated Aura checkout is reused. The *entire* known
@@ -182,6 +265,10 @@ def replace_one(file:Path, old:str, new:str):
     if new in data:
         if data.count(new) != 1:
             raise ValueError(f"Duplicated TIM17 overlay in {file}")
+        return
+    legacy=LEGACY_MIGRATIONS.get(new)
+    if legacy is not None and data.count(legacy)==1:
+        file.write_text(data.replace(legacy,new,1))
         return
     if data.count(old) != 1:
         raise ValueError(f"Unexpected overlay anchor in {file}: {old[:55]!r} ({data.count(old)})")

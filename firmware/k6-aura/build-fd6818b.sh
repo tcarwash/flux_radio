@@ -780,6 +780,9 @@ python3 "$HERE/apply-no-voice-scrambler.py" "$WORK"
 python3 "$HERE/apply-no-mdc-roger.py" "$WORK"
 # Retire automatic analog DTMF ANI and contact-selective calling.
 python3 "$HERE/apply-no-auto-ani.py" "$WORK"
+if [ "${K6_NATIVE_INBOX:-0}" = 1 ] && [ "${K6_PACKET_MAILBOX:-0}" = 1 ]; then
+  python3 "$HERE/apply-notification-routing.py" "$WORK"
+fi
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"

@@ -6,6 +6,7 @@
 #ifndef K6_SHARED_HOST_EVENTS_H
 #define K6_SHARED_HOST_EVENTS_H
 #include "k6_shared_services.h"
+#include "k6_notification_engine.h"
 
 /* Stable numeric reasons, not module-supplied strings. Safe to display to a
  * user and audit. A source==0 SYSTEM/ERROR notice can only originate here. */
@@ -31,7 +32,12 @@ K6MB_FN int k6ss_publish_host_event(k6ss_bus_t *bus, uint32_t now_ms,
   uint8_t kind = K6SN_ERROR;
   uint8_t action = K6SN_ACT_ACK;
   uint32_t ttl_ms = 900000u;
-  if (!bus || !sequence_out) return K6SN_E_INVALID;
+  unsigned facility,level,route;
+  if (!bus || !sequence_out ||
+      k6ne_host_class(reason,&facility,&level)!=K6SN_OK)
+    return K6SN_E_INVALID;
+  route=k6ne_route(facility,level);
+  if (!(route&K6NE_TO_INBOX)) return K6SN_E_REFUSED;
   switch (reason) {
   case K6HE_SERIAL_BUSY:
     message=(const uint8_t *)"SERIAL PORT BUSY";len=16;

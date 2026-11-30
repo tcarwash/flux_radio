@@ -161,9 +161,18 @@ def run_case(image: Path, table: dict, name: str) -> dict:
             if state[1]!=1 or state[2]!=0 or int.from_bytes(state[4:8],"little")!=1:
                 raise RuntimeError(f"API27 mailbox RX ring mismatch: {state[:16].hex()}")
             if resident_bytes==976:
-                # Inbox builds have the extra C-native notification shelf.
-                if state[720]!=1 or state[754:765]!=b"LOW BATTERY":
-                    raise RuntimeError("C battery notice lost during API27 module execution")
+                # Inbox builds have the extra C-native notice shelf.
+                # A notification-engine host publishes metadata for the
+                # accepted API27 RX frame *in addition* to the trusted
+                # low-battery notice; this is not a second notification bus.
+                new_rx="k6_shared_notice_radio_frame" in table
+                wanted=2 if new_rx else 1
+                if (state[720]!=wanted or state[721]!=wanted or
+                    state[754:765]!=b"LOW BATTERY" or
+                    (new_rx and state[810:818]!=b"RX FRAME")):
+                    raise RuntimeError(
+                        f"C notice count={state[720]} unread={state[721]} "
+                        f"battery={state[754:765]!r} radio={state[810:818]!r}")
         # Actual module stack service reports its own stack_free, a distinct
         # region from the C resident object/main stack.
         import re

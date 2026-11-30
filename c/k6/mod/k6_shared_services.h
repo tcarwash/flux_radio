@@ -8,6 +8,7 @@
 #define K6_SHARED_SERVICES_H
 #include "k6_packet_mailbox.h"
 #include "k6_shared_notifications.h"
+#include "k6_notification_engine.h"
 #include "k6_standby_policy.h"
 
 typedef struct {
@@ -43,7 +44,8 @@ K6MB_FN int k6ss_rx_put(k6ss_bus_t *s,uint32_t now,uint16_t mode_id,
   *notice_rc=K6SN_E_INVALID;
   r=k6mb_rx_put(&s->packets,mode_id,payload,len,generation);
   if (r!=K6MB_OK) return r;
-  if (mode_id && preview && preview_len && preview_len<=K6SN_TEXT_MAX) {
+  if (mode_id && preview && preview_len && preview_len<=K6SN_TEXT_MAX &&
+      (k6ne_route(K6NE_F_RADIO,K6NE_NOTICE)&K6NE_TO_INBOX)) {
     *notice_rc=k6sn_publish(&s->notifications,now,mode_id,K6SN_INBOX,
                             K6SN_ACT_OPEN,0,callsign,preview,preview_len,
                             *generation,3600000u,&seq);
