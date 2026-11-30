@@ -38,6 +38,7 @@ import hmac
 import secrets
 import json
 import os
+import re
 import shutil
 import struct
 import sys
@@ -48,6 +49,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 from modem import k6mod  # noqa: E402
+import k6_module_resources as modres
 
 # ---- the cable session's and Aura's CPS frames: A6 cmd addr(2) len(2) data CRC-16/XMODEM(2) ----
 
@@ -725,6 +727,11 @@ def load_bundle(d):
             raise InstallError(f"{d}/{name} doesn't match the manifest (damaged download?)")
     for e in m["library"]:
         e["path"] = os.path.join(d, e["file"])
+        if e.get("kind") == "module":
+            try:
+                modres.manifest_match(e, open(e["path"], "rb").read())
+            except ValueError as exc:
+                raise InstallError(f"invalid module resources: {exc}") from exc
     return m
 
 
@@ -741,6 +748,8 @@ def cmd_module_bundle(a, log=print):
     """Package one module without binding it to a radio slot."""
     auto_marker(a.id)
     if a.source.endswith(".c"):
+        if getattr(a,"ram_scratch",None) is not None or getattr(a,"spi_workspace",None) is not None:
+            raise InstallError("C source resource declarations come from K6_MODULE_* macros, not CLI overrides")
         code, entry = k6mod.build(a.source)
         level = k6mod.source_level(a.source) if a.level is None else a.level
         if entry != k6mod.bin_entry(code):
@@ -750,6 +759,31 @@ def cmd_module_bundle(a, log=print):
             raise InstallError("--level is required for a prebuilt binary")
         code = open(a.source, "rb").read()
         level = a.level
+    try:
+        if a.source.endswith(".c"):
+            declared = modres.requirements_from_source(a.source)
+            # Only annotated source gets a signed K6RS trailer; legacy
+            # modules remain byte-identical to old builds.
+            source = open(a.source).read()
+            annotated = bool(re.search(
+                r"^\s*#\s*define\s+K6_MODULE_(?:RAM_SCRATCH|SPI_WORKSPACE)\b",
+                source, re.M))
+            if annotated:
+                code = modres.attach(code, declared)
+            else:
+                declared = None
+        else:
+            if getattr(a, "ram_scratch", None) is not None or getattr(a, "spi_workspace", None) is not None:
+                declared = modres.validate(dict(
+                    ram_scratch_bytes=getattr(a, "ram_scratch", None) or 0,
+                    spi_workspace_bytes=getattr(a, "spi_workspace", None) or 0))
+                code = modres.attach(code, declared)
+            else:
+                declared = modres.decode(code)
+        if declared and declared["spi_workspace_bytes"] and level < modres.SPI_WORKSPACE_API:
+            raise InstallError("SPI workspace modules require API level 32")
+    except ValueError as exc:
+        raise InstallError(str(exc)) from exc
     if not 1 <= level <= 255 or not code or len(code) + 48 > LIB_SLOT:
         raise InstallError("invalid API level or module too large for a slot")
     os.makedirs(a.output, exist_ok=True)
@@ -760,6 +794,8 @@ def cmd_module_bundle(a, log=print):
                 "library": [{"id": a.id, "kind": "module", "file": filename,
                              "name": k6mod.module_name(code) or a.id, "level": level}],
                 "sha256": {filename: hashlib.sha256(code).hexdigest()}}
+    if declared is not None:
+        manifest["library"][0]["resources"] = declared
     with open(os.path.join(a.output, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")
@@ -1009,6 +1045,33 @@ def allocate_slots(c, entries, info, key):
     return entries
 
 
+def validate_module_memory(entries, info, cable, caps=None):
+    """Fail closed on explicit K6RS requirements BEFORE any library mutations.
+
+    Undeclared legacy images still use the module's existing runtime
+    checks. The host must report a nonzero arena size.
+    """
+    if not any(e.get("kind") == "module" and e.get("resources") is not None
+               for e in entries):
+        return
+    try:
+        if caps is None:
+            caps = cable.capabilities()
+        for entry in entries:
+            if entry.get("kind") != "module":
+                continue
+            code = entry.get("code")
+            if code is None:
+                code = open(entry["path"], "rb").read()
+            req = modres.manifest_match(entry, code)
+            if req is not None:
+                modres.check_fit(req, len(code), info["arena"],
+                                 automatic=bool(entry.get("_auto") or entry.get("slot") is None),
+                                 api_level=caps.get("module_api_max"))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise InstallError(f"module memory preflight refused: {exc}") from exc
+
+
 def check_module_api(c, entries, log=print):
     """API 23+ hosts expose CAPS. Refuse incompatible uploads before allocating slots.
     Preserve legacy cable support for older modules whose hosts predate CAPS."""
@@ -1081,6 +1144,7 @@ def load(c, bundle, key, serials, log=print, only=None, verify=False, force=Fals
                 f"(bundle {want.hex()}); flash the bundle's image first")
             entries = [e for e in entries if e["kind"] != "page"]
     check_module_api(c, entries, log)
+    validate_module_memory(entries, info, c)
     entries = allocate_slots(c, entries, info, key)
     for entry in entries:
         if entry.get("_auto"):
@@ -1126,6 +1190,7 @@ def live_load(link, bundle, key_file, serials, log=print, only=None, required_ca
         raise InstallError("Radio lacks required capability: "+", ".join(missing))
     if any(not 1<=e.get("level",1)<=caps["module_api_max"] for e in entries):
         raise InstallError("Module API not supported by this firmware")
+    validate_module_memory(entries,link.info(),link,caps)
     entries=allocate_slots(link,entries,link.info(),key)
     slots=[e["slot"] for e in entries]
     if len(set(slots))!=len(slots) or any(type(slot) is not int or slot not in AUTO_SLOTS for slot in slots):
@@ -1516,6 +1581,8 @@ def main(argv=None, log=None, ask=input):
     mb.add_argument("source", help="module C source or prebuilt binary")
     mb.add_argument("--id", required=True, help="stable globally unique module ID")
     mb.add_argument("--level", type=int, help="module API level (required for a binary)")
+    mb.add_argument("--ram-scratch", type=int, help="RAM scratch bytes for a prebuilt binary")
+    mb.add_argument("--spi-workspace", type=int, help="SPI workspace bytes for a prebuilt binary")
     mb.add_argument("-o", "--output", required=True)
     a = ap.parse_args(argv)
     try:

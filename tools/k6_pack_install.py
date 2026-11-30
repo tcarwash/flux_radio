@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tools'))
 from k6_feature_packs import DEFAULT, resolve
 from k6_build_identity import image_build_id
+from k6_module_resources import manifest_match, validate as validate_memory
 
 
 class PackError(ValueError):
@@ -101,6 +102,12 @@ def verify_pack(root, spec, *, require_attested=True):
         entry = manifest['library'][0]
         if entry['id'] != mod['id'] or entry['level'] != mod['api_level'] or entry['file'] != module_path.name:
             raise PackError(f'module manifest differs from lockfile: {mod["name"]}')
+        try:
+            req = manifest_match(entry, module_path.read_bytes())
+            if (req or None) != (validate_memory(mod['resources']) if 'resources' in mod else None):
+                raise ValueError("pack lockfile disagrees with signed resources")
+        except ValueError as exc:
+            raise PackError(f'invalid module resources {mod["name"]}: {exc}') from exc
         hashes = manifest.get('sha256')
         if hashes is not None:
             if not isinstance(hashes, dict) or hashes.get(module_path.name) != mod['sha256']:
@@ -265,7 +272,8 @@ def provision_pack(root, spec, port, key_file=None, *, action, mode='cable', log
                 raise PackError(f"module changed during verification: {module['name']}")
             radio.k6mod.bin_entry(code)
             entries.append({'path': path, 'code': code, 'id': module['id'], 'name': module['name'],
-                            'kind': 'module', 'level': module['api_level']})
+                            'kind': 'module', 'level': module['api_level'],
+                            **({'resources': module['resources']} if 'resources' in module else {})})
 
     retained_directory = None
 

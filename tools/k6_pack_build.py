@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from k6_feature_packs import DEFAULT, resolve, THEMES, DEFAULT_THEME, validate_theme, TX_PROFILES, DEFAULT_TX_PROFILE, validate_tx_profile
 import k6_install
+from k6_module_resources import check_fit, manifest_match
 from k6_flash_policy import assess, flash_bytes
 from k6_pack_policy import POLICY, validate, gate_environment, storage_environment
 from k6_build_lock import exclusive_build
@@ -85,8 +86,10 @@ def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=F
         module_file = folder / manifest['library'][0]['file']
         if manifest['library'][0]['level'] > 24:
             raise ValueError(f'module {name} requires unsupported API level {manifest["library"][0]["level"]}')
+        req = manifest_match(manifest['library'][0], module_file.read_bytes())
         modules.append({'name': name, 'id': manifest['library'][0]['id'],
                         'api_level': manifest['library'][0]['level'],
+                        **({'resources': req} if req is not None else {}),
                         'path': module_file.relative_to(output).as_posix(), 'sha256': digest(module_file),
                         'manifest_sha256': digest(folder / 'manifest.json')})
     lock = {'format': 1, 'target': plan['target'], 'theme': plan.get('theme', DEFAULT_THEME),
@@ -196,9 +199,14 @@ def main():
                     raise ValueError(f'firmware exceeds {budget["policy"]}: {budget["used"]} > {budget["limit"]}')
                 image_build_id(image.read_bytes())  # new linked builds must carry an ID
                 lock = assemble(plan, args.output, image, verified_firmware=False, theme_name=args.theme_name, system_page=image.parent/'channel-system.bin' if env.get('K6_CHANNEL_PAGE')=='1' else None, packed=env.get('K6_USER_STORE')=='1',system_pages=[image.parent/n for n,gate in [('iq-system.bin','K6_IQ_PAGE'),('settings-system.bin','K6_SETTINGS_PAGE')] if env.get(gate)=='1'], native_inbox=native_inbox)
+                linked_layout = json.loads((image.parent / 'ram0-layout.json').read_text())
                 if surf_arena_enabled(plan):
-                    linked_layout = json.loads((image.parent / 'ram0-layout.json').read_text())
                     validate_surf_pack_arena(linked_layout, lock['modules'], args.output)
+                for module in lock['modules']:
+                    if 'resources' in module:
+                        check_fit(module['resources'], (args.output / module['path']).stat().st_size,
+                                  linked_layout['arena_bytes'], automatic=True,
+                                  api_level=32 if env.get('K6_SPI_WORKSPACE') == '1' else 27)
                 if args.iq:lock['optional_services']=['serial-iq']
                 lock['flash_budget'] = budget
                 (args.output / 'pack.lock.json').write_text(json.dumps(lock, indent=2) + '\n')

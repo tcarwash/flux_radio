@@ -167,6 +167,9 @@ if [ "${K6_PACKET_MAILBOX:-0}" = 1 ]; then
   [ "${K6_MODE_REGISTRY:-0}" = 1 ] || { echo "K6_PACKET_MAILBOX requires K6_MODE_REGISTRY=1" >&2; exit 1; }
   CFLAGS="$CFLAGS -DK6_PACKET_MAILBOX=1"
 fi
+if [ "${K6_SPI_WORKSPACE:-0}" = 1 ]; then
+  CFLAGS="$CFLAGS -DK6_SPI_WORKSPACE=1"
+fi
 # Pass the append-only API tail into k6_mod.h. It promotes KM_LEVEL
 # monotonically: API28 resources, API29 async FSK, API30 mic, API31 RX.
 if [ "${K6_SOTTO_RESOURCES:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_SOTTO_RESOURCES=1"; fi

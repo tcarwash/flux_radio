@@ -107,6 +107,10 @@ extern "C" {
 #undef KM_LEVEL
 #define KM_LEVEL 31
 #endif
+#if defined(K6_SPI_WORKSPACE) && KM_LEVEL < 32
+#undef KM_LEVEL
+#define KM_LEVEL 32
+#endif
 
 /* API 26 installed-provider record: mode ID u16LE, capability flags,
    name length + 12 name bytes, max packet payload u16LE. Naturally aligned
@@ -413,6 +417,18 @@ typedef struct k6_api {
      The caller validates FDV1 CRC/epoch and controls rearming and audio.
      Not yet physically validated on FD6818B silicon. */
   int (*fsk4800_rx)(uint32_t op, uint16_t *words33, uint32_t cfg);
+  /* API 32, opt-in K6_SPI_WORKSPACE: exactly one temporary NOR-sector
+     lease in the host-reserved system bank. No arbitrary SPI addresses.
+     open(capacity) returns 0 or -1; only one open each module run.
+     read/write offset 0..capacity, chunks 1..128; write must be
+     sequential, no rewrite and NO persistent semantics. The host
+     checks a signed K6RS requirement before offering a lease.
+     Reads and writes must use module scratch pointers. Always close;
+     the host revokes any leftover lease on module return. */
+  int (*workspace_open)(uint32_t bytes);
+  int (*workspace_read)(uint32_t off, void *dst, uint32_t n);
+  int (*workspace_write)(uint32_t off, const void *src, uint32_t n);
+  void (*workspace_close)(void);
 } k6_api_t;
 
 #define KM_SETTINGS_BYTES 212u

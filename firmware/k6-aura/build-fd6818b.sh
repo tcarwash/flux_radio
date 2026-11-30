@@ -287,6 +287,7 @@ python3 "$HERE/apply-live-serial.py"
 K6_MODE_REGISTRY=${K6_MODE_REGISTRY:-0}
 K6_MODE_RFTEST=${K6_MODE_RFTEST:-0}
 K6_PACKET_MAILBOX=${K6_PACKET_MAILBOX:-0}
+K6_SPI_WORKSPACE=${K6_SPI_WORKSPACE:-0}
 K6_FSK4800_RX=${K6_FSK4800_RX:-0}
 K6_SOTTO_RESOURCES=${K6_SOTTO_RESOURCES:-0}
 K6_SOTTO_ASYNC_FSK=${K6_SOTTO_ASYNC_FSK:-0}
@@ -333,6 +334,23 @@ export K6_MODE_REGISTRY
 if [ "$K6_MODE_REGISTRY" = 1 ]; then
   python3 "$HERE/apply-mode-registry.py"
 fi
+# One optional ephemeral 4 KiB sector, reserved at 0x1FF000.
+# Never combine with the legacy full-system-bank page installer.
+case "${K6_SPI_WORKSPACE:-0}" in
+  0) ;;
+  1)
+    [ "${K6_MODE_REGISTRY:-0}" = 1 ] &&
+    [ "${K6_PACKET_MAILBOX:-0}" = 1 ] &&
+    [ "${K6_SYSTEM_INSTALL:-0}" = 0 ] &&
+    [ "${K6_RAM0:-0}" = stack ] &&
+    [ "${K6_OTA_SERVICE:-0}" = 0 ] &&
+    [ "${K6_SOTTO_RESOURCES:-0}" = 0 ] &&
+    [ "${K6_FSK4800_RX:-0}" = 0 ] ||
+      { echo "K6_SPI_WORKSPACE requires cable-only API27 and RAM0=stack, no system installer/Sotto/RX4800" >&2; exit 1; }
+    ;;
+  *) echo "K6_SPI_WORKSPACE must be 0 or 1" >&2; exit 1 ;;
+esac
+export K6_SPI_WORKSPACE
 if [ "$K6_PACKET_MAILBOX" = 1 ]; then
   [ "$K6_MODE_REGISTRY" = 1 ] || { echo "Packet mailbox requires K6_MODE_REGISTRY=1" >&2; exit 1; }
   python3 "$HERE/apply-packet-mailbox.py"
@@ -376,6 +394,10 @@ fi
 if [ "$K6_SOTTO_MIC" = 1 ]; then
   python3 "$HERE/apply-sotto-api30-mic.py"
   python3 "$HERE/apply-mic-result-serial.py"
+fi
+python3 "$HERE/apply-module-resources.py"
+if [ "${K6_SPI_WORKSPACE:-0}" = 1 ]; then
+  python3 "$HERE/apply-spi-workspace.py"
 fi
 # Alternate diagnostic host for codebook encoder on synthetic 8-kHz PCM.
 # This mode is NOT a replacement for the GP0 live-microphone firmware.
@@ -445,6 +467,7 @@ fi
 PACK_CFG=""
 if [ "$K6_MODE_REGISTRY" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_registry"; fi
 if [ "$K6_PACKET_MAILBOX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_packet_mailbox"; fi
+if [ "${K6_SPI_WORKSPACE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_spi_workspace"; fi
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox"
 fi

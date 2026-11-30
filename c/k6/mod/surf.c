@@ -106,6 +106,8 @@
 #define K6_MODULE_LEVEL 16
 #define K6_MODULE_OPT z
 #endif
+#define K6_MODULE_RAM_SCRATCH 1836
+#define K6_MODULE_SPI_WORKSPACE 0
 #include "../k6_mod.h"
 #include "../rt.h"
 #ifndef K6_NAME

@@ -5,6 +5,10 @@ root=Path(__file__).parent/'build/aura-fd6818b-port/src'
 p=root/'app/pager.rs';s=p.read_text()
 import sys,re
 if '--reset-level' in sys.argv:
+ # Remove the late opt-in API32 prefix before legacy API18..27 patchers
+ # examine the generated level initializer. API32 is reapplied last.
+ s=s.replace('level: if cfg!(k6_spi_workspace) { 32 } else if cfg!(k6_packet_mailbox)',
+             'level: if cfg!(k6_packet_mailbox)')
  s=re.sub(r'level: if cfg!\(all\((?:k6_config_fsk|k6_live_serial),.*?\n', 'level: if cfg!(feature = "fd6818b") { 23 } else { 9 },\n',s)
  p.write_text(s);sys.exit(0)
 if 'pub fsk_configured:' not in s:
