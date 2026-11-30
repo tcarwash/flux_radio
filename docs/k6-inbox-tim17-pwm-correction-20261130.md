@@ -159,8 +159,13 @@ Diagnostic binary:
   `physical-vfo-after-notice.bin`, and two **private** SPI snapshots.
 - VFO screenshots before and after inserting the unread message
   were unchanged. The VFO unread badge remains a separate open UI defect.
-- **Still pending:** operator visual assessment of white LED smoothness
-  and 20%-peak brightness; manual LIGHT override and physical Inbox MENU
-  ACK/LED-off. A physically verified pad-level PWM route and successful
-  firmware flash do **not** alone establish optical smoothness.
-  No RF/PTT transmissions or timer-conflicting modules were executed.
+- **Initial physical visual result: improved.** With the corrected TIM17
+  firmware running and `SERIAL TEST 1` unread, the operator reported
+  **"that looks better"** after observing the white flashlight. This
+  establishes an improvement versus the visibly choppy software-PWM
+  and dark TIM3 builds, but does not quantify optical jitter or confirm
+  a precisely measured 20% peak.
+- **Still pending:** physical manual LIGHT override to steady full
+  brightness, LIGHT-off resume, and physical Inbox MENU ACK/LED-off.
+  The unrelated VFO unread badge remains unresolved. No RF/PTT
+  transmissions or timer-conflicting modules were executed.
