@@ -115,7 +115,12 @@ def test_generated_patch_is_idempotent_and_fails_closed_on_partial_state(tmp_pat
     dest=root/"src/ui/glyph.rs"
     dest.parent.mkdir(parents=True)
     dest.write_bytes(generated.read_bytes())
+    # A fresh worktree's ignored generated Aura may be unoptimized, while
+    # a prior build may already contain the opt-in page-sharing patch.
+    # Normalize either valid starting state before asserting idempotence.
+    opt.apply(root)
     before=dest.read_bytes()
+    assert "fn glyph_text_page_impl(" in dest.read_text()
     opt.apply(root)
     assert dest.read_bytes()==before
     # A different small-font call must not be silently accepted.
