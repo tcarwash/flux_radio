@@ -25,7 +25,12 @@ if 'SettingItem::ActionBeep,' not in order:
         raise RuntimeError('app/settings.rs: missing ActionBeep insertion point')
     order = order.replace('    SettingItem::Beep,', '    SettingItem::Beep,\n    SettingItem::ActionBeep,')
     settings.write_text(settings_text[:order_start] + order + settings_text[order_end:])
-patch('app/settings.rs','pub const SETTINGS_ORDER: [SettingItem; 56]','pub const SETTINGS_ORDER: [SettingItem; 57]')
+if 'pub const SETTINGS_ORDER: [SettingItem; 54]' in settings.read_text():
+    # A reused checkout already had ANI-TX/CALL removed after ActionBeep.
+    # Preserve its 54-entry list rather than restoring legacy menu items.
+    assert 'SettingItem::ActionBeep,' in settings.read_text()
+else:
+    patch('app/settings.rs','pub const SETTINGS_ORDER: [SettingItem; 56]','pub const SETTINGS_ORDER: [SettingItem; 57]')
 patch('app/settings.rs','            SettingItem::Beep => "BEEP",','            SettingItem::Beep => "BEEP",\n            SettingItem::ActionBeep => "ACTBEEP",')
 patch('app/settings_ops.rs','        SettingItem::Beep => app.settings.beeps_switch as i32,','        SettingItem::Beep => app.settings.beeps_switch as i32,\n        SettingItem::ActionBeep => app.settings.action_beep as i32,')
 patch('app/settings_ops.rs','        | SettingItem::Beep\n        | SettingItem::Wn','        | SettingItem::Beep\n        | SettingItem::ActionBeep\n        | SettingItem::Wn')

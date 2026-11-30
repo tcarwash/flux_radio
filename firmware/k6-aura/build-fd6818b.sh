@@ -778,6 +778,8 @@ python3 "$HERE/apply-inbox-headroom.py" "$WORK/src/app/keys.rs" "${K6_INBOX_HEAD
 python3 "$HERE/apply-no-voice-scrambler.py" "$WORK"
 # Remove legacy MDC1200 roger burst (retain regular beep and DTMF/FSK).
 python3 "$HERE/apply-no-mdc-roger.py" "$WORK"
+# Retire automatic analog DTMF ANI and contact-selective calling.
+python3 "$HERE/apply-no-auto-ani.py" "$WORK"
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"

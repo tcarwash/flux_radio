@@ -457,7 +457,7 @@ typedef struct k6_api {
 #define KM_SETTINGS_SIDE2_LONG 22u
 #define KM_SETTINGS_BAND_SHORT 23u
 #define KM_SETTINGS_BAND_LONG 24u
-#define KM_SETTINGS_ANI_TX 25u
+#define KM_SETTINGS_RESERVED_25 25u /* retired ANI-TX flag; written zero */
 #define KM_SETTINGS_RPTR_DELAY 26u
 #define KM_SETTINGS_VOX_DELAY 27u
 #define KM_SETTINGS_BOOT_DISPLAY 28u
