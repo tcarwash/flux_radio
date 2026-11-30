@@ -267,6 +267,11 @@ int km_cable_packet(const uint8_t *payload,int len,void *arena,unsigned arena_by
   return packet(payload,len,arena,arena_bytes);
 }
 
+#ifdef K6_C_LTO
+/* The naked Thumb assembly wrapper invokes km_run by textual symbol.
+ * Retain the entry point even though LTO cannot see the assembly edge. */
+__attribute__((used, retain))
+#endif
 int km_run(void *arena, const k6_api_t *api) {
   const uint8_t *a = (const uint8_t *)arena;
   if (!ready) return -100;

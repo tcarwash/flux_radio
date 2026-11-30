@@ -90,7 +90,14 @@ def link_c(work: Path, source: str, name: str):
     diagnostics = (['-DK6_INBOX_SERIAL_TEST=1']
                    if source == 'k6_shared_resident_probe.c'
                    and os.environ.get('K6_INBOX_SERIAL_TEST') == '1' else [])
-    subprocess.run(['clang',*FLAGS,*diagnostics,'-I',str(ROOT/'c/k6/mod'),
+    # Keep the shared C Inbox resident in the same LTO mode as the loader.
+    # The Rust runtime and compiler builtins are still linked normally.
+    lto_mode = os.environ.get('K6_C_LTO', '0')
+    if lto_mode not in ('0', '1', '2'):
+        raise ValueError('K6_C_LTO must be 0, 1, or 2')
+    lto = (['-flto=thin'] if lto_mode == '1' else
+           ['-flto=full'] if lto_mode == '2' else [])
+    subprocess.run(['clang',*FLAGS,*lto,*diagnostics,'-I',str(ROOT/'c/k6/mod'),
         '-c',str(ROOT/'c/k6/mod'/source),'-o',str(obj)],check=True)
     subprocess.run(['llvm-ar','r',str(archive),str(obj)],check=True)
     subprocess.run(['llvm-ar','s',str(archive)],check=True)

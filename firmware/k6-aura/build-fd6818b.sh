@@ -701,6 +701,12 @@ case "${K6_INBOX_HEADROOM:-0}" in
     ;;
   *) echo "K6_INBOX_HEADROOM must be 0 or 1" >&2; exit 1 ;;
 esac
+# C LLVM LTO is opt-in. Do not enable rustc linker-plugin-lto: it
+# broke ARM compiler builtins and the module-loader assembly entry.
+case "${K6_C_LTO:-0}" in
+  0|1|2) ;;
+  *) echo "K6_C_LTO must be 0, 1, or 2" >&2; exit 1 ;;
+esac
 python3 "$HERE/apply-inbox-headroom.py" "$WORK/src/app/keys.rs" "${K6_INBOX_HEADROOM:-0}"
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"

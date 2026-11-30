@@ -118,6 +118,14 @@ CFLAGS="--target=thumbv6m-none-eabi -mcpu=cortex-m0 -mthumb -mfloat-abi=soft -no
   -isystem $ROOT/c/fixed/cm4/inc -isystem $RES/include -ffunction-sections -fdata-sections -std=c99
   -ffreestanding -fno-builtin-calloc -fno-builtin-free -Wall -Wno-unused-function
   -DSOTTO_V36 -DSOTTO_PITCH_THIRD -DFX_CS512_CONST $ROWGEN $SYNTH -DFX_YIELD_HOOK $LR -I$ROOT/c -O2 $NOPAR $PKY $*"
+# Optional C-only LLVM LTO. The default firmware remains unchanged.
+# The naked module runner needs km_run retained under K6_C_LTO.
+case "${K6_C_LTO:-0}" in
+  0) ;;
+  1) CFLAGS="$CFLAGS -flto=thin -DK6_C_LTO=1" ;;
+  2) CFLAGS="$CFLAGS -flto=full -DK6_C_LTO=1" ;;
+  *) echo "K6_C_LTO must be 0, 1 (thin), or 2 (full)" >&2; exit 2 ;;
+esac
 mkdir -p "$OUT"
 if [ -n "${K6_CB:-}" ]; then
   # the codebook image and its CRC, from this tree's fx_tables.c (a host build of c/k6/sp_cb.c)
