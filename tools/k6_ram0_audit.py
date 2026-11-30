@@ -28,8 +28,9 @@ def audit(elf, mode="1"):
     end=sym('__euninit')[0]
     assert sym('__sheap')[0] == end, 'heap/stack paint starts outside main RAM'
     assert sym('_stack_end')[0] == end, 'stack floor outside main RAM'
-    assert size == (14976 if mode == "1" else 11776) and 0x20001028 <= base < base+size <= end < top <= 0x20005ff0
-    assert top-end >= 2780, 'main stack headroom regressed'
+    allowed = (14976,) if mode == "1" else ((11776, 12800) if mode == "stack" else (11776,))
+    assert size in allowed and 0x20001028 <= base < base+size <= end < top <= 0x20005ff0
+    assert top-end >= (4096 if size == 12800 else 2780), 'main stack headroom regressed'
     return {'arena_base':hex(base),'arena_bytes':size,'ram0_used':hi-lo,'ram0_free':0x20001000-hi,'stack_reservation':top-end}
 
 if __name__=='__main__':

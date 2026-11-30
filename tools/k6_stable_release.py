@@ -151,7 +151,7 @@ def audit(image: Path, elf: Path, expected_sha256: str, profile: str, *,
             and link.get("flash_bytes") == len(raw)
             and link.get("flash_free") == IMAGE_LIMIT - len(raw)
             and link["flash_free"] >= MIN_FLASH
-            and layout.get("arena_bytes") == 11776
+            and layout.get("arena_bytes") in (11776, 12800)
             and type(layout.get("ram0_free")) is int
             and layout["ram0_free"] >= MIN_RAM0
             and type(layout.get("stack_reservation")) is int

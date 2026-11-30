@@ -272,6 +272,7 @@ python3 "$HERE/apply-compact-settings.py"
 python3 "$HERE/apply-lean-txdog.py"
 python3 "$HERE/apply-el-power.py"
 python3 "$HERE/apply-ram0.py"
+python3 "$HERE/apply-surf-arena.py"
 python3 "$HERE/apply-system-partition.py"
 python3 "$HERE/apply-system-demo.py"
 python3 "$HERE/apply-system-install.py"
@@ -650,6 +651,17 @@ case "${K6_RAM0:-0}" in
   small) PACK_CFG="$PACK_CFG --cfg k6_ram0 --cfg k6_ram0_small" ;;
   stack) PACK_CFG="$PACK_CFG --cfg k6_ram0 --cfg k6_ram0_stack" ;;
   *) echo "invalid K6_RAM0" >&2; exit 1 ;;
+esac
+# The Scan pack's SURF needs >1.8 KiB scratch after its code and host LCD
+# stack. Borrow exactly 1 KiB from the protected main-stack reservation.
+case "${K6_SURF_ARENA:-0}" in
+  0) ;;
+  1)
+    [ "${K6_RAM0:-0}" = stack ] && [ "${K6_SCAN_SERVICE:-0}" = 1 ] ||
+      { echo "K6_SURF_ARENA requires Scan and K6_RAM0=stack" >&2; exit 1; }
+    PACK_CFG="$PACK_CFG --cfg k6_surf_arena"
+    ;;
+  *) echo "K6_SURF_ARENA must be 0 or 1" >&2; exit 1 ;;
 esac
 if [ "${K6_CONFIG_FSK:-0}" = 1 ]; then
   [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] && [ "${K6_LEAN_TXDOG:-0}" = 1 ] || { echo "Config FSK requires Data and watchdog" >&2; exit 1; }

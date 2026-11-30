@@ -60,7 +60,7 @@ def verify(elf: Path, image: Path, *, expected_owner: str | None = None) -> dict
            for callback in MAILBOX_CALLBACKS):
         raise ValueError("API27 mailbox callbacks missing")
     layout = ram0_audit(str(elf), "stack")
-    if layout["arena_bytes"] != 11776 or layout["ram0_free"] < MIN_RAM0_FREE or (
+    if layout["arena_bytes"] not in (11776, 12800) or layout["ram0_free"] < MIN_RAM0_FREE or (
         layout["stack_reservation"] < MIN_STACK_RESERVATION
     ):
         raise ValueError("Module arena, RAM0 or stack reserve changed")

@@ -34,6 +34,31 @@ def inbox_enabled(plan, *, no_inbox=False, iq=False):
     return True
 
 
+def surf_arena_enabled(plan):
+    """Only the Scan pack needs the bounded extra 1024 bytes for SURF."""
+    return 'scan' in plan['packs']
+
+
+def surf_scratch_bytes(arena_bytes, module_code_bytes):
+    """Scratch after SURF's code/envelope and the firmware LCD callback stack."""
+    if type(arena_bytes) is not int or type(module_code_bytes) is not int:
+        raise ValueError('SURF arena and code sizes must be integers')
+    if arena_bytes not in (11776, 12800) or module_code_bytes <= 0:
+        raise ValueError('Unqualified SURF arena/code size')
+    return arena_bytes - (16 + module_code_bytes + 8) - 1040
+
+
+def validate_surf_pack_arena(layout, modules, output):
+    """Refuse a pack that compiles but can only return -4 when SURF runs."""
+    surf = next((module for module in modules if module['name'] == 'surf'), None)
+    if surf is None:
+        return
+    code_bytes = (output / surf['path']).stat().st_size
+    scratch = surf_scratch_bytes(layout['arena_bytes'], code_bytes)
+    if scratch < 1836:  # Clang sizeof(sf_t) for production c/k6/mod/surf.c
+        raise ValueError(f'SURF cannot launch: {scratch} B scratch < 1836 B sf_t')
+
+
 def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=False, theme_name='', system_page=None, packed=False, system_pages=(), native_inbox=None):
     """Stage a deterministic lockfile and module bundles from a prebuilt firmware image."""
     output = Path(output)
@@ -147,6 +172,9 @@ def main():
             env['K6_IMAGE_NAME'] = 'flux-fd6818b-pack'
             env.update(gate_environment(plan, policy))
             env.update(storage_environment(plan,iq=args.iq))
+            # SURF's full 1836-byte UI state cannot fit the old 11776-byte
+            # module arena after the 1040-byte host LCD callback stack.
+            env['K6_SURF_ARENA'] = '1' if surf_arena_enabled(plan) else '0'
             # The Inbox is a standard on-radio Base screen, not an attested
             # *module* capability. Record it as a separate build profile.
             env['K6_NATIVE_INBOX'] = '1' if native_inbox else '0'
@@ -168,6 +196,9 @@ def main():
                     raise ValueError(f'firmware exceeds {budget["policy"]}: {budget["used"]} > {budget["limit"]}')
                 image_build_id(image.read_bytes())  # new linked builds must carry an ID
                 lock = assemble(plan, args.output, image, verified_firmware=False, theme_name=args.theme_name, system_page=image.parent/'channel-system.bin' if env.get('K6_CHANNEL_PAGE')=='1' else None, packed=env.get('K6_USER_STORE')=='1',system_pages=[image.parent/n for n,gate in [('iq-system.bin','K6_IQ_PAGE'),('settings-system.bin','K6_SETTINGS_PAGE')] if env.get(gate)=='1'], native_inbox=native_inbox)
+                if surf_arena_enabled(plan):
+                    linked_layout = json.loads((image.parent / 'ram0-layout.json').read_text())
+                    validate_surf_pack_arena(linked_layout, lock['modules'], args.output)
                 if args.iq:lock['optional_services']=['serial-iq']
                 lock['flash_budget'] = budget
                 (args.output / 'pack.lock.json').write_text(json.dumps(lock, indent=2) + '\n')

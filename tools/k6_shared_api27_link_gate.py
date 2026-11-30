@@ -52,7 +52,7 @@ def verify_symbols(nm: str, layout: dict, flash_bytes: int) -> dict:
                if not any(name.endswith(callback) for name in symbols)]
     if missing:
         raise ValueError(f"API27 callbacks missing: {', '.join(missing)}")
-    if layout["arena_bytes"] != 11776:
+    if layout["arena_bytes"] not in (11776, 12800):
         raise ValueError("Module arena changed")
     if layout["ram0_free"] < MIN_RAM0_FREE:
         raise ValueError("RAM0 reserve breached")
