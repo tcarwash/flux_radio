@@ -64,6 +64,16 @@ esac
 # supplies read-only unread counts. Never add GPIO/PWM to standard images.
 # Autonomous hardware PWM is a distinct experimental image, never mixed
 # with the cooperative software PWM. TIM3_CH4 uses PB7 AF10 only.
+case "${K6_INBOX_TIM17_PWM:-0}" in
+  0) ;;
+  1)
+    [ "${K6_NATIVE_INBOX:-0}" = 1 ] &&
+    [ "${K6_INBOX_LED_BREATHE:-0}" = 0 ] &&
+    [ "${K6_INBOX_TIM3_PWM:-0}" = 0 ] ||
+      { echo "TIM17 LED PWM needs native Inbox and other LED PWM disabled" >&2; exit 1; }
+    ;;
+  *) echo "K6_INBOX_TIM17_PWM must be 0 or 1" >&2; exit 1 ;;
+esac
 case "${K6_INBOX_TIM3_PWM:-0}" in
   0) ;;
   1)
@@ -398,6 +408,9 @@ fi
 if [ "${K6_INBOX_TIM3_PWM:-0}" = 1 ]; then
   python3 "$HERE/apply-inbox-led-hwpwm.py" "$WORK"
 fi
+if [ "${K6_INBOX_TIM17_PWM:-0}" = 1 ]; then
+  python3 "$HERE/apply-inbox-led-tim17.py" "$WORK"
+fi
 PACK_CFG=""
 if [ "$K6_MODE_REGISTRY" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_registry"; fi
 if [ "$K6_PACKET_MAILBOX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_packet_mailbox"; fi
@@ -407,6 +420,7 @@ fi
 if [ "${K6_INBOX_SERIAL_TEST:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_serial_test"; fi
 if [ "${K6_INBOX_LED_BREATHE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_led_breathe"; fi
 if [ "${K6_INBOX_TIM3_PWM:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_tim3_pwm"; fi
+if [ "${K6_INBOX_TIM17_PWM:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_tim17_pwm"; fi
 if [ "$K6_FSK4800_RX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_fsk4800_rx"; fi
 if [ "$K6_SOTTO_RESOURCES" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_resources"; fi
 if [ "$K6_SOTTO_ASYNC_FSK" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_async_fsk"; fi
