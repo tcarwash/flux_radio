@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install the opt-in, non-destructive Flux live serial dispatcher."""
 from pathlib import Path
+from k6_api_level_guard import has_pinned_api27_level
 
 here = Path(__file__).resolve().parent
 src = here / "build/aura-fd6818b-port/src"
@@ -388,7 +389,7 @@ new_level = (
     'else if cfg!(all(k6_config_fsk, not(k6_no_fsk_rx), feature = "fd6818b")) {24} '
     'else if cfg!(feature = "fd6818b") { 23 } else { 9 },'
 )
-if new_level not in pager.read_text():
+if new_level not in pager.read_text() and not has_pinned_api27_level(pager.read_text()):
     matches = [anchor for anchor in (api_level, nested_level, default_level)
                if anchor in pager.read_text()]
     if len(matches) != 1:

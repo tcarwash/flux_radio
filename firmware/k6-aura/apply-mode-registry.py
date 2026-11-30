@@ -13,9 +13,10 @@ never loads or runs module code, asserts no packet TX, and never transmits.
 Idempotent: safe to re-run on an already patched checkout.
 """
 from pathlib import Path
+from k6_api_level_guard import has_pinned_api27_level, normalize_repeated_api27_level
 
 pager_path = Path(__file__).resolve().parent / "build/aura-fd6818b-port/src/app/pager.rs"
-s = pager_path.read_text()
+s = normalize_repeated_api27_level(pager_path.read_text())
 
 
 def insert(anchor, addition):
@@ -56,7 +57,9 @@ if init not in s:
 
 # 3. Level ceiling: advertise 26 only with cfg(k6_mode_registry).
 new_level = "level: if cfg!(k6_mode_registry) { 26 } else if "
-if new_level not in s:
+if new_level not in s and not has_pinned_api27_level(s):
+    if "level: if cfg!(k6_packet_mailbox)" in s:
+        raise SystemExit("mode registry: unexpected existing API27 initializer")
     anchor = "level: if "
     if s.count(anchor) < 1:
         raise SystemExit("mode registry: no API level anchor")

@@ -42,9 +42,10 @@ is implemented here.
 Idempotent: safe to re-run on an already patched checkout.
 """
 from pathlib import Path
+from k6_api_level_guard import has_pinned_api27_level, normalize_repeated_api27_level
 
 pager_path = Path(__file__).resolve().parent / "build/aura-fd6818b-port/src/app/pager.rs"
-s = pager_path.read_text()
+s = normalize_repeated_api27_level(pager_path.read_text())
 
 
 def insert(anchor, addition):
@@ -104,7 +105,9 @@ if "stage_packet: mod_mb_stage_packet," not in s:
 # 3. Level ceiling: advertise 27 only with cfg(k6_packet_mailbox),
 # composing with the level-26 clause when the registry overlay ran first.
 new_level = "level: if cfg!(k6_packet_mailbox) { 27 } else "
-if new_level not in s:
+if new_level not in s and not has_pinned_api27_level(s):
+    if "level: if cfg!(k6_packet_mailbox)" in s:
+        raise SystemExit("packet mailbox: unexpected existing API27 initializer")
     anchor = "level: if "
     if s.count(anchor) < 1:
         raise SystemExit("packet mailbox: no API level anchor")

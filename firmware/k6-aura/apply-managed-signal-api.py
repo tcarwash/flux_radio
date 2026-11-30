@@ -2,6 +2,7 @@
 """Expose shared CW decoding and managed FD6818 CTCSS/DCS observation services."""
 from pathlib import Path
 import re
+from k6_api_level_guard import has_pinned_api27_level
 
 pager = Path(__file__).parent / "build/aura-fd6818b-port/src/app/pager.rs"
 text = pager.read_text()
@@ -50,7 +51,7 @@ if "pub tone_start:" not in text:
     )
 if not (any(f'level: if cfg!(feature = "fd6818b") {{ {level} }} else {{ 9 }},' in text
             for level in range(18, 32)) or
-        text.count('level: if cfg!(k6_packet_mailbox) { 27 } else if cfg!(k6_mode_registry) { 26 }') == 1):
+        has_pinned_api27_level(text)):
     for old in (16, 17):
         anchor = f'    level: if cfg!(feature = "fd6818b") {{ {old} }} else {{ 9 }},'
         if anchor in text:

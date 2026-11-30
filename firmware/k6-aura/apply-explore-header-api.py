@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Move EXPLORE's animated header glyphs and formatting into the Aura module host (API 19)."""
 from pathlib import Path
+from k6_api_level_guard import has_pinned_api27_level
 
 pager = Path(__file__).parent / "build/aura-fd6818b-port/src/app/pager.rs"
 text = pager.read_text()
@@ -17,7 +18,7 @@ text = text.replace(
     '    level: if cfg!(feature = "fd6818b") { 18 } else { 9 },',
     '    level: if cfg!(feature = "fd6818b") { 19 } else { 9 },', 1)
 if not any(f'    level: if cfg!(feature = "fd6818b") {{ {level} }} else {{ 9 }},' in text
-           for level in (19, 20, 21, 22, 23)):
+           for level in (19, 20, 21, 22, 23)) and not has_pinned_api27_level(text):
     raise SystemExit("pager.rs: cannot locate FD6818B API level 18/19")
 
 init = '    tone_stop: mod_tone_stop,\n'

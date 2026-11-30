@@ -176,7 +176,14 @@ PAGER = """    // K6_INBOX_TIM17_PWM_BEGIN: never let a module inherit TIM17 or 
 
 def replace_one(file:Path, old:str, new:str):
     data=file.read_text()
-    if data.count(old)!=1 or new in data:
+    # The normal generated Aura checkout is reused. The *entire* known
+    # replacement is the idempotence proof; partial or duplicated patches
+    # must not be accepted or silently inserted a second time.
+    if new in data:
+        if data.count(new) != 1:
+            raise ValueError(f"Duplicated TIM17 overlay in {file}")
+        return
+    if data.count(old) != 1:
         raise ValueError(f"Unexpected overlay anchor in {file}: {old[:55]!r} ({data.count(old)})")
     file.write_text(data.replace(old,new,1))
 

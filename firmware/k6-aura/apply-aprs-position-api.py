@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Level 23: only APRS lat/lon, bounded and persisted through Aura settings."""
 from pathlib import Path
+from k6_api_level_guard import has_pinned_api27_level
 p=Path(__file__).parent/"build/aura-fd6818b-port/src/app/pager.rs"
 s=p.read_text()
 def patch(old,new):
@@ -11,7 +12,9 @@ def patch(old,new):
 patch('        pub action_chirp: unsafe extern "C" fn(u8) -> i32,',
       '        pub action_chirp: unsafe extern "C" fn(u8) -> i32,\n        pub aprs_position_set: unsafe extern "C" fn(i32, i32) -> i32,')
 patch('    action_chirp: mod_action_chirp,','    action_chirp: mod_action_chirp,\n    aprs_position_set: mod_aprs_position_set,')
-patch('    level: if cfg!(feature = "fd6818b") { 22 } else { 9 },','    level: if cfg!(feature = "fd6818b") { 23 } else { 9 },')
+if not has_pinned_api27_level(s):
+    patch('    level: if cfg!(feature = "fd6818b") { 22 } else { 9 },',
+          '    level: if cfg!(feature = "fd6818b") { 23 } else { 9 },')
 patch('    cal_written: bool,','    cal_written: bool,\n    position_written: bool,')
 if 'position_written: false,' not in s:
     s=s.replace('cal_written: false,','cal_written: false,\n            position_written: false,')

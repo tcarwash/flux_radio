@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Expose the host-rendered Explore frame and install its compact original-style renderer."""
 from pathlib import Path
+from k6_api_level_guard import has_pinned_api27_level
 
 HERE = Path(__file__).parent
 WORK = HERE / "build/aura-fd6818b-port/src"
@@ -22,7 +23,7 @@ if level_old in text:
 elif level_new not in text and not any(
     f'    level: if cfg!(feature = "fd6818b") {{ {level} }} else {{ 9 }},' in text
     for level in (22, 23)
-):
+) and not has_pinned_api27_level(text):
     raise SystemExit("pager.rs: cannot locate FD6818B API level 20")
 
 init_anchor = '    explore_ex_cw: ffi::ex_cw,\n'

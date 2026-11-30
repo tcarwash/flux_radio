@@ -46,11 +46,26 @@ FLAGS = (
     '-ffunction-sections', '-fdata-sections',
 )
 
+# TIM17 adds one guarded unread-count function to the resident's extern
+# block after the native Inbox installer has run. A reused generated tree
+# must retain it rather than misdiagnosing the complete installed hook.
+TIM17_UNREAD_DECL = '''        #[cfg(k6_inbox_tim17_pwm)]
+        fn k6_shared_vfo_unread() -> u32;
+'''
+
 def one_or_installed(s: str, marker: str, anchor: str, replacement: str) -> str:
     if marker in s:
-        if s.count(marker) != 1 or replacement not in s:
+        if s.count(marker) != 1:
             raise ValueError(f'incomplete or duplicated native resident hook: {marker}')
-        return s
+        if replacement in s:
+            return s
+        if marker == 'K6_NATIVE_INBOX_RESIDENT_BEGIN':
+            # Strictly recognize only the known later TIM17 declaration. The
+            # original initializer must be restored in full when it is removed.
+            if (s.count(TIM17_UNREAD_DECL) == 1 and
+                    replacement in s.replace(TIM17_UNREAD_DECL, '', 1)):
+                return s
+        raise ValueError(f'incomplete or duplicated native resident hook: {marker}')
     if s.count(anchor)!=1:
         raise ValueError(f'expected one native resident anchor: {anchor[:90]}')
     return s.replace(anchor, replacement, 1)

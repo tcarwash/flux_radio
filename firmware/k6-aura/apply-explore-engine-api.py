@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Expose the compact shared xscan engine to sideloaded EXPLORE modules (API 20)."""
 from pathlib import Path
+from k6_api_level_guard import has_pinned_api27_level
 
 pager = Path(__file__).parent / "build/aura-fd6818b-port/src/app/pager.rs"
 text = pager.read_text()
@@ -50,7 +51,7 @@ level_new = '    level: if cfg!(feature = "fd6818b") { 20 } else { 9 },'
 if level_old in text:
     text = text.replace(level_old, level_new, 1)
 elif not any(f'    level: if cfg!(feature = "fd6818b") {{ {level} }} else {{ 9 }},' in text
-             for level in (20, 21, 22, 23)):
+             for level in (20, 21, 22, 23)) and not has_pinned_api27_level(text):
     raise SystemExit("pager.rs: cannot locate FD6818B API level")
 
 init_anchor = "    lcd_explore_header: mod_lcd_explore_header,\n"

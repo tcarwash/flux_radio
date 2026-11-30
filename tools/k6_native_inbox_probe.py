@@ -14,6 +14,45 @@ def one(s:str,old:str,new:str)->str:
     if s.count(old)!=1:raise ValueError(f"expected one anchor ({s.count(old)}): {old[:100]!r}")
     return s.replace(old,new,1)
 
+HEADROOM_MARK = "#[inline(never)] // FLUX_INBOX_HEADROOM: keep key path out of caller\n"
+
+
+def install_inbox_dispatch(s: str, old: str, new: str) -> str:
+    """Keep the Inbox handler before the settings noinline marker.
+
+    The size overlay adds HEADROOM_MARK before dispatch_settings. The old
+    Inbox patch inserted a function *after* that marker, leaving the marker
+    attached to Inbox and causing a second handler to be inserted on replay.
+    Repair only the exact known duplicate (identical handler body), never an
+    unexpected second implementation.
+    """
+    if not new.endswith(old) or s.count(old) != 1:
+        raise ValueError("native Inbox settings dispatcher anchor changed")
+    body = new[:-len(old)]
+    copies = s.count("fn dispatch_inbox(app:&mut App,ev:KeyEvent) {")
+    if copies != s.count(body) or copies > 2:
+        raise ValueError("partial or duplicated native Inbox dispatch body")
+    if copies == 2:
+        if s.count(HEADROOM_MARK + body) != 1:
+            raise ValueError("unrecognized native Inbox duplicate layout")
+        s = s.replace(HEADROOM_MARK + body, "", 1)
+        copies = 1
+    if copies == 1:
+        # Earlier builds placed the size marker on Inbox itself rather
+        # than dispatch_settings. Move it, without rewriting function code.
+        # Check these more-specific layouts before a simple body+old match.
+        for previous in (HEADROOM_MARK + body + HEADROOM_MARK + old,
+                         HEADROOM_MARK + body + old):
+            if s.count(previous) == 1:
+                return s.replace(previous, body + HEADROOM_MARK + old, 1)
+        if s.count(body + HEADROOM_MARK + old) == 1 or s.count(body + old) == 1:
+            return s
+        raise ValueError("partial native Inbox dispatch/headroom integration")
+    if s.count(HEADROOM_MARK + old) == 1:
+        return s.replace(HEADROOM_MARK + old, body + HEADROOM_MARK + old, 1)
+    return one(s, old, new)
+
+
 def apply(work:Path, *, builder:bool=False):
     entry=work
     work=work.resolve()
@@ -27,6 +66,9 @@ def apply(work:Path, *, builder:bool=False):
         file=root/relative
         s=file.read_text()
         for old,new in changes:
+            if relative == "app/keys.rs" and old.startswith("fn dispatch_settings("):
+                s = install_inbox_dispatch(s, old, new)
+                continue
             if s.count(new)==1:continue  # exact idempotent replay
             if s.count(new)>1:raise ValueError('duplicate native inbox overlay')
             s=one(s,old,new)
