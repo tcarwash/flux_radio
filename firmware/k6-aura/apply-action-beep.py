@@ -71,7 +71,22 @@ replacement='''    if matches!(ev.kind, KeyEventKind::Long) && app.settings.acti
         app.radio.play_beep(syst);
     }'''
 if replacement not in s:
-    assert anchor in s
-    s=s.replace(anchor,replacement,1);p.write_text(s)
+    # Module-key-actions extends the long-press availability arm after the
+    # original action-beep patch. On a reused generated checkout this is a
+    # valid, already-installed action-beep hook, not the unpatched anchor.
+    known_module_hook = (
+        'if matches!(ev.kind, KeyEventKind::Long) && app.settings.action_beep {' in s
+        and 'let raw = long_function(app, ev.key);' in s
+        and 'pager::key_module_present(raw)' in s
+        and 'app.radio.play_action_beep(syst, !available);' in s
+        and 'else if matches!(ev.kind, KeyEventKind::Single)' in s
+    )
+    if known_module_hook:
+        if s.count('app.radio.play_action_beep(syst, !available);') != 1:
+            raise SystemExit('app/keys.rs: ambiguous installed action-beep hook')
+    elif s.count(anchor) == 1:
+        s=s.replace(anchor,replacement,1);p.write_text(s)
+    else:
+        raise SystemExit('app/keys.rs: missing or ambiguous action-beep anchor')
 p=root/'app/settings_ops.rs';s=p.read_text();s=s.replace('        | SettingItem::ActionBeep\n        | SettingItem::ActionBeep\n        | SettingItem::ActionBeep\n','        | SettingItem::ActionBeep\n');s=s.replace('        | SettingItem::Beep\n        | SettingItem::Tail\n','        | SettingItem::Beep\n        | SettingItem::ActionBeep\n        | SettingItem::Tail\n');p.write_text(s)
 print('Action beep patches applied')

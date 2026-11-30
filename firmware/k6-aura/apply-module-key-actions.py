@@ -14,7 +14,7 @@ def patch(path, old, new):
     if new in s or new.replace('write!(w, "{}", super::pager::key_module_label(idx).unwrap_or("UNAVAILABLE"))','w.write_str(super::pager::key_module_label(idx).unwrap_or("UNAVAILABLE"))').replace('write!(w, "{}", keyfn::from_u8(idx).label())','w.write_str(keyfn::from_u8(idx).label())') in s:
         return
     if s.count(old) != 1:
-        raise SystemExit(f"{path}: missing or ambiguous module key anchor")
+        raise SystemExit(f"{path}: missing or ambiguous module key anchor {old[:90]!r} (matches={s.count(old)})")
     p.write_text(s.replace(old, new, 1))
 
 # Existing byte assignments 0..12 stay intact. Slot bindings 32..63
@@ -146,12 +146,33 @@ new = """            #[cfg(feature = "blowfang-host")]
                     clamp_step(next, up, 0, 12)
                 } else { next }
             }"""
-patch("app/settings_ops.rs", old, new)
-patch("app/settings_ops.rs", '            let idx = current_value(app, item).clamp(0, 11) as u8;\n            let _ = write!(w, "{}", keyfn::from_u8(idx).label());', '''            let idx = current_value(app, item) as u8;
+# A reused/compact-formatted Aura checkout may already have the earlier
+# two-argument step_assignment, so the original clamp_step anchor is gone.
+# Upgrade that known older variant without loosening the one-anchor checks.
+legacy_step = "keyfn::step_assignment(cur, up)"
+current_step = "keyfn::step_assignment(cur, up, item == SettingItem::BandShort)"
+settings_path = root / "app/settings_ops.rs"
+settings_text = settings_path.read_text()
+if legacy_step in settings_text:
+    if current_step in settings_text:
+        raise SystemExit(f"{settings_path}: mixed module key assignment versions")
+    patch("app/settings_ops.rs", legacy_step, current_step)
+else:
+    patch("app/settings_ops.rs", old, new)
+# This is the already patched, compact-settings representation from older
+# generated Aura trees. Add the missing SURF sentinel while preserving the
+# existing module label and avoiding a second key-display match arm.
+legacy_label = """            let idx = current_value(app, item) as u8;
+            #[cfg(feature = "blowfang-host")]
+            if (32..255).contains(&idx) {
+                let _ = w.write_str(super::pager::key_module_label(idx).unwrap_or("UNAVAILABLE"));
+                return;
+            }
+            let _ = w.write_str(keyfn::from_u8(idx).label());"""
+updated_label = """            let idx = current_value(app, item) as u8;
             #[cfg(feature = "blowfang-host")]
             if item == SettingItem::BandShort && idx == 9 {
                 // A saved legacy value may outlive removal of SURF.
-                // Never advertise a nonexistent installed module.
                 let _ = w.write_str(if super::pager::key_surf_present() {
                     "SURF"
                 } else {
@@ -161,10 +182,47 @@ patch("app/settings_ops.rs", '            let idx = current_value(app, item).cla
             }
             #[cfg(feature = "blowfang-host")]
             if (32..255).contains(&idx) {
-                let _ = write!(w, "{}", super::pager::key_module_label(idx).unwrap_or("UNAVAILABLE"));
+                let _ = w.write_str(super::pager::key_module_label(idx).unwrap_or("UNAVAILABLE"));
                 return;
             }
-            let _ = write!(w, "{}", keyfn::from_u8(idx).label());''')
+            let _ = w.write_str(keyfn::from_u8(idx).label());"""
+if legacy_label in settings_path.read_text():
+    patch("app/settings_ops.rs", legacy_label, updated_label)
+elif 'item == SettingItem::BandShort && idx == 9 {' in settings_text:
+    # Later compact/reformat overlays may rearrange whitespace. Accept only
+    # a single complete, correctly scoped installed guard, not a fragment.
+    label_start = settings_text.index("            let idx = current_value(app, item) as u8;")
+    label_arm = settings_text[label_start:settings_text.index("        SettingItem::FLock => {", label_start)]
+    required = (
+        'let idx = current_value(app, item) as u8;',
+        'if item == SettingItem::BandShort && idx == 9 {',
+        'super::pager::key_surf_present()',
+        'if (32..255).contains(&idx)',
+        'super::pager::key_module_label(idx).unwrap_or("UNAVAILABLE")',
+        'keyfn::from_u8(idx).label()',
+    )
+    if (settings_text.count('item == SettingItem::BandShort && idx == 9 {') != 1 or
+        any(label_arm.count(token) != 1 for token in required)):
+        raise SystemExit(f"{settings_path}: incomplete or duplicated module key label")
+else:
+    patch("app/settings_ops.rs", '            let idx = current_value(app, item).clamp(0, 11) as u8;\n            let _ = write!(w, "{}", keyfn::from_u8(idx).label());', '''            let idx = current_value(app, item) as u8;
+                #[cfg(feature = "blowfang-host")]
+                if item == SettingItem::BandShort && idx == 9 {
+                    // A saved legacy value may outlive removal of SURF.
+                    // Never advertise a nonexistent installed module.
+                    let _ = w.write_str(if super::pager::key_surf_present() {
+                        "SURF"
+                    } else {
+                        "UNAVAILABLE"
+                    });
+                    return;
+                }
+                #[cfg(feature = "blowfang-host")]
+                if (32..255).contains(&idx) {
+                    let _ = write!(w, "{}", super::pager::key_module_label(idx).unwrap_or("UNAVAILABLE"));
+                    return;
+                }
+                let _ = write!(w, "{}", keyfn::from_u8(idx).label());''')
 p = root / "app/keyfn.rs"
 s = p.read_text()
 if "fn step_assignment(" not in s:
@@ -181,6 +239,22 @@ pub(super) fn step_assignment(cur: i32, up: bool, include_surf: bool) -> i32 {
 }
 '''
     p.write_text(s)
+else:
+    # A previous version generated a 2-argument step_assignment that did
+    # not expose the legacy BAND=9/SURF option. Upgrade the helper together
+    # with its caller so a reused checkout cannot silently lose that action.
+    legacy_signature = "pub(super) fn step_assignment(cur: i32, up: bool) -> i32 {"
+    current_signature = "pub(super) fn step_assignment(cur: i32, up: bool, include_surf: bool) -> i32 {"
+    old_condition = "if v == 0 || from_u8(v as u8) != KeyFunction::None ||"
+    new_condition = "if v == 0 || (include_surf && v == 9 && super::pager::key_surf_present()) || from_u8(v as u8) != KeyFunction::None ||"
+    if legacy_signature in s:
+        if s.count(legacy_signature) != 1 or s.count(old_condition) != 1:
+            raise SystemExit(f"{p}: ambiguous legacy module step helper")
+        s = s.replace(legacy_signature, current_signature, 1)
+        s = s.replace(old_condition, new_condition, 1)
+        p.write_text(s)
+    elif (s.count(current_signature) != 1 or s.count(new_condition) != 1):
+        raise SystemExit(f"{p}: missing or ambiguous module step helper")
 # A registered module assignment is a real long-press action, not
 # KeyFunction::None. The old long-action beep incorrectly reported it missing.
 patch("app/keys.rs", '                KeyId::Side1 | KeyId::Side2 | KeyId::Band =>\n                    keyfn::from_u8(long_function(app, ev.key)) != keyfn::KeyFunction::None,', '                KeyId::Side1 | KeyId::Side2 | KeyId::Band => {\n                    let raw = long_function(app, ev.key);\n                    keyfn::from_u8(raw) != keyfn::KeyFunction::None ||\n                        ((32..255).contains(&raw) && pager::key_module_present(raw))\n                },')

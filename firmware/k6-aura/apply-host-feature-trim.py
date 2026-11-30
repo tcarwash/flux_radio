@@ -273,7 +273,7 @@ edit("app/keys.rs", keys)
 edit("app/launcher.rs", launcher)
 edit("app/keyfn.rs", key_functions)
 edit("ui/mod.rs", lambda s: guard(search_ui(s), "        app::Mode::Fm => draw_fm(display.as_draw_target(), &*app),", "not(k6_no_scan)"))
-edit("app/settings_ops.rs", lambda s: s if "keyfn::step_assignment(cur, up)" in s else replace(
+edit("app/settings_ops.rs", lambda s: s if "keyfn::step_assignment(cur, up" in s else replace(
     s, "| SettingItem::BandLong => clamp_step(cur, up, 0, 12),",
     """| SettingItem::BandLong => {
             let next = clamp_step(cur, up, 0, 12);
