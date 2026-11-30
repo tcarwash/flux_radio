@@ -234,6 +234,19 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-flux-art.py"
 K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" python3 "$HERE/apply-flux-branding.py"
 python3 "$HERE/apply-theme-splash.py"
 K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
+case "${K6_RASTER_PAGE_RENDER_OPT:-0}" in
+  0) ;;
+  1) python3 "$HERE/apply-raster-page-render-opt.py" "$WORK" ;;
+  *) echo "K6_RASTER_PAGE_RENDER_OPT must be 0 or 1" >&2; exit 1 ;;
+esac
+case "${K6_RASTER_PACKBITS:-0}" in
+  0) ;;
+  1)
+    [ "${K6_RASTER_PAGE_RENDER_OPT:-0}" = 1 ] || { echo "PackBits requires shared page renderer" >&2; exit 1; }
+    python3 "$HERE/apply-raster-packbits.py" "$WORK"
+    ;;
+  *) echo "K6_RASTER_PACKBITS must be 0 or 1" >&2; exit 1 ;;
+esac
 python3 "$HERE/apply-serial-lab.py"
 python3 "$HERE/apply-compact-edit.py"
 python3 "$HERE/apply-compact-format.py"
@@ -711,6 +724,11 @@ python3 "$HERE/apply-inbox-headroom.py" "$WORK/src/app/keys.rs" "${K6_INBOX_HEAD
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"
+  case "${K6_TEXT_DRAW_ITER_OPT:-0}" in
+    0) ;;
+    1) python3 "$HERE/apply-compact-text-draw-opt.py" "$WORK" ;;
+    *) echo "K6_TEXT_DRAW_ITER_OPT must be 0 or 1" >&2; exit 1 ;;
+  esac
   if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
 else
@@ -723,9 +741,27 @@ for pass in 1 2 3; do
   K6_FLASH_USED_BYTES="$FLASH" K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" python3 "$HERE/apply-flux-branding.py"
   python3 "$HERE/apply-theme-splash.py"
 K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
+  case "${K6_RASTER_PAGE_RENDER_OPT:-0}" in
+    0) ;;
+    1) python3 "$HERE/apply-raster-page-render-opt.py" "$WORK" ;;
+    *) echo "K6_RASTER_PAGE_RENDER_OPT must be 0 or 1" >&2; exit 1 ;;
+  esac
+  case "${K6_RASTER_PACKBITS:-0}" in
+    0) ;;
+    1)
+      [ "${K6_RASTER_PAGE_RENDER_OPT:-0}" = 1 ] || { echo "PackBits requires shared page renderer" >&2; exit 1; }
+      python3 "$HERE/apply-raster-packbits.py" "$WORK"
+      ;;
+    *) echo "K6_RASTER_PACKBITS must be 0 or 1" >&2; exit 1 ;;
+  esac
   if [ -n "$PACK_CFG" ]; then
     python3 "$HERE/apply-ascii-ui.py"
     python3 "$HERE/apply-compact-text.py"
+    case "${K6_TEXT_DRAW_ITER_OPT:-0}" in
+        0) ;;
+        1) python3 "$HERE/apply-compact-text-draw-opt.py" "$WORK" ;;
+        *) echo "K6_TEXT_DRAW_ITER_OPT must be 0 or 1" >&2; exit 1 ;;
+      esac
     if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
   else
