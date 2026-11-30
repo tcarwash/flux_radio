@@ -773,6 +773,9 @@ case "${K6_C_LTO:-0}" in
   *) echo "K6_C_LTO must be 0, 1, or 2" >&2; exit 1 ;;
 esac
 python3 "$HERE/apply-inbox-headroom.py" "$WORK/src/app/keys.rs" "${K6_INBOX_HEADROOM:-0}"
+# Amateur-service builds do not expose analog voice inversion, and the
+# upstream settings byte remains reserved to preserve existing SPI layouts.
+python3 "$HERE/apply-no-voice-scrambler.py" "$WORK"
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"

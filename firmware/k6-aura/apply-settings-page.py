@@ -25,7 +25,7 @@ if replacement not in part:
     assert needle in part;part=part.replace(needle,replacement)
 s=s[:start]+part+s[end:]
 # Explicit stable IDs, never expose Rust App layout to page code.
-ids='\n'.join(('        #[cfg(k6_designer)]\n' if n=='Theme' else '')+f'        SettingItem::{n} => {i},' for i,n in enumerate(NAMES))
+ids='\n'.join(('        #[cfg(k6_designer)]\n' if n=='Theme' else '')+f'        SettingItem::{n} => {i},' for i,n in enumerate(NAMES) if n != 'Scrm')
 s+=marker+'''#[cfg(k6_settings_page)]
 #[inline(never)]
 fn page_value(app:&mut App,item:SettingItem,w:&mut dyn Write) {

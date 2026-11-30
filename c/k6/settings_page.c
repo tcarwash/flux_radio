@@ -39,7 +39,7 @@ case S_BattCal:p=pair(p,aux/100,aux%100,2);s="V";break;
 case S_VoxDly:p=pair(p,(uint32_t)(v+5)/10,(uint32_t)(v+5)%10,1);s="S";break;
 case S_Rptrl:if(v){p=signed_num(p,v*100,0);s="MS";}else s="OFF";break;
 case S_Rtone:p=num(p,aux,1);s="Hz";break;
-case S_Scrm:case S_Save:if(v)p=signed_num(p,v,0);else s="OFF";break;
+case S_Save:if(v)p=signed_num(p,v,0);else s="OFF";break;
 case S_Offse:p=pair(p,(uint32_t)v/1000000,(uint32_t)v%1000000/100,4);break;
 case S_Rit:if(v)p=signed_num(p,v*10,1);else *p++='0';s="Hz";break;
 case S_AprsFreq:p=pair(p,(uint32_t)v/1000000,(uint32_t)v%1000000/1000,3);break;

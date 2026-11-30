@@ -443,7 +443,7 @@ typedef struct k6_api {
 #define KM_SETTINGS_TOT_LEVEL 8u
 #define KM_SETTINGS_BEEPS 9u
 #define KM_SETTINGS_ROGER_TONE 10u
-#define KM_SETTINGS_SCRAMBLE 11u
+#define KM_SETTINGS_RESERVED_11 11u /* legacy SCRM setting byte, always zero */
 #define KM_SETTINGS_CONTRAST 12u
 #define KM_SETTINGS_RTONE 13u
 #define KM_SETTINGS_SCAN_MODE 14u
