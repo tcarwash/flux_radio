@@ -776,6 +776,8 @@ python3 "$HERE/apply-inbox-headroom.py" "$WORK/src/app/keys.rs" "${K6_INBOX_HEAD
 # Amateur-service builds do not expose analog voice inversion, and the
 # upstream settings byte remains reserved to preserve existing SPI layouts.
 python3 "$HERE/apply-no-voice-scrambler.py" "$WORK"
+# Remove legacy MDC1200 roger burst (retain regular beep and DTMF/FSK).
+python3 "$HERE/apply-no-mdc-roger.py" "$WORK"
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"

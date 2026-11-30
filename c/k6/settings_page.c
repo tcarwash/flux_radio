@@ -24,7 +24,7 @@ static char *pair(char *p,uint32_t a,uint32_t b,unsigned width){p=num(p,a,1);*p+
 static int render(unsigned field,int32_t v,uint32_t aux,char *out){char *p=out;const char *s=0;switch(field){
 case S_Tdr:case S_BusyLock:case S_TxForbid:case S_Beep:case S_ActionBeep:case S_Tail:case S_BootSnd:case S_Vox:case S_AprsDevInfo:case S_AprsBatVolt:s=v?"ON":"OFF";break;
 case S_BootMode:s=v==1?"VOLT":v==2?"MSG":v==3?"LOGO":"NONE";break;
-case S_Roge:s=v==1?"ROGER":v==2?"MDC1200":"OFF";break;
+case S_Roge:s=v==1?"ROGER":"OFF";break;
 case S_AutoLk:s=v==1?"5S":v==2?"10S":v==3?"15S":"OFF";break;
 case S_Abr:s=v==1?"5S":v==2?"10S":v==3?"15S":v==4?"20S":"OFF";break;
 case S_Wn:s=v?"NARROW":"WIDE";break;
