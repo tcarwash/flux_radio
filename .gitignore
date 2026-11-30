@@ -104,3 +104,4 @@ c/common/fsk_rx_host
 # Local/off-air RF recordings (generated fixtures can be force-added intentionally).
 *.sigmf-data
 *.sigmf-meta
+plan.md
