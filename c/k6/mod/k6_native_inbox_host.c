@@ -35,9 +35,19 @@ int k6_inbox_copy(unsigned index,k6sn_notice_t *out) {
  * this. No module callback, packet payload or serial command can request it.
  * All server-side sequence/gesture checks remain in k6sn_user_action(). */
 int k6_inbox_local_action(uint32_t sequence,unsigned requested) {
-  uint8_t intent=0;
-  if(!sequence || (requested!=K6SN_ACT_ACK &&
-                   requested!=K6SN_ACT_DISMISS))return -1;
-  return k6sn_user_action(&K6_SHARED_RESIDENT.notifications,
-                          sequence,(uint8_t)requested,1,&intent);
+  k6sn_box_t *b=&K6_SHARED_RESIDENT.notifications;
+  unsigned i;
+  /* Specialized, local-only ACK/DISMISS branch of k6sn_user_action.
+   * Preserve the complete generic routine for other API consumers.
+   * No OPEN/RECHECK or module-requested action can enter this entry point. */
+  if(!sequence || (requested!=K6SN_ACT_ACK && requested!=K6SN_ACT_DISMISS) ||
+     b->count>K6SN_DEPTH)return K6SN_E_INVALID;
+  for(i=0;i<b->count;i++) {
+    k6sn_notice_t *n=&b->queue[i];
+    if(n->sequence!=sequence)continue;
+    if(requested==K6SN_ACT_DISMISS)k6sn_erase(b,i);
+    else if(n->unread) {n->unread=0;b->unread--;}
+    return K6SN_OK;
+  }
+  return K6SN_E_NOT_FOUND;
 }

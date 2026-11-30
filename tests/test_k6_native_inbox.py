@@ -83,6 +83,10 @@ def test_private_host_accessor_no_module_or_rf_calls():
         assert bad not in c
     assert 'requested!=K6SN_ACT_ACK' in c
     assert 'requested!=K6SN_ACT_DISMISS' in c
-    assert 'k6sn_user_action' in c
+    # The native-only ACK/dismiss specialization must retain the same
+    # queue erase and unread-accounting primitives as generic user_action.
+    assert 'k6sn_erase(b,i)' in c
+    assert 'n->unread=0;b->unread--;' in c
+    assert 'b->count>K6SN_DEPTH' in c
     assert 'k6sn_get' in c
     assert '_Static_assert(sizeof(k6sn_notice_t) == 56' in c

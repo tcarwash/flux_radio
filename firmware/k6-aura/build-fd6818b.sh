@@ -729,6 +729,11 @@ if [ -n "$PACK_CFG" ]; then
     1) python3 "$HERE/apply-compact-text-draw-opt.py" "$WORK" ;;
     *) echo "K6_TEXT_DRAW_ITER_OPT must be 0 or 1" >&2; exit 1 ;;
   esac
+  case "${K6_GLYPH_PAGE_SHARE_OPT:-0}" in
+    0) ;;
+    1) python3 "$HERE/apply-glyph-page-share-opt.py" "$WORK" ;;
+    *) echo "K6_GLYPH_PAGE_SHARE_OPT must be 0 or 1" >&2; exit 1 ;;
+  esac
   if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
 else
@@ -762,6 +767,11 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
         1) python3 "$HERE/apply-compact-text-draw-opt.py" "$WORK" ;;
         *) echo "K6_TEXT_DRAW_ITER_OPT must be 0 or 1" >&2; exit 1 ;;
       esac
+    case "${K6_GLYPH_PAGE_SHARE_OPT:-0}" in
+      0) ;;
+      1) python3 "$HERE/apply-glyph-page-share-opt.py" "$WORK" ;;
+      *) echo "K6_GLYPH_PAGE_SHARE_OPT must be 0 or 1" >&2; exit 1 ;;
+    esac
     if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
   else

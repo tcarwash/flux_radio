@@ -37,7 +37,16 @@ def apply(root:Path) -> None:
     code=path.read_text()
     if code.count(ORIGINAL)!=1:
         raise ValueError(f"Missing/duplicated original font draw loop: {code.count(ORIGINAL)}")
-    path.write_text(code.replace(ORIGINAL,SHARED,1))
+    code=code.replace(ORIGINAL,SHARED,1)
+    # Chars::as_str exposes the exact unconsumed suffix without Peekable.
+    # This retains the original CR/LF behavior and Unicode glyph mapping.
+    before='let mut chars=self.text.chars().peekable();'
+    after='let mut chars=self.text.chars();'
+    old_cr="if c=='\\r' && matches!(chars.peek(),None|Some('\\n')) {continue;}"
+    new_cr="if c=='\\r' && (chars.as_str().is_empty() || chars.as_str().starts_with('\\n')) {continue;}"
+    if code.count(before)!=1 or code.count(old_cr)!=1:
+        raise ValueError('Unexpected compact text character iterator anchors')
+    path.write_text(code.replace(before,after,1).replace(old_cr,new_cr,1))
     print("Installed glyph-level draw iterator in generated compact renderer")
 
 if __name__=="__main__":
