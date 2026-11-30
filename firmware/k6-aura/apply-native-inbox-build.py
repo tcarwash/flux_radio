@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Install the opted-in native Inbox and one C-owned API27 resident into Aura.
+"""Install the standard Base native Inbox and one C-owned API27 resident.
 
-Only invoked by the FD6818B builder with K6_NATIVE_INBOX=1. Idempotent on
-source and C archive, fail-closed on altered anchors. Never accesses a radio.
-The normal image is unchanged; all added Rust code is cfg(k6_native_inbox).
+Invoked by the FD6818B builder when K6_NATIVE_INBOX=1 (the normal Base
+profile). Idempotent on source/archive, fail-closed on altered anchors.
+The explicit K6_NATIVE_INBOX=0 compatibility profile omits these cfg hooks.
+Never accesses a radio.
 """
 from __future__ import annotations
 import argparse

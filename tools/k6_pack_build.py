@@ -25,7 +25,16 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=False, theme_name='', system_page=None, packed=False, system_pages=()):
+def inbox_enabled(plan, *, no_inbox=False, iq=False):
+    """Every standard Base pack includes Inbox; special profiles opt out."""
+    if no_inbox:
+        return False
+    if iq or 'sotto' in plan['packs'] or 'ota' in plan['packs']:
+        raise ValueError('native Inbox is the Base default but experimental IQ, Sotto and OTA profiles remain incompatible; explicitly use --no-inbox')
+    return True
+
+
+def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=False, theme_name='', system_page=None, packed=False, system_pages=(), native_inbox=None):
     """Stage a deterministic lockfile and module bundles from a prebuilt firmware image."""
     output = Path(output)
     firmware = Path(firmware)
@@ -62,6 +71,10 @@ def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=F
                          'capabilities_verified': verified_firmware},
             'modules': modules, 'install': {'automatic': False,
                 'note': 'The guided flash-and-install action installs bundled modules, the named theme, and startup artwork after reboot when included. OTA packs require a key; cable-only packs use CRC32 integrity.'}}
+    if native_inbox is not None:
+        if not isinstance(native_inbox, bool):
+            raise ValueError('native Inbox build profile must be a boolean')
+        lock['native_inbox'] = native_inbox
     pages=([system_page] if system_page is not None else [])+list(system_pages)
     if packed or pages:
         lock['storage']={'format':2,'system_pages':[]}
@@ -103,6 +116,8 @@ def main():
                    help='explicitly allow staging a prebuilt image without verifying capabilities')
     p.add_argument('--theme', type=validate_theme, default=DEFAULT_THEME, metavar="THEME")
     p.add_argument('--iq', action=argparse.BooleanOptionalAction, default=False, help='opt-in serial IQ with live module install/run retained; exclusive cable capture')
+    p.add_argument('--no-inbox', action='store_true',
+                   help='explicit compatibility opt-out: remove native Inbox from Base and the build capability receipt')
     p.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
     p.add_argument('--tx-profile', type=validate_tx_profile, choices=TX_PROFILES, default=DEFAULT_TX_PROFILE)
     args = p.parse_args()
@@ -111,8 +126,10 @@ def main():
         policy = json.loads(POLICY.read_text())
         validate(spec, policy)
         plan = resolve(spec, args.packs, args.theme, args.tx_profile)
+        native_inbox = inbox_enabled(plan, no_inbox=args.no_inbox, iq=args.iq)
         if args.skip_firmware_build:
             if args.iq:p.error('IQ requires a fresh build')
+            if args.no_inbox:p.error('--no-inbox requires a fresh build; prebuilt capability sets are unverified')
             if args.theme != DEFAULT_THEME:
                 p.error('non-default themes require a fresh firmware build')
             if args.firmware is None:
@@ -130,6 +147,11 @@ def main():
             env['K6_IMAGE_NAME'] = 'flux-fd6818b-pack'
             env.update(gate_environment(plan, policy))
             env.update(storage_environment(plan,iq=args.iq))
+            # The Inbox is a standard on-radio Base screen, not an attested
+            # *module* capability. Record it as a separate build profile.
+            env['K6_NATIVE_INBOX'] = '1' if native_inbox else '0'
+            if args.no_inbox:
+                env['K6_INBOX_TIM17_PWM'] = '0'
             # Preserve ASCII glyphs while avoiding 2,040 bytes of unused Latin-1.
             # The font decision should not depend on the Data feature pack.
             env['K6_FONT_SUBSET'] = '1'
@@ -145,11 +167,11 @@ def main():
                 if not budget['pass']:
                     raise ValueError(f'firmware exceeds {budget["policy"]}: {budget["used"]} > {budget["limit"]}')
                 image_build_id(image.read_bytes())  # new linked builds must carry an ID
-                lock = assemble(plan, args.output, image, verified_firmware=False, theme_name=args.theme_name, system_page=image.parent/'channel-system.bin' if env.get('K6_CHANNEL_PAGE')=='1' else None, packed=env.get('K6_USER_STORE')=='1',system_pages=[image.parent/n for n,gate in [('iq-system.bin','K6_IQ_PAGE'),('settings-system.bin','K6_SETTINGS_PAGE')] if env.get(gate)=='1'])
+                lock = assemble(plan, args.output, image, verified_firmware=False, theme_name=args.theme_name, system_page=image.parent/'channel-system.bin' if env.get('K6_CHANNEL_PAGE')=='1' else None, packed=env.get('K6_USER_STORE')=='1',system_pages=[image.parent/n for n,gate in [('iq-system.bin','K6_IQ_PAGE'),('settings-system.bin','K6_SETTINGS_PAGE')] if env.get(gate)=='1'], native_inbox=native_inbox)
                 if args.iq:lock['optional_services']=['serial-iq']
                 lock['flash_budget'] = budget
                 (args.output / 'pack.lock.json').write_text(json.dumps(lock, indent=2) + '\n')
-                write_receipt(args.output / 'firmware.receipt.json', args.output / 'firmware.bin', plan, {**gate_environment(plan, policy),**storage_environment(plan,iq=args.iq)})
+                write_receipt(args.output / 'firmware.receipt.json', args.output / 'firmware.bin', plan, {**gate_environment(plan, policy),**storage_environment(plan,iq=args.iq),'K6_NATIVE_INBOX':env['K6_NATIVE_INBOX']})
             image = None
         if args.skip_firmware_build:
             (args.output / 'firmware.receipt.json').unlink(missing_ok=True)

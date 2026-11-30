@@ -48,8 +48,9 @@ if "pub tone_start:" not in text:
         '        pub tone_stop: unsafe extern "C" fn(),\n',
         "K6Api level 18 fields",
     )
-if not any(f'level: if cfg!(feature = "fd6818b") {{ {level} }} else {{ 9 }},' in text
-           for level in (18, 19, 20, 21, 22, 23)):
+if not (any(f'level: if cfg!(feature = "fd6818b") {{ {level} }} else {{ 9 }},' in text
+            for level in range(18, 32)) or
+        text.count('level: if cfg!(k6_packet_mailbox) { 27 } else if cfg!(k6_mode_registry) { 26 }') == 1):
     for old in (16, 17):
         anchor = f'    level: if cfg!(feature = "fd6818b") {{ {old} }} else {{ 9 }},'
         if anchor in text:

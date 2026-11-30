@@ -44,6 +44,9 @@ def test_unified_cli_routes_without_radio_access(monkeypatch, capsys):
         token = 'custom-01-c0f0fcfefcf0c000'
         assert k6.main(['build', 'base', '--theme', token]) == 0
         assert calls[-1][2:] == ['base', '--tx-profile', 'ce', '--theme', token]
+        assert k6.main(['build', 'base', '--no-inbox', '--iq']) == 0
+        assert calls[-1][2:] == ['base', '--tx-profile', 'ce', '--theme', 'flux',
+                                 '--iq', '--no-inbox']
     assert k6.main(['catalog']) == 0
     assert Path(calls[-1][-2]).name == 'k6_store.py' and calls[-1][-1] == 'serve'
     assert k6.main(['radio', '--port', '/dev/ttyUSB0', 'status']) == 0

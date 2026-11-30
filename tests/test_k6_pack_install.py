@@ -22,6 +22,20 @@ def pack(tmp_path):
     return root
 
 
+def test_native_inbox_build_profile_is_typed_and_not_a_module_capability(tmp_path):
+    root = pack(tmp_path)
+    path = root / 'pack.lock.json'
+    lock = json.loads(path.read_text())
+    for enabled in (True, False):
+        lock['native_inbox'] = enabled
+        path.write_text(json.dumps(lock))
+        assert verify_pack(root, SPEC, require_attested=False)['native_inbox'] is enabled
+    lock['native_inbox'] = 'false'
+    path.write_text(json.dumps(lock))
+    with pytest.raises(PackError, match='native Inbox build profile'):
+        verify_pack(root, SPEC, require_attested=False)
+
+
 def test_unattested_firmware_refused(tmp_path):
     root = pack(tmp_path)
     with pytest.raises(PackError, match='not implemented'):

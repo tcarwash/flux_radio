@@ -7,6 +7,26 @@ from k6_feature_packs import resolve
 
 SPEC = json.loads((Path(__file__).resolve().parents[1] / 'config/k6-feature-packs.json').read_text())
 
+def test_native_inbox_is_default_base_build_profile():
+    from k6_pack_policy import POLICY, validate
+    from k6_pack_build import inbox_enabled
+    assert validate(SPEC, json.loads(POLICY.read_text()))
+    assert 'Inbox' in SPEC['packs']['base']['description']
+    for requested in (['base'], ['scan'], ['designer'], ['data'],
+                      ['base', 'designer', 'scan', 'data']):
+        plan = resolve(SPEC, requested)
+        assert inbox_enabled(plan)
+        assert not inbox_enabled(plan, no_inbox=True)
+        # Inbox is a local radio screen, not a remotely attested module API.
+        assert 'native-inbox' not in plan['capabilities']
+    for special in (['ota'], ['sotto']):
+        with pytest.raises(ValueError, match='--no-inbox'):
+            inbox_enabled(resolve(SPEC, special))
+    with pytest.raises(ValueError, match='--no-inbox'):
+        inbox_enabled(resolve(SPEC, ['base']), iq=True)
+    assert not inbox_enabled(resolve(SPEC, ['sotto']), no_inbox=True)
+
+
 def test_scan_data_deduplicates_base():
     plan = resolve(SPEC, ['scan', 'data'])
     assert plan['packs'] == ['base', 'scan', 'data']

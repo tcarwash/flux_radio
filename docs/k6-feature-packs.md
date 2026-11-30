@@ -4,9 +4,11 @@ The radio has two different storage budgets: MCU flash for common code/API and e
 
 `config/k6-feature-packs.json` is the machine-readable package catalog. `python3 tools/k6_feature_packs.py scan data` resolves transitive dependencies and prints a deterministic plan. `tools/k6_pack_build.py` can assemble the selected linked firmware and module bundles; it does not flash the radio. Physical RF and device runtime checks remain separate.
 
+**Native Inbox is a default Base UI feature:** system notices and provider-supplied radio messages share a local-only four-entry Inbox, with unread status on the VFO and TIM17 flashlight breathing. No `K6_NATIVE_INBOX=1` environment option is required. This is a *local firmware screen*, not an independently attested module API capability; the generated lock records `native_inbox: true` separately from module capabilities. To deliberately omit it for an incompatible research image, run `python3 tools/k6.py build base --no-inbox` or `python3 tools/k6_pack_build.py base --no-inbox`. Experimental Sotto, OTA, and serial IQ builds require that explicit opt-out until independently qualified. The existing full Base+Designer+Scan+Data build fits but has less than the desired 1.5 KiB flash reserve. Native Inbox can only display received messages when a decoder actually supplies the sender/mode/preview; not all modem RX providers are integrated yet.
+
 | Pack | Firmware capability | Bundled modules | Status |
 | --- | --- | --- | --- |
-| base | module loader and shared cable transport | vfo | linked |
+| base | module loader, shared cable transport and native local Inbox | vfo | linked by default; `--no-inbox` compatibility opt-out |
 | scan | scanner/candidate API, Explore UI and shared observation | surf, explore_scan | linked behind Scan gate |
 | data | raw FD6818 FSK and PXK6 cable record store | cardlink | linked behind Data gate |
 | designer | SPI theme renderer | none | linked behind Designer gate |

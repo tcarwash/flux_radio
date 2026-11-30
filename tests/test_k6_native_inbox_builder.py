@@ -21,12 +21,15 @@ def installer():
     spec.loader.exec_module(module)
     return module
 
-def test_explicit_opt_in_and_abi_gates_before_build():
+def test_default_native_inbox_and_abi_gates_before_build():
     shell=BUILDER.read_text()
-    assert 'case "${K6_NATIVE_INBOX:-0}" in' in shell
-    for required in ('K6_DESIGNER_SERVICE','K6_INBOX_HEADROOM',
-                     'K6_MODE_REGISTRY','K6_PACKET_MAILBOX','K6_RAM0',
-                     'K6_FONT_SUBSET','K6_SOTTO_RESOURCES'):
+    assert 'K6_NATIVE_INBOX=${K6_NATIVE_INBOX:-1}' in shell
+    assert 'case "$K6_NATIVE_INBOX" in' in shell
+    for required in ('K6_INBOX_HEADROOM','K6_MODE_REGISTRY',
+                     'K6_PACKET_MAILBOX','K6_RAM0',
+                     'K6_FONT_SUBSET','K6_SOTTO_RESOURCES',
+                     'K6_INBOX_TIM17_PWM','K6_C_LTO',
+                     'K6_GLYPH_PAGE_SHARE_OPT'):
         assert required in shell
     assert 'python3 "$HERE/apply-native-inbox-build.py" "$WORK"' in shell
     assert '--cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox' in shell

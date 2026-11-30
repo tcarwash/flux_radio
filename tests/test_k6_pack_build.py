@@ -17,7 +17,8 @@ def test_pack_lock_and_module_hashes(tmp_path):
         (folder / 'manifest.json').write_text(json.dumps({'library': [{'id': f'org.blowfang.k6.{name}',
             'file': 'module.bin', 'level': 22}]}))
     output = tmp_path / 'pack'
-    lock = assemble(plan, output, image, module_builder=fake_build)
+    lock = assemble(plan, output, image, module_builder=fake_build, native_inbox=True)
+    assert lock['native_inbox'] is True
     assert [m['name'] for m in lock['modules']] == plan['modules']
     assert digest(output / lock['firmware']['path']) == lock['firmware']['sha256']
     for mod in lock['modules']:

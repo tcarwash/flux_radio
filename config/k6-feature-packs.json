@@ -15,7 +15,7 @@
         "module-loader"
       ],
       "modules": [],
-      "description": "Core radio, module loader and shared services for APRS, including AFSK, KISS and position settings. Includes native VFO, packed library, memory-bank programming, live serial, live module installation and remote LCD/keypad/PTT. Optional experimental IQ uses exclusive cable capture and retains live installation."
+      "description": "Core radio, module loader and shared services for APRS, including AFSK, KISS and position settings. Includes native VFO, EXPLORE-style system/radio Inbox with unread badge and TIM17 notification LED, packed library, memory-bank programming, live serial, live module installation and remote LCD/keypad/PTT. Experimental IQ requires explicit --no-inbox compatibility mode and uses exclusive cable capture."
     },
     "scan": {
       "requires": [

@@ -45,6 +45,8 @@ def verify_pack(root, spec, *, require_attested=True):
             actual = lock[key]
         if actual != plan[key]:
             raise PackError(f'lockfile {key} does not match resolved dependencies')
+    if 'native_inbox' in lock and type(lock['native_inbox']) is not bool:
+        raise PackError('invalid native Inbox build profile')
     firmware = lock['firmware']
     fw = checked_file(root, firmware['path'], firmware['sha256'])
     if fw.stat().st_size != firmware['bytes']:
@@ -209,7 +211,11 @@ def provision_artifacts(root, spec, key_file):
     policy = json.loads(POLICY.read_text())
     validate(spec, policy)
     receipt = json.loads((Path(root) / 'firmware.receipt.json').read_text())
-    verify(receipt, firmware, plan, {**gate_environment(plan, policy),**(storage_environment(plan,iq=bool(lock.get('optional_services'))) if lock.get('storage') else {})})
+    declared_gates = {**gate_environment(plan, policy),
+                      **(storage_environment(plan,iq=bool(lock.get('optional_services'))) if lock.get('storage') else {})}
+    if 'native_inbox' in lock:
+        declared_gates['K6_NATIVE_INBOX'] = '1' if lock['native_inbox'] else '0'
+    verify(receipt, firmware, plan, declared_gates)
     data = firmware.read_bytes()
     if hashlib.sha256(data).hexdigest() != lock['firmware']['sha256']:
         raise PackError('firmware changed during verification')

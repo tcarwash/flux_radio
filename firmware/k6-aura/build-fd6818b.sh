@@ -36,24 +36,41 @@ if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
 fi
 export K6_THEME K6_TX_PROFILE K6_OTA_SERVICE K6_SOTTO_SERVICE
 
-# Experimental native radio Inbox: explicit, resource-gated and LOCAL-only.
-# Fail before touching generated firmware or invoking the C builder.
-case "${K6_NATIVE_INBOX:-0}" in
+# The local-only native Inbox is standard in Flux Base. An explicit
+# K6_NATIVE_INBOX=0 is the compatibility / special-purpose opt-out.
+# Keep API27, protected RAM, readable glyphs, and the proven size paths.
+K6_NATIVE_INBOX=${K6_NATIVE_INBOX:-1}
+if [ "$K6_NATIVE_INBOX" = 1 ]; then
+  K6_MODE_REGISTRY=${K6_MODE_REGISTRY:-1}
+  K6_PACKET_MAILBOX=${K6_PACKET_MAILBOX:-1}
+  K6_INBOX_HEADROOM=${K6_INBOX_HEADROOM:-1}
+  K6_RAM0=${K6_RAM0:-stack}
+  K6_FONT_SUBSET=${K6_FONT_SUBSET:-1}
+  K6_C_LTO=${K6_C_LTO:-2}
+  K6_GLYPH_PAGE_SHARE_OPT=${K6_GLYPH_PAGE_SHARE_OPT:-1}
+  K6_TEXT_DRAW_ITER_OPT=${K6_TEXT_DRAW_ITER_OPT:-1}
+  K6_INBOX_TIM17_PWM=${K6_INBOX_TIM17_PWM:-1}
+  if [ "${K6_RASTER_BOOT:-0}" = 1 ]; then
+    K6_RASTER_PAGE_RENDER_OPT=${K6_RASTER_PAGE_RENDER_OPT:-1}
+    K6_RASTER_PACKBITS=${K6_RASTER_PACKBITS:-1}
+  fi
+fi
+export K6_NATIVE_INBOX K6_C_LTO K6_GLYPH_PAGE_SHARE_OPT K6_TEXT_DRAW_ITER_OPT
+# Validate all invariants *before* modifying the generated Aura checkout.
+case "$K6_NATIVE_INBOX" in
   0) ;;
   1)
-    [ "${K6_DESIGNER_SERVICE:-0}" = 1 ] &&
     [ "${K6_INBOX_HEADROOM:-0}" = 1 ] &&
     [ "${K6_MODE_REGISTRY:-0}" = 1 ] &&
     [ "${K6_PACKET_MAILBOX:-0}" = 1 ] &&
     [ "${K6_RAM0:-0}" = stack ] &&
     [ "${K6_FONT_SUBSET:-0}" = 1 ] &&
-    [ "${K6_NATIVE_FM:-1}" = 0 ] &&
     [ "${K6_OTA_SERVICE:-0}" = 0 ] &&
     [ "${K6_SOTTO_RESOURCES:-0}" = 0 ] &&
     [ "${K6_SOTTO_ASYNC_FSK:-0}" = 0 ] &&
     [ "${K6_SOTTO_MIC:-0}" = 0 ] &&
     [ "${K6_SOTTO_SERVICE:-0}" = 0 ] ||
-      { echo "Native inbox requires Designer, headroom, API26/27, RAM0=stack, font subset, no native FM/OTA/Sotto" >&2; exit 1; }
+      { echo "Default native Inbox requires headroom, API26/27, RAM0=stack, font subset and no OTA/Sotto; set K6_NATIVE_INBOX=0 for incompatible experimental profiles" >&2; exit 1; }
     ;;
   *) echo "K6_NATIVE_INBOX must be 0 or 1" >&2; exit 1 ;;
 esac
@@ -708,8 +725,8 @@ fi
 case "${K6_INBOX_HEADROOM:-0}" in
   0) INBOX_RUSTFLAGS="" ;;
   1)
-    [ "${K6_DESIGNER_SERVICE:-0}" = 1 ] && [ "${K6_PACKET_MAILBOX:-0}" = 1 ] ||
-      { echo "Inbox headroom tuning requires Designer and API27 mailbox" >&2; exit 1; }
+    [ "${K6_NATIVE_INBOX:-0}" = 1 ] && [ "${K6_PACKET_MAILBOX:-0}" = 1 ] ||
+      { echo "Inbox headroom tuning requires native Inbox and API27 mailbox" >&2; exit 1; }
     INBOX_RUSTFLAGS=" -C llvm-args=-inline-threshold=12"
     ;;
   *) echo "K6_INBOX_HEADROOM must be 0 or 1" >&2; exit 1 ;;
