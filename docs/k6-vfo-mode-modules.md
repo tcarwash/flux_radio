@@ -414,3 +414,8 @@ workflow; harmonic/adjacent-channel characterization and TX waveform
 authorization; microphone/sample pipeline and cooperative deadlines;
 CW envelope spectral measurement; and full four-pack flash/stack/RAM
 budget. No radio was flashed or keyed for this experiment.
+
+Physical 446-MHz FM reference harmonic monitoring with the distant surface
+RTL-SDR is recorded in [Dual-SDR harmonic observation](k6-dual-sdr-harmonic-observation-20261201.md). The 892-MHz candidate is repeatable;
+1338 MHz was below receiver detection in this setup. Neither observation
+validates AM/USB transmit hardware or establishes calibrated emissions.
