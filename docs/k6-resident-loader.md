@@ -43,3 +43,15 @@ Validation: `python3 -m pytest -q tests/test_k6_resident_loader.py` compiles and
 tests the real C library and shared tag-check implementation, including corrupt
 tags, wrong keys, malformed descriptors, insufficient RAM, changed headers
 between reads, duplicate providers, removal and foreground execution rejection.
+
+## Experimental analog receive descriptor (2026-12-01)
+
+`KM_ANALOG_RESIDENT` is compile-time opt-in. K6VM v1 remains metadata-only
+for logical IDs 32..254. K6VM v2 temporarily reserves native IDs 1 (AM) and
+2 (USB) with `rx_profile` in descriptor byte 11 equal to the ID. The C
+loader refuses any other version/profile/ID combination. The output
+`kl_resident_t.rx_profile` occupies the prior struct padding byte, preserving
+the 16-byte ABI size. The Rust host verifies the signed/CRC-checked loaded
+profile again before selecting RX. This interface does *not* authorize TX,
+and the module cannot touch the RF chip through the callback API. The
+profile is experimental and is not available in default firmware.

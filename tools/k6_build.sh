@@ -198,7 +198,9 @@ $CC $CFLAGS -Oz $KM_MODE -DK6_SHARED_CRC32 ${KM:+-DKM_KEY=$KM} -c "$ROOT/c/k6/k6
 # the SPI module library (k6_lib.h): install / load a module image in its SPI slot
 [ "${K6_USER_STORE:-0}" = 1 ] && CFLAGS="$CFLAGS -DKM_USER_STORE"
 $CC $CFLAGS -Oz -DK6_SHARED_CRC32 -c "$ROOT/c/k6/user_store.c" -o "$OUT/user_store.o"
-$CC $CFLAGS -Oz -c "$ROOT/c/k6/k6_lib.c" -o "$OUT/k6_lib.o"
+LIB_ANALOG_FLAGS=""
+[ "${K6_ANALOG_RX:-0}" = 1 ] && LIB_ANALOG_FLAGS="-DKM_ANALOG_RESIDENT"
+$CC $CFLAGS $LIB_ANALOG_FLAGS -Oz -c "$ROOT/c/k6/k6_lib.c" -o "$OUT/k6_lib.o"
 $CC $CFLAGS -Oz -c "$ROOT/c/k6/system_page.c" -o "$OUT/system_page.o"
 # PXK6 full-color PixelQSO card record validator and monochrome LCD preview renderer.
 # This is linked only into images/modules that use the card-sync feature.

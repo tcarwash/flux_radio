@@ -14,7 +14,7 @@ KEY = bytes(range(16))
 
 class Info(C.Structure):
     _fields_ = [('state_bytes', C.c_uint16), ('callback', C.c_uint16),
-                ('state_offset', C.c_uint16), ('id', C.c_uint8), ('label', C.c_char * 8)]
+                ('state_offset', C.c_uint16), ('id', C.c_uint8), ('label', C.c_char * 8), ('rx_profile', C.c_uint8)]
 
 READ = C.CFUNCTYPE(C.c_int, C.c_uint32, C.c_void_p, C.c_uint32)
 WRITE = C.CFUNCTYPE(C.c_int, C.c_uint32, C.c_void_p, C.c_uint32)
@@ -148,3 +148,48 @@ def test_probe_builder_rejects_invalid_identity(mode,label):
     from k6_resident_probe import build_probe
     with pytest.raises(ValueError):
         build_probe(mode_id=mode, label=label)
+
+
+@pytest.fixture
+def analog_loader(loader, tmp_path):
+    dll, nor, fl, arena = loader
+    lib = tmp_path / 'analog-loader.so'
+    exports = tmp_path / 'analog-exports.map'
+    export_flag = exported_symbols(exports, ('kl_*', 'km_arm', 'km_armed', 'km_run'))
+    subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-ffunction-sections',
+                    '-fdata-sections', gc_sections(), export_flag,
+                    '-DKM_ANALOG_RESIDENT', '-DKM_KEY=' + ','.join(map(str, KEY)),
+                    str(ROOT/'c/k6/k6_lib.c'), str(ROOT/'c/k6/k6_mod.c'),
+                    '-o', str(lib)], check=True)
+    return C.CDLL(str(lib)), nor, fl, arena
+
+
+def test_analog_provider_needs_opt_in_and_profile_match(loader, analog_loader):
+    from k6_resident_probe import build_probe
+    signed_am = build_probe(0, KEY, mode_id=1, rx_profile=1, label='AM RX')
+    put(loader[1], signed_am)
+    assert loader[0].kl_find_resident(1, C.byref(loader[2])) < 0
+    assert load(loader, mode=1)[0] < 0
+    put(analog_loader[1], signed_am)
+    assert analog_loader[0].kl_find_resident(1, C.byref(analog_loader[2])) == 0
+    r,info=load(analog_loader, mode=1)
+    assert r > 0 and info.id == 1 and info.rx_profile == 1 and info.label == b'AM RX'
+    assert analog_loader[0].km_armed() == 0
+    for idx, bad in ((21, 2), (20, 1), (27, 2)):
+        forged=bytearray(signed_am)
+        forged[idx]=bad
+        forged=forged[:-8]+k6mod.image_tag(KEY, forged[:-8])
+        put(analog_loader[1], forged)
+        assert analog_loader[0].kl_find_resident(1,C.byref(analog_loader[2])) < 0
+        assert load(analog_loader, mode=1)[0] < 0
+    for params in ({'mode_id':1}, {'mode_id':41,'rx_profile':1},
+                   {'mode_id':2,'rx_profile':1}, {'mode_id':1,'rx_profile':3}):
+        with pytest.raises(ValueError):
+            build_probe(**params)
+    signed_usb=build_probe(5, KEY, mode_id=2, rx_profile=2, label='USB RX')
+    put(analog_loader[1], signed_am)
+    put(analog_loader[1], signed_usb,5)
+    assert analog_loader[0].kl_find_resident(2,C.byref(analog_loader[2])) == 5
+    assert analog_loader[0].kl_load_resident(
+        5,C.byref(analog_loader[2]),analog_loader[3],
+        len(analog_loader[3]),1,C.byref(Info())) < 0

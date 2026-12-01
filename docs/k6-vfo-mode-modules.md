@@ -263,3 +263,70 @@ generalization beyond mode 41, with an arena lease and scan-aware activation.
 The separate CAT test's immediate watching-side assertion failed while dual
 watch was running; that remains outside this qualification. Full four-pack
 flash budget is still unresolved. No physical radio, SPI or RF changes.
+
+## Experimental provider-gated AM/USB receive (2026-12-01)
+
+The first actual host-owned analog-RX control is now behind **four opt-in
+environment flags** on the Base+Data lab build:
+
+- `K6_NATIVE_MODE_IDENTITY=1`: preserve tagged mode values on VFO and
+  channel recall, inhibit PTT for unavailable modes, show `N/A`.
+- `K6_VFO_SPI_PROBE=1`: include the resident K6VM SPI loader.
+- `K6_LOGICAL_RESIDENT=1`: select providers by logical mode ID, not slot;
+  enforce one owner and stop before cable/live serial/foreground use.
+- `K6_ANALOG_RX=1`: compile the analog RX contract, profile validation
+  and RF handoff. Explicitly gated; **off by default**.
+
+Logical IDs **1 = AM and 2 = USB** retain the historical values in channel
+memory, VFO state and live status. In an analog-enabled build, these IDs
+appear as `Modulation::Unavailable(1/2)` on the native side, with no TX
+permission. The host only temporarily applies physical AM or USB to the
+radio driver **after** a matching, authenticated K6VM v2 provider starts.
+The provider callback itself receives frequency metadata; it cannot write RF
+registers or request TX. The radio driver still rejects voice TX outside FM
+and the app separately rejects PTT/CW keying for unavailable logical modes.
+
+A v2 provider uses the original 20-byte descriptor:
+`K6VM`, version=2, id=1/2, 16-byte state, entry offset, ABI=1,
+`rx_profile=id` in byte 11 and printable label. The C loader accepts those
+profiles *only* with `KM_ANALOG_RESIDENT`; v1 metadata IDs 32..254 still
+work without this flag. Full envelope validation and exact expected ID are
+rechecked on load; duplicate IDs are rejected. On removal, side change,
+serial handoff or damaged guard, the host restores logical unavailable
+modulation and muted RX. Reinstallation at another KUL2 slot resumes by ID.
+On retune, the host reapplies the previously authenticated RX profile.
+
+The mode key cycles FM → AM → USB → native CW → CWF → FM, in VFO mode;
+existing channel mode IDs cannot be overwritten by this key. The standby
+row displays AM/USB only while the provider is running, otherwise N/A.
+**Scanning skips the experimental AM/USB modes even if installed**:
+analog scan dwell activation, audio ownership and timing remain unqualified.
+True CW is still native and **has not** been extracted; CWF remains Base.
+
+Build the sample receive-only providers (no install or flash):
+
+```sh
+python3 tools/k6_resident_probe.py --mode-id 1 --rx-profile am --label 'AM RX' --slot 2 --out /tmp/k6-am-rx.k6m
+python3 tools/k6_resident_probe.py --mode-id 2 --rx-profile usb --label 'USB RX' --slot 7 --out /tmp/k6-usb-rx.k6m
+```
+
+This is a *provider-gated host demodulation proof*, **not yet independent
+AM/USB demodulator code in relocatable SPI modules**, and not the final
+standalone Analog Modes pack. It leaves native analog register logic in
+Base for now. Providers are metadata probes and do not decode audio samples.
+
+The compiled Base+Data analog image is 106,624 B (16,256 B free),
+SHA256 `4e30913f88082c33521b0dd285dd93db87a09326ce9a8984b6c1c49d59b7f40e`.
+Tests with Unicorn and an isolated synthetic KUL2 store verified native
+AM/USB register selection, AFC disable, physical PTT inhibition, removal
+and mute, reinstall at a different slot, serial handoff mute, and unchanged
+channel records. The 25 host contract tests passed. No physical radio,
+RF link, or SPI content was modified. The C/Rust ABI remains unpublished
+and the lab image uses the existing cable-only CRC envelope; do not flash
+as a signed/production release.
+
+Next gates: analog scan ownership and dual-watch/RIT timing; physical
+receive-audio proof; analog sample/IQ callback contracts; relocate
+demodulation outside Base while preserving actual non-DSP radio control;
+separate Analog pack build policy; CW RX/TX service and PTT scheduling; and
+measure the complete four-pack flash/RAM/stack budget.

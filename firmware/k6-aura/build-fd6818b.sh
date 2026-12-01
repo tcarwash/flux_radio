@@ -790,6 +790,26 @@ case "${K6_NATIVE_MODE_IDENTITY:-0}" in
   1) python3 "$HERE/apply-native-mode-identity.py" ;;
   *) echo "K6_NATIVE_MODE_IDENTITY must be 0 or 1" >&2; exit 1 ;;
 esac
+case "${K6_ANALOG_RX:-0}" in
+  0) ;;
+  1) [ "${K6_LOGICAL_RESIDENT:-0}" = 1 ] && [ "${K6_NATIVE_MODE_IDENTITY:-0}" = 1 ] ||
+       { echo "Analog RX requires logical resident and preserved mode identity" >&2; exit 1; }
+     PACK_CFG="$PACK_CFG --cfg k6_analog_rx" ;;
+  *) echo "K6_ANALOG_RX must be 0 or 1" >&2; exit 1 ;;
+esac
+case "${K6_LOGICAL_RESIDENT:-0}" in
+  0) ;;
+  1)
+    [ "${K6_NATIVE_MODE_IDENTITY:-0}" = 1 ] && [ "${K6_VFO_SPI_PROBE:-0}" = 1 ] &&
+    [ "${K6_VFO_SELECTOR:-0}" = 0 ] && [ "$K6_SOTTO_SERVICE" = 0 ] &&
+    [ "${K6_SERIAL_IQ:-0}" = 0 ] && [ "${K6_SYSTEM_INSTALL:-0}" = 0 ] &&
+    [ "${K6_SCHEDULED_PROBE:-0}" = 0 ] ||
+      { echo "Logical resident requires native identity, SPI probe, no legacy selector/Sotto/IQ/system installer" >&2; exit 1; }
+    python3 "$HERE/apply-logical-resident.py"
+    PACK_CFG="$PACK_CFG --cfg k6_logical_resident"
+    ;;
+  *) echo "K6_LOGICAL_RESIDENT must be 0 or 1" >&2; exit 1 ;;
+esac
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"

@@ -111,6 +111,7 @@ typedef struct {
   uint16_t state_bytes, callback, state_offset;
   uint8_t id;
   char label[8];
+  uint8_t rx_profile; /* v1:0; experimental v2:1 AM / 2 USB; RX-only */
 } kl_resident_t;
 int kl_resident_info(int slot, const kl_flash_t *fl, kl_resident_t *out);
 int kl_find_resident(unsigned id, const kl_flash_t *fl);
