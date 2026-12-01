@@ -135,3 +135,26 @@ def test_screen_says_why_it_will_not_key_up():
     assert texts[1][1:3] == ["WAITING FOR QUIET", "AG7EW"] and texts[1][5] == "ANY KEY: STOP"
     assert texts[2][1] == "ON THE AIR"
     assert texts[-1][1] == "SENT AG7EW IN CW" and texts[-1][5] == "ANY KEY: BACK"
+
+
+@need_clang
+def test_on_radio_final_screen_hold_outlasts_short_live_completion_timeout():
+    """The CW TX completes but k6_main remains in the UI's 15-second hold.
+
+    Live serial may stream the final say() before the module returns, so
+    an 11-second client deadline cannot be treated as a lost firmware ACK.
+    Use a >=30-second completion timeout in the physical bench runner.
+    """
+    lcd = {}
+    tx = {}
+    result, lines, *_ = run(START, src=SRC, level=6, tx=tx, lcd=lcd)
+    assert result == 52
+    assert lines[-1].startswith("cw sent units=52 ms=")
+    assert tx["log"][-1][0] == "tx_off"
+    end_screen_us = lcd["frames"][-1]["us"]
+    total_elapsed_us = lcd["st"]["us"]
+    screen_hold_us = total_elapsed_us - end_screen_us
+    assert 15_000_000 <= screen_hold_us <= 15_080_000, screen_hold_us
+    assert total_elapsed_us - tx["log"][-1][2] >= 15_000_000
+    # It would time out with 11 s even after the final text report.
+    assert screen_hold_us > 11_000_000

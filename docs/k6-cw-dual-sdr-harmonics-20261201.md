@@ -55,6 +55,14 @@ completion/acknowledgment defect or visibility problem, **not evidence
 that TX stayed on**. The script did *not* retry the command; the
 module's native bounded TX lease remained the independent protection.
 
+**Follow-up resolution (2026-12-01):** the missing terminal ACK was
+caused by the bench client's 11-second timeout versus the CW module's
+intentional 15-second result-screen hold. A 35-second host timeout
+successfully returned the authentic `RUN_EVENT` (result 8), with the
+radio and SPI content fully restored afterward. See
+[CW completion and key-click follow-up](k6-cw-completion-and-keyclick-20261201.md).
+No firmware protocol correction was needed.
+
 ## Physical cleanup
 
 The reserved slot 30 was removed using the normal verified live
