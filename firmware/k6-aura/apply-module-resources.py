@@ -13,6 +13,10 @@ marker="// K6RS_RUNTIME_BEGIN"
 if marker not in s:
     anchor='    #[cfg(feature = "blowfang-host")]\n    if module_stack_bytes() < 768 {'
     if s.count(anchor)!=1:
+        # Compact host trims the older stack check before this overlay runs.
+        # MOD_CTX has already been initialized at this diagnostic anchor.
+        anchor='    rl!(\n        "K6 MOD run serial={}'
+    if s.count(anchor)!=1:
         raise SystemExit("K6RS: cannot locate unique module preflight anchor")
     s=s.replace(anchor,
 '''    // A signed K6RS declaration is mandatory for the declared sizes.

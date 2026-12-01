@@ -783,6 +783,13 @@ python3 "$HERE/apply-no-auto-ani.py" "$WORK"
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ] && [ "${K6_PACKET_MAILBOX:-0}" = 1 ]; then
   python3 "$HERE/apply-notification-routing.py" "$WORK"
 fi
+case "${K6_NATIVE_MODE_IDENTITY:-0}" in
+  0) if grep -q 'Unavailable(u8)' "$WORK/src/drivers/fd6818b.rs"; then
+       echo "Native mode identity overlay requires a pinned generated reset to disable" >&2; exit 1
+     fi ;;
+  1) python3 "$HERE/apply-native-mode-identity.py" ;;
+  *) echo "K6_NATIVE_MODE_IDENTITY must be 0 or 1" >&2; exit 1 ;;
+esac
 if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ascii-ui.py"
   python3 "$HERE/apply-compact-text.py"

@@ -52,7 +52,10 @@ def decode_channels(data):
             mode = "NFM" if raw[15]&64 else "FM"
             decoder = int.from_bytes(raw[16:20], "little")
             if decoder & 0xffffff00 == 0xbf6d0000:
-                mode = {1:"AM",2:"USB",3:"CW",4:"CW"}.get(decoder&255,mode)
+                raw_mode = decoder & 255
+                if raw_mode > 4:
+                    raise ValueError(f"Unavailable logical mode ID {raw_mode}; preserve raw record")
+                mode = {1:"AM",2:"USB",3:"CW",4:"CW"}.get(raw_mode,mode)
             row = dict(Location=str(slot), Name=name, Frequency=f"{rx/1e6:.6f}",
                        Duplex="off" if not tx else "+" if tx>rx else "-" if tx<rx else "",
                        Offset=f"{abs(tx-rx)/1e6:.6f}" if tx else "0", Mode=mode,

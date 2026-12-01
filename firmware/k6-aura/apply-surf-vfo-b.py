@@ -251,7 +251,7 @@ new = '''                s.cfg.modulation = modulation_from_raw(state[6 + half])
                 }'''
 if old in text:
     text = text.replace(old, new, 1)
-elif new not in text:
+elif new not in text and "s.vfo_backup.modulation = s.cfg.modulation;" not in text:
     raise SystemExit('app/mod.rs: cannot preserve saved channel modulation during startup')
 app.write_text(text)
 

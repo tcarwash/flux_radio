@@ -219,3 +219,25 @@ before moving the existing receive and CW implementations. Do not advertise
 AM/SSB TX until physical RF qualification. Bench access and dummy-load/SDR
 availability were confirmed by the operator; use the normal bench lock and
 reviewed physical test workflow for each hardware run.
+
+### Native mode identity experiment (2026-12-01)
+
+Opt-in build overlay `K6_NATIVE_MODE_IDENTITY=1` preserves tagged unknown
+mode IDs in native state and channel recall, displays N/A, inhibits normal
+and keyed PTT, skips unavailable tagged channels in memory scan, and retains
+modulation in VFO backup. The serial status reader reports the numeric ID
+for N/A and the legacy channel reader warns instead of exporting it as FM.
+No provider activation or new production pack is implemented yet.
+
+Build evidence: Base+Scan candidate 114,960 B (7,920 B physical flash free);
+full Base+Scan+Designer+Data candidate 122,908 B (28 B over physical limit,
+540 B short of the 512 B required reserve). The latter is rejected. The
+module-resource preflight overlay anchor also needed repair for clean builds.
+Host/reference regression: 33 passed, 2 skipped, 1 deselected (Flask absent
+for the web-route test). The exact Base+Scan Unicorn test was attempted with
+Unicorn 2.1.4: two codec tests passed, but the compiled radio did not answer
+the initial live-status handshake, so recall, scan and PTT were not verified
+in that run. Do not enable or flash this experimental image on that evidence.
+No physical RF or hardware changes were made. The next gate is to establish
+an exact-image live handshake and complete native end-to-end tests, then
+recover flash before enabling this in the standard firmware.

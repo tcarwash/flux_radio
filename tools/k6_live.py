@@ -56,12 +56,12 @@ def decode_status(d):
     if len(d) != 26 or d[:5] != b"FLIV\x01":
         raise InstallError("Unsupported live status format")
     master, watching, flags, a, b, cv, rssi, ma, mb, wa, wb = struct.unpack("<BBBIIHiBBBB", d[5:])
-    if master > 1 or watching > 1 or ma >= len(MODES) or mb >= len(MODES):
+    if master > 1 or watching > 1:
         raise InstallError("Invalid live status response")
     return dict(version=1, master=master, watching=watching, transmitting=bool(flags & 1),
                 squelch_open=bool(flags & 2), standby_idle=bool(flags & 4),
                 sleeping=bool(flags & 8), battery_volts=cv / 100, rssi_dbm=rssi,
-                vfos=[dict(hz=hz, mode=MODES[mod], wide=bool(wide), memory=bool(flags & bit))
+                vfos=[dict(hz=hz, mode=MODES[mod] if mod < len(MODES) else "N/A", wide=bool(wide), memory=bool(flags & bit), **({"mode_id": mod} if mod >= len(MODES) else {}))
                       for hz, mod, wide, bit in ((a, ma, wa, 16), (b, mb, wb, 32))])
 
 
