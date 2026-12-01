@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "experiment": "TX-35 first PA bias step",
+  "issue": 38,
+  "state": "HOLD_OFFLINE_REVIEW",
+  "radio_model": "K6 FD6818B 0x4829",
+  "operating_frequency_hz": 446000000,
+  "current_radio_build_id": "60eda3e2ee518cca",
+  "preflight_provenance": "physical_rx_only",
+  "preflight_rx_regs": {
+    "0x00": "0x4829",
+    "0x19": "0x1041",
+    "0x30": "0xBFF1",
+    "0x36": "0x0022",
+    "0x37": "0x9F1F"
+  },
+  "lab_guard": {
+    "compile_flag": "K6_PA_BIAS_BENCH=1",
+    "expected_initial_tx_reg19": "0x1041",
+    "down_step_reg19": "0x1040",
+    "return_reg19": "0x1041",
+    "pilot_slot": 30,
+    "max_host_tx_lease_ms": 650,
+    "stage_baseline_ms": 75,
+    "stage_down_ms": 75,
+    "stage_restore_ms": 75,
+    "abort_key_poll_interval_ms": 2,
+    "watchdog_required": true,
+    "abort_on_reg_readback_mismatch": true,
+    "no_retry_on_uncertain_run": true,
+    "host_pa_off_before_final_reg_restore": true
+  },
+  "physical_prerequisites": {
+    "independently_approved_issue_38_exclusive_lease": false,
+    "reviewed_fixed_duration_transmit_manifest": false,
+    "verified_50_ohm_dummy_load_and_coupler": false,
+    "verified_total_attenuation_db": null,
+    "measured_low_power_rf_output_watts": null,
+    "receiver_max_input_dbm": null,
+    "receiver_fixed_gain_and_agc_off_checked": false,
+    "verified_rf_power_thermal_duty_budget": false,
+    "lab_image_recovery_and_restore_verified": false,
+    "live_tx_reg19_reg36_reg30_baseline_verified": false,
+    "serial_loss_thermal_and_pa_watchdog_shutdown_reviewed": false,
+    "sdr_absolute_sample_alignment_verified": false,
+    "independent_operator_review_completed": false
+  },
+  "physical_tx_authorized": false,
+  "auto_start_allowed": false,
+  "notes": "Manifest is intentionally incomplete and explicitly forbids RF. RX measurements do not establish TX register values. A free flock is not an approved experiment lease. Emulator-only step code must never be installed on a radio."
+}

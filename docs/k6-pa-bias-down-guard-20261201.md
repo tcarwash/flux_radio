@@ -142,3 +142,16 @@ qualify continuous-envelope AM or 5-ms CW shaping, much less USB TX.
 Only extend after measuring monotonic amplitude/phase and verifying
 the independent RF shutdown, not simply because an emulator test
 passed.
+
+## 2026-12-01 physical RX census and offline pilot follow-up
+
+A read-only RAM module physically confirmed on the unchanged K6 that
+REG19 in receive mode is **0x1041**, REG30 **0xBFF1**, REG36 **0x0022**,
+REG37 **0x9F1F** (chip ID 0x4829). Its postflight was clean, all 22 SPI
+objects matched the original snapshot, and no RF/flash operation occurred.
+A 75/75/75 ms on-air/down-step/restore **virtual** pilot subsequently
+passed compiled-firmware emulator checks. The corresponding proposed
+physical TX manifest remains **HOLD**, with calibrated attenuation,
+measured power, reviewed lease and instrument synchronization unresolved.
+
+See [TX-35 RX preflight and pilot](k6-tx35-rx-preflight-and-pilot-20261201.md).

@@ -116,3 +116,40 @@ def test_bench_module_outside_slot30_cannot_modify_bias(simulated_radio,monkeypa
     assert not any(reg==0x19 for _,reg,_ in port.board.fd_write_events)
     assert port.board.fd_regs[0x19]==0x1041
     assert link.status()['standby_idle']
+
+
+def test_virtual_on_air_bias_step_has_bounded_carrier_on_and_exact_order(simulated_radio,monkeypatch,tmp_path):
+    """Simulate source timing and PA register writes; NEVER emits physical RF."""
+    image=os.environ.get('K6_SIM_PA_GUARD_IMAGE')
+    if not image:
+        pytest.skip('requires opt-in K6_PA_BIAS_BENCH compiled lab image')
+    fixture=ROOT/'tests/fixtures/k6_tx35_step_emulator.c'
+    wrapped=tmp_path/'virtual_tx35.c'
+    wrapped.write_text('#define TX35_VIRTUAL_BOARD_ONLY 1\n#include "'+str(fixture)+'"\n')
+    code,entry=k6mod.build(str(wrapped))
+    env=k6mod.image(code,entry,225,None,level=3,lib=30)
+    port=simulated_radio(Path(image).read_bytes(),cable_only=True)
+    port.board.capture_tx_events=True
+    monkeypatch.setattr(k6_live,'time',SimpleNamespace(monotonic=port.monotonic))
+    port.board.flash_data[BASE:END]=compact({30:env})[0]
+    link=LiveLink(port,timeout=5,initial_seq=0)
+    assert link.tune(446000000)['standby_idle']
+    port.board.fd_regs[0x00]=0x4829
+    answer=link.run_module(30,timeout=8,allow_higher_api=True)
+    assert answer['returned'] and answer['result']==63,answer
+    trace=port.board.fd_write_events
+    down=[t for t,r,v in trace if r==0x19 and v==0x1040]
+    restore=[t for t,r,v in trace if r==0x19 and v==0x1041]
+    # Module explicitly restores while keyed; host independently
+    # reasserts the full baseline with PA off at the end.
+    assert len(down)==1 and len(restore)==2,(down,restore)
+    assert down[0]<restore[0]<restore[1]
+    assert .065<(restore[0]-down[0])/96_000_000<.095
+    # REG36 PA on (bit7), distinct from TX chip state, brackets both
+    # register requests. No abnormal 0x19 writes are permitted.
+    pa_on=[t for t,r,v in trace if r==0x36 and (v&0x80)]
+    assert pa_on and max(pa_on)<down[0]
+    assert all(v in (0x1040,0x1041) for _,r,v in trace if r==0x19)
+    assert port.board.fd_regs[0x19]==0x1041
+    assert port.board.fd_regs[0x36]&0x80==0
+    assert link.status()['standby_idle']
