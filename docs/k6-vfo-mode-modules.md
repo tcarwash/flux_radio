@@ -189,3 +189,33 @@ resident images. Test deadline wraparound, missed intervals, cancellation,
 PTT priority and state restoration in the simulator before enabling TX.
 Keep modem scheduling in Data; standalone launchable beacon modules retain
 their existing behavior. No new scheduler capability is advertised yet.
+
+## Shared analog and data mode direction — 2026-12-01
+
+Supersedes the earlier Data-only runtime decision. The proposed optional Analog
+Modes pack owns AM, USB and true CW (future LSB/DSB); FM/NFM and CWF remain in
+Base. Data retains packet modes. Both packs should use a single host-owned
+mode registry and lifecycle; this is not yet an advertised pack or ABI.
+
+The channel codec already has a tagged mode byte (`0xBF6D0000 | id`), with
+legacy 0..4 mappings. Preserve those mappings and investigate using 32..254
+for module IDs, never slot indices. Existing firmware maps unfamiliar values
+back to FM, so do not write module IDs into real channel banks until both
+firmware and cable tools implement the versioned contract and fail-closed TX.
+Retain legacy channel records and validate upgrade/downgrade explicitly.
+
+Reference runtime now retains missing and duplicate provider IDs, refuses PTT,
+reactivates a matching provider after reinstall, supports channel recall and
+scan iteration that skips unavailable providers, and resets RX on recall.
+All providers in this reference remain RX-only. Scan scheduling, squelch,
+channel dwell, physical mode reconfiguration, UI, persistent encoding and
+native firmware TX authorization are not implemented by this reference change.
+
+Next: audit all channel/VFO load/save and scan entry paths, implement stable
+mode identity in the native host with explicit unavailable indication and TX
+inhibition, then qualify provider switching, memory recall and dual watch in
+whole-image tests. Compare linked flash and RAM with and without Analog Modes
+before moving the existing receive and CW implementations. Do not advertise
+AM/SSB TX until physical RF qualification. Bench access and dummy-load/SDR
+availability were confirmed by the operator; use the normal bench lock and
+reviewed physical test workflow for each hardware run.

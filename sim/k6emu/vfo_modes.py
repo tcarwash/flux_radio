@@ -31,7 +31,6 @@ class Runtime:
             and m.image_bytes + m.state_bytes <= self.budget}
         for side, id in enumerate(self.selected):
             if id is not None and id not in self.providers:
-                self.selected[side] = None
                 self.events.append(('missing', side, id))
         self.reconcile()
 
@@ -41,9 +40,29 @@ class Runtime:
         self.selected[side] = id
         self.reconcile()
 
+    def recall(self, side, mode_id, hz):
+        """Recall saved intent, including a provider that is not installed."""
+        if mode_id is not None and (type(mode_id) is not int or not 32 <= mode_id <= 254):
+            raise ValueError("invalid resident mode ID")
+        if side not in (0, 1) or type(hz) is not int or hz <= 0:
+            raise ValueError("invalid channel")
+        self.selected[side] = mode_id
+        self.frequency[side] = hz
+        self.reconcile()
+        if self.resident and self.resident[0] == side:
+            self.events.append(("reset_rx", side, mode_id))
+
+    def scan(self, side, channels):
+        """Visit eligible (mode ID, frequency) memories; skip missing providers."""
+        for mode_id, hz in channels:
+            if mode_id is not None and mode_id not in self.providers:
+                continue
+            self.recall(side, mode_id, hz)
+            yield mode_id, hz
+
     def reconcile(self):
         id = self.selected[self.watching]
-        target = None if self.blocked or id is None else (self.watching,self.providers[id])
+        target = None if self.blocked or id not in self.providers else (self.watching,self.providers[id])
         if target == self.resident:
             return
         if self.resident:
