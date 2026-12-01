@@ -49,6 +49,9 @@ edit("app/mod.rs", "                s.cfg.modulation = modulation_from_raw(state
 # Native side selection can explicitly exit an unavailable VFO; channel mode
 # identity cannot be changed into FM by the mode key.
 edit("app/side_ops.rs", "        Modulation::Cwf => Modulation::Fm,", "        Modulation::Cwf => Modulation::Fm,\n        Modulation::Unavailable(_) if s.vfo_chan == ChVfoMode::Channel => return,\n        Modulation::Unavailable(_) => Modulation::Fm,")
+# The compact host keeps native scan entry and polling but previously
+# removed its keypad dispatch, stranding the user in Mode::Scan.
+edit("app/keys.rs", '        #[cfg(not(feature = "blowfang-host"))]\n        Mode::Scan => scan::dispatch(app, syst, ev),', '        // Native channel/frequency scan remains reachable in Flux.\n        Mode::Scan => scan::dispatch(app, syst, ev),')
 # Scan ignores tagged modes without a native provider; manual recall retains them.
 edit("app/scan.rs", "        if app.storage.read_channel(n).scan_add() {", "        let ch = app.storage.read_channel(n);\n        if ch.scan_add() && !(ch.decoder_code & 0xFFFF_FF00 == 0xBF6D_0000 && ch.decoder_code as u8 > 4) {")
 edit("app/scan.rs", "    let master = &app.sides[app.master];", "    let master = &app.sides[app.master];\n    if master.vfo_chan == ChVfoMode::Vfo && matches!(master.cfg.modulation, crate::device::radio::Modulation::Unavailable(_)) { return; }")

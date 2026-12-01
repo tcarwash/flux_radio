@@ -241,3 +241,25 @@ in that run. Do not enable or flash this experimental image on that evidence.
 No physical RF or hardware changes were made. The next gate is to establish
 an exact-image live handshake and complete native end-to-end tests, then
 recover flash before enabling this in the standard firmware.
+
+### Exact-image native mode qualification (2026-12-01)
+
+The previous live-status timeout was a test fixture clock mismatch: both the
+live client and the inherited CPS frame parser must use virtual time. With
+that corrected, the original experimental image passed channel ID recall,
+physical and serial PTT denial, V/M restoration and scan skip, but failed
+scan EXIT. The compact-host key dispatcher had compiled out `Mode::Scan`
+while leaving native scan entry/polling reachable. The experimental overlay
+now restores that dispatcher. The corrected Base+Scan binary is 115,040 B
+(7,840 B flash free), SHA256
+879241a7226f17b22b66b4a1a05a62163a87ec93661aca054507ae1cd701bab0.
+Exact-image tests used Unicorn 2.1.4 and virtual GPIO/keypad/serial only.
+All 27 native identity, C resident-loader, reference-runtime and Thumb
+callback tests passed; channel records were unchanged by recall and scan.
+The probe builder now supports independent IDs and labels, and real C loader
+checks verify distinct IDs, slot relocation and rejection of wrong identity.
+This is not yet an analog RF provider; the firmware dispatcher still needs
+generalization beyond mode 41, with an arena lease and scan-aware activation.
+The separate CAT test's immediate watching-side assertion failed while dual
+watch was running; that remains outside this qualification. Full four-pack
+flash budget is still unresolved. No physical radio, SPI or RF changes.

@@ -41,6 +41,8 @@ def test_compiled_memory_mode_and_scan(monkeypatch):
     from sim.k6emu.__main__ import K6Board
     from test_k6_capability_sim import SimulatedSerial
     import k6_live
+    import k6_install
+    import time
     from k6_install import InstallError
     board = K6Board(Path(image), collect_mmio=False)
     board.flash_data[0xb000:0xb004] = b"AURA"
@@ -49,6 +51,7 @@ def test_compiled_memory_mode_and_scan(monkeypatch):
     port = SimulatedSerial(board)
     port.advance(70_000_000)
     monkeypatch.setattr(k6_live,"time",SimpleNamespace(monotonic=port.monotonic,sleep=port.sleep))
+    monkeypatch.setattr(k6_install,"time",SimpleNamespace(monotonic=port.monotonic,sleep=port.sleep,time=time.time))
     link = LiveLink(port,timeout=4,initial_seq=0)
     def key(name,seconds=.15):
         board.press_key(name)
@@ -78,12 +81,22 @@ def test_compiled_memory_mode_and_scan(monkeypatch):
         assert not link.status()["transmitting"]
         link.ptt_release(b"mode-041")
     assert not link.status()["transmitting"]
+    # Check the VFO backup independently of the scanner's exit path.
+    key("VM")
+    status,row=active()
+    assert not row["memory"] and row["mode"]=="FM",status
+    key("VM")
+    status,row=active()
+    assert row["memory"] and row["mode_id"]==41,status
     key("#",1.2)
     port.sleep(.65)
     status,row=active()
     assert row["memory"] and row["hz"]==146550000 and row["mode"]=="FM",status
-    key("EXIT")
-    key("VM")
+    assert link.virtual_key("EXIT")["queued"]
+    port.sleep(.6)
+    assert link.status()["standby_idle"], "scan EXIT not processed"
+    assert link.virtual_key("VM")["queued"]
+    port.sleep(.6)
     status,row=active()
     assert not row["memory"] and row["mode"]=="FM", status
     assert bytes(board.flash_data[:64]) == records

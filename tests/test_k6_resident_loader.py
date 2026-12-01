@@ -120,3 +120,31 @@ def test_changed_header_between_spi_reads_is_rejected(loader):
     info = Info()
     assert dll.kl_load_resident(0, C.byref(race), arena, len(arena), 41, C.byref(info)) == -2
     assert dll.km_armed() == 0
+
+
+def test_distinct_mode_probes_survive_slot_relocation(loader):
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from k6_resident_probe import build_probe
+    dll, nor, fl, arena = loader
+    put(nor, build_probe(2, KEY, mode_id=41, label='MODE A'), 2)
+    put(nor, build_probe(7, KEY, mode_id=42, label='MODE B'), 7)
+    for mode, slot, label in ((41,2,b'MODE A'),(42,7,b'MODE B')):
+        assert dll.kl_find_resident(mode, C.byref(fl)) == slot
+        info = Info()
+        assert dll.kl_load_resident(slot, C.byref(fl), arena, len(arena), mode, C.byref(info)) > 20
+        assert info.id == mode and info.label == label
+        assert dll.km_armed() == 0
+    assert dll.kl_remove(2, C.byref(fl)) == 0
+    put(nor, build_probe(12, KEY, mode_id=41, label='MODE A'), 12)
+    assert dll.kl_find_resident(41, C.byref(fl)) == 12
+    assert dll.kl_find_resident(42, C.byref(fl)) == 7
+    assert dll.kl_load_resident(7, C.byref(fl), arena, len(arena), 41, C.byref(Info())) < 0
+
+@pytest.mark.parametrize('mode,label', [(0,'FM'),(255,'BAD'),(41,''),(41,'too long!'),(41,'A\0B')])
+def test_probe_builder_rejects_invalid_identity(mode,label):
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from k6_resident_probe import build_probe
+    with pytest.raises(ValueError):
+        build_probe(mode_id=mode, label=label)
