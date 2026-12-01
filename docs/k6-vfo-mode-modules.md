@@ -331,6 +331,8 @@ demodulation outside Base while preserving actual non-DSP radio control;
 separate Analog pack build policy; CW RX/TX service and PTT scheduling; and
 measure the complete four-pack flash/RAM/stack budget.
 
+See [physical dual-SDR FM and native CW results](k6-two-sdr-physical-cw-and-fm-20261201.md). These do not qualify the separate provider-gated CW TX or AM/USB TX.
+
 ## Provider-gated keyed CW TX and AM/USB baseband work — 2026-12-01
 
 **Goal is RX and TX for AM, USB and true CW.** This experiment gives true
