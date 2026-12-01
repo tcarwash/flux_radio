@@ -419,3 +419,5 @@ Physical 446-MHz FM reference harmonic monitoring with the distant surface
 RTL-SDR is recorded in [Dual-SDR harmonic observation](k6-dual-sdr-harmonic-observation-20261201.md). The 892-MHz candidate is repeatable;
 1338 MHz was below receiver detection in this setup. Neither observation
 validates AM/USB transmit hardware or establishes calibrated emissions.
+
+A separate [keyed CW dual-SDR harmonic trial](k6-cw-dual-sdr-harmonics-20261201.md) confirmed two 56-ms RF carrier dots and found no 892-MHz component above the receiver threshold; the module completion acknowledgment remains a distinct unresolved firmware issue.
