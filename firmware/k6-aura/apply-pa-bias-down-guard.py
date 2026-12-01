@@ -46,7 +46,8 @@ const MOD_GPIO: u8 = 0x33;''')
         raise SystemExit('unexpected number of module context initializers')
     text=text.replace('    tone_active: false,',initializer)
     replace_once('    if reg == MOD_GPIO {', '''    if reg == 0x36 {
-        // One stage-1 gain decrement and return; retain stock APC/enable/other bits.
+        // Bench-only driver step: either calibrated closed-loop, or the
+        // PA-off RFIC exciter pair 0x0022/0x001a, never enabling PACTL.
         let owner = unsafe {
             core::ptr::read_volatile(addr_of!(LAST_SLOT)) == 30
                 && core::ptr::read_volatile(addr_of!(LIVE_ACTIVE)).is_some()
@@ -55,12 +56,19 @@ const MOD_GPIO: u8 = 0x33;''')
         };
         if !owner || !crate::hal::txdog::ready() { return -1; }
         let current = app.radio.fd6818.reg_read(syst, 0x36);
+        // With external PACTL disabled (0x0022), permit only a single
+        // internal-driver decrement (0x001a) and exact restoration.
+        // No APC-bias output, external PA enable, or unbounded gain codes.
+        let driver_only = matches!(
+            (current, value), (0x0022, 0x001a) | (0x001a, 0x0022)
+        );
+        let closed_loop = (current & 0xff00) == (value & 0xff00)
+            && (current >> 8) >= 32
+            && matches!(current & 0xff, 0xa2 | 0x9a)
+            && matches!(value & 0xff, 0xa2 | 0x9a);
         if app.radio.fd6818.reg_read(syst, 0) != 0x4829
             || app.radio.fd6818.reg_read(syst, 0x30) != MOD_TX_STATE
-            || !matches!(current & 0xff, 0xa2 | 0x9a)
-            || !matches!(value & 0xff, 0xa2 | 0x9a)
-            || current & 0xff00 != value & 0xff00
-            || current >> 8 < 32 { return -1; }
+            || !(driver_only || closed_loop) { return -1; }
         app.radio.fd6818.reg_write(syst, 0x36, value);
         if app.radio.fd6818.reg_read(syst, 0x36) != value {
             unsafe { mod_tx_off() };
