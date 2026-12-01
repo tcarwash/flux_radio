@@ -45,7 +45,30 @@ const MOD_GPIO: u8 = 0x33;''')
     if text.count('    tone_active: false,') != 3:
         raise SystemExit('unexpected number of module context initializers')
     text=text.replace('    tone_active: false,',initializer)
-    replace_once('    if reg == MOD_GPIO {', '''    if reg == 0x19 {
+    replace_once('    if reg == MOD_GPIO {', '''    if reg == 0x36 {
+        // One stage-1 gain decrement and return; retain stock APC/enable/other bits.
+        let owner = unsafe {
+            core::ptr::read_volatile(addr_of!(LAST_SLOT)) == 30
+                && core::ptr::read_volatile(addr_of!(LIVE_ACTIVE)).is_some()
+                && (*addr_of!(MOD_CTX)).tx
+                && (*addr_of!(MOD_CTX)).rx_hz == 446_000_000
+        };
+        if !owner || !crate::hal::txdog::ready() { return -1; }
+        let current = app.radio.fd6818.reg_read(syst, 0x36);
+        if app.radio.fd6818.reg_read(syst, 0) != 0x4829
+            || app.radio.fd6818.reg_read(syst, 0x30) != MOD_TX_STATE
+            || !matches!(current & 0xff, 0xa2 | 0x9a)
+            || !matches!(value & 0xff, 0xa2 | 0x9a)
+            || current & 0xff00 != value & 0xff00
+            || current >> 8 < 32 { return -1; }
+        app.radio.fd6818.reg_write(syst, 0x36, value);
+        if app.radio.fd6818.reg_read(syst, 0x36) != value {
+            unsafe { mod_tx_off() };
+            return -1;
+        }
+        return 0;
+    }
+    if reg == 0x19 {
         // Explicitly opt-in, host-owned, slot-30 live cable lab ONLY.
         // Ordinary modules can never change REG19 (see MOD_NO_WRITE).
         // Copy context fields before mod_tick() mutates the context;
