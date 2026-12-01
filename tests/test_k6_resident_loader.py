@@ -14,7 +14,7 @@ KEY = bytes(range(16))
 
 class Info(C.Structure):
     _fields_ = [('state_bytes', C.c_uint16), ('callback', C.c_uint16),
-                ('state_offset', C.c_uint16), ('id', C.c_uint8), ('label', C.c_char * 8), ('rx_profile', C.c_uint8)]
+                ('state_offset', C.c_uint16), ('id', C.c_uint8), ('label', C.c_char * 8), ('rx_profile', C.c_uint8), ('tx_profile', C.c_uint8)]
 
 READ = C.CFUNCTYPE(C.c_int, C.c_uint32, C.c_void_p, C.c_uint32)
 WRITE = C.CFUNCTYPE(C.c_int, C.c_uint32, C.c_void_p, C.c_uint32)
@@ -193,3 +193,48 @@ def test_analog_provider_needs_opt_in_and_profile_match(loader, analog_loader):
     assert analog_loader[0].kl_load_resident(
         5,C.byref(analog_loader[2]),analog_loader[3],
         len(analog_loader[3]),1,C.byref(Info())) < 0
+
+
+@pytest.fixture
+def analog_cw_loader(loader, tmp_path):
+    dll, nor, fl, arena = loader
+    lib=tmp_path/'analog-cw-loader.so'
+    exports=tmp_path/'cw-exports.map'
+    flag=exported_symbols(exports,('kl_*','km_arm','km_armed','km_run'))
+    subprocess.run(['cc','-shared','-fPIC','-O2','-ffunction-sections',
+                    '-fdata-sections',gc_sections(),flag,
+                    '-DKM_ANALOG_RESIDENT','-DKM_ANALOG_CW_TX',
+                    '-DKM_KEY='+','.join(map(str,KEY)),
+                    str(ROOT/'c/k6/k6_lib.c'),str(ROOT/'c/k6/k6_mod.c'),
+                    '-o',str(lib)],check=True)
+    return C.CDLL(str(lib)),nor,fl,arena
+
+
+def test_explicit_cw_tx_descriptor_rejected_by_rx_only_loader(analog_loader, analog_cw_loader):
+    from k6_resident_probe import build_probe
+    rx=build_probe(0,KEY,mode_id=3,rx_profile=3,label='CW RX')
+    tx=build_probe(0,KEY,mode_id=3,rx_profile=3,tx_profile=3,label='CW RXTX')
+    put(analog_loader[1],rx)
+    r,info=load(analog_loader,mode=3)
+    assert r>0 and info.rx_profile==3 and info.tx_profile==0
+    assert analog_loader[0].kl_find_resident(3,C.byref(analog_loader[2]))==0
+    put(analog_loader[1],tx)
+    assert analog_loader[0].kl_find_resident(3,C.byref(analog_loader[2]))<0
+    assert load(analog_loader,mode=3)[0]<0
+
+    put(analog_cw_loader[1],tx)
+    r,info=load(analog_cw_loader,mode=3)
+    assert r>0 and info.rx_profile==3 and info.tx_profile==3
+    assert analog_cw_loader[0].km_armed()==0
+    # Both descriptor and authenticated envelope must agree about capability.
+    for offset,value in ((20,2),(21,2),(26,1),(27,2)):
+        corrupt=bytearray(tx);corrupt[offset]=value
+        corrupt=corrupt[:-8]+k6mod.image_tag(KEY,corrupt[:-8])
+        put(analog_cw_loader[1],corrupt)
+        assert load(analog_cw_loader,mode=3)[0]<0
+    for params in ({'mode_id':3,'rx_profile':3,'tx_profile':2},
+                   {'mode_id':2,'rx_profile':2,'tx_profile':3},
+                   {'mode_id':3,'tx_profile':3},
+                   {'mode_id':41,'tx_profile':3}):
+        with pytest.raises(ValueError):
+            build_probe(**params)

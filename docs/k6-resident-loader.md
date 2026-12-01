@@ -55,3 +55,16 @@ the 16-byte ABI size. The Rust host verifies the signed/CRC-checked loaded
 profile again before selecting RX. This interface does *not* authorize TX,
 and the module cannot touch the RF chip through the callback API. The
 profile is experimental and is not available in default firmware.
+
+## TX capability is separate from RX (experimental v3, 2026-12-01)
+
+Descriptor v2 remains RX-only, including for mode 3/CW. Version 3 with
+mode ID=3, flags at descriptor offset 10 equal to 3 (RX+keyed-TX), and RX
+profile at offset 11 equal to 3 is accepted only when
+`KM_ANALOG_RESIDENT` and `KM_ANALOG_CW_TX` are compiled in. The host
+receives separate `rx_profile` and `tx_profile` output bytes and must
+verify `tx_profile==3` and native mode identity before authorizing the
+native keyed-CW PTT path. Unknown modes, mismatches, AM/USB TX requests,
+and RX-only CW v2 must remain TX-denied. This is a provisional 18-byte
+C/Rust `kl_resident_t` layout, not yet a published ABI. The SPI image is
+still a fixed 20-byte K6VM descriptor plus code/tag.

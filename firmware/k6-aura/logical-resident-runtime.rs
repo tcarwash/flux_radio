@@ -8,7 +8,7 @@ struct Dispatcher { callback: usize, state: *mut u32 }
 #[derive(Default)]
 pub struct ResidentInfo {
     pub state_bytes: u16, pub callback: u16, pub state_offset: u16,
-    pub id: u8, pub label: [u8; 8], pub rx_profile: u8,
+    pub id: u8, pub label: [u8; 8], pub rx_profile: u8, pub tx_profile: u8,
 }
 extern "C" {
     fn vm_dispatch(d: *mut Dispatcher, cb: usize, state: *mut u32) -> i32;
@@ -22,11 +22,15 @@ pub struct Runtime {
     side: usize,
     freq: u32,
     analog_active: bool,
+    #[cfg(k6_analog_cw_tx)]
+    tx_capable: bool,
 }
 impl Runtime {
     pub const fn new() -> Self {
         Self { dispatcher: Dispatcher {callback:0,state:core::ptr::null_mut()},
             failed:false,id:0,slot:-1,side:0,freq:0,analog_active:false,
+            #[cfg(k6_analog_cw_tx)]
+            tx_capable:false,
 }
     }
     fn guard() -> *mut u32 {
@@ -42,6 +46,12 @@ impl Runtime {
     }
     pub fn stop(&mut self, app:&mut crate::app::App, syst:&mut cortex_m::peripheral::SYST) {
         self.check_guard();
+        // The PA must be off *before* calling potentially faulty module
+        // STOP code: an uncooperative callback cannot extend an RF key-up.
+        #[cfg(k6_analog_cw_tx)]
+        if self.id==3 && self.analog_active && app.analog_cw_tx_busy() {
+            app.abort_analog_cw_tx(syst);
+        }
         if self.dispatcher.callback != 0 {
             if unsafe {vm_dispatch(&mut self.dispatcher,0,core::ptr::null_mut())} != 0 {
                 self.failed=true;
@@ -57,20 +67,27 @@ impl Runtime {
         #[cfg(not(k6_analog_rx))]
         let _ = (app,syst);
         self.analog_active=false;
+        #[cfg(k6_analog_cw_tx)]
+        {self.tx_capable=false;app.analog_cw_tx_permit(false);}
         self.id=0;
         self.slot=-1;
     }
     pub fn tick(&mut self, app:&mut crate::app::App, syst:&mut cortex_m::peripheral::SYST, refresh:bool) {
         self.check_guard();
+        #[cfg(k6_analog_cw_tx)]
+        let keyed_cw=self.id==3 && self.analog_active && app.analog_cw_tx_busy();
+        #[cfg(not(k6_analog_cw_tx))]
+        let keyed_cw=false;
         if self.failed || app.resident_arena_busy() ||
-            app.mode()!=crate::app::Mode::Standby || app.is_transmitting() ||
-            app.cw_key_down() || app.power_save_is_asleep() {
+            app.mode()!=crate::app::Mode::Standby ||
+            ((app.is_transmitting() || app.cw_key_down()) && !keyed_cw) ||
+            app.power_save_is_asleep() {
             self.stop(app,syst); return;
         }
         let side=app.watching_index();
         let id=match app.side_modulation(side) {
             crate::device::radio::Modulation::Unavailable(id) if (32..=254).contains(&id)
-                || (cfg!(k6_analog_rx) && (id==1 || id==2)) => id,
+                || (cfg!(k6_analog_rx) && (id==1 || id==2 || id==3)) => id,
             _ => {self.stop(app,syst);return;}
         };
         let freq=app.watching_freq_hz();
@@ -107,8 +124,15 @@ impl Runtime {
                 if app.resident_mode_load(id,self.slot,cap,&mut info)<=0 {return;}
                 // Loader checks profile v2 and the authenticated image, but
                 // the native host independently restricts hardware selection.
-                if (id==1 || id==2) && (!cfg!(k6_analog_rx) || info.rx_profile!=id) {return;}
+                if (id==1 || id==2 || id==3) && (!cfg!(k6_analog_rx) || info.rx_profile!=id) {return;}
                 if id>=32 && info.rx_profile!=0 {return;}
+                // Even after full image integrity verification, TX is a
+                // separate, explicit keyed-CW capability; AM/USB never TX.
+                #[cfg(k6_analog_cw_tx)]
+                {
+                    if info.tx_profile!=0 && !(id==3 && info.tx_profile==3) {return;}
+                    self.tx_capable=id==3 && info.tx_profile==3;
+                }
                 let base=crate::hal::arena::base();
                 let cb=base.add(16+info.callback as usize) as usize|1;
                 let state=base.add(info.state_offset as usize).cast::<u32>();
@@ -116,9 +140,11 @@ impl Runtime {
                 if vm_dispatch(&mut self.dispatcher,cb,state)!=0 {self.failed=true;return;}
             }
             #[cfg(k6_analog_rx)]
-            if id==1 || id==2 {
+            if id==1 || id==2 || id==3 {
                 app.analog_rx_profile(syst,id);
                 self.analog_active=true;
+                #[cfg(k6_analog_cw_tx)]
+                app.analog_cw_tx_permit(self.tx_capable);
             }
             crate::rl!("K6 RESIDENT started id={} slot={}",id,self.slot);
         } else if self.freq!=freq {
@@ -130,6 +156,9 @@ impl Runtime {
             if self.analog_active {app.analog_rx_profile(syst,id);}
         }
         self.freq=freq;
-        if unsafe {vm_event(&mut self.dispatcher,2,freq)}!=0 {self.failed=true;}
+        // No callbacks into the resident during keyed CW or TX hang time.
+        if !keyed_cw && unsafe {vm_event(&mut self.dispatcher,2,freq)}!=0 {
+            self.failed=true;
+        }
     }
 }

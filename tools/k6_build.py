@@ -108,7 +108,7 @@ def _build(out, extra, env, c):
 
     compile('k6/k6_mod.c', None, '-Oz', *keyflags)
     for name in ('k6_lib', 'user_store', 'system_page', 'card_record', 'card_store', 'card_air'):
-        compile(f'k6/{name}.c', None, '-Oz', *(['-DKM_USER_STORE'] if env.get('K6_USER_STORE') == '1' else []), *(['-DKM_ANALOG_RESIDENT'] if name == 'k6_lib' and env.get('K6_ANALOG_RX') == '1' else []))
+        compile(f'k6/{name}.c', None, '-Oz', *(['-DKM_USER_STORE'] if env.get('K6_USER_STORE') == '1' else []), *(['-DKM_ANALOG_RESIDENT'] if name == 'k6_lib' and env.get('K6_ANALOG_RX') == '1' else []), *(['-DKM_ANALOG_CW_TX'] if name == 'k6_lib' and env.get('K6_ANALOG_CW_TX') == '1' else []))
     compile('k6/sotto_pager.c', None, env.get('K6_PAGER_OPT', '-Oz'))
     # Preserve the original archive order and all intermediate objects.
     compile('fixed/sotto_fx_dec.c', None, '-Dcalloc=sp_calloc', '-Dfree=sp_free')

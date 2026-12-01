@@ -97,11 +97,17 @@ def test_compiled_analog_rx_provider_handoffs():
     board.set_gpio('A',10,1)
     run(10_000_000)
     assert (1,2) in events[before:]
+    assert board.fd_regs.get(0x36)==0x22, "AM receive profile accidentally enabled PA"
     key('UP')
     run()
     assert (1,4) in events and (2,1) in events and (2,2) in events,events[-20:]
     assert board.fd_regs.get(0x3d)==0,board.fd_regs.get(0x3d)
     assert board.fd_regs.get(0x73,0)&0x10  # AFC disabled in USB
+    board.set_gpio('A',10,0)
+    run(20_000_000)
+    assert board.fd_regs.get(0x36)==0x22, "USB RX-only provider keyed PA"
+    board.set_gpio('A',10,1)
+    run(8_000_000)
     # Removing the USB provider mutes RX instead of silently falling back to FM.
     del entries[7]
     install()

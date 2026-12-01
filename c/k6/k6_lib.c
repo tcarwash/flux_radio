@@ -226,17 +226,22 @@ int kl_page(int slot, const kl_flash_t *fl, uint8_t *dst, unsigned cap) {
 static int resident_desc(const uint8_t *a, kl_resident_t *out) {
   const uint8_t *d = a + KM_HDR;
   unsigned code = u16le(a + 4), i, ended = 0;
-  /* v1 metadata RX probe; v2 AM/USB only in explicitly opted-in firmware */
+  /* v1 metadata RX probe; v2 AM/USB/CW receive in explicitly opted-in firmware */
   unsigned metadata = d[4]==1 && d[5]>=32 && d[5]<=254 && d[11]==0;
 #ifdef KM_ANALOG_RESIDENT
-  unsigned analog = d[4]==2 && (d[5]==1 || d[5]==2) && d[11]==d[5];
+  unsigned analog = d[4]==2 && (d[5]>=1 && d[5]<=3) && d[11]==d[5];
 #else
   unsigned analog = 0;
+#endif
+#ifdef KM_ANALOG_CW_TX
+  unsigned keyed_cw = d[4]==3 && d[5]==3 && d[10]==3 && d[11]==3;
+#else
+  unsigned keyed_cw = 0;
 #endif
   if (a[13] != KL_RESIDENT_FLAGS || u16le(a + 6) != 0 ||
       code < KL_RESIDENT_DESC_BYTES + 2 ||
       d[0]!='K' || d[1]!='6' || d[2]!='V' || d[3]!='M' ||
-      !(metadata || analog) || d[10]!=1 ||
+      !(metadata || analog || keyed_cw) || (d[10]!=1 && !keyed_cw) ||
       !u16le(d+6) || (u16le(d+6)&3) || u16le(d+8)<KL_RESIDENT_DESC_BYTES ||
       u16le(d+8)>code-2 || (u16le(d+8)&1) || !d[12]) return KL_BAD_HDR;
   for (i=0; i<8; i++) {
@@ -244,7 +249,9 @@ static int resident_desc(const uint8_t *a, kl_resident_t *out) {
     if (!c) ended=1;
     else if (ended || c<32 || c>126) return KL_BAD_HDR;
   }
-  out->id=d[5]; out->rx_profile=analog?d[11]:0;
+  out->id=d[5];
+  out->rx_profile=(analog || keyed_cw)?d[11]:0;
+  out->tx_profile=keyed_cw?3:0;
   out->state_bytes=(uint16_t)u16le(d+6);
   out->callback=(uint16_t)u16le(d+8);
   out->state_offset=(uint16_t)((KM_HDR+code+KM_TAG+3u)&~3u);
@@ -269,7 +276,7 @@ int kl_find_resident(unsigned id, const kl_flash_t *fl) {
   int slot, found=KL_EMPTY;
   kl_resident_t info;
 #ifdef KM_ANALOG_RESIDENT
-  if (id!=1 && id!=2 && (id<32 || id>254)) return KL_BAD_HDR;
+  if (id!=1 && id!=2 && id!=3 && (id<32 || id>254)) return KL_BAD_HDR;
 #else
   if (id<32 || id>254) return KL_BAD_HDR;
 #endif

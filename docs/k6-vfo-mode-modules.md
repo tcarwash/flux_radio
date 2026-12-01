@@ -299,7 +299,7 @@ On retune, the host reapplies the previously authenticated RX profile.
 The mode key cycles FM → AM → USB → native CW → CWF → FM, in VFO mode;
 existing channel mode IDs cannot be overwritten by this key. The standby
 row displays AM/USB only while the provider is running, otherwise N/A.
-**Scanning skips the experimental AM/USB modes even if installed**:
+**Scanning skips the experimental AM/USB/CW modes even if installed**:
 analog scan dwell activation, audio ownership and timing remain unqualified.
 True CW is still native and **has not** been extracted; CWF remains Base.
 
@@ -330,3 +330,85 @@ receive-audio proof; analog sample/IQ callback contracts; relocate
 demodulation outside Base while preserving actual non-DSP radio control;
 separate Analog pack build policy; CW RX/TX service and PTT scheduling; and
 measure the complete four-pack flash/RAM/stack budget.
+
+## Provider-gated keyed CW TX and AM/USB baseband work — 2026-12-01
+
+**Goal is RX and TX for AM, USB and true CW.** This experiment gives true
+CW a native, host-authorized keyed-carrier TX path, while retaining current
+AM/USB receive and developing exact reference TX waveforms. It does *not*
+pretend that the FM transmitter emits AM or SSB.
+
+The explicit lab build options are:
+`K6_NATIVE_MODE_IDENTITY=1 K6_VFO_SPI_PROBE=1 K6_LOGICAL_RESIDENT=1
+K6_ANALOG_RX=1 K6_ANALOG_CW_TX=1`.
+All remain **disabled in the ordinary release build**. The last flag is
+required for CW TX; simply installing a CW RX provider is insufficient.
+Historical mode IDs remain 1=AM, 2=USB, 3=true CW, 4=CWF, 0=FM.
+The experimental analog build treats 1/2/3 as losslessly saved logical
+unavailable modes until the matching SPI resident is loaded. CWF is still
+native in Base, as is native CW outside this experiment.
+
+**K6VM descriptor v3 (CW keyed TX)** extends the 20-byte resident descriptor
+without widening the on-SPI header. ID=3, version=3, byte 10 RX|TX flags=3,
+byte 11 RX profile=3. The C loader accepts this *only* with
+`KM_ANALOG_CW_TX`; Rust independently requires TX profile=3 before
+enabling the permit. The native app refuses TX if the selected master-side
+CW identity is missing, wrong, or not active, and checks `tx_forbid`
+and busy lock. Actual carrier keying remains the existing host CW driver
+with user-selected BK-IN, band lock and TX watchdog. BK-IN=OFF gives sidetone
+only; it is not an unconditional RF transmit grant. No module controls
+PA registers, USART TX requests, or frequency/power authorization.
+
+For the RX-only K6VM v2 CW descriptor, ID=3, flags=1, profile=3,
+the host applies the CW receive configuration but **must not** key PA.
+Both v2 and v3 are experimental; the cable-only CRC tag in these lab
+images is integrity checking, **not a production trust/signing policy**.
+Do not deploy the TX path on the radio until RF characterization and
+source authentication/release policy are decided.
+
+CW stop/handoff is fail closed: remove provider or change RF/arena owner
+while keyed → force RX and PA OFF, clear CW hold/hang state; an installed
+provider cannot rekey on an already-held PTT until the operator releases
+and deliberately presses it again. Resident callbacks are paused during
+CW keyed TX or hang. Normal dual watch and side retune are suppressed
+during an active CW key/carrier. Missing-provider mode identity remains
+stored, and no automatic TX occurs on reinstallation.
+
+Virtual acceptance: one compiled Cortex-M0 scenario tests missing
+provider, RX-only provider, v3 TX authorization, multiple CW key presses
+without reload, PA off after release, removal during keyed carrier,
+no auto-rekey on held PTT, and later reauthorization on physical PTT edge.
+An additional compiled guard-corruption test corrupts the resident arena
+boundary during a keyed carrier: the native host unkeys the PA *before*
+considering a provider STOP callback, even when callback integrity is lost.
+The guarded Base+Data lab image links at **107,256 bytes**, leaving **15,624
+bytes** of physical flash (122,880-byte limit), without asserting usable
+four-pack capacity. Emulator PA register observations alone do not prove
+actual key-up rise/fall times or emission characteristics.
+C loader tests reject malformed/mismatched TX descriptors or v3 TX
+providers in an RX-only build. This is simulated native register activity,
+**not measured RF spectral purity, rise/fall shaping, PA bias or timing**.
+
+Build sample provider with **no** actual installation:
+
+```sh
+python3 tools/k6_resident_probe.py --slot 2 --mode-id 3 --label 'CW RXTX' --rx-profile cw --tx-profile keyed-cw --out /tmp/flux-cw-rxtx.k6m
+```
+
+The ideal TX waveform benchmark, `sim/k6emu/analog_tx_reference.py`, models
+full-carrier AM (A3E), true suppressed-carrier USB (J3E via analytic
+signal/Hilbert transform), and rise/fall-shaped CW (A1A). Its unit tests
+verify spectral sidebands and mathematical receive recovery; the output
+is **not RF**. Genuine USB requires a phase/amplitude RF path the existing
+BK4819-class FM TX hardware does not expose; AM might be studied via
+controlled PA envelope/bias experiments on a dummy load, but no physical
+PA linearity or deviation evidence exists. We will not label FM,
+sloped-FM, or DSB experiments as true AM/SSB transmission.
+
+Remaining gates before attempting actual AM/USB TX: controlled backend
+feasibility study for PA amplitude/phase synthesis; bounded, no-mod
+dummy-load and SDR spectrum measurements through the registered bench
+workflow; harmonic/adjacent-channel characterization and TX waveform
+authorization; microphone/sample pipeline and cooperative deadlines;
+CW envelope spectral measurement; and full four-pack flash/stack/RAM
+budget. No radio was flashed or keyed for this experiment.

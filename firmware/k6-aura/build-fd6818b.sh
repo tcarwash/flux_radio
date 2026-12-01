@@ -797,6 +797,13 @@ case "${K6_ANALOG_RX:-0}" in
      PACK_CFG="$PACK_CFG --cfg k6_analog_rx" ;;
   *) echo "K6_ANALOG_RX must be 0 or 1" >&2; exit 1 ;;
 esac
+case "${K6_ANALOG_CW_TX:-0}" in
+  0) ;;
+  1) [ "${K6_ANALOG_RX:-0}" = 1 ] ||
+       { echo "Provider-gated CW TX requires analog RX runtime" >&2; exit 1; }
+     PACK_CFG="$PACK_CFG --cfg k6_analog_cw_tx" ;;
+  *) echo "K6_ANALOG_CW_TX must be 0 or 1" >&2; exit 1 ;;
+esac
 case "${K6_LOGICAL_RESIDENT:-0}" in
   0) ;;
   1)
