@@ -421,3 +421,5 @@ RTL-SDR is recorded in [Dual-SDR harmonic observation](k6-dual-sdr-harmonic-obse
 validates AM/USB transmit hardware or establishes calibrated emissions.
 
 A separate [keyed CW dual-SDR harmonic trial](k6-cw-dual-sdr-harmonics-20261201.md) confirmed two 56-ms RF carrier dots and found no 892-MHz component above the receiver threshold; the module completion acknowledgment remains a distinct unresolved firmware issue.
+
+The experimental [FD6818B downward-only PA-bias guard](k6-pa-bias-down-guard-20261201.md) closes uncontrolled ordinary module REG19 writes and provides a lab-only `0x1041 → 0x1040` host gate; its RF transfer function remains unmeasured.

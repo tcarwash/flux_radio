@@ -55,6 +55,23 @@ if [ "$K6_NATIVE_INBOX" = 1 ]; then
     K6_RASTER_PACKBITS=${K6_RASTER_PACKBITS:-1}
   fi
 fi
+# PA-bias envelope experiment is intentionally disabled in all ordinary builds.
+# The default still blocks generic module writes to REG19 (a PA bias output).
+# Opt-in requires the protected live cable path + independent TX watchdog.
+K6_PA_BIAS_BENCH=${K6_PA_BIAS_BENCH:-0}
+case "$K6_PA_BIAS_BENCH" in
+  0) ;;
+  1)
+    [ "${K6_LIVE_SERIAL:-0}" = 1 ] &&
+    [ "${K6_LEAN_TXDOG:-0}" = 1 ] &&
+    case ",$FEATURES," in *,fd6818b,* ) true ;; *) false ;; esac &&
+    case ",$FEATURES," in *,blowfang-host,* ) true ;; *) false ;; esac &&
+    case ",$FEATURES," in *,spilib,* ) true ;; *) false ;; esac ||
+      { echo "K6_PA_BIAS_BENCH requires live serial, FD6818B, Blowfang host, spilib and independent TX watchdog" >&2; exit 1; }
+    ;;
+  *) echo "K6_PA_BIAS_BENCH must be 0 or 1" >&2; exit 1 ;;
+esac
+export K6_PA_BIAS_BENCH
 export K6_NATIVE_INBOX K6_C_LTO K6_GLYPH_PAGE_SHARE_OPT K6_TEXT_DRAW_ITER_OPT
 # Validate all invariants *before* modifying the generated Aura checkout.
 case "$K6_NATIVE_INBOX" in
@@ -284,6 +301,7 @@ python3 "$HERE/apply-fm-budget-gate.py"
 python3 "$HERE/apply-native-fm-state-gate.py"
 if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-font-subset.py"; fi
 python3 "$HERE/apply-live-serial.py"
+python3 "$HERE/apply-pa-bias-down-guard.py"
 K6_MODE_REGISTRY=${K6_MODE_REGISTRY:-0}
 K6_MODE_RFTEST=${K6_MODE_RFTEST:-0}
 K6_PACKET_MAILBOX=${K6_PACKET_MAILBOX:-0}
@@ -642,6 +660,7 @@ fi
 if [ "$K6_MODE_RFTEST" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_rftest"; fi
 if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_live_serial"; fi
 if [ "${K6_REMOTE_UI:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_remote_ui"; fi
+if [ "$K6_PA_BIAS_BENCH" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_pa_bias_bench"; fi
 # API28 Sotto resources resolve logical module-library slots through the
 # same read-only location helper as User Store. Install that helper whenever
 # resources are enabled, without enabling the optional write-capable store.
