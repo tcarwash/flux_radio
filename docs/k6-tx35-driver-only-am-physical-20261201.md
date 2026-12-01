@@ -133,9 +133,13 @@ firmware is unaffected.
   actual output vs no-PA leakage path and a controllable intermediate
   operating point before incorporating external PA output.
 - The existing firmware module/SPI path only achieved ~287 Hz envelope
-  repetition from a nominal 1-ms half-period. The former TX-28
-  fast-SPI research and a bounded firmware-native envelope scheduler
-  are relevant before claiming ~3-kHz audio AM. The observed rate
+  repetition from a nominal 1-ms half-period. The RFIC `fd6818b.rs`
+  `write_reg` path **bit-bangs its three-wire bus through GPIO delays**;
+  the Sotto `apply-sotto-fast-spi.py` optimization accelerates **NOR
+  flash reads only**, not RFIC register writes. TX-28 fast RFIC SPI
+  remains a research proposal, not an existing host feature. A distinct
+  fast RFIC-write service and bounded firmware-native envelope scheduler
+  are needed before claiming ~3-kHz audio AM. The observed rate
   response is not a measured audio-band cutoff.
 - Continue with spectral sidebands, RF harmonic and phase quality before
   any on-air or default-enabled analog AM/SSB mode. All experiments were
