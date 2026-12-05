@@ -650,6 +650,26 @@ case "${K6_SOTTO_GP0_CLOCK_7500:-0}" in
     PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_clock_7500" ;;
   *) echo "K6_SOTTO_GP0_CLOCK_7500 must be 0 or 1" >&2; exit 1 ;;
 esac
+# Experimental receive-less GP0 microphone PGA A/B probe. Runtime API30 op7
+# parameter n=0 leaves the old state byte-identical; n=8..12 selects a
+# bounded gain code for REG18[15:11], with exact restore on GP0 exit.
+# Do NOT flash without an isolated memory/ISR and physical-path safety gate.
+case "${K6_SOTTO_GP0_PGA_SWEEP:-0}" in
+  0) ;;
+  1)
+    [ "$K6_SOTTO_MIC" = 1 ] && [ "${K6_RAM0:-0}" = 1 ] &&
+    [ "${K6_SOTTO_GP0_FAST_ISR:-0}" = 1 ] &&
+    [ "${K6_SOTTO_GP0_AA3:-0}" = 0 ] &&
+    [ "${K6_SOTTO_GP0_FIR11:-0}" = 0 ] &&
+    [ "${K6_SOTTO_GP0_FIR11_LATE:-0}" = 0 ] &&
+    [ "${K6_SOTTO_GP0_CIC2:-0}" = 0 ] &&
+    [ "${K6_SOTTO_GP0_CIC3:-0}" = 0 ] || {
+      echo "K6_SOTTO_GP0_PGA_SWEEP requires mic + RAM0 + fast ISR and no input prefilters" >&2
+      exit 1
+    }
+    PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_pga_sweep" ;;
+  *) echo "K6_SOTTO_GP0_PGA_SWEEP must be 0 or 1" >&2; exit 1 ;;
+esac
 # Only full expanded RAM0 builds borrow spare protected SRAM0 for API28-31
 # persistent registers/context. Standard and RAM0=stack images are unchanged.
 if [ "${K6_RAM0:-0}" = 1 ] && {

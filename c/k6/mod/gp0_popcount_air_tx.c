@@ -2,17 +2,31 @@
  * Only launches after PTT held 60ms on qualified 443.500MHz.
  * 800ms RFIC MICIN settling, ~44ms of 4096 raw PDM group popcounts;
  * STOP/RELEASE MIC DMA before 86 finite L64 FSK packets. Never encodes Sotto.
- * No radio/firmware/SPI writes; a newly installed diagnostic module in a
- * separate verified slot is required before the operator can run this.
- * No TX on install or entry. Dummy load, PL2303 mic-cable DISCONNECTED.
+ * Default variant makes no RFIC gain changes; opted-in PGA variants request
+ * one bounded REG18 microphone gain write via the host and verify restore.
+ * Never writes MCU/SPI firmware or the module library during execution.
+ * No TX on install or entry. Dummy load required; active UART session must
+ * not own the shared microphone/PTT connector during capture.
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 30
 #define K6_MODULE_OPT z
+#ifndef GPRAW_PGA_CODE
+#define GPRAW_PGA_CODE 0
+#endif
+#if GPRAW_PGA_CODE != 0 && GPRAW_PGA_CODE != 8 && GPRAW_PGA_CODE != 9 && GPRAW_PGA_CODE != 10 && GPRAW_PGA_CODE != 11 && GPRAW_PGA_CODE != 12
+#error "Only bounded GP0 microphone PGA codes 0,8,9,10,11,12 are accepted"
+#endif
+#define GPRAW_STRINGIFY2(x) #x
+#define GPRAW_STRINGIFY(x) GPRAW_STRINGIFY2(x)
 #include "../k6_mod.h"
 #include "sotto_live_engine.h"
 #include "gp0_popcount_air.h"
 
+#if GPRAW_PGA_CODE == 0
 K6_MODULE_NAME("GP0 RAW AIR");
+#else
+K6_MODULE_NAME("GP0 PGA RAW");
+#endif
 
 #define GPRAW_TEST_HZ 443500000u
 #define GPRAW_GROUPS_HZ 87260u
@@ -62,15 +76,34 @@ int k6_main(const k6_api_t *a){
     a->lcd_text(0,"GP0 RAW AIR / TEST");
     a->lcd_text(1,"443.500MHz DUMMY LOAD");
     a->lcd_text(2,"Hold PTT until DONE");
+#if GPRAW_PGA_CODE == 0
     a->lcd_text(3,"Raw counts, NO SOTTO");
+#else
+    a->lcd_text(3,"Mic PGA " GPRAW_STRINGIFY(GPRAW_PGA_CODE));
+#endif
     a->lcd_flush();
     rc=gpraw_confirm_ptt(a);
     if(rc){reason="PTT REQUIRED";goto finish;}
     if(a->tx_on(25000u)){rc=-5;goto finish;}
     lease=1;
     overall_started=a->ms();
-    if(a->mic_stream(7,0,0)){rc=-6;goto finish;}
+#if GPRAW_PGA_CODE != 0
+    /* Record the actual in-TX REG18 rather than assuming its RX default.
+     * Only an opted-in GP0 host knows how to interpret this parameter.
+     * Ordinary firmware must fail the readback gate rather than falsely
+     * reporting a physical gain change. */
+    if(a->mic_stream(11,0,0)!=0x4750){
+        rc=-29;reason="PGA HOST UNAVAILABLE";goto finish;
+    }
+    const uint16_t pga_before=a->fd_read(0x18);
+#endif
+    if(a->mic_stream(7,0,GPRAW_PGA_CODE)){rc=-6;goto finish;}
     route=1;
+#if GPRAW_PGA_CODE != 0
+    if(a->fd_read(0x18)!=(uint16_t)((pga_before&0x07ffu)|(GPRAW_PGA_CODE<<11))){
+        rc=-30;reason="PGA CODE REFUSED";goto finish;
+    }
+#endif
     /* 800ms RFIC bias settle with 20ms physical PTT/key checks.
      * The lease does not authorize unattended RF after a released PTT. */
     for(unsigned settle=0;settle<40u;settle++){
@@ -104,6 +137,11 @@ int k6_main(const k6_api_t *a){
     /* No IRQ/PCM producer continues while sealing or transmitting RF. */
     if(a->mic_stream(1,0,0)!=0){rc=-22;reason="RAW STOP FAIL";goto finish;}
     capturing=0;route=0;
+#if GPRAW_PGA_CODE != 0
+    if(a->fd_read(0x18)!=pga_before){
+        rc=-31;reason="PGA RESTORE FAIL";goto finish;
+    }
+#endif
     tag=a->ticks()^(a->ms()<<8)^0xd901b00fu;
     if(!tag)tag=1u;
     for(unsigned seq=0;seq<GPRAW_PACKETS;seq++){

@@ -12,6 +12,14 @@ static mut SOTTO_GP0_SAVED:[u16;2]=[0;2];
 #[cfg(k6_sotto_mic)]
 #[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
 static mut SOTTO_MIC_SAVED:[u16;4]=[0;4];
+// Opt-in B-chip mic PGA experiment: saved and restored ONLY for GP0 route
+// mode with an explicit per-run gain code; ordinary firmware is unchanged.
+#[cfg(all(k6_sotto_mic,k6_sotto_gp0_pga_sweep))]
+#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+static mut SOTTO_GP0_PGA_SAVED:u16=0;
+#[cfg(all(k6_sotto_mic,k6_sotto_gp0_pga_sweep))]
+#[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
+static mut SOTTO_GP0_PGA_ACTIVE:bool=false;
 #[cfg(k6_sotto_mic)]
 const SOTTO_MIC_REGS:[u8;4]=[0x30,0x47,0x48,0x7d];
 
@@ -36,12 +44,22 @@ unsafe fn sotto_mic_stop(){
     if c.app.is_null()||!c.tx{return;}
     let (app,syst)=mod_ctx();
     app.radio.cw_carrier_off(syst);
+    #[cfg(k6_sotto_gp0_pga_sweep)]
+    if SOTTO_GP0_PGA_ACTIVE {
+        // Restore before ordinary microphone/ADC route teardown.
+        app.radio.fd6818.reg_write(syst,0x18,SOTTO_GP0_PGA_SAVED);
+        SOTTO_GP0_PGA_ACTIVE=false;
+    }
     for i in 0..4 {app.radio.fd6818.reg_write(syst,SOTTO_MIC_REGS[i],SOTTO_MIC_SAVED[i]);}
 }
 #[cfg(k6_sotto_mic)]
 unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
     let c=&*addr_of!(MOD_CTX);
     if c.app.is_null() || *arena::base().add(12)<30{return -1;}
+    // Opt-in research-only feature probe. Older API30 hosts reject op11;
+    // checked before any TX/microphone register activity. No API tail change.
+    #[cfg(k6_sotto_gp0_pga_sweep)]
+    if op==11{return 0x4750;}
     // Op3 is a read-only physical PTT test. The headset's microphone
     // and the external UART share a cable, so NEVER synthesize PTT here.
     if op==3{
@@ -98,6 +116,10 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
     // This is required when the module needs TIM17 + DMA1 for a GP0/PB1
     // experiment. Stop/abort remains the standard op1/tx_off cleanup.
     let route_only=op==7;
+    // This is a DEVELOPMENT-ONLY opt-in extension of the previously-unused
+    // n parameter for op7; existing callers supply n=0 (no PGA write).
+    #[cfg(k6_sotto_gp0_pga_sweep)]
+    if route_only && !matches!(n,0|8|9|10|11|12){return -1;}
     if (op!=0 && !route_only) || SOTTO_MIC_ROUTE || !c.tx
         || (!route_only && (n!=644 || ptr.is_null() || (ptr as usize)&3!=0
         || (ptr as usize)<c.scratch
@@ -116,6 +138,20 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
     fd.reg_write(syst,0x30,SOTTO_MIC_SAVED[0]|0x0204);
     if fd.reg_read(syst,0x30)!=(SOTTO_MIC_SAVED[0]|0x0204) {
         sotto_mic_stop();return -3; // RF route did not stick
+    }
+    #[cfg(k6_sotto_gp0_pga_sweep)]
+    if route_only && n!=0 {
+        // FD6818 guide proposes REG18[15:11] as an analog microphone PGA.
+        // It is NOT yet verified for the K6 B-chip under GP0 acquisition.
+        // Do not touch this register unless a deliberate safe gain is passed.
+        let before=fd.reg_read(syst,0x18);
+        let desired=(before&0x07ff)|((n as u16)<<11);
+        SOTTO_GP0_PGA_SAVED=before;
+        SOTTO_GP0_PGA_ACTIVE=true;
+        fd.reg_write(syst,0x18,desired);
+        if fd.reg_read(syst,0x18)!=desired {
+            sotto_mic_stop();return -4;
+        }
     }
     if !route_only && !crate::hal::pcm_capture::start(ptr) {
         sotto_mic_stop();return -2; // TIM17/vector or GPIO resource unavailable

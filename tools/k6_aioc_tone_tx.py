@@ -60,8 +60,8 @@ def main():
         p.error("Duration is limited to 0.1..1.5 seconds")
     if not 250 <= a.frequency <= 2500:
         p.error("Frequency must be 250..2500 Hz")
-    if not -60 <= a.level_dbfs <= -18:
-        p.error("Output level must be -60..-18 dBFS (no hot audio)")
+    if not -60 <= a.level_dbfs <= -6:
+        p.error("Output level must be -60..-6 dBFS (maximum peak half-scale)")
     dev = [d for d in discover() if d["serial"] == a.serial]
     if len(dev) != 1:
         p.error("Expected exactly one AIOC matching --serial")
