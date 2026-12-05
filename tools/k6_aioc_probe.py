@@ -153,6 +153,9 @@ def main():
                   f"(writable: {d['hidraw_writable']})")
             if "capture" in d:
                 print("  RX recording:", json.dumps(d["capture"], sort_keys=True))
+                level = d["capture"]["ac_rms_dbfs"]
+                if level is not None and level < -60:
+                    print("  CAUTION: very low non-DC RX audio; check radio volume, squelch, connector seating and AIOC configuration.")
         print("Read-only: no serial open, PTT, firmware changes, or audio playback.")
 
 

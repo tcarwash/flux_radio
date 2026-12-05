@@ -20,6 +20,12 @@ This documents the connected AIOC without keying the transmitter or opening its 
 - Neither capture sent audio, opened the serial interface, set PTT, or wrote firmware.
 - PipeWire/PulseAudio via `pactl` was unavailable in the remote command session, but direct ALSA worked.
 
+## Repeat test with K6 squelch open — 14:02 PST
+
+The operator confirmed the squelch was open. An additional 8-second capture, `/tmp/aioc_rx_e6af84bd_20261205_140253.wav`, completed successfully at 48 kHz, 16-bit mono. AC-corrected RMS was **-70.02 dBFS**, with a strong DC bias around -87 LSB; this is essentially silent, not the broad noise typically expected from an open FM squelch. The AIOC ALSA input capture switch was on and its capture volume was at the maximum setting (0 dB). This rules out host-side muting as the obvious issue, but does not prove whether the source is physically attached or correctly configured.
+
+Next non-destructive physical checks: ensure both 2.5/3.5 mm radio jacks are fully seated; increase K6 hardware volume moderately while receiving open-squelch hiss; confirm the squelch noise is audible on the accessory speaker path, not just the internal speaker. The AIOC maker specifically identifies intermittent jack seating as a common audio problem. The AIOC hardware/firmware also has adjustable input gain; determine device configuration before treating a low RX level as definitive evidence of a hardware defect. Do not key PTT while troubleshooting this RX-only gate.
+
 ## Repeatable safe checks
 
 ```bash
