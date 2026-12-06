@@ -112,10 +112,14 @@ def foreground_quantum(index:int,profile:str)->int:
 def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
         library_layout:str='legacy',stack_probe:bool=False,
         fixture_profile:str='repeated',foreground_profile:str='steady',
-        progress_every:int=0,input_group_rate:int=87260,auto_cap:bool=False):
+        progress_every:int=0,input_group_rate:int=87260,auto_cap:bool=False,
+        gp0_pga_code:int=0,source_raw:Path|None=None,
+        source_provenance:Path|None=None):
     with tempfile.TemporaryDirectory(prefix='sotto-voice-boot-smoke-') as path:
         artifacts=prepare(tree,Path(path),pcm=mixed_pcm())
-        code,entry=build(True,gp0_irq_tx=True,ram_micro=True,gp0_pga_code=0)
+        if gp0_pga_code not in (0,12):
+            raise ValueError('Joined voice research accepts baseline PGA0 or qualified PGA12 only')
+        code,entry=build(True,gp0_irq_tx=True,ram_micro=True,gp0_pga_code=gp0_pga_code)
         deck=k6mod.image(artifacts['deck'],0,serial=77,key=None,level=31,lib=14,cards=True)
         packed,manifest=compact({14:deck})
         # Compiled C's kl_locate must agree with the selected virtual NOR
@@ -138,6 +142,11 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                       # makes read_bytes_checked return success with zeros.
                       boot_instructions=24_000_000 if packed_linked else 6_000_000)
         b=fw.board
+        # Measured on this B-chip (Dec 5) before TX: REG18=0x4525.
+        # Offline RFIC model only; never changes the user's radio.
+        initial_reg18=0x4525 if gp0_pga_code==12 else b.fd_regs.get(0x18)
+        if gp0_pga_code==12:b.fd_regs[0x18]=initial_reg18
+        pga_trace=[]
         try:
             # The real KD32 remaps SRAM at 0 when txdog owns the vector table.
             # Mirror CPU writes into Unicorn's address-zero vector alias as in
@@ -218,6 +227,10 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
             resource_trace=[]
             resource_counts={}
             mic_return_hooks=set()
+            # Trace PGA returns only after a fresh matching host call. ARM
+            # code hooks persist at return PCs and otherwise misattribute
+            # unrelated later callbacks to the original opcode.
+            pga_pending_returns={}
             for symbol in ('aura::app::pager::mod_fd_read',
                            'aura::app::pager::mod_sotto_resource_open',
                            'aura::app::pager::mod_sotto_resource_read', 'kl_locate', 'aura::app::pager::mod_sotto_mic_stream', 'aura::app::pager::mod_lcd_text'):
@@ -266,12 +279,19 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                                 'module_arena_end':fw.syms['arena']+fw.arena_bytes,
                             }))
                         ret=uc.reg_read(UC_ARM_REG_LR)&~1
+                        if gp0_pga_code==12 and op in (1,7,11):
+                            pga_pending_returns[ret]=op
                         if op!=3 or resource_counts[name]<=4:
                             resource_trace.append(('mic_start',op,ret))
                         if (ret,op) not in mic_return_hooks:
                             mic_return_hooks.add((ret,op))
                             def on_mic_result(uc,a,size,user,op=op):
                                 v=uc.reg_read(UC_ARM_REG_R0)
+                                if (gp0_pga_code==12 and op in (1,7,11)
+                                    and pga_pending_returns.get(a)==op):
+                                    del pga_pending_returns[a]
+                                    pga_trace.append(dict(op=op,returned=v,
+                                        reg18=b.fd_regs.get(0x18)))
                                 if (op!=3 or len(resource_trace)<250):
                                     resource_trace.append(('mic_end',op,v if v<0x80000000 else v-0x100000000))
                             uc.hook_add(UC_HOOK_CODE,on_mic_result,begin=ret,end=ret)
@@ -334,7 +354,16 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 from sim.k6emu.rf.backend import RFBackend
                 from sim.k6emu.rf.virtual_link import AirSource
                 import ctypes as C
-                groups=sustained_fixture_groups(source_halves,fixture_profile,input_group_rate)
+                replay_meta=None
+                if fixture_profile=='recorded-repeated':
+                    if source_raw is None or source_provenance is None:
+                        raise ValueError('Recorded RF replay requires both original-group file and provenance')
+                    from tools.k6_sotto_voice_physical_fixture import repeated_verified_popcounts
+                    groups,replay_meta=repeated_verified_popcounts(source_raw,source_provenance,source_halves)
+                else:
+                    if source_raw is not None or source_provenance is not None:
+                        raise ValueError('Physical files require explicit recorded-repeated fixture mode')
+                    groups=sustained_fixture_groups(source_halves,fixture_profile,input_group_rate)
                 if auto_cap and not 19.99<=len(groups)/input_group_rate<=20.01:
                     raise ValueError('Automatic capture-cap test requires 20.0s modeled input')
                 lut=gpio_payload_lut()
@@ -433,7 +462,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     released=released,module_return=fw.module_ret,returned=fw.returned,
                     fault=str(b.fault),produced_max=produced_max,consumed_max=consumed_max,
                     fixture_profile=fixture_profile,foreground_profile=foreground_profile,
-                    modeled_gp0_group_rate=input_group_rate,
+                    measured_rf_replay=replay_meta,gp0_pga_code=gp0_pga_code,
+                    pga_trace=pga_trace, modeled_gp0_group_rate=input_group_rate,
                     actual_synthetic_capture_seconds=round(half*8/input_group_rate,6),
                     auto_cap_holding_virtual_ptt=auto_cap,
                     physically_measured_gp0_rate=False,
@@ -448,6 +478,20 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     captured_to_target = (source_halves-128<=half<=source_halves
                                           and half*8/input_group_rate>=19.98
                                           and not released)
+                if gp0_pga_code==12:
+                    expected_reg18=(initial_reg18&~0xf800)|(12<<11)
+                    pga_ok=(not pga_pending_returns
+                        and len(pga_trace)==3
+                        and [x['op'] for x in pga_trace]==[11,7,1]
+                        and any(x['op']==11 and x['returned']==0x4750 for x in pga_trace)
+                        and any(x['op']==7 and x['returned']==0
+                                and x['reg18']==expected_reg18 for x in pga_trace)
+                        and any(x['op']==1 and x['returned']==0
+                                and x['reg18']==initial_reg18 for x in pga_trace)
+                        and b.fd_regs.get(0x18)==initial_reg18)
+                    joined['pga12_exact_reg18_readback_and_restore']=pga_ok
+                    if not pga_ok:
+                        raise RuntimeError(f'Linked ARM PGA12 capability/apply/restore did not validate: {pga_trace}')
                 if not (captured_to_target and interrupts==half and error==0
                         and 0<=published_total-drained_total<=4 and depth_max<=3
                         and end_pcm==0 and end_raw==0 and fw.returned
@@ -537,7 +581,11 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
         finally:fw.close()
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--elf',type=Path,required=True);p.add_argument('--image',type=Path,required=True);p.add_argument('--tree',type=Path,default=Path('.'));p.add_argument('--quanta',type=int,default=70000);p.add_argument('--halves',type=int,default=0);p.add_argument('--library-layout',choices=('legacy','packed'),default='legacy');p.add_argument('--stack-probe',action='store_true');p.add_argument('--report',type=Path)
-    p.add_argument('--fixture-profile',choices=('repeated','staged'),default='repeated')
+    p.add_argument('--fixture-profile',choices=('repeated','staged','recorded-repeated'),default='repeated')
+    p.add_argument('--gp0-pga-code',choices=(0,12),type=int,default=0,
+                   help='Linked ARM REG18 experiment: code 12 is opt-in and must restore exact baseline')
+    p.add_argument('--source-raw',type=Path,help='Private 4096-byte original CRC-verified GP0 popcounts')
+    p.add_argument('--source-provenance',type=Path,help='Companion strictly verified original RF source manifest')
     p.add_argument('--foreground-profile',choices=('steady','jitter'),default='steady')
     p.add_argument('--progress-every',type=int,default=0)
     p.add_argument('--pdm-group-rate',type=int,default=87260,
@@ -545,6 +593,7 @@ if __name__=='__main__':
     p.add_argument('--auto-cap',action='store_true',
                    help='Keep virtual PTT held and require the module to stop at 20s, then drain cleanly')
     a=p.parse_args();r=run(a.elf,a.image,a.tree,a.quanta,a.halves,a.library_layout,a.stack_probe,
-                            a.fixture_profile,a.foreground_profile,a.progress_every,a.pdm_group_rate,a.auto_cap)
+                            a.fixture_profile,a.foreground_profile,a.progress_every,a.pdm_group_rate,a.auto_cap,
+                            a.gp0_pga_code,a.source_raw,a.source_provenance)
     if a.report:a.report.write_text(json.dumps(r,indent=2)+'\n')
     print(json.dumps(r,indent=2))
