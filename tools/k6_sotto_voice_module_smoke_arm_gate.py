@@ -51,6 +51,20 @@ def qualify_packed_callback_stack(observation:dict,*,minimum_margin:int=256)->in
     return margin
 
 
+def sustained_fixture_groups(halves:int)->bytes:
+    """Deterministic repeated PDM-rate fixture, bounded for offline ARM tests.
+
+    Each repeated segment includes two synthetic tones and silence. No claim
+    of genuine microphone speech, analog GP0 fidelity or physical RF timing.
+    """
+    if not 1<=halves<=32768:
+        raise ValueError('Offline sustained PDM fixture supports 1..32768 halves')
+    from tools.k6_sotto_voice_continuous_arm_gate import fixture_groups
+    pattern=fixture_groups()
+    n=halves*8
+    return (pattern*((n+len(pattern)-1)//len(pattern)))[:n]
+
+
 def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
         library_layout:str='legacy',stack_probe:bool=False):
     with tempfile.TemporaryDirectory(prefix='sotto-voice-boot-smoke-') as path:
@@ -72,7 +86,11 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                    {0x100000:artifacts['cb'],legacy_deck:deck})
         fw=Dispatcher(elf,image,artifacts['names'],require_rx=False,
                       flash_overrides=overrides,
-                      boot_instructions=18_000_000 if packed_linked else 6_000_000)
+                      # The pin-compatible normal-builder image takes longer to finish
+                      # the boot-time NOR/catalog initialization than the
+                      # isolated hand-linked v13 bench ELF. Running too soon
+                      # makes read_bytes_checked return success with zeros.
+                      boot_instructions=24_000_000 if packed_linked else 6_000_000)
         b=fw.board
         try:
             # The real KD32 remaps SRAM at 0 when txdog owns the vector table.
@@ -261,9 +279,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
             # physical DMA bus stalls, exception latency or actual on-air RF.
             joined={}
             if enabled and source_halves:
-                if source_halves<1 or source_halves>512:
-                    raise ValueError('Offline PDM fixture supports 1..512 halves')
-                from tools.k6_sotto_voice_continuous_arm_gate import fixture_groups
+                if source_halves<1 or source_halves>32768:
+                    raise ValueError('Offline PDM fixture supports 1..32768 halves')
                 import numpy as np
                 from tools.k6_gp0_noise_filter_model import compile_variants,run as rust_replay
                 from tools.k6_sotto_virtual_link import decode_session
@@ -271,7 +288,7 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 from sim.k6emu.rf.backend import RFBackend
                 from sim.k6emu.rf.virtual_link import AirSource
                 import ctypes as C
-                groups=fixture_groups()
+                groups=sustained_fixture_groups(source_halves)
                 tramp=0x20010000
                 b.uc.mem_map(tramp,4096)
                 b.uc.mem_write(tramp,b'\x70\x47')
@@ -285,6 +302,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 half_period=96_000_000*8/87260
                 next_half=b.cycles+half_period
                 consumed_max=0;depth_max=0;produced_max=0
+                published_total=0;drained_total=0
+                prev_head=0;prev_tail=0
                 # Snapshot the PCM at the producer publication boundary, not
                 # after Sotto may have consumed/overwritten its four-slot ring.
                 captured_pcm=bytearray()
@@ -297,6 +316,14 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     pcm_ptr=int.from_bytes(b.uc.mem_read(sym[names['pcm']],4),'little')
                     if pcm_ptr:
                         produced,consumed,offset,lost=b.uc.mem_read(pcm_ptr+640,4)
+                        # Counters are eight-bit on-device; track modulo
+                        # deltas to qualify full ring wrap as well as depth.
+                        dh=(produced-prev_head)&255
+                        dt=(consumed-prev_tail)&255
+                        if dh>4 or dt>4:
+                            raise RuntimeError('Unobserved large PCM counter jump')
+                        published_total+=dh;drained_total+=dt
+                        prev_head=produced;prev_tail=consumed
                         consumed_max=max(consumed_max,consumed)
                         produced_max=max(produced_max,produced)
                         depth_max=max(depth_max,(produced-consumed)&255)
@@ -348,17 +375,18 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 joined=dict(source_halves=half,interrupts_seen=interrupts,
                     released=released,module_return=fw.module_ret,returned=fw.returned,
                     fault=str(b.fault),produced_max=produced_max,consumed_max=consumed_max,
+                    published_total_observed=published_total,drained_total_observed=drained_total,
                     max_depth=depth_max,irq_instruction_budget=irq_insns,
                     dma_error=error,ring_cleared=end_pcm==0,raw_cleared=end_raw==0,
                     completed_bursts=len(air.bursts),rf_status=b.rf_backend.tx_status(),
                     uart_tail=bytes(b.uart_tx[-600:]).decode(errors='replace'))
                 if not (half==source_halves and interrupts==half and error==0
-                        and produced_max==consumed_max and depth_max<=3
+                        and 0<=published_total-drained_total<=4 and depth_max<=3
                         and end_pcm==0 and end_raw==0 and fw.returned
                         and fw.module_ret and fw.module_ret[0]>0
                         and not b.fault and not b.rf_backend.tx_status()['active']):
                     raise RuntimeError(f'Joined GP0 producer / codec gate failed: {joined}')
-                if source_halves==512:
+                if source_halves>=512:
                     if len(air.bursts)<3:raise RuntimeError('Missing FDV1 virtual RF bursts')
                     rx=RFBackend(AirSource(air,240000,air.bursts[0].hz))
                     try:
@@ -370,7 +398,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     with tempfile.TemporaryDirectory(prefix='sotto-joined-rust-') as path2:
                         executable=compile_variants(Path(path2))['legacy']
                         pcm=rust_replay(executable,np.frombuffer(groups,dtype=np.uint8))
-                    if len(pcm)!=352:raise RuntimeError('Unexpected Rust reference PCM size')
+                    if not 80<=len(pcm)<=32768:
+                        raise RuntimeError('Unexpected Rust reference PCM size')
                     native=C.CDLL(str(Path(path)/'ref.so'))
                     native.slim_enc_bytes.restype=C.c_uint
                     native.slim_enc_init.argtypes=[C.c_void_p]
@@ -396,8 +425,14 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                                            f'Rust reference {len(pcm_reference_bytes)}')
                     arm_pcm=np.frombuffer(actual_pcm_bytes,dtype='<i2')
                     disagree=np.nonzero(arm_pcm!=pcm)[0]
+                    joined['synthetic_pcm_input_duration_seconds']=round(len(groups)/87260.0,6)
                     joined['arm_pcm_sample_count']=len(arm_pcm)
                     joined['arm_pcm_block_publications']=pcm_publications
+                    # PCM emission is independent of uint8 queue counter wrap.
+                    # Complete blocks published by the actual ISR must match
+                    # Rust's exact output, even for >256 blocks.
+                    if pcm_publications!=len(pcm)//80:
+                        raise RuntimeError('Linked ISR PCM published-block count differs from Rust')
                     joined['arm_pcm_bytes_sha256']=hashlib.sha256(actual_pcm_bytes).hexdigest()
                     joined['rust_pcm_bytes_sha256']=hashlib.sha256(pcm_reference_bytes).hexdigest()
                     joined['arm_pcm_exact_vs_rust']=len(disagree)==0

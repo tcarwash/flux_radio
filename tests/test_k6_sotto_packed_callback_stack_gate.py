@@ -43,3 +43,16 @@ def test_refuses_no_translation_cache_invalidation():
 def test_refuses_later_regression_below_floor():
     with pytest.raises(RuntimeError,match='below 256 B floor'):
         qualify_packed_callback_stack(observation(0x20001108))
+
+
+def test_bounded_sustained_pdm_fixture_repeats_exactly():
+    from tools.k6_sotto_voice_module_smoke_arm_gate import sustained_fixture_groups
+    from tools.k6_sotto_voice_continuous_arm_gate import fixture_groups
+    single=fixture_groups()
+    assert len(single)==4096
+    assert sustained_fixture_groups(512)==single
+    assert sustained_fixture_groups(1024)==single*2
+    assert len(sustained_fixture_groups(2048))==2048*8
+    assert len(sustained_fixture_groups(32768))==32768*8
+    with pytest.raises(ValueError):sustained_fixture_groups(32769)
+    with pytest.raises(ValueError):sustained_fixture_groups(0)
