@@ -52,3 +52,49 @@ This is a genuine reproducible **bit-exact regression or harness-state mismatch*
 5. Preserve GP0 AGC quiet threshold 1,100 by default. The 1,300 setting remains explicitly opt-in research from the separate `research/sotto-agc-noise-20261205` branch. Do not conflate the threshold experiment with this memory-path qualification.
 
 For this iteration, no physical flash, PTT, radio firmware change, or library mutation occurred.
+
+## December 6 follow-up: exact codec + KUL2 callback stack qualified in emulator
+
+**Two distinct defects identified; no radio firmware, physical RF, or library writes.**
+
+### Clock mismatch was an isolated research-build flag omission
+
+The manually linked v11 KUL2 experiment did not include `--cfg k6_sotto_gp0_clock_7500`, but the independent Rust decimator did. A new instrumented joined harness snapshots each 80-sample ring block immediately at the compiled ARM GP0 ISR publication boundary, plus the final partial block before the module pads it. The v11 image produced 375 PCM samples, versus 352 expected at the 7,500-count corrected input rate; naturally its 12-byte codec payload differed despite 3/3 valid virtual RF frames. This was not evidence of a defective KUL2 directory or Sotto codec.
+
+The isolated **v12** with the missing Rust cfg restored produced **352/352 exact ARM PCM samples**, SHA-256 `9a4efb4ce3ff02890ad6d4a59ca83046e4d6d4762afee45793b219c7d83d1ebd` (identical to the independent compiled Rust reference), plus 12/12 exact voice bytes `7451c0ef671374fd398e6437` after 3/3 independent virtual RF packet decodes. Host arena 14,976 B, main-stack reservation 4,160 B, protected RAM0 free 304 B. This `v12` was **not safe**: see the next result.
+
+### Actual KUL2 lookup overflowed its 1,152-byte callback stack
+
+Unicorn's translated-code cache must be invalidated **after simulated firmware boot** before registering a code hook for C routines previously executed by startup. Once this was done, the ARM call trace confirmed the old `kl_locate -> ku_open -> valid -> k6_crc32` chain descended to SP `0x20000ed8`; the callback page buffer begins at `0x20001048`. The 368-byte underflow encroached on the remaining protected RAM0 gap (only ~8 B above the last linked resident). Successful virtual RF does **not** make this safe. The original ~1,064-byte `kl_locate` C stack frame was the cause.
+
+For **read-only lookup only**, `c/k6/user_store.c` now provides `ku_locate_ro`: constant-memory checks of both KUL2 copies with a 16-byte header, 128-byte read window, 16-byte sector-usage bitmap, CRC-32, wrap-safe generation ordering, and full overlap/extent validation. The `KM_USER_STORE` `kl_locate` calls it directly. Existing `ku_open`, `ku_put`, `ku_remove`, directory publication, format, inbox, and themes retain their old implementations and storage wire format. An invalid or unreadable KUL2 directory fails closed without consulting a legacy physical slot.
+
+The corrected **v13** isolated research image, linked with real compiled Cortex-M0 code, shows:
+
+| Gate | Measured result |
+| --- | --- |
+| `kl_locate` C stack frame (`-O2`) | 8 B |
+| `ku_locate_ro` C stack frame (`-O2`) | 280 B |
+| `ku_locate_ro` release-equivalent `-Oz` C frame | 264 B |
+| Linked arena / main-stack reservation | 14,976 B / 4,160 B |
+| Protected RAM0 free | 304 B |
+| Deepest instrumented KUL2 lookup stack vs callback buffer bottom | **624 B of headroom** |
+| Real ARM GP0 DMA half-interrupts | 512 / 512 |
+| ARM PCM vs compiled Rust oracle | **352 exact**, zero differences |
+| Decoded voice vs separately compiled Sotto oracle | **12/12 exact** |
+| Virtual RF frames | 3 valid / 0 invalid |
+| GP0 errors, RF overruns, emulator faults | 0 / 0 / 0 |
+| Module return and cleanup | 2; raw/PCM pointers cleared |
+
+The new stack qualification gate **rejects v12**, requires that `kl_locate`, `ku_locate_ro` and CRC were really executed and profiled, and requires at least 256 B observed callback-stack reserve. The ARM run on v13 passes with 624 B. The stack-below-buffer write trace includes legitimate writes to global statics; only the sampled ARM SP minima are used to qualify the lookup margin. This is a bounded *emulated path* check, not a proof for every possible physical IRQ interleaving or callback.
+
+- v13 linked ELF: `/home/tyler/flux-bench/sotto-aioc-20261205/firmware-sotto-stack-kul2-smallstack-v13-20261206/flux-sotto-stack-kul2-smallstack-v13.elf`
+- v13 linked image SHA-256: `a2359ec9e0df707a1dad4fa20904263b04805d05e8990fb53eb0437e9e73e86a`
+- v13 full evidence: `/home/tyler/flux-bench/sotto-aioc-20261205/firmware-sotto-stack-kul2-smallstack-v13-20261206/linked-kul2-smallstack-voice-and-arm-stack-pass-20261206.json`
+- v12 negative control: `/home/tyler/flux-bench/sotto-aioc-20261205/firmware-sotto-stack-kul2-clock7500-v12-20261206/negative-stack-gate-20261206.log`
+
+An expanded offline regression run completed **73 passed, 1 skipped**, including all existing KUL2 store/inbox suites and the new small-stack directory/stack-fail-closed tests. The tests do not validate uninterrupted 20-second microphone capture; the fixture carries 4,096 input popcount groups (~44 ms of decoded PCM, not speech). Three virtual FSK bursts take much longer because of protocol overhead.
+
+### Remaining release gates (still blocked)
+
+The v13 host was linked through an isolated direct-C-archive + Cargo research procedure, **not** the reviewed normal firmware build pipeline. The physical K6 remains unmodified, including its 27 existing packed objects. Before considering a dummy-load flash, reproduce the v13 changes through the normal pinned-image build scripts, preserve and independently inventory all 27 SPI objects before/after, confirm the module callbacks and font/UI restrictions, measure the remaining main-stack and ISR stack under stress, verify longer/sustained captures (including silence and noisy input), and repeat actual AIOC microphone/RF measurements with fail-safe RX restoration. Do not enable the opt-in 1,300-count AGC gate by default; 1,100 remains default in the separate AGC research branch.
