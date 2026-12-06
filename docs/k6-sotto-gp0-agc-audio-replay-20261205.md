@@ -100,3 +100,32 @@ The existing 12,800B radio arena is insufficient; no image swap was made.
 
 The original submodule pin, calibration, packed KUL2 objects and independent
 backups are unchanged by this offline research.
+
+## Combined live K6 module: virtual RF integration gate
+
+`tests/test_k6_sotto_gp0_agc_virtual.py` now tests the **compiled ARM** module
+with `--gp0-irq-tx --gp0-pga-code 12 --gp0-agc --ram-micro
+--fast-history-copy --fast-div`. The source is an 8,320-sample, 320+870Hz
+speech-like waveform (NOT recorded human speech). Its native-reference
+Sotto codec consumes the *same compiled C AGC preprocessing* as the ARM
+module, while the virtual GP0 producer receives the unmodified PCM.
+
+The opt-in virtual API30 microphone capability reports `0x4750` exactly
+while keyed and models the temporary REG18 PGA12 transition, with exact
+restoration on `mic_stream(1)`; without the capability, the normal virtual
+host rejects the module. This is a mock of the previously physical-tested
+API and register restore, **not** an analog PGA simulation.
+
+With the existing K6 virtual-air cost assumptions (CPI=2.5, GP0 producer
+4,000 cycles/sample, 6.192us SPI setup + 0.940us/byte, 60us FD bus):
+
+- Full 8,320/8,320 PCM samples consumed, Sotto session complete.
+- Independent Python RF-session parser and compiled C wire decoder agree;
+  native Sotto codec bitstream is byte-exact against the AGC-preprocessed
+  reference. No PCM FIFO overflow; queue depth at most two blocks.
+- The module dekeys, the modeled RF lease does not expire, and REG18 is
+  restored to the exact original value.
+- A host WITHOUT PGA capability fails closed before valid voice emission,
+  leaves RF inactive and never claims a completed session.
+- Both virtual tests passed. This remains a modeled-time simulation and
+  does **not** qualify real K6 ISR timing, RF power or audible quality.
