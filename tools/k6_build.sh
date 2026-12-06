@@ -175,6 +175,13 @@ fi
 if [ "${K6_SOTTO_RESOURCES:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_SOTTO_RESOURCES=1"; fi
 if [ "${K6_SOTTO_ASYNC_FSK:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_SOTTO_ASYNC_FSK=1"; fi
 if [ "${K6_SOTTO_MIC:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_SOTTO_MIC=1"; fi
+# Explicit catalog-only voice lab moves zero-initialized C loader/decoder BSS
+# into protected SRAM0. No change to normal firmware or module wire ABI.
+if [ "${K6_SOTTO_VOICE_CATALOG_LAB:-0}" = 1 ]; then
+  [ "${K6_SOTTO_VOICE_RAM_LAB:-0}" = 1 ] ||
+    { echo "C voice catalog relocation needs protected RAM0 voice lab" >&2; exit 1; }
+  CFLAGS="$CFLAGS -DK6_SOTTO_VOICE_CATALOG_LAB=1"
+fi
 if [ "${K6_FSK4800_RX:-0}" = 1 ]; then
   [ "${K6_MODE_REGISTRY:-0}" = 1 ] && [ "${K6_PACKET_MAILBOX:-0}" = 1 ] || {
     echo "API31 module loader requires mode registry + packet mailbox" >&2

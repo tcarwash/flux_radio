@@ -413,6 +413,35 @@ if [ "$K6_SOTTO_MIC" = 1 ]; then
   python3 "$HERE/apply-sotto-api30-mic.py"
   python3 "$HERE/apply-mic-result-serial.py"
 fi
+# Opt-in, intentionally restricted voice-lab-only RAM0 experiment: the
+# ordinary BlowFang host does not expose Spectrum or Satellite. Preserve
+# every API27 mailbox entry and the watchdog; never enable on the user image.
+case "${K6_SOTTO_VOICE_RAM_LAB:-0}" in
+  0) ;;
+  1)
+    [ "$K6_RAM0" = 1 ] && [ "$K6_SOTTO_MIC" = 1 ] &&
+    [ "$K6_SOTTO_RESOURCES" = 1 ] && [ "$K6_PACKET_MAILBOX" = 1 ] &&
+    [ "${K6_NATIVE_INBOX:-0}" = 0 ] &&
+    case ",$FEATURES," in *,blowfang-host,*) true;; *) false;; esac ||
+      { echo "Voice RAM lab requires BlowFang-host, RAM0=1, MIC/Packet API and no native Inbox" >&2; exit 1; }
+    python3 "$HERE/apply-sotto-voice-ram-lab.py"
+    ;;
+  *) echo "K6_SOTTO_VOICE_RAM_LAB must be 0 or 1" >&2; exit 1;;
+esac
+# Opt-in Catalog-only Sotto host: no SSTV/Satellite/Settings/Channels UI.
+# Save protected RAM0 for the full name cache; original radio firmware is
+# explicitly unaffected. Requires the ABI-preserving voice RAM layout.
+case "${K6_SOTTO_VOICE_CATALOG_LAB:-0}" in
+  0) ;;
+  1)
+    [ "${K6_SOTTO_VOICE_RAM_LAB:-0}" = 1 ] &&
+    [ "${K6_NATIVE_INBOX:-0}" = 0 ] &&
+    case ",$FEATURES," in *,blowfang-host,*) true;; *) false;; esac ||
+      { echo "Catalog-only voice lab requires prior RAM lab, Blowfang host and no native Inbox" >&2; exit 1; }
+    python3 "$HERE/apply-sotto-voice-catalog-lab.py"
+    ;;
+  *) echo "K6_SOTTO_VOICE_CATALOG_LAB must be 0 or 1" >&2; exit 1;;
+esac
 python3 "$HERE/apply-module-resources.py"
 if [ "${K6_SPI_WORKSPACE:-0}" = 1 ]; then
   python3 "$HERE/apply-spi-workspace.py"
@@ -485,6 +514,8 @@ fi
 PACK_CFG=""
 if [ "$K6_MODE_REGISTRY" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_registry"; fi
 if [ "$K6_PACKET_MAILBOX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_packet_mailbox"; fi
+if [ "${K6_SOTTO_VOICE_RAM_LAB:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_voice_ram_lab"; fi
+if [ "${K6_SOTTO_VOICE_CATALOG_LAB:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_voice_catalog_lab"; fi
 if [ "${K6_SPI_WORKSPACE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_spi_workspace"; fi
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox"

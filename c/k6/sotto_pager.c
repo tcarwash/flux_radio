@@ -19,6 +19,13 @@
 #endif
 #endif
 #include "../fixed/fx.h"            /* FX_OA_PACKED: whether fx_cs512's 2 KB table is in RAM */
+/* Preserve all voice decoder state, just move its zero-initialized BSS
+ * into the SRAM0 bank when the dedicated Catalog-only voice host is active. */
+#ifdef K6_SOTTO_VOICE_CATALOG_LAB
+#define K6_VOICE_R0 __attribute__((section(".ram0")))
+#else
+#define K6_VOICE_R0
+#endif
 #ifdef SP_CABLE_DIAG
 extern void km_cable_diag(uint8_t stage);
 #endif
@@ -73,8 +80,8 @@ void sp_set_packet_yield(void (*f)(void *), void *ctx) { pk_yield = f, pk_ctx = 
 #ifdef SP_DEC_POOL
 /* the K6 build: the pool is part of the firmware's RAM arena (sp_dec_pool), which RAM modules
    borrow whenever nothing plays; sp_init forgets the decoders that were in it */
-static uint32_t *dec_mem;
-static unsigned dec_cap;
+static uint32_t *dec_mem K6_VOICE_R0;
+static unsigned dec_cap K6_VOICE_R0;
 void sp_dec_pool(void *mem, unsigned bytes) {
   dec_mem = (uint32_t *)mem, dec_cap = bytes & ~3u;
 }
@@ -84,7 +91,8 @@ static uint32_t dec_mem[SP_DEC_MAX / 4];
 #define DEC_CAP (unsigned)sizeof dec_mem
 #endif
 unsigned sp_dec_need(void) { return SP_DEC_MAX; }
-static unsigned dec_used, dec_blocks;
+static unsigned dec_used K6_VOICE_R0;
+static unsigned dec_blocks K6_VOICE_R0;
 void *sp_calloc(size_t n, size_t size);
 void sp_free(void *p);
 void *sp_calloc(size_t n, size_t size) {
@@ -157,7 +165,7 @@ typedef struct {
   uint8_t *seen;                  /* bit per packet (up to max_frames / 2 packets) */
 } store_t;
 
-static store_t S;
+static store_t S K6_VOICE_R0;
 #ifdef SP_LR
 /* the decoders: at 8 kHz, or (SP_HISS) the 16 kHz ones with the hiss layer, which take the same
    calls a half / a frame at a time and run SOTTO_*_DEC16_DELAY_FRAMES more 20 ms frames behind */
@@ -198,9 +206,10 @@ static VLR_DEC *vdec;               /* a sotto 600 / 400 message's decoder (dec 
 static int play_k, play_n;          /* the next 20 ms of the slot, of play_n */
 #endif
 #else
-static struct sotto_dec *dec;
+static struct sotto_dec *dec K6_VOICE_R0;
 #endif
-static int play_pos, play_end;
+static int play_pos K6_VOICE_R0;
+static int play_end K6_VOICE_R0;
 /* stream mode (sp_set_stream): the store is a ring of whole interleave groups, played while
    later groups arrive */
 #ifdef SP_LR
@@ -209,15 +218,20 @@ static int play_pos, play_end;
 #define STREAM_DEFAULT 0
 #endif
 static int stream_on = STREAM_DEFAULT;
-static int ring;                    /* frames in the ring while a message streams, else 0 */
-static int fpg_now;                 /* frames per interleave group of the message */
+static int ring K6_VOICE_R0;       /* frames in the stream ring, else 0 */
+static int fpg_now K6_VOICE_R0;    /* frames per interleave group */
 static int gp_now = GROUP;          /* packets per interleave group of the message: 8, 4, 2 or 1 */
-static int hi_group, hi_count;      /* the newest group seen, and how many of its packets */
-static int last_g = -1, last_m;     /* the short last group (seq bit 13): its group, its packets */
-static int avail;                   /* frames below this are final: playable */
-static int ended, overruns, playing;
-static uint16_t rebuilt;            /* packets of the message rebuilt from parity packets */
-static uint32_t pcm_hash, pcm_n;    /* FNV-1a of the samples played since sp_play_start */
+static int hi_group K6_VOICE_R0;
+static int hi_count K6_VOICE_R0; /* newest group and its packet count */
+static int last_g = -1;
+static int last_m K6_VOICE_R0; /* short final group packet count */
+static int avail K6_VOICE_R0; /* frames below this are final: playable */
+static int ended K6_VOICE_R0;
+static int overruns K6_VOICE_R0;
+static int playing K6_VOICE_R0;
+static uint16_t rebuilt K6_VOICE_R0;            /* packets of the message rebuilt from parity packets */
+static uint32_t pcm_hash K6_VOICE_R0;
+static uint32_t pcm_n K6_VOICE_R0;    /* FNV-1a of the samples played since sp_play_start */
 static int bit(const uint8_t *m, int i) { return (m[i >> 3] >> (i & 7)) & 1; }
 static void set_bit(uint8_t *m, int i) { m[i >> 3] |= (uint8_t)(1u << (i & 7)); }
 
@@ -225,9 +239,9 @@ static void set_bit(uint8_t *m, int i) { m[i >> 3] |= (uint8_t)(1u << (i & 7)); 
    energy 0, a 10-bit count N and PAUSE_MARKER plays as N slots of fill: the last real slot again,
    with its good flag, fading (below) */
 #define PAUSE_MARKER 0xA5304Bu
-static uint8_t fill_frame[6];
+static uint8_t fill_frame[6] K6_VOICE_R0;
 static int fill_good = -1;          /* the last real slot's good flag; -1 none played yet */
-static int fill_left;               /* fill slots still to play */
+static int fill_left K6_VOICE_R0;  /* fill slots still to play */
 
 /* The fill fades (2026-11-08, Jeff heard a quiet 40 ms slot held for 0.56 s as a 25 Hz loop):
    each replay carries an energy code FADE_STEP codes (2.26 dB each) below the last, down to 0
@@ -239,7 +253,7 @@ static int fill_left;               /* fill slots still to play */
 #else
 #define FADE_STEP 2                 /* per 20 ms frame */
 #endif
-static uint8_t fill_play[6];        /* the held slot as played: its energy code stepping down */
+static uint8_t fill_play[6] K6_VOICE_R0;        /* the held slot as played: its energy code stepping down */
 
 static void fill_start(int n) {
   fill_left = n;
@@ -284,7 +298,8 @@ uint32_t sp_pcm_hash(unsigned *samples) {
 #else
 #define EMPH_STRIDE 1
 #endif
-static int32_t emph1[EMPH_STRIDE], emph2[EMPH_STRIDE];
+static int32_t emph1[EMPH_STRIDE] K6_VOICE_R0;
+static int32_t emph2[EMPH_STRIDE] K6_VOICE_R0;
 
 
 int sp_init(void *mem, unsigned bytes) {
