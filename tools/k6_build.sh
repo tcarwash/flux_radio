@@ -203,7 +203,13 @@ fi
 $CC $CFLAGS -Oz -c "$ROOT/c/k6/crc32.c" -o "$OUT/crc32.o"
 $CC $CFLAGS -Oz $KM_MODE -DK6_SHARED_CRC32 ${KM:+-DKM_KEY=$KM} -c "$ROOT/c/k6/k6_mod.c" -o "$OUT/k6_mod.o"
 # the SPI module library (k6_lib.h): install / load a module image in its SPI slot
-[ "${K6_USER_STORE:-0}" = 1 ] && CFLAGS="$CFLAGS -DKM_USER_STORE"
+# Read-only Sotto resource opening uses logical KUL2 library slots too.  The
+# host must compile the matching C locator even when the writable User Store
+# and Inbox are omitted by the tightly constrained voice-lab profile.
+# Enabling this C layout is not permission to mutate the packed library.
+if [ "${K6_USER_STORE:-0}" = 1 ] || [ "${K6_SOTTO_RESOURCES:-0}" = 1 ]; then
+  CFLAGS="$CFLAGS -DKM_USER_STORE"
+fi
 $CC $CFLAGS -Oz -DK6_SHARED_CRC32 -c "$ROOT/c/k6/user_store.c" -o "$OUT/user_store.o"
 LIB_ANALOG_FLAGS=""
 [ "${K6_ANALOG_RX:-0}" = 1 ] && LIB_ANALOG_FLAGS="-DKM_ANALOG_RESIDENT"
