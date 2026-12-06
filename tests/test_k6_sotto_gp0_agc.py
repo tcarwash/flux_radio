@@ -89,22 +89,24 @@ def test_frequencies_preserved_after_gain_settles(runner):
 def test_opting_in_does_not_mutate_standard_sotto_build():
     a,_=build(host_resources=True,gp0_irq_tx=True)
     b,_=build(host_resources=True,gp0_irq_tx=True,gp0_agc=False)
-    assert a==b and len(a)==9784
+    assert a==b and len(a)==9820  # 20s capture cutoff changed binary
     with pytest.raises(ValueError,match='AGC'):
         build(host_resources=True,live_tx=True,gp0_agc=True)
     with pytest.raises(ValueError,match='AGC'):
         build(host_resources=True,gp0_wiener_fir_tx=True,gp0_agc=True)
 
-def test_pga12_agc_combination_requires_memory_optimization():
-    with pytest.raises(ValueError,match='scratch'):
-        build(host_resources=True,gp0_irq_tx=True,gp0_pga_code=12,ram_micro=True,gp0_agc=True)
-    code,_=build(host_resources=True,gp0_irq_tx=True,gp0_pga_code=12,ram_micro=True,
-                 fast_history_copy=True,gp0_agc=True)
+def test_pga12_agc_combination_is_blocked_until_24_extra_bytes_reclaimed():
+    # The bounded 20s drain consumes 36B more than the old module. Preserve
+    # the 48B gate: even optimized AGC+PGA12 must not ship until it fits.
+    for opts,short in (({},76),({'fast_history_copy':True},36),
+                       ({'fast_history_copy':True,'fast_div':True},24)):
+        with pytest.raises(ValueError,match=f'short by {short} bytes'):
+            build(host_resources=True,gp0_irq_tx=True,gp0_pga_code=12,
+                  ram_micro=True,gp0_agc=True,**opts)
+    # Opt-in AGC without PGA12 remains a separate functional research path.
+    code,_=build(host_resources=True,gp0_irq_tx=True,ram_micro=True,
+                 fast_history_copy=True,fast_div=True,gp0_agc=True)
     assert 14976-1040-24-len(code)-(4080-196)>=48
-    assert 12800-1040-24-len(code)-(4080-196)<0
-    fast,_=build(host_resources=True,gp0_irq_tx=True,gp0_pga_code=12,
-                 ram_micro=True,fast_history_copy=True,fast_div=True,gp0_agc=True)
-    assert 14976-1040-24-len(fast)-(4080-196)>=60
     src=MODULE.read_text()
     assert src.index('gp0_agc_block(&c->agc')<src.index('slim_encode10(c->enc,p,f)')
     assert 'gp0_agc_block' not in (ROOT/'c/k6/mod/sotto_live_engine.h').read_text()

@@ -10,6 +10,7 @@ import pytest
 from tools.k6_sotto_module import (
     build, SOTTO_ARENA_BYTES, SOTTO_SCRATCH_RESERVE,
     SOTTO_MODULE_OVERHEAD, SOTTO_LIVE_SCRATCH_REQUIRED,
+    SOTTO_MICRO_SCRATCH_SAVED,
 )
 from tools.k6_sotto_virtual_link import prepare, trial, accepted
 from sim.k6emu.rf.virtual_link import Channel
@@ -39,26 +40,33 @@ def _pcm(n, mixed):
 
 @pytest.fixture(scope='module')
 def codes():
-    old, oe = build(host_resources=True, gp0_irq_tx=True, **BASE_FLAGS)
-    new, ne = build(host_resources=True, gp0_irq_tx=True,
+    # The non-micro pair now fails the 48B safety floor after the 20s fix;
+    # both actual ARM RF timing comparisons must use eligible RAM-micro code.
+    with pytest.raises(ValueError,match='short by 8 bytes'):
+        build(host_resources=True, gp0_irq_tx=True, **BASE_FLAGS)
+    with pytest.raises(ValueError,match='short by 36 bytes'):
+        build(host_resources=True, gp0_irq_tx=True, **BASE_FLAGS, fast_lag_pair=True)
+    old, oe = build(host_resources=True, gp0_irq_tx=True, ram_micro=True, **BASE_FLAGS)
+    new, ne = build(host_resources=True, gp0_irq_tx=True, ram_micro=True,
                     **BASE_FLAGS, fast_lag_pair=True)
     return old, oe, new, ne
 
 
 def _margin(code):
     return (SOTTO_ARENA_BYTES - SOTTO_SCRATCH_RESERVE -
-            SOTTO_MODULE_OVERHEAD - len(code) - SOTTO_LIVE_SCRATCH_REQUIRED)
+            SOTTO_MODULE_OVERHEAD - len(code) - SOTTO_LIVE_SCRATCH_REQUIRED +
+            SOTTO_MICRO_SCRATCH_SAVED)
 
 
 def test_paired_lag_guard_and_size(codes):
     old, oe, new, ne = codes
     assert oe == ne == 16
-    assert len(old) == 9756 and _margin(old) == 76
-    assert len(new) == 9784 and _margin(new) == 48
-    assert hashlib.sha256(new).hexdigest() == '9834e44bb81595a69c354c39fdc14b2a945e2fdc653a46293dd618b14e4e5bc0'
+    assert len(old) == 9768 and _margin(old) == 260
+    assert len(new) == 9796 and _margin(new) == 232
+    assert hashlib.sha256(new).hexdigest() == 'dc9871a3a3bf37167796f4012a69afe2fff932d2470dd15cad4ec2ea7b853a8e'
     # The stand-alone experiment exceeds our original 48-byte margin;
     # never package it as a physical candidate.
-    with pytest.raises(ValueError, match='at least 48 are required'):
+    with pytest.raises(ValueError, match='Refusing install candidate'):
         build(host_resources=True, gp0_irq_tx=True, fast_lag_pair=True)
     source = (ROOT / 'c/fixed/sotto_fx_slim.c').read_text()
     assert 'fast_lag_pair' not in source
