@@ -21,6 +21,12 @@
 #include "sotto_slim_context.inc"
 #include "../../fixed/fx_tables.c"
 #include "sotto_live_engine.h"
+#if defined(SOTTO_GP0_AGC) && defined(SOTTO_GP0_WIENER_FIR)
+#error "AGC+Wiener must be profiled together before enabling"
+#endif
+#ifdef SOTTO_GP0_AGC
+#include "sotto_gp0_agc.h"
+#endif
 #ifdef SOTTO_GP0_WIENER_FIR
 #include "sotto_gp0_wiener_fir_q15.h"
 #endif
@@ -39,6 +45,9 @@ typedef struct{
     slim_enc_t *enc;
     sotto_io_t *io;
     uint32_t last_poll;
+#ifdef SOTTO_GP0_AGC
+    gp0_agc_t agc;
+#endif
 #ifdef SOTTO_GP0_WIENER_FIR
     gp0_wiener_fir_state_t fir;
 #endif
@@ -49,6 +58,10 @@ static int encode(void*v,const int16_t*p,uint8_t*f){
     /* sl_engine_tick owns this consumed ring block until encode returns;
      * filter it in place to avoid a second 80-sample stack buffer. */
     gp0_wiener_fir_q15_block(&c->fir,(int16_t*)p,SL_PCM_SAMPLES);
+#endif
+#ifdef SOTTO_GP0_AGC
+    /* Only the foreground-owned consumed ring block is modified. */
+    gp0_agc_block(&c->agc,(int16_t*)p);
 #endif
     int r=slim_encode10(c->enc,p,f);
     return c->io->fault?-1:r;
@@ -91,6 +104,9 @@ int k6_main(const k6_api_t*a){
     }
     slim_enc_init(e);e->io=&io;
     c.a=a;c.enc=e;c.io=&io;c.last_poll=0;
+#ifdef SOTTO_GP0_AGC
+    gp0_agc_init(&c.agc);
+#endif
 #ifdef SOTTO_GP0_WIENER_FIR
     for(pressed=0;pressed<sizeof(c.fir.history)/sizeof(c.fir.history[0]);pressed++)
         c.fir.history[pressed]=0;
