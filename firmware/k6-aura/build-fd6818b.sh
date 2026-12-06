@@ -670,6 +670,22 @@ case "${K6_SOTTO_GP0_PGA_SWEEP:-0}" in
     PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_pga_sweep" ;;
   *) echo "K6_SOTTO_GP0_PGA_SWEEP must be 0 or 1" >&2; exit 1 ;;
 esac
+# Bench-only compact PGA layout: move UART RX ring out of RAM0 and use
+# a 12,800B arena (the existing SURF-size contract). This restores a
+# >4KiB main stack while retaining enough room for the 2KiB raw GP0
+# measurement module. No code path changes in default firmware builds.
+case "${K6_GP0_PGA_COMPACT_ARENA:-0}" in
+  0) ;;
+  1)
+    [ "${K6_SOTTO_GP0_PGA_SWEEP:-0}" = 1 ] &&
+    [ "${K6_RAM0:-0}" = 1 ] &&
+    [ "${K6_SOTTO_MIC:-0}" = 1 ] ||
+      { echo "Compact GP0 PGA arena requires experimental PGA host, RAM0=1 and MIC" >&2; exit 1; }
+    python3 "$HERE/apply-gp0-pga-compact-arena.py"
+    PACK_CFG="$PACK_CFG --cfg k6_gp0_pga_compact_arena"
+    ;;
+  *) echo "K6_GP0_PGA_COMPACT_ARENA must be 0 or 1" >&2; exit 1 ;;
+esac
 # Only full expanded RAM0 builds borrow spare protected SRAM0 for API28-31
 # persistent registers/context. Standard and RAM0=stack images are unchanged.
 if [ "${K6_RAM0:-0}" = 1 ] && {
@@ -929,7 +945,9 @@ if [ "$FLASH" -gt 122880 ]; then
   exit 1
 fi
 if [ "${K6_RAM0:-0}" != 0 ]; then
-  python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$K6_RAM0" > "$OUT/ram0-layout.json"
+  RAM0_AUDIT_MODE="$K6_RAM0"
+  if [ "${K6_GP0_PGA_COMPACT_ARENA:-0}" = 1 ]; then RAM0_AUDIT_MODE=gp0-pga; fi
+  python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$RAM0_AUDIT_MODE" > "$OUT/ram0-layout.json"
 fi
 llvm-objcopy -O binary "$ELF" "$OUT/$IMAGE.bin"
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
