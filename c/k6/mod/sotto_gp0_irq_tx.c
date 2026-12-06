@@ -4,6 +4,15 @@
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 30
 #define K6_MODULE_OPT z
+/* The 25s guarded TX lease starts before the 800ms ADC bias settle.
+ * Stop capture at 20s and permit 3.5s extra for the final Sotto codec and
+ * FDV1 END frame. Never expand the existing 25s lease/watchdog boundary. */
+#define SOTTO_GP0_CAPTURE_LIMIT_MS 20000u
+#define SOTTO_GP0_DRAIN_LIMIT_MS 23500u
+#if SOTTO_GP0_DRAIN_LIMIT_MS <= SOTTO_GP0_CAPTURE_LIMIT_MS || \
+    SOTTO_GP0_DRAIN_LIMIT_MS > 23900u
+#error "Bounded Sotto voice drain must fit the existing 25s transmitter lease"
+#endif
 /* Experimental opt-in analog gain: default code0 preserves original route.
  * Requires host API30 PGA capability (0x4750), exact REG18 readback and
  * teardown restore. Not enabled in standard module builds. */
@@ -88,7 +97,7 @@ int k6_main(const k6_api_t*a){
     unsigned room=0;
     uint8_t*scratch;
     sl_engine_t*s;slim_enc_t*e;sotto_io_t io;live_ctx_t c;sl_ops_t o;
-    uint32_t t0,pressed,last_progress;
+    uint32_t t0,pressed,last_progress,elapsed;
     uint8_t last_produced;
     int r;
     const char *error="GP0 OTHER";
@@ -153,10 +162,12 @@ ptt_ready:
     if(a->mic_stream(3,0,0)!=1 || a->key_down())goto fail;
     if(a->mic_stream(8,(uint8_t*)&s->mic,87260u)){error="GP0 START FAIL";goto fail;}
     t0=a->ms();last_progress=t0;last_produced=0;
-    while(a->ms()-t0<20000u){
+    while((elapsed=a->ms()-t0)<SOTTO_GP0_DRAIN_LIMIT_MS){
         r=a->mic_stream(3,0,0);
         if(r<0||a->key_down())goto fail;
-        if(!r&&s->phase==SL_CAPTURE){
+        /* A held PTT cannot extend capture past 20s; completed codec
+         * and packet data may continue draining until the bounded TX tail. */
+        if(s->phase==SL_CAPTURE && (!r||elapsed>=SOTTO_GP0_CAPTURE_LIMIT_MS)){
             if(sl_engine_release(s,&o,&c))goto fail;
         }
         if(s->phase==SL_CAPTURE){
@@ -169,6 +180,7 @@ ptt_ready:
         if(r==1)return (int)s->tx.encoded;
         if(s->mic.produced==s->mic.consumed&&!s->pending)a->delay_us(300);
     }
+    error="GP0 DRAIN TIMEOUT";
 fail:
     stop(&c);end(&c);a->lcd_text(0,error);a->lcd_flush();a->delay_us(2500000u);return -12;
 }
