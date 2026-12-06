@@ -28,7 +28,12 @@ K6_MODULE_NAME("GP0 RAW AIR");
 K6_MODULE_NAME("GP0 PGA RAW");
 #endif
 
+#ifndef GPRAW_TEST_HZ
 #define GPRAW_TEST_HZ 443500000u
+#endif
+#if GPRAW_TEST_HZ != 443500000u && GPRAW_TEST_HZ != 446000000u
+#error "GP0 raw tests permit only the qualified 443.500 or 446.000MHz bench VFOs"
+#endif
 #define GPRAW_GROUPS_HZ 87260u
 #define GPRAW_MAX_TX_MS 24000u
 #define GPRAW_MIN_PRESS_MS 60u
@@ -74,7 +79,11 @@ int k6_main(const k6_api_t *a){
     samples=scratch+sizeof(*ring);
     words=(uint16_t*)(scratch+sizeof(*ring)+GPRAW_SAMPLES);
     a->lcd_text(0,"GP0 RAW AIR / TEST");
+#if GPRAW_TEST_HZ == 446000000u
+    a->lcd_text(1,"446.000MHz DUMMY LOAD");
+#else
     a->lcd_text(1,"443.500MHz DUMMY LOAD");
+#endif
     a->lcd_text(2,"Hold PTT until DONE");
 #if GPRAW_PGA_CODE == 0
     a->lcd_text(3,"Raw counts, NO SOTTO");

@@ -40,11 +40,14 @@ RATE=1_024_000
 IF_OFFSET=125_000
 OUTPUT_FS=128_000
 QUALIFIED_HZ=443_500_000
+QUALIFIED_HZ_OPTIONS=(443_500_000,446_000_000)
 READ_BYTES=262144
 
 
 class RtlReceiver:
-    def __init__(self,device=0):
+    def __init__(self,device=0,*,freq_hz:int=QUALIFIED_HZ):
+        if freq_hz not in QUALIFIED_HZ_OPTIONS:
+            raise ValueError("Only known K6 dummy-load VFOs permitted")
         if not isinstance(device,int) or not 0<=device<=15:
             raise ValueError("RTL device index out of range")
         self.lib=C.CDLL("librtlsdr.so.0")
@@ -65,7 +68,7 @@ class RtlReceiver:
             raise RuntimeError("RTL-SDR unavailable or in use; stop Sotto Monitor first")
         try:
             self._ok("set_sample_rate",RATE)
-            self._ok("set_center_freq",QUALIFIED_HZ-IF_OFFSET)
+            self._ok("set_center_freq",freq_hz-IF_OFFSET)
             self._ok("set_tuner_gain_mode",0)
             self._ok("reset_buffer")
         except Exception:
@@ -115,7 +118,9 @@ def downconvert_u8iq(raw_u8,*,offset_hz):
     return out
 
 
-def capture_iq(receiver,seconds,*,fine_offset_hz):
+def capture_iq(receiver,seconds,*,fine_offset_hz,rf_hz:int=QUALIFIED_HZ):
+    if rf_hz not in QUALIFIED_HZ_OPTIONS:
+        raise ValueError("RF receiver monitor must target the known 443.500 or 446.000MHz K6 VFO")
     if not math.isfinite(seconds) or not 4<=seconds<=35:
         raise ValueError("capture duration must be 4–35 seconds")
     if not math.isfinite(fine_offset_hz) or abs(fine_offset_hz)>55000:
@@ -141,13 +146,15 @@ def capture_iq(receiver,seconds,*,fine_offset_hz):
                    original_sdr_rate_hz=RATE,post_tune_rate_hz=OUTPUT_FS,
                    if_offset_hz=IF_OFFSET,fine_offset_hz=fine_offset_hz,
                    measured_wall_elapsed_seconds=round(time.monotonic()-start,3),
-                   rf_center_hz=QUALIFIED_HZ)
+                   rf_center_hz=rf_hz)
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seconds",type=float,default=28)
     p.add_argument("--fine-offset-hz",type=float,default=-31300)
+    p.add_argument("--freq-hz",type=int,choices=QUALIFIED_HZ_OPTIONS,default=QUALIFIED_HZ,
+                   help="Verified active K6 VFO, used to set SDR IF center")
     p.add_argument("--device",type=int,default=0)
     p.add_argument("--output-prefix",type=Path,required=True,
                    help="NEW IQ .c64, exact 4096-byte .bin and .json paths; refusal on overwrite")
@@ -161,9 +168,9 @@ def main():
             raise FileExistsError("refusing to overwrite existing evidence "+str(path))
         if not path.parent.is_dir():
             raise ValueError("create output directory before capturing")
-    receiver=RtlReceiver(a.device)
+    receiver=RtlReceiver(a.device,freq_hz=a.freq_hz)
     try:
-        iq,metadata=capture_iq(receiver,a.seconds,fine_offset_hz=a.fine_offset_hz)
+        iq,metadata=capture_iq(receiver,a.seconds,fine_offset_hz=a.fine_offset_hz,rf_hz=a.freq_hz)
     finally:
         receiver.close()
     # Preserve the IQ evidence even if packet receive is not complete.
