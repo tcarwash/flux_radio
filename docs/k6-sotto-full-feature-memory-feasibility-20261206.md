@@ -178,3 +178,69 @@ reassess from a **new linked combined image**. Require >=4,096B main stack,
 reproduced external object/backup recovery proof, followed by compiled ARM
 functional tests and registered attended physical bench tests. Do **not**
 flash any image in this report; none is authorized.
+
+## Additional compiled-ARM functional evidence: full menus + Sotto
+
+The full-menu/no-Inbox, losslessly optimized 121,832-byte candidate has now
+been tested **as an actual linked ARM image** under the existing Unicorn
+virtual K6 host. The original test harness initially refused this image
+before module entry because Clang had **inlined** the bounded
+`ku_locate_ro` function into `kl_locate`; the compact voice host still
+retains a separate call. An inlined function does not have a separate
+`ku_locate_ro` symbol for a naïve string matcher to find.
+
+The harness now recognizes two narrowly checked variants:
+
+1. `packed-ro-call`: explicit linked `<ku_locate_ro>` call, requiring
+   dynamic SP samples of `kl_locate`, `ku_locate_ro`, and `k6_crc32`.
+2. `packed-ro-inline`: the linked `kl_locate` contains CRC validation
+   (`<k6_crc32>`), the exact KUL2 directory magic `0x324c554b`, a bounded
+   <=512-byte local frame, *no calls to* legacy `ku_open` or `ku_lookup`,
+   and the tracked C source delegates `kl_locate` to `ku_locate_ro` exactly
+   once. This variant requires post-boot Unicorn translation-cache
+   invalidation and runtime SP samples of `kl_locate` and `k6_crc32`.
+
+Both modes enforce a **>=256-byte remaining callback stack margin** and
+fail closed on an unknown or old full-directory callback lookup. The
+inlined path is not declared safe based on the magic word alone. This is
+an offline ARM simulation guard; no claim about actual MCU bus/IRQ timing.
+
+| Genuine RF-derived, repeated PGA12 input | 1 kHz source, 512 IRQ halves | 2.8 kHz source, 32,768 IRQ halves |
+| --- | ---: | ---: |
+| ARM linked image | Full-menu/no-Inbox 121,832B | Same full-menu/no-Inbox image |
+| ARM GP0 ISR count | 512 | **32,768** |
+| PCM output count | 352 | **22,531** |
+| PCM compared to independent Rust decimator | **byte-exact** | **byte-exact** |
+| Codec compared to independent C encoder | **exact** | **exact** |
+| Independently decoded virtual FDV1 frames | 3/3, complete | **11/11, complete** |
+| DMA error count | 0 | **0** |
+| Maximum PCM queue depth | 1 of 4 | 2 of 4 |
+| ARM module return | +2 | +71 |
+| REG18 PGA12 apply/readback/restore | **PASS** | **PASS** |
+| C KUL2 callback stack margin | **616B** | **616B** |
+| Clang KUL2 locator form | `packed-ro-inline` | `packed-ro-inline` |
+
+The 1 kHz source is a single original 4,096-group/86-of-86 CRC-valid radio
+capture; the 2.8 kHz source is the 2,656 consecutive original groups of an
+85-of-86 CRC-valid capture, excluding the missing packet. Both were
+**repeated to extend test duration**; neither represents live speech or
+proof of any particular receive intelligibility. Virtual RF only, no radio.
+
+Evidence (private and excluded from Git) is under
+`firmware/k6-aura/out-preserve-no-inbox-sotto-optimized-20261206/`:
+
+- `full-menu-no-inbox-gp0-512-inline-kul2-diagnostic.json`
+- `full-menu-no-inbox-gp0-32768-inline-kul2-diagnostic.json`
+
+**This proves functional ARM module integration for a short and a 2.817s
+modeled run. It does not make the candidate safe to flash.** Its linked main
+stack is still **3,172B, 924B below the 4,096B minimum**, RAM0 is exactly at
+the 256B floor, and native Inbox is absent. The stricter firmware builder
+correctly refuses to generate a `.bin` for it even after the virtual test
+passes; this remains the correct production outcome.
+
+The unchanged compact normal-builder KUL2 reference was also rerun through
+the updated harness: `packed-ro-call`, 352 byte-exact PCM samples, exact
+codec, 3/3 complete virtual FDV1 frames, and its original **640-byte**
+callback stack margin all passed. The new inlining recognition therefore
+did not relax or alter the prior compact voice gate.
