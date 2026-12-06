@@ -112,7 +112,7 @@ def foreground_quantum(index:int,profile:str)->int:
 def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
         library_layout:str='legacy',stack_probe:bool=False,
         fixture_profile:str='repeated',foreground_profile:str='steady',
-        progress_every:int=0,input_group_rate:int=87260):
+        progress_every:int=0,input_group_rate:int=87260,auto_cap:bool=False):
     with tempfile.TemporaryDirectory(prefix='sotto-voice-boot-smoke-') as path:
         artifacts=prepare(tree,Path(path),pcm=mixed_pcm())
         code,entry=build(True,gp0_irq_tx=True,ram_micro=True,gp0_pga_code=0)
@@ -335,6 +335,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 from sim.k6emu.rf.virtual_link import AirSource
                 import ctypes as C
                 groups=sustained_fixture_groups(source_halves,fixture_profile,input_group_rate)
+                if auto_cap and not 19.99<=len(groups)/input_group_rate<=20.01:
+                    raise ValueError('Automatic capture-cap test requires 20.0s modeled input')
                 lut=gpio_payload_lut()
                 started_at=time.monotonic()
                 tramp=0x20010000
@@ -405,7 +407,11 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                                     captured_pcm.extend(b.uc.mem_read(
                                         pcm_ptr+(before_produced&3)*160,160))
                                     pcm_publications+=1
-                                if half==source_halves-1:
+                                if half==source_halves-1 or (auto_cap and half>=source_halves-128):
+                                    # For held-PTT auto-stop, the module can
+                                    # close capture a few ISR halves before the
+                                    # target. Preserve the last real partial
+                                    # PCM block for the exact Rust oracle.
                                     partial_pcm=bytes(b.uc.mem_read(
                                         pcm_ptr+(after_produced&3)*160,after_off*2))
                             finally:b.uc.context_restore(saved)
@@ -416,7 +422,7 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                                       f'cpu_s={(b.cycles/(96_000_000)):.3f} '
                                       f'wall_s={time.monotonic()-started_at:.1f}',
                                       file=sys.stderr,flush=True)
-                    if half>=source_halves and not released:
+                    if half>=source_halves and not released and not auto_cap:
                         b.set_gpio('A',10,1)
                         released=True
                 interrupts=int.from_bytes(b.uc.mem_read(sym[names['seen']],4),'little')
@@ -428,6 +434,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     fault=str(b.fault),produced_max=produced_max,consumed_max=consumed_max,
                     fixture_profile=fixture_profile,foreground_profile=foreground_profile,
                     modeled_gp0_group_rate=input_group_rate,
+                    actual_synthetic_capture_seconds=round(half*8/input_group_rate,6),
+                    auto_cap_holding_virtual_ptt=auto_cap,
                     physically_measured_gp0_rate=False,
                     wall_seconds=round(time.monotonic()-started_at,2),
                     published_total_observed=published_total,drained_total_observed=drained_total,
@@ -435,7 +443,12 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     dma_error=error,ring_cleared=end_pcm==0,raw_cleared=end_raw==0,
                     completed_bursts=len(air.bursts),rf_status=b.rf_backend.tx_status(),
                     uart_tail=bytes(b.uart_tx[-600:]).decode(errors='replace'))
-                if not (half==source_halves and interrupts==half and error==0
+                captured_to_target = half==source_halves
+                if auto_cap:
+                    captured_to_target = (source_halves-128<=half<=source_halves
+                                          and half*8/input_group_rate>=19.98
+                                          and not released)
+                if not (captured_to_target and interrupts==half and error==0
                         and 0<=published_total-drained_total<=4 and depth_max<=3
                         and end_pcm==0 and end_raw==0 and fw.returned
                         and fw.module_ret and fw.module_ret[0]>0
@@ -453,8 +466,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     codec,session=decode_session(frames)
                     with tempfile.TemporaryDirectory(prefix='sotto-joined-rust-') as path2:
                         executable=compile_variants(Path(path2))['legacy']
-                        pcm=rust_replay(executable,np.frombuffer(groups,dtype=np.uint8))
-                    if not 80<=len(pcm)<=32768:
+                        pcm=rust_replay(executable,np.frombuffer(groups[:half*8],dtype=np.uint8))
+                    if not 80<=len(pcm)<=200000:
                         raise RuntimeError('Unexpected Rust reference PCM size')
                     native=C.CDLL(str(Path(path)/'ref.so'))
                     native.slim_enc_bytes.restype=C.c_uint
@@ -481,7 +494,7 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                                            f'Rust reference {len(pcm_reference_bytes)}')
                     arm_pcm=np.frombuffer(actual_pcm_bytes,dtype='<i2')
                     disagree=np.nonzero(arm_pcm!=pcm)[0]
-                    joined['synthetic_pcm_input_duration_seconds']=round(len(groups)/input_group_rate,6)
+                    joined['synthetic_pcm_input_duration_seconds']=round(half*8/input_group_rate,6)
                     joined['arm_pcm_sample_count']=len(arm_pcm)
                     joined['arm_pcm_block_publications']=pcm_publications
                     # PCM emission is independent of uint8 queue counter wrap.
@@ -529,7 +542,9 @@ if __name__=='__main__':
     p.add_argument('--progress-every',type=int,default=0)
     p.add_argument('--pdm-group-rate',type=int,default=87260,
                    help='Modeled source popcount groups/s; 93050 is inferred from prior RF PCM, not directly measured')
+    p.add_argument('--auto-cap',action='store_true',
+                   help='Keep virtual PTT held and require the module to stop at 20s, then drain cleanly')
     a=p.parse_args();r=run(a.elf,a.image,a.tree,a.quanta,a.halves,a.library_layout,a.stack_probe,
-                            a.fixture_profile,a.foreground_profile,a.progress_every,a.pdm_group_rate)
+                            a.fixture_profile,a.foreground_profile,a.progress_every,a.pdm_group_rate,a.auto_cap)
     if a.report:a.report.write_text(json.dumps(r,indent=2)+'\n')
     print(json.dumps(r,indent=2))

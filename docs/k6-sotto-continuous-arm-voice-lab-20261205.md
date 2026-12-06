@@ -216,3 +216,121 @@ Evidence (outside Git):
 
 The radio firmware, SPI KUL2 library and dummy-load bench state were **not
 modified** by these December 6 normal-builder and emulator tests.
+
+## December 6 follow-up III: staged 20-second GP0 session and expiry boundary
+
+**Physical hardware untouched; experiment issues #30 and #39 remain gated.**
+
+The same pinned 76,928-byte **catalog-only** firmware image (SHA-256
+`861e57462ccaa6c456afb50ae2bd424ab0a175ada3f44d4cfbec900d19299bc6`)
+was run with the *real compiled Cortex-M0* GP0 ISR, real ARM module encoder,
+virtual SPI KUL2, independent virtual RF TX/RX, and separately compiled Rust
+PCM / native Sotto codec reference.
+
+The extended deterministic popcount fixture holds five successive stages:
+true 32/64 silence, quiet tone, seeded wideband count noise, loud synthetic
+tones driving 16-bit PCM saturation, and mixed tone+noise. Foreground ARM
+quantum size jitters between 256 and 4096 instructions. A 3-second version
+passes: **32,768/32,768 ISR halves**, **22,531 exact PCM samples**, 11
+complete virtual FSK bursts, exact decoded Sotto payload, 2/4 maximum PCM
+queue depth, no GP0 errors, positive module return (71), dekey and cleanup.
+
+**Important input-rate qualification:** The physical K6's earlier RF-derived
+PCM timing suggests **approximately 93,050 popcount groups/s** even though the
+firmware fractional divider uses `fs=87260`. With the existing opt-in
+`k6_sotto_gp0_clock_7500`, the independent compiled decimator produces
+**159,953 PCM samples for 20 modeled seconds** at 93,050 groups/s, or
+**7,997.65 Hz**. The PDM group clock has **not** been directly remeasured;
+this is a model using historical physical captures, not newly validated audio
+sampling rate. Reference 20-second PCM SHA-256:
+`ec6c356f5fed24487b4813ce4ba46f0d1b9d0f60e71b41b4aaa2096578b49f29`.
+
+### Hard failure detected at the 20-second boundary
+
+The original real ARM module had `while(a->ms()-t0<20000u)`, where `t0`
+is recorded after the required 800-ms MICIN settling delay. With PTT held,
+there was no chance to close the capture, flush the encoder, send the FDV1
+END frame and await RF completion once 20,000 ms elapsed. On the 20-second
+staged/foreground-jitter experiment it exited **-12**, stopped DMA, dekeyed
+and aborted an in-flight virtual RF burst after **232,613/232,625** scheduled
+IRQ halves. Its queue did not overflow (max 2/4), there was no DMA fault,
+and 62 RF bursts were complete; the truncated session must **not** be
+reported as a success. Evidence:
+
+`/storage5/dev/flux-sotto-voice-build-20261206/firmware/k6-aura/out-voice-kul2-repro-20261206/staged-jitter-inferred93050-20s-20261206.log`
+
+The source-only fix in `c/k6/mod/sotto_gp0_irq_tx.c` separates **20 seconds
+maximum live capture** from **23.5 seconds maximum total time after capture
+start** to allow pending Sotto frames and the real FDV1 END to drain. The
+existing `tx_on(25000u)` RF lease stays intact, and the original 800-ms
+MICIN settling delay occurs before the capture-start timestamp, maintaining
+an explicit lease margin. Failures including the drain timeout continue to
+call `stop()` and `tx_off()`; no automatic retries or extended PTT lease.
+A 3-second linked ARM end-to-end test of the compiled modified module passed,
+with identical exact PCM/codec, 11 RF bursts, no DMA errors, normal dekey and
+clean exit. Source regression tests guard the distinct limits and watchdog.
+
+The long-session virtual FSK receiver's default **4,096-byte scratch** only
+retains 61 frames; the ~65-frame complete 20-second session requires more.
+The *offline emulator only* now offers optional 16,384-byte scratch (247
+66-byte frames), with 4,096 bytes still the untouched default. No radio MCU
+RAM, boot image, RF packet ABI or physical resource limits were enlarged.
+The affected independent FSK/Sotto tests report **79 passed**.
+
+The new `--auto-cap` ARM test keeps **virtual PTT held** and requires the
+module to stop capture itself at 20.0 seconds, flush/finish and dekey. It
+also compares the final partial PCM block at the actual capture cutoff with
+independent Rust output rather than inventing samples after the radio has
+already stopped capturing. The final qualification record is attached below
+only if that end-to-end run succeeds.
+
+### Compiled Cortex-M0 full 20-second held-PTT result — PASS
+
+After splitting capture from the bounded transmit/codec drain in
+`c/k6/mod/sotto_gp0_irq_tx.c`, the *compiled* Cortex-M0 ARM module and pinned
+host image complete a **20-second staged voice test with virtual PTT still
+held**. This is a new compiled module (9,800 bytes, SHA-256
+`0085b2a9362484c8a20d555fb278ea67ace071d5590119f2ced02efd5b25f63c`);
+the pinned 76,928-byte **host firmware is unchanged**. The module stops GP0
+capture automatically at 20 seconds, drains the existing codec/FSK queues,
+transmits the FDV1 END, and dekeys without exceeding `tx_on(25000u)`.
+
+| Offline ARM+FSK validation (inferred 93,050 popcount groups/s) | Result |
+| --- | --- |
+| Virtual PTT during auto-stop | **Held the entire session**; no operator-release event |
+| Scheduled GP0 DMA half-buffer interrupts | 232,625 |
+| Actual compiled ARM ISR executions before automatic stop | **232,614** |
+| Modeled captured-input duration | **19.999054 seconds** |
+| Exact ARM PCM samples | **159,945**, SHA-256 `29023e1d2c481f4bdb5813892f591fd7b945a4f09e10b7763673a5a76a3ed55f` |
+| ARM PCM vs independently compiled Rust GP0 decimator | **100% exact**, zero differing samples |
+| Independent native Sotto vs RF-decoded codec | **3,000/3,000 bytes exact** |
+| RF session | **65/65 valid, zero invalid, BEGIN/VOICE/END complete** |
+| Virtual RF TX errors | **zero overflows, zero aborted or rejected frames** |
+| RF receive errors | **zero gaps/overruns/underflows** |
+| Linked GP0 DMA errors | **0** |
+| Maximum PCM queue depth | **2 of 4 blocks** |
+| Observable KUL2 callback-stack headroom | **640 bytes** |
+| Module return | **+500** (encoded Sotto frames), about 21.379 seconds from module entry |
+| Output and capture teardown | **TX off; raw/PCM IRQ pointers cleared; no emulator faults** |
+
+The run stopped 11 half-buffer events before the nominal target because the
+real *module* checked `ms()` and cut off at 20 seconds; the oracle uses the
+**actual** 232,614 captured ISR halves, not invented zeros for the final
+~0.95 ms. The separately compiled Rust decimator agrees on all 159,945
+resulting samples and the transmitted 3,000 codec bytes agree exactly with
+an independently compiled Sotto encoder. The return is **positive**, unlike
+the earlier `-12` failure, and all 65 FDV1 packets are decoded.
+
+Machine-readable evidence, including the complete virtual RF decoding stats,
+RUST/ARM PCM hashes, C encoder output, linked stack trace and module metadata:
+
+`/storage5/dev/flux-sotto-voice-build-20261206/firmware/k6-aura/out-voice-kul2-repro-20261206/staged-jitter-auto-cap-drainfixed-v2-20s-20261206.json`
+
+**Remaining critical limitation:** This does *not* qualify RF output on the
+physical K6, actual mic/PDM gain and noise, physical DMA bus contention, or
+real-life post-return behavior when the user's PTT button is still held.
+In particular, an emulator stopping its module while PTT is held does not
+prove the *Aura host* will not respond to that held PTT after the module exits.
+That interaction requires a reviewed, guarded bench workflow. Existing
+firmware/27-object packed KUL2 storage/calibration and the on-radio profile
+were not modified; **this test is not flash authorization**.
