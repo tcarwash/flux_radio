@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 import sys
+import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
@@ -51,22 +52,67 @@ def qualify_packed_callback_stack(observation:dict,*,minimum_margin:int=256)->in
     return margin
 
 
-def sustained_fixture_groups(halves:int)->bytes:
-    """Deterministic repeated PDM-rate fixture, bounded for offline ARM tests.
+MAX_SYNTHETIC_HALVES = 240_000  # 21.997 s at the nominal 87,260 group/s
 
-    Each repeated segment includes two synthetic tones and silence. No claim
-    of genuine microphone speech, analog GP0 fidelity or physical RF timing.
+
+def sustained_fixture_groups(halves:int,profile:str='repeated',group_rate:int=87260)->bytes:
+    """Synthetic PDM popcounts (0..64), never claims actual microphone bits.
+
+    `repeated` is the unchanged earlier oracle fixture. `staged` adds
+    quiet/noisy/loud/transient segments, and is deterministically seeded.
+    Input groups follow the nominal GP0 87,260 count/s clock, *not* a
+    hardware-measured rate. No firmware behavior changes.
     """
-    if not 1<=halves<=32768:
-        raise ValueError('Offline sustained PDM fixture supports 1..32768 halves')
+    if not 1<=halves<=MAX_SYNTHETIC_HALVES:
+        raise ValueError(f'Offline fixture supports 1..{MAX_SYNTHETIC_HALVES} halves')
+    if not 80_000<=group_rate<=100_000:
+        raise ValueError('Model GP0 group rate outside guarded 80-100k/s interval')
     from tools.k6_sotto_voice_continuous_arm_gate import fixture_groups
-    pattern=fixture_groups()
     n=halves*8
-    return (pattern*((n+len(pattern)-1)//len(pattern)))[:n]
+    if profile=='repeated':
+        pattern=fixture_groups()
+        return (pattern*((n+len(pattern)-1)//len(pattern)))[:n]
+    if profile!='staged':
+        raise ValueError('Unsupported GP0 synthetic PDM fixture profile')
+    import numpy as np
+    out=np.empty(n,dtype=np.uint8)
+    edges=[n*i//5 for i in range(6)]
+    # Explicit zero-signal / silence: the PDM popcount 32 baseline.
+    out[edges[0]:edges[1]]=32
+    # Quiet input: low-level 220/660 Hz model, no gain adjustments.
+    t=np.arange(edges[1],edges[2],dtype=np.float64)/group_rate
+    out[edges[1]:edges[2]]=np.clip(np.rint(32+2*np.sin(2*np.pi*220*t)+np.sin(2*np.pi*660*t)),0,64)
+    # Seeded wideband count noise, representative of *hypotheses* only.
+    rng=np.random.default_rng(0x5007706)
+    out[edges[2]:edges[3]]=np.clip(np.rint(32+rng.normal(0,5,edges[3]-edges[2])),0,64)
+    # Loud synthetic two-formant section, intentionally near count limits.
+    t=np.arange(edges[3],edges[4],dtype=np.float64)/group_rate
+    out[edges[3]:edges[4]]=np.clip(np.rint(32+19*np.sin(2*np.pi*320*t)+13*np.sin(2*np.pi*870*t)),0,64)
+    # Mixed speech-like stimulus with small white-noise variation.
+    t=np.arange(edges[4],edges[5],dtype=np.float64)/group_rate
+    out[edges[4]:edges[5]]=np.clip(np.rint(32+7*np.sin(2*np.pi*450*t)+3*np.sin(2*np.pi*1300*t)+rng.normal(0,2,len(t))),0,64)
+    return out.tobytes()
+
+
+def gpio_payload_lut()->tuple[tuple[bytes,...],...]:
+    """Accelerate fixture staging; same GPIO bit pattern as the old loop."""
+    return tuple(tuple(bytes(2 if (i*17+phase)%64<pop else 0 for i in range(64))
+                       for phase in range(64)) for pop in range(65))
+
+
+def foreground_quantum(index:int,profile:str)->int:
+    if profile=='steady':return 1024
+    if profile=='jitter':
+        # Vary call granularity while the linked ARM foreground/ISR and
+        # virtual clock remain real. No busy-loop stubs or skip intervals.
+        return (256,512,1024,2048,256,4096,512,1024)[index&7]
+    raise ValueError('Unsupported foreground quantum profile')
 
 
 def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
-        library_layout:str='legacy',stack_probe:bool=False):
+        library_layout:str='legacy',stack_probe:bool=False,
+        fixture_profile:str='repeated',foreground_profile:str='steady',
+        progress_every:int=0,input_group_rate:int=87260):
     with tempfile.TemporaryDirectory(prefix='sotto-voice-boot-smoke-') as path:
         artifacts=prepare(tree,Path(path),pcm=mixed_pcm())
         code,entry=build(True,gp0_irq_tx=True,ram_micro=True,gp0_pga_code=0)
@@ -279,8 +325,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
             # physical DMA bus stalls, exception latency or actual on-air RF.
             joined={}
             if enabled and source_halves:
-                if source_halves<1 or source_halves>32768:
-                    raise ValueError('Offline PDM fixture supports 1..32768 halves')
+                if source_halves<1 or source_halves>MAX_SYNTHETIC_HALVES:
+                    raise ValueError('Offline PDM fixture exceeds guarded synthetic limit')
                 import numpy as np
                 from tools.k6_gp0_noise_filter_model import compile_variants,run as rust_replay
                 from tools.k6_sotto_virtual_link import decode_session
@@ -288,7 +334,9 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 from sim.k6emu.rf.backend import RFBackend
                 from sim.k6emu.rf.virtual_link import AirSource
                 import ctypes as C
-                groups=sustained_fixture_groups(source_halves)
+                groups=sustained_fixture_groups(source_halves,fixture_profile,input_group_rate)
+                lut=gpio_payload_lut()
+                started_at=time.monotonic()
                 tramp=0x20010000
                 b.uc.mem_map(tramp,4096)
                 b.uc.mem_write(tramp,b'\x70\x47')
@@ -299,7 +347,7 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 b.uc.hook_add(UC_HOOK_CODE,irq_return,begin=tramp,end=tramp)
                 raw=int.from_bytes(b.uc.mem_read(sym[names['raw']],4),'little')
                 assert raw!=0
-                half_period=96_000_000*8/87260
+                half_period=96_000_000*8/input_group_rate
                 next_half=b.cycles+half_period
                 consumed_max=0;depth_max=0;produced_max=0
                 published_total=0;drained_total=0
@@ -311,7 +359,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 partial_pcm=b''
                 half=0;irq_insns=0;released=False
                 for quantum in range(max_quanta):
-                    b.run(1024,256)
+                    q=foreground_quantum(quantum,foreground_profile)
+                    b.run(q,min(q,256))
                     if b.fault or fw.returned:break
                     pcm_ptr=int.from_bytes(b.uc.mem_read(sym[names['pcm']],4),'little')
                     if pcm_ptr:
@@ -330,13 +379,10 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                         if lost:break
                     if half<source_halves and not released and pcm_ptr:
                         while b.cycles>=next_half and half<source_halves:
-                            payload=bytearray(512)
-                            for group in range(8):
-                                g=half*8+group
-                                pop=groups[g]
-                                for i in range(64):
-                                    payload[group*64+i]=2 if (i*17+g*11)%64<pop else 0
-                            b.uc.mem_write(raw+(half%2)*512,bytes(payload))
+                            pos=half*8
+                            payload=b''.join(lut[groups[pos+group]][((pos+group)*11)&63]
+                                             for group in range(8))
+                            b.uc.mem_write(raw+(half%2)*512,payload)
                             b.regs[0x40020000]=4 if half%2==0 else 2
                             b.regs[0x40014824]=0
                             before_produced=b.uc.mem_read(pcm_ptr+640,1)[0]
@@ -365,6 +411,11 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                             finally:b.uc.context_restore(saved)
                             half+=1
                             next_half+=half_period
+                            if progress_every and half%progress_every==0:
+                                print(f'GP0 ARM PROGRESS halves={half}/{source_halves} '
+                                      f'cpu_s={(b.cycles/(96_000_000)):.3f} '
+                                      f'wall_s={time.monotonic()-started_at:.1f}',
+                                      file=sys.stderr,flush=True)
                     if half>=source_halves and not released:
                         b.set_gpio('A',10,1)
                         released=True
@@ -375,6 +426,10 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                 joined=dict(source_halves=half,interrupts_seen=interrupts,
                     released=released,module_return=fw.module_ret,returned=fw.returned,
                     fault=str(b.fault),produced_max=produced_max,consumed_max=consumed_max,
+                    fixture_profile=fixture_profile,foreground_profile=foreground_profile,
+                    modeled_gp0_group_rate=input_group_rate,
+                    physically_measured_gp0_rate=False,
+                    wall_seconds=round(time.monotonic()-started_at,2),
                     published_total_observed=published_total,drained_total_observed=drained_total,
                     max_depth=depth_max,irq_instruction_budget=irq_insns,
                     dma_error=error,ring_cleared=end_pcm==0,raw_cleared=end_raw==0,
@@ -392,7 +447,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     try:
                         frames,rf_rx=receive(rx,tune=air.bursts[0].hz,
                             duration=air.bursts[-1].end+.2,frame_bytes=66,
-                            threshold=4,poll_us=500)
+                            threshold=4,poll_us=500,
+                            scratch_bytes=16384 if source_halves>32768 else 4096)
                     finally:rx.close()
                     codec,session=decode_session(frames)
                     with tempfile.TemporaryDirectory(prefix='sotto-joined-rust-') as path2:
@@ -425,7 +481,7 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                                            f'Rust reference {len(pcm_reference_bytes)}')
                     arm_pcm=np.frombuffer(actual_pcm_bytes,dtype='<i2')
                     disagree=np.nonzero(arm_pcm!=pcm)[0]
-                    joined['synthetic_pcm_input_duration_seconds']=round(len(groups)/87260.0,6)
+                    joined['synthetic_pcm_input_duration_seconds']=round(len(groups)/input_group_rate,6)
                     joined['arm_pcm_sample_count']=len(arm_pcm)
                     joined['arm_pcm_block_publications']=pcm_publications
                     # PCM emission is independent of uint8 queue counter wrap.
@@ -468,6 +524,12 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
         finally:fw.close()
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--elf',type=Path,required=True);p.add_argument('--image',type=Path,required=True);p.add_argument('--tree',type=Path,default=Path('.'));p.add_argument('--quanta',type=int,default=70000);p.add_argument('--halves',type=int,default=0);p.add_argument('--library-layout',choices=('legacy','packed'),default='legacy');p.add_argument('--stack-probe',action='store_true');p.add_argument('--report',type=Path)
-    a=p.parse_args();r=run(a.elf,a.image,a.tree,a.quanta,a.halves,a.library_layout,a.stack_probe)
+    p.add_argument('--fixture-profile',choices=('repeated','staged'),default='repeated')
+    p.add_argument('--foreground-profile',choices=('steady','jitter'),default='steady')
+    p.add_argument('--progress-every',type=int,default=0)
+    p.add_argument('--pdm-group-rate',type=int,default=87260,
+                   help='Modeled source popcount groups/s; 93050 is inferred from prior RF PCM, not directly measured')
+    a=p.parse_args();r=run(a.elf,a.image,a.tree,a.quanta,a.halves,a.library_layout,a.stack_probe,
+                            a.fixture_profile,a.foreground_profile,a.progress_every,a.pdm_group_rate)
     if a.report:a.report.write_text(json.dumps(r,indent=2)+'\n')
     print(json.dumps(r,indent=2))

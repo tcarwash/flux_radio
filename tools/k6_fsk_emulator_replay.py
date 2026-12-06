@@ -24,14 +24,19 @@ def fixture(name):
     return k6mod.build(str(ROOT/f"tests/data/k6/fsk_{name}_emu.c"))
 
 
-def receive(b, *, tune, duration, frame_bytes=64, threshold=4, poll_us=1000):
+def receive(b, *, tune, duration, frame_bytes=64, threshold=4, poll_us=1000, scratch_bytes=4096):
     if not math.isfinite(duration) or not 0 < duration <= 120:
         raise ValueError("duration must be 0–120 seconds")
     if not 2 <= frame_bytes <= 256 or frame_bytes%2 or not 1<=threshold<=7 or not 1<=poll_us<=100000:
         raise ValueError("invalid RX parameters")
+    # Only the isolated offline receiver emulator may exceed 4 KiB scratch.
+    # This never changes radio SRAM, firmware, RF timing or C decoder ABI.
+    if not 4096<=scratch_bytes<=16384 or scratch_bytes%4:
+        raise ValueError('offline RX scratch must be 4-16 KiB, word aligned')
     code, entry = fixture("rx")
     emu = Emu(code, entry, np.zeros(1, dtype=np.uint8), 0, 1,
-              max_s=duration+.5, rf_backend=b, rf_hz=tune, level=2)
+              max_s=duration+.5, rf_backend=b, rf_hz=tune, level=2,
+              scratch=scratch_bytes)
     emu.mu.mem_write(emu.scr, struct.pack("<5I", round(duration*1000), 0, frame_bytes, threshold, poll_us))
     result = emu.run()
     if result is None:

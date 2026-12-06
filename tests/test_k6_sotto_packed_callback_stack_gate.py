@@ -54,5 +54,73 @@ def test_bounded_sustained_pdm_fixture_repeats_exactly():
     assert sustained_fixture_groups(1024)==single*2
     assert len(sustained_fixture_groups(2048))==2048*8
     assert len(sustained_fixture_groups(32768))==32768*8
-    with pytest.raises(ValueError):sustained_fixture_groups(32769)
+    assert len(sustained_fixture_groups(32769))==32769*8
+    with pytest.raises(ValueError):sustained_fixture_groups(240001)
     with pytest.raises(ValueError):sustained_fixture_groups(0)
+
+
+def test_staged_fixture_includes_silence_quiet_noise_loud_and_mixed():
+    from tools.k6_sotto_voice_module_smoke_arm_gate import sustained_fixture_groups
+    a=sustained_fixture_groups(512,'staged')
+    b=sustained_fixture_groups(512,'staged')
+    assert a==b and len(a)==4096
+    import numpy as np
+    seg=np.frombuffer(a,dtype=np.uint8)
+    edges=[len(seg)*i//5 for i in range(6)]
+    groups=[seg[edges[i]:edges[i+1]] for i in range(5)]
+    assert set(groups[0])=={32}  # silence
+    assert len(set(groups[1]))>=4 and max(groups[1])<=35
+    assert len(set(groups[2]))>=15  # noise
+    assert min(groups[3])<=3 and max(groups[3])>=61  # near saturation
+    assert len(set(groups[4]))>=15
+    assert all(0<=v<=64 for v in seg)
+    with pytest.raises(ValueError):sustained_fixture_groups(512,'unknown')
+
+
+def test_pdm_gpio_lut_is_exact_legacy_fixture():
+    from tools.k6_sotto_voice_module_smoke_arm_gate import gpio_payload_lut
+    lut=gpio_payload_lut()
+    for group in (0,1,3,11,63,64,79,129):
+        for count in (0,1,8,31,32,33,48,63,64):
+            actual=lut[count][(group*11)&63]
+            old=bytes(2 if (i*17+group*11)%64<count else 0 for i in range(64))
+            assert actual==old
+
+
+def test_foreground_jitter_profile_remains_bounded():
+    from tools.k6_sotto_voice_module_smoke_arm_gate import foreground_quantum
+    assert all(256<=foreground_quantum(i,'jitter')<=4096 for i in range(128))
+    assert foreground_quantum(19,'steady')==1024
+    with pytest.raises(ValueError):foreground_quantum(0,'bad')
+
+
+def test_inferred_physical_clock_profile_is_opt_in_and_deterministic():
+    from tools.k6_sotto_voice_module_smoke_arm_gate import sustained_fixture_groups
+    x=sustained_fixture_groups(512,'staged',93050)
+    assert x==sustained_fixture_groups(512,'staged',93050)
+    assert x!=sustained_fixture_groups(512,'staged',87260)
+    assert len(x)==4096
+    with pytest.raises(ValueError):sustained_fixture_groups(512,'staged',200000)
+    with pytest.raises(ValueError):sustained_fixture_groups(512,'staged',79999)
+
+
+def test_long_virtual_fsk_rx_scratch_is_bounded_emulator_only():
+    import inspect
+    from tools.k6_fsk_emulator_replay import receive
+    assert inspect.signature(receive).parameters['scratch_bytes'].default==4096
+    source=inspect.getsource(receive)
+    assert "if not 4096<=scratch_bytes<=16384 or scratch_bytes%4:" in source
+    assert "scratch=scratch_bytes" in source
+    from tools.k6_sotto_voice_module_smoke_arm_gate import run
+    assert "scratch_bytes=16384 if source_halves>32768 else 4096" in inspect.getsource(run)
+
+
+def test_virtual_rx_rejects_out_of_bounds_scratch_without_constructing_an_emulator():
+    from tools.k6_fsk_emulator_replay import receive
+    for invalid in (0,1024,4092,4097,16385,65536):
+        with pytest.raises(ValueError,match='scratch'):
+            receive(None,tune=439500000,duration=1,frame_bytes=66,scratch_bytes=invalid)
+    # Exactly 4KiB retains 61-frame behavior by default, while the optional
+    # 16KiB emulator backing region can hold 247 independent 66-byte frames.
+    assert (4096-20)//66==61
+    assert (16384-20)//66==247
