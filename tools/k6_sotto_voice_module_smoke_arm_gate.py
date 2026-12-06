@@ -28,7 +28,43 @@ from tools.k6_user_store_migrate import BASE,END,compact
 from tools.k6_fsk_virtual_link import HZ
 
 
-def qualify_packed_callback_stack(observation:dict,*,minimum_margin:int=256)->int:
+def classify_compiled_kul2_locator(disasm:str,*,source_c:Path)->str:
+    """Distinguish bounded packed KUL2 calls and Clang's inlined equivalent.
+
+    Inlining `ku_locate_ro` into `kl_locate` is legitimate for a full-feature
+    C-LTO host: its source is still the bounded 128-byte-window implementation.
+    A legacy `ku_open` + `ku_lookup` callback loads a >1KiB directory onto
+    the 1,152B callback stack; *never* mark that unsafe path as qualified.
+    Require the linked inline implementation to use its own CRC validator,
+    correct KUL2 magic, and a bounded stack frame, in addition to the exact
+    compiled source delegation. Dynamic callback-SP checks still follow.
+    """
+    import re
+    pieces=disasm.split('<kl_locate>:',1)
+    if len(pieces)!=2:raise RuntimeError('Missing linked C module library locator')
+    body=pieces[1].split('\n\n',1)[0]
+    if '<ku_locate_ro>' in body:
+        return 'packed-ro-call'
+    if '<ku_open>' in body or '<ku_lookup>' in body:
+        raise RuntimeError('Unsafe legacy stacked KUL2 directory lookup in callback')
+    magic='0x324c554b' in body
+    crc='<k6_crc32>' in body
+    if magic or crc:
+        # The proven streaming lookup is the *only* C source the KUL2
+        # callback can delegate to. Do not accept new implementations based
+        # on matching a magic value alone.
+        source=source_c.read_text()
+        expected='return ku_locate_ro(fl,(unsigned)slot,addr,len);'
+        frames=[int(n,16) for n in re.findall(r'\bsub\s+sp,\s+#0x([0-9a-f]+)',body)]
+        if (source.count(expected)!=1 or not (magic and crc)
+            or not frames or max(frames)>512):
+            raise RuntimeError('Inlined KUL2 lookup not bounded and source-verified')
+        return 'packed-ro-inline'
+    return 'fixed-slot'
+
+
+def qualify_packed_callback_stack(observation:dict,*,minimum_margin:int=256,
+                                  locator_mode:str='packed-ro-call')->int:
     """Fail closed if the real KUL2 lookup did not execute safely on its host stack.
 
     Function-level SP readings are sampled from linked ARM instructions after
@@ -40,7 +76,14 @@ def qualify_packed_callback_stack(observation:dict,*,minimum_margin:int=256)->in
     bottom=int(observation['callback_page_bottom'],16)
     calls=observation['calls']
     observed=observation['min_sp']
-    required=('kl_locate','ku_locate_ro','k6_crc32')
+    if locator_mode=='packed-ro-inline':
+        if observation.get('compiled_kul2_locator_mode')!='packed-ro-inline':
+            raise RuntimeError('Inlined KUL2 source/linked CRC proof missing')
+        required=('kl_locate','k6_crc32')
+    elif locator_mode=='packed-ro-call':
+        required=('kl_locate','ku_locate_ro','k6_crc32')
+    else:
+        raise RuntimeError('Unsupported KUL2 locator cannot pass callback stack audit')
     if any(calls.get(name,0)<1 or name not in observed for name in required):
         raise RuntimeError('KUL2 read-only lookup was not executed and observed')
     margin=min(observed[name] for name in required)-bottom
@@ -122,13 +165,13 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
         code,entry=build(True,gp0_irq_tx=True,ram_micro=True,gp0_pga_code=gp0_pga_code)
         deck=k6mod.image(artifacts['deck'],0,serial=77,key=None,level=31,lib=14,cards=True)
         packed,manifest=compact({14:deck})
-        # Compiled C's kl_locate must agree with the selected virtual NOR
-        # layout, otherwise a legacy image can misleadingly load an old slot.
+        # No simulated library may be loaded through a guessed locator.
+        # Clang can inline our small-stack KUL2 read-only lookup into its
+        # full-feature caller; prove source+linked CRC+frame then SP-check it.
         disasm=subprocess.check_output(['llvm-objdump','-d',str(elf)],text=True)
-        locator=disasm.split('<kl_locate>:',1)
-        if len(locator)!=2:raise RuntimeError('Missing linked C module library locator')
-        locator=locator[1].split('\n\n',1)[0]
-        packed_linked=('<ku_open>' in locator and '<ku_lookup>' in locator) or '<ku_locate_ro>' in locator
+        locator_mode=classify_compiled_kul2_locator(disasm,
+                         source_c=Path(__file__).resolve().parents[1]/'c/k6/k6_lib.c')
+        packed_linked=locator_mode in ('packed-ro-call','packed-ro-inline')
         if packed_linked!=(library_layout=='packed'):
             raise RuntimeError('Requested library fixture does not match compiled KUL2 locator')
         legacy_deck=BASE+14*0x4000
@@ -162,7 +205,8 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
             stack_observation={}
             if stack_probe:
                 stack_observation={'entry_sp':{},'min_sp':{},'calls':{},
-                                   'buffer_writes_below':[],'total_writes_below':0}
+                                   'buffer_writes_below':[],'total_writes_below':0,
+                                   'compiled_kul2_locator_mode':locator_mode}
                 nm_sizes=subprocess.check_output(['llvm-nm','-S','--demangle',str(elf)],text=True)
                 scope=('km_run_on_stack','km_call_host_stack','kl_locate',
                        'ku_open','ku_lookup','valid','k6_crc32',
@@ -573,10 +617,11 @@ def run(elf:Path,image:Path,tree:Path,max_quanta=70000,source_halves:int=0,
                     'module_size':len(code),'arena_size':fw.arena_bytes, 'stack_probe':stack_observation,'resource_trace':resource_trace, 'resource_counts':resource_counts, 'codebook_header':artifacts['cb'][:32].hex(), 'deck_len':len(artifacts['deck']),
                     'firmware_gp0_pcm_pointer':ptr,'rf_status':b.rf_backend.tx_status(), 'joined':joined,
                     'library_layout_used':library_layout, 'KUL2_library_supported':packed_linked,
+                    'kul2_locator_mode':locator_mode,
                     'safe_for_hardware_flash':False, 'physical_transmission_tested':False}
             if not enabled:raise RuntimeError(json.dumps(result))
             if packed_linked and stack_probe:
-                qualify_packed_callback_stack(stack_observation)
+                qualify_packed_callback_stack(stack_observation,locator_mode=locator_mode)
             return result
         finally:fw.close()
 if __name__=='__main__':

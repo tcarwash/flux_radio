@@ -124,3 +124,59 @@ def test_virtual_rx_rejects_out_of_bounds_scratch_without_constructing_an_emulat
     # 16KiB emulator backing region can hold 247 independent 66-byte frames.
     assert (4096-20)//66==61
     assert (16384-20)//66==247
+
+
+def test_inlined_packed_lookup_requires_source_crc_magic_and_bounded_frame(tmp_path):
+    from tools.k6_sotto_voice_module_smoke_arm_gate import classify_compiled_kul2_locator
+    source=tmp_path/'k6_lib.c'
+    source.write_text('return ku_locate_ro(fl,(unsigned)slot,addr,len);\n')
+    inline='''08010000 <kl_locate>:
+ 8010000: b5f0 push {r4, r5, r6, r7, lr}
+ 8010002: b0bd sub sp, #0xf4
+ 8010010: f7ff bl 0x8010800 <k6_crc32>
+ 8010100: 4b 55 4c 32 .word 0x324c554b
+
+'''
+    assert classify_compiled_kul2_locator(inline,source_c=source)=='packed-ro-inline'
+    for mutation in (inline.replace('0x324c554b','0x12345678'),
+                     inline.replace('<k6_crc32>','<unsafe_crc>'),
+                     inline.replace('#0xf4','#0x600')):
+        with pytest.raises(RuntimeError,match='not bounded'):
+            classify_compiled_kul2_locator(mutation,source_c=source)
+    source.write_text('return ku_open(&dir,fl);')
+    with pytest.raises(RuntimeError,match='not bounded'):
+        classify_compiled_kul2_locator(inline,source_c=source)
+
+
+def test_inline_validator_refuses_big_ku_dir_stack_or_legacy_fixed(tmp_path):
+    from tools.k6_sotto_voice_module_smoke_arm_gate import classify_compiled_kul2_locator
+    source=tmp_path/'src.c'
+    source.write_text('return ku_locate_ro(fl,(unsigned)slot,addr,len);\n')
+    old='''08010000 <kl_locate>:
+ 8010000: bl 0x8010500 <ku_open>
+ 801000a: bl 0x8010600 <ku_lookup>
+
+'''
+    with pytest.raises(RuntimeError,match='Unsafe legacy'):
+        classify_compiled_kul2_locator(old,source_c=source)
+    fixed='''08010000 <kl_locate>:
+ 8010000: movs r0, #0x0
+
+'''
+    assert classify_compiled_kul2_locator(fixed,source_c=source)=='fixed-slot'
+
+
+def test_inlined_kul2_stack_qualifies_only_after_dynamic_crc_trace():
+    d=observation(0x200012b8,present=False)
+    d['compiled_kul2_locator_mode']='packed-ro-inline'
+    assert qualify_packed_callback_stack(d,locator_mode='packed-ro-inline')==624
+    assert d['kul2_lookup_stack_pass']
+    d.pop('compiled_kul2_locator_mode')
+    with pytest.raises(RuntimeError,match='source/linked CRC proof missing'):
+        qualify_packed_callback_stack(d,locator_mode='packed-ro-inline')
+    d['compiled_kul2_locator_mode']='packed-ro-inline'
+    d['calls']['k6_crc32']=0
+    with pytest.raises(RuntimeError,match='not executed'):
+        qualify_packed_callback_stack(d,locator_mode='packed-ro-inline')
+    with pytest.raises(RuntimeError,match='Unsupported KUL2 locator'):
+        qualify_packed_callback_stack(d,locator_mode='fixed-slot')
