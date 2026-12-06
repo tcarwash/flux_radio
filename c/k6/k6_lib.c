@@ -7,7 +7,7 @@
 int kl_locate(int slot,const kl_flash_t *fl,uint32_t *addr,unsigned *len){
  if(slot<0||slot>=KL_SLOTS)return KL_SLOT;
 #ifdef KM_USER_STORE
- ku_dir_t d;int r=ku_open(&d,fl);if(r)return r;return ku_lookup(&d,slot,addr,len);
+ return ku_locate_ro(fl,(unsigned)slot,addr,len);
 #else
  (void)fl;*addr=KL_SLOT_ADDR(slot);*len=KL_SLOT_BYTES;return 0;
 #endif
