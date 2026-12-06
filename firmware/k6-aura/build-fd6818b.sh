@@ -978,7 +978,14 @@ fi
 if [ "${K6_RAM0:-0}" != 0 ]; then
   RAM0_AUDIT_MODE="$K6_RAM0"
   if [ "${K6_GP0_PGA_COMPACT_ARENA:-0}" = 1 ]; then RAM0_AUDIT_MODE=gp0-pga; fi
-  python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$RAM0_AUDIT_MODE" > "$OUT/ram0-layout.json"
+  # Every GP0 Sotto mic build must preserve at least a 4KiB main stack.
+  # The generic legacy 2,780B floor is insufficient for live codec + ISR.
+  if [ "${K6_SOTTO_MIC:-0}" = 1 ]; then
+    python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$RAM0_AUDIT_MODE" \
+      --min-main-stack 4096 > "$OUT/ram0-layout.json"
+  else
+    python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$RAM0_AUDIT_MODE" > "$OUT/ram0-layout.json"
+  fi
 fi
 llvm-objcopy -O binary "$ELF" "$OUT/$IMAGE.bin"
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then

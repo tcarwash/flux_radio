@@ -40,7 +40,12 @@ def test_ram0_audit_hard_requires_4k_stack_256b_free_and_12800_arena():
     assert "mode=='gp0-pga'" in txt
     assert 'ring_addr>=0x20001028' in txt
     assert "assert 0x20001000-hi >= 256" in txt
-    assert "if size == 12800 else 2780" in txt
+    # Retain the original 4096B compact-PGA floor even as other Sotto
+    # profiles gain a stricter opt-in minimum; check actual policy function.
+    from tools.k6_ram0_audit import minimum_stack_floor
+    assert minimum_stack_floor('gp0-pga',12800)==4096
+    assert minimum_stack_floor('1',14976)==2780
+    assert minimum_stack_floor('1',14976,4096)==4096
     assert "allowed = ((12800,)" in txt
 
 
