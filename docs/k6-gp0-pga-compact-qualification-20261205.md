@@ -114,11 +114,39 @@ Existing verified complete 2MiB SPI snapshot from Dec 1:
 - The SPI snapshot preserves calibration/library data; it **does not**
   contain executable MCU firmware.
 
-A **new** full SPI read over the AIOC was started but the initial
-unresumable 240s run was interrupted after 1MiB. A second,
-chunk-persisted read started; **do not claim it complete until
-a 2097152-byte file is present and four independently repeated
-4096B samples match**.
+A **new, complete, read-only** full SPI backup was captured from the
+actual current radio over the AIOC at 115200baud on Dec 5. The first
+unresumable 240s read was interrupted after approximately 1MiB and was
+discarded (the previous 2MiB backup was preserved). A second,
+chunk-persisted read succeeded and was verified.
+
+- Verified fresh SPI file:
+  `/home/tyler/flux-bench/sotto-aioc-20261205/backup-before-pga/spi-current-20261205.bin`
+- Size **2,097,152B**, SHA256
+  `e0d6640c81d9933309c0ca2c37a3120a04f1fd2f7d0d4df2d748ddd72d81071f`
+- Live re-read of four distinct **4KB sectors** at
+  0, 0xF000, 0x7F000, and 0x1FF000 matched exactly.
+- After backup, Flux build was still `d51e645b7196bbc0`,
+  `standby_idle=true`, transmitter OFF, battery 8.18V.
+- JSON provenance at the same path with suffix `.json`.
+- Snapshot's current KUL2 catalog has **27 objects**, including
+  **12 modules**; all module sizes are below 12,800B, and every
+  existing API level is at most 30.
+
+The offline-only `tools/k6_gp0_pga_preflash_gate.py` subsequently
+verified the **exact** candidate firmware/ELF, original rollback
+firmware, new SPI SHA, KUL2 module fits, ARM PGA cleanup,
+DMA/vector cleanup, 4096 raw counts, and all four 446MHz
+GP0 PGA modules. It returned **PASS** with the explicit
+`automated_flash_authorized=false`. The report was preserved at
+`/home/tyler/flux-bench/sotto-aioc-20261205/backup-before-pga/gp0-pga-fresh-preflash-audit.json`.
+
+Targeted virtual stock bootloader tests also passed **9/9**. The
+full older installer regression suite passed 29/31 after emulating a
+single USB port; two tests still assume legacy CLI policy/protocol
+and do not represent a linked API30 failure. The actual AIOC physical
+bootloader recovery path remains untested and requires an attended
+install/recovery check before treating this as physical flash approval.
 
 The current radio was tested read-only after the command timeout:
 8.18V battery, VFOs both at 446.000MHz FM, RX standby idle, transmitter
@@ -128,12 +156,21 @@ No MCU firmware has yet been flashed in this research branch.
 
 ## Important workflow limitations before *physical* GP0 raw tests
 
-The `GP0 PGA RAW` C module uses `GPRAW_TEST_HZ=443500000` and
-reads the **PA10 PTT/RXD pin** as a physical held-key guard.
-The radio currently boots at **446.000MHz**, so that module will refuse
-to start unless the active VFO is explicitly placed at 443.500MHz, or
-a separate module build changes the frequency guard. Do not assume
-the standalone SDR's default 443.500 target matches the active VFO.
+The `GP0 PGA RAW` C module reads the **PA10 PTT/RXD pin** as a
+physical held-key guard. Its historical default frequency guard remains
+443.500MHz, but the new strictly bounded compile-time override
+`-DGPRAW_TEST_HZ=446000000u` builds a module specifically for the
+radio's current **446.000MHz** VFO without any radio retuning.
+Other frequencies are rejected at build time.
+
+Four module candidates for this active VFO (PGA 0/9/11/12) are
+staged but not installed:
+`/home/tyler/flux-bench/sotto-aioc-20261205/gp0-pga-candidates-vfo446-20261205/`.
+The matching receiver accepts `--freq-hz 446000000` and monitors
+445.875MHz SDR center with the same historical fine offset.
+All 21 focused module/frequency/receiver tests passed. Modules
+are ~1881-2026 bytes, leaving at least 9710 bytes of estimated
+scratch headroom versus >=4806 needed for 4096 raw groups.
 
 The module must launch from a locally available CATALOG/RAM module
 context **without an active live serial UART session** (the API30
@@ -148,9 +185,15 @@ The raw-group module collects after 800ms bias settling and sends
 separate USB DAC can inject a repeatable tone while the serial endpoint
 is closed. None of these physical GP0 tests has yet happened.
 
-**Remaining gates before any flash**: finish/verify fresh SPI snapshot;
-read-only module-library compatibility and archive/catalog preflight;
-simulate original firmware rollback/bootloader flash path; preserve
-default live serial/UI and VFO integrity; compare exact module arena
-requirements; and ensure operator can physically power-cycle into
-UPDATE if a flash fails.
+**Remaining gates before any physical firmware change**:
+the read-only, exact-artifact and virtual bootloader qualifications
+are complete, but the **AIOC hardware UPDATE-mode handshake and
+an operator-attended recovery/power-cycle plan** remain unverified.
+A backup and simulated recovery do not prove that an unattended flash
+can be recovered. This research session has intentionally made no
+radio MCU or SPI flash changes.
+
+The experimental host is intentionally TX-only and omits native FSK RX,
+so the current module at slot 24 (RF FSK RX) may be unavailable during
+this temporary profile. It should be restored by reverting to the
+known-good firmware, not treated as a permanent production upgrade.
