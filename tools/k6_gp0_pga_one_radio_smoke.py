@@ -41,6 +41,30 @@ from k6_user_store_migrate import BASE,END,locations
 BASE_DIR=Path('/home/tyler/flux-bench/sotto-aioc-20261205')
 EVIDENCE=BASE_DIR/'backup-before-pga'
 PORT='/dev/serial/by-id/usb-AIOC_All-In-One-Cable_e6af84bd-if04'
+
+def aioc_playback_device(port=PORT, *, sound_root=Path('/sys/class/sound'),
+                         tty_root=Path('/sys/class/tty')):
+    """Find the ALSA card on the *same USB device* as our unique AIOC CDC port.
+
+    Never use plughw:4 or name-only matching: a second AIOC or a USB
+    reconnect can silently send the signal to the wrong physical radio.
+    """
+    tty=Path(port).resolve()
+    iface=(tty_root/tty.name/'device').resolve()
+    usb=iface.parent
+    if not (usb/'idVendor').is_file() or (usb/'idVendor').read_text().strip()!='1209' \
+            or (usb/'idProduct').read_text().strip()!='7388' \
+            or (usb/'serial').read_text().strip()!='e6af84bd':
+        raise RuntimeError('Expected unique AIOC tty/USB VID:PID/serial not present')
+    cards=[]
+    for card in sound_root.glob('card[0-9]*'):
+        device=(card/'device').resolve()
+        if device.parent==usb and (card/'id').is_file() and \
+                (card/'id').read_text().strip()=='AllInOneCable':
+            cards.append(int(card.name[4:]))
+    if len(cards)!=1:
+        raise RuntimeError(f'Exactly one ALSA playback card required on AIOC e6af84bd; found {cards}')
+    return f'plughw:{cards[0]},0'
 MENU_REF=EVIDENCE/'gp0-ui-catalog-near-end-20261205.png'
 MODULE_REPORT=EVIDENCE/'gp0-raw-baseline-install-report.json'
 MODULE_SHA256='a2b3bb3b66f8b968f98e7f83f55e33ace768c320b321cb59bac3546d68a98dd9'
@@ -180,7 +204,7 @@ def do_smoke():
             # execution; LIVE_ACTIVE remains None (not the live runner).
             send_menu_key()
             if AUDIO_WAV is not None:
-                audio_proc=subprocess.Popen(['aplay','-q','-D','plughw:4,0',str(AUDIO_WAV)],
+                audio_proc=subprocess.Popen(['aplay','-q','-D',aioc_playback_device(),str(AUDIO_WAV)],
                                             stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
                 time.sleep(.28)
                 if audio_proc.poll() is not None:

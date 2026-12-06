@@ -112,12 +112,24 @@ def measure(indices,values,*,known_tone_hz=500.):
     # Bound observed GP0 clock to plausible 90..96 kgroup/s. These are
     # raw-domain fitted tone cycles, independent of firmware wall timing.
     limits=(known_tone_hz/96000,known_tone_hz/90000)
+    # The residual is *multimodal* across a 90..96 kgroup/s interval.
+    # At 2.8 kHz a 44ms capture has ~120 cycles; bounded scalar search
+    # alone can lock onto the wrong lobe and falsely show >10dB attenuation.
+    # First find the GLOBAL best sine/cosine fit on a dense, actual-index
+    # frequency grid; refine only that local minimum (no gap interpolation).
+    grid=np.linspace(limits[0],limits[1],601)
+    errors=np.asarray([fit(indices,values,float(cyc))[1] for cyc in grid])
+    j=int(np.argmin(errors))
+    low=float(grid[max(0,j-1)])
+    high=float(grid[min(len(grid)-1,j+1)])
     opt=minimize_scalar(lambda cyc:fit(indices,values,cyc)[1],
-                        bounds=limits,method='bounded',
-                        options={'xatol':1e-12})
+                        bounds=(low,high),method='bounded',
+                        options={'xatol':1e-14})
     require(opt.success,'Tone frequency fit failed')
-    tone,residual,offset=fit(indices,values,float(opt.x))
-    sample_hz=known_tone_hz/opt.x
+    best=min((float(opt.fun),float(opt.x)),
+             (float(errors[j]),float(grid[j])))
+    tone,residual,offset=fit(indices,values,best[1])
+    sample_hz=known_tone_hz/best[1]
     return {
       'tone_frequency_generator_hz':known_tone_hz,
       'raw_inferred_gp0_groups_hz':round(sample_hz,2),
