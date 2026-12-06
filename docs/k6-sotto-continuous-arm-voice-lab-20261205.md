@@ -98,3 +98,121 @@ An expanded offline regression run completed **73 passed, 1 skipped**, including
 ### Remaining release gates (still blocked)
 
 The v13 host was linked through an isolated direct-C-archive + Cargo research procedure, **not** the reviewed normal firmware build pipeline. The physical K6 remains unmodified, including its 27 existing packed objects. Before considering a dummy-load flash, reproduce the v13 changes through the normal pinned-image build scripts, preserve and independently inventory all 27 SPI objects before/after, confirm the module callbacks and font/UI restrictions, measure the remaining main-stack and ISR stack under stress, verify longer/sustained captures (including silence and noisy input), and repeat actual AIOC microphone/RF measurements with fail-safe RX restoration. Do not enable the opt-in 1,300-count AGC gate by default; 1,100 remains default in the separate AGC research branch.
+
+## December 6 follow-up II: normal pinned builder and longer emulated voice
+
+**No hardware touched.** The experimental KUL2 read-only lookup is now selected by the normal C archive builder whenever Sotto typed resources are enabled, *without* enabling the Rust write-capable User Store UI. Commit `bf194b65` adds that build-profile correction; commits `f7d17ba6` and `c87db05d` extend the real ARM harness and add a guarded reproduction script.
+
+### Pinned, reproducible build
+
+An independent, disposable Flux worktree at
+`/storage5/dev/flux-sotto-voice-build-20261206` ran the checked-in
+`firmware/k6-aura/build-fd6818b.sh` with:
+
+- Pinned Aura commit `c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac`.
+- Pinned Sotto submodule `598f1bce87c22ebada2b9d0d1fcfd89107b33a09`.
+- API30 typed resources, packed KUL2 C lookup, native FSK async TX, GP0 ISR with fast reciprocal division, optional GP0 PGA host, **explicit 7,500-count** GP0 correction, live serial/remote UI, independent transmitter watchdog, and packet mailbox.
+- Catalog-only research RAM0 layout (no native Inbox, Scan, FSK RX, Designer pack or general Settings/Channel UI). **This cannot be substituted for the user's normal full-feature radio image.**
+
+The normal builder produces **76,928 B** of firmware, 14,976 B module arena,
+4,160 B main-stack reservation and 304 B free protected RAM0. The C link
+contains `kl_locate -> ku_locate_ro` and preserves the usual packed library
+format; the tested virtual KUL2 deck is verified and never installed to a
+physical device. ELF/objcopy binary equality, pin and memory-floor checks
+pass. The wrapper explicitly sets `safe_for_hardware_flash=false` in its
+manifest. A second clean replay using
+`tools/k6_sotto_voice_repro_build.sh 20261206`
+reproduced the **identical SHA-256**:
+
+`861e57462ccaa6c456afb50ae2bd424ab0a175ada3f44d4cfbec900d19299bc6`
+
+The wrapper must run from a deliberately isolated worktree named
+`flux-sotto-voice-build-*`, with a pinned Sotto submodule. For an existing
+*throwaway research-generated* Aura tree only,
+`K6_AURA_RESET_GENERATED=1` explicitly permits a pinned reset. Never run
+that reset on the normal user's generated tree or on a non-disposable checkout.
+
+Manifest and reproducibility record:
+`/storage5/dev/flux-sotto-voice-build-20261206/firmware/k6-aura/out-voice-kul2-repro-20261206/manifest.json`
+
+### Compiled Cortex-M0 joined GP0/encoder/virtual RF
+
+The normal-builder image initially failed before encoder startup because the
+18-million-instruction emulator boot cutoff was too early for its simulated
+SPI startup. At 18 million instructions, NOR read reported success with
+zero-filled output even though the virtual flash contained the correct K6CB.
+At 24 million instructions, the real firmware initialized K6CB, opened the
+packed KUL2 resource and proceeded normally. **The harness boot cutoff was
+extended to 24 million instructions for packed images; no on-radio SPI
+readiness timing was changed.** This is an emulation-harness limitation.
+
+The updated harness replays a bounded, repeatedly patterned deterministic PDM
+popcount fixture and captures each 80-sample block at the linked GP0 ISR
+publication boundary. Actual linked foreground code performs Sotto encoding,
+loads the codebooks from virtual SPI, frames the packets, and transmits over
+an independent virtual-FSK receiver. Full PCM and decoded codec bytes are
+compared with separately compiled native Rust and Sotto references. The
+module itself detects released PTT, flushes and cleans up.
+
+| Normal-build test | 44 ms | 188 ms | 751 ms | 3.004 s |
+| --- | ---: | ---: | ---: | ---: |
+| Actual compiled ARM GP0 DMA halves | 512 | 2,048 | 8,192 | **32,768** |
+| Correct PCM samples | 352 | 1,408 | 5,632 | **22,531** |
+| Published/consumed full PCM blocks (before final padding) | 4/4 | 17/17 | 70/70 | **281/281** |
+| Maximum observed queue depth | 1 | 2 | 2 | **2** |
+| Independent virtual RF bursts | 3 | 3 | 5 | **11** |
+| Actual ARM PCM == separate Rust decimator | exact | exact | exact | **exact** |
+| Actual RF codec == separate native Sotto encoder | exact | exact | exact | **exact** |
+| GP0 DMA error / RF overrun / CPU fault | 0 | 0 | 0 | **0** |
+| Module return | 2 | 5 | 18 | **71** |
+
+The 3.004-second result crosses the **8-bit producer and consumer counter
+rollover** (281 block publications) without losing any PCM or introducing any
+codec discrepancy; ring depth remains two of four blocks. Both GP0 pointers
+clear on normal exit, virtual TX goes idle and KUL2 lookup stack retains
+**640 bytes observed free** above the 1,152-byte callback-buffer bottom.
+The input waveform is *synthetic* and repeated; duration uses the nominal
+87,260 popcount groups/s. Real K6 GP0 hardware has measured a different
+high-rate input cadence, so this is **not an observed physical 3-second
+microphone or 8-kHz actual sampling test**.
+
+A separate standalone linked-ISR test on the *same normal-built image*
+validated positive foreground PCM exactness at 512 halves, then intentionally
+starved foreground draining. It triggered GP0 overflow error code **3** at
+half 466, marked the ring lost and **disabled DMA**. This is evidence of a
+fail-closed firmware handler, not proof of hardware watchdog behavior.
+
+Evidence (outside Git):
+
+- `.../out-voice-kul2-repro-20261206/normal-builder-24m-joined-gp0-20261206.log`
+- `.../out-voice-kul2-repro-20261206/normal-builder-2048halves-20261206.log`
+- `.../out-voice-kul2-repro-20261206/normal-builder-8192halves-20261206.log`
+- `.../out-voice-kul2-repro-20261206/normal-builder-32768halves-20261206.log`
+- `.../out-voice-kul2-repro-20261206/normal-builder-isr-foreground-20261206.json`
+- `.../out-voice-kul2-repro-20261206/normal-builder-isr-starved-20261206.json`
+
+### Explicit blockers still open
+
+1. This profile removes major UI/pack features and **cannot be flashed as a
+   daily-use Flux replacement**. Production-equivalent Base+Designer+Scan+Data
+   still lacks the room to load the 14,976-byte voice module arena and preserve
+   all current runtime services.
+2. The integrated ARM run currently covers ~3 s deterministic PDM, not the
+   full 20-s voice window or arbitrary PTT/key-release timing. More long-run
+   queue stress, noise/silence waveforms and interrupt-jitter cases remain.
+3. Unicorn uses synthetic IRQ injection, a virtual SPI flash model and
+   independent virtual RF; it does not reproduce actual SPI bus contention,
+   DMA IRQ preemption, RFIC MICIN/PGA gain, physical microphone hiss, PA or
+   receiver audio. The main stack's exact hardware worst-case watermark is
+   also not qualified.
+4. Hardware issue #30 DV-SESSION-01 is still **DEPENDENCY_BLOCKED**, and
+   hardware issue #39 SOTTO-TAIL-01 still needs a pinned harness. Do not
+   bypass the registered reviewed bounded bench workflow, even with a dummy
+   load already attached. Before physical work, snapshot and restore every
+   packed library object and calibration sector and verify PTT off/RX idle.
+5. The experimental `--gp0-agc --gp0-agc-quiet-avg 1300` is a *separate*
+   branch. Preserve the 1,100 quiet gate as baseline until the physical
+   noise-floor-aware AGC is independently qualified.
+
+The radio firmware, SPI KUL2 library and dummy-load bench state were **not
+modified** by these December 6 normal-builder and emulator tests.

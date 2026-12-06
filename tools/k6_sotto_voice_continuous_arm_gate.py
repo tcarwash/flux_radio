@@ -73,7 +73,8 @@ def validate_link(elf:Path,image:Path):
             mem['stack_reservation']>=MAIN_STACK_FLOOR and
             mem['ram0_free']>=RAM0_FREE_FLOOR):
         raise RuntimeError('Unqualified MCU RAM0, stack or module arena layout')
-    if not (90000<=len(data)<=122880):
+    # Compact catalog-only firmware can be ~75KiB; RAM/link/symbol gates still apply.
+    if not (70000<=len(data)<=122880):
         raise RuntimeError('Unexpected lean voice-lab firmware image size')
     s=symbols(elf)
     for line in subprocess.check_output(['llvm-nm','-S','--demangle',str(elf)],
