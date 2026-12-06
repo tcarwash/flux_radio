@@ -1,5 +1,15 @@
 # GP0 mic PGA compact host — isolated firmware qualification (2026-12-05)
 
+> **Historical preflash record.** This file documents the original
+> simulator/backup approval *before* the physical experiment.
+> The K6 has subsequently been **physically flashed** with the qualified
+> experimental image, 500Hz PGA0/9/12 native-FSK captures were taken,
+> and the final 27 pre-existing KUL2 objects were checked byte-for-byte.
+> See [the completed physical AIOC/PGA bench report](k6-gp0-pga-aioc-physical-20261205.md)
+> and [derived reproducible evidence](evidence/k6-gp0-pga-aioc-20261205.json)
+> for the current state. The later physical findings supersede any
+> stale "not yet flashed" language in the historical steps below.
+
 This document records a **default-disabled** memory-layout experiment for
 a Quansheng K6 B-chip, performed entirely in the detached source worktree:
 
