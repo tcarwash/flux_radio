@@ -118,3 +118,28 @@ and RF intelligibility are still needed.
 21 passing host-only tests before document commit. Radio calibration, stock
 firmware recovery image, original 27 packed library objects and raw IQ files
 are preserved independently; this commit contains only source/tests/docs.
+
+## Staged live Sotto PGA experiment (compiled, NOT flashed)
+
+The live C module `c/k6/mod/sotto_gp0_irq_tx.c` now offers
+`SOTTO_GP0_PGA_CODE=12` as a **build-time opt-in**, defaulting to 0 (the
+unchanged `mic_stream(7,0,0)` path). A nonzero code requires host capability
+`mic_stream(11,0,0)==0x4750` before touching the RFIC route, and uses the
+existing host's exact `REG18` save/readback/restore on stop/error. Codes above
+12 or outside 8..12 are compile-time rejected.
+
+`tools/k6_sotto_module.py --host-resources --gp0-irq-tx --gp0-pga-code 12`
+**fails closed** due to memory headroom. Real compiled module sizes:
+
+| Module build | Bytes | Scratch available (14976B arena) | Required | Margin |
+| --- | ---: | ---: | ---: | ---: |
+| Normal GP0 TX, original gain | 9784 | 4128 | 4080 | +48 |
+| GP0 TX, PGA12 without memory optimization | 9860 | 4052 | 4080 | **-28, rejected** |
+| GP0 TX, PGA12 + previously verified 196B RAM micro reduction | **9836** | **4076** | **3884** | **+192** |
+
+The size-qualified research bundle requires **14976 bytes** of module arena;
+the currently installed physical test firmware has **12800 bytes**, so
+**it must not be installed on this K6 yet**. The true continuous GP0 queue,
+interrupt, module host and on-air decode paths have NOT been qualified with
+this combination. No firmware/image/library mutation occurred. Additional
+host-only source/build tests enforce the default-off and scratch constraints.

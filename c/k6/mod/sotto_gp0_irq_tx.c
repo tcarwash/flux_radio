@@ -4,6 +4,17 @@
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 30
 #define K6_MODULE_OPT z
+/* Experimental opt-in analog gain: default code0 preserves original route.
+ * Requires host API30 PGA capability (0x4750), exact REG18 readback and
+ * teardown restore. Not enabled in standard module builds. */
+#ifndef SOTTO_GP0_PGA_CODE
+#define SOTTO_GP0_PGA_CODE 0
+#endif
+#if SOTTO_GP0_PGA_CODE != 0 && SOTTO_GP0_PGA_CODE != 8 && \
+    SOTTO_GP0_PGA_CODE != 9 && SOTTO_GP0_PGA_CODE != 10 && \
+    SOTTO_GP0_PGA_CODE != 11 && SOTTO_GP0_PGA_CODE != 12
+#error "Only physically bounded GP0 PGA codes 0,8,9,10,11,12 are accepted"
+#endif
 #include "../k6_mod.h"
 #include "sotto_m0rt.h"
 #include "sotto_tx_codec_io.h"
@@ -111,7 +122,14 @@ int k6_main(const k6_api_t*a){
 ptt_ready:
     if(sl_engine_begin(s,a->ticks()|1u,a->ms()))return -11;
     if(a->tx_on(25000u))return -5;
+#if SOTTO_GP0_PGA_CODE != 0
+    /* Refuse older hosts rather than silently treating unchanged gain as a
+     * successful experiment. Host will restore the exact REG18 on stop. */
+    if(a->mic_stream(11,0,0)!=0x4750){error="PGA HOST FAIL";goto fail;}
+    if(a->mic_stream(7,0,SOTTO_GP0_PGA_CODE)){error="PGA ROUTE FAIL";goto fail;}
+#else
     if(a->mic_stream(7,0,0))goto fail;
+#endif
     /* Physical GP0 tone tests needed 800ms after the RFIC MICIN ADC was
      * enabled to settle its bias. Do this BEFORE DMA starts, and ensure
      * PTT is still held: no RF is emitted while waiting. */
