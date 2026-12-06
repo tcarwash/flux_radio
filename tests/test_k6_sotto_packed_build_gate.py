@@ -24,3 +24,15 @@ def test_voice_build_keeps_decimator_clock_flag_explicit():
     shell=(ROOT/'firmware/k6-aura/build-fd6818b.sh').read_text()
     assert 'K6_SOTTO_GP0_CLOCK_7500' in shell
     assert '--cfg k6_sotto_gp0_clock_7500' in shell
+
+
+def test_repro_builder_is_isolated_and_explicitly_unflashable():
+    s=(ROOT/'tools/k6_sotto_voice_repro_build.sh').read_text()
+    for literal in ('flux-sotto-voice-build-*',
+                    'K6_SOTTO_GP0_CLOCK_7500=1',
+                    'K6_SOTTO_RESOURCES=1',
+                    'K6_SOTTO_VOICE_CATALOG_LAB=1',
+                    'K6_NATIVE_INBOX=0 K6_USER_STORE=0',
+                    'safe_for_hardware_flash=False',
+                    "grep -q '<ku_locate_ro>'"):
+        assert literal in s
