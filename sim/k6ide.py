@@ -468,12 +468,18 @@ def create_app(workbench: RadioAdapter):
     @app.get("/api/display-preview")
     def api_display_preview():
         try:
+            if request.args.get("view","legacy") not in ("legacy","dashboard","scan"):
+                raise ValueError("unknown preview view")
             return jsonify(render_display_preview(
                 request.args.get("profile", "k6-fd6818b"),
                 active=request.args.get("active", "a"),
                 status=request.args.get("status", "rx"),
                 frequency=request.args.get("frequency", "146.520"),
-                secondary=request.args.get("secondary", "443.500")))
+                secondary=request.args.get("secondary", "443.500"),
+                dashboard=request.args.get("view","legacy") == "dashboard",
+                level=int(request.args.get("level","170")),
+                frame=int(request.args.get("frame","0")),
+                scan=request.args.get("view","legacy") == "scan"))
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         except (OSError, subprocess.SubprocessError):

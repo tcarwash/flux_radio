@@ -78,3 +78,42 @@ def test_workbench_routes_are_independent():
     response=client.get("/api/display-preview?profile=virtual-color-portrait&active=b&status=warning")
     assert response.status_code==200 and "WARNING" in response.json["svg"]
     assert client.get("/api/display-preview?profile=unknown").status_code==400
+
+@pytest.mark.parametrize("profile",list(load_profiles()))
+def test_dashboard_and_scan(profile):
+    basic = ET.fromstring(render(profile)["svg"])
+    result = render(profile,dashboard=True)
+    dashboard = ET.fromstring(result["svg"])
+    assert result["view"] == "dashboard"
+    # Font grows only if the complete label fits, not by truncating frequency.
+    b = basic.findall("s:text",NS)[1]
+    d = dashboard.findall("s:text",NS)[1]
+    assert b.text == d.text == "A 146.520"
+    assert int(d.attrib["font-size"]) >= int(b.attrib["font-size"])
+    if profile.startswith("virtual-color"):
+        assert result["widgets"] == {"meter":True,"spectrum":True,"waterfall":True}
+        assert int(d.attrib["font-size"]) > int(b.attrib["font-size"])
+        assert render(profile,dashboard=True,frame=5)["svg"] != result["svg"]
+    elif profile=="virtual-mono-small":
+        assert not any(result["widgets"].values())
+    else:
+        assert result["widgets"] == {"meter":True,"spectrum":False,"waterfall":False}
+    scan = render(profile,scan=True,active="b")
+    assert scan["view"] == "scan" and scan["widgets"] == {"spectrum":True,"waterfall":True}
+    root = ET.fromstring(scan["svg"])
+    assert [node.text for node in root.findall("s:text",NS)] == ["SIM RF SCAN","443.500"]
+    width,height = (scan["profile"]["display"][k] for k in ("width","height"))
+    for rect in root.findall(".//s:rect",NS):
+        x,y,w,h = (int(rect.attrib[k]) for k in ("x","y","width","height"))
+        assert 0 <= x < width and 0 <= y < height and x+w <= width and y+h <= height
+
+def test_preview_rejects_invalid_signal_and_view():
+    pytest.importorskip("flask")
+    pytest.importorskip("unicorn")
+    from sim.k6ide import create_app
+    client=create_app(object()).test_client()
+    for query in ("view=unknown","level=-1","level=256","level=foo","frame=-1","frame=1000001"):
+        assert client.get("/api/display-preview?"+query).status_code==400
+    for view in ("dashboard","scan"):
+        r=client.get("/api/display-preview?view="+view)
+        assert r.status_code==200 and r.json["view"]==view

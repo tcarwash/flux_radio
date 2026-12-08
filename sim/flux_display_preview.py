@@ -8,6 +8,7 @@ import ctypes as C
 from functools import lru_cache
 from html import escape
 import json
+import random
 from pathlib import Path
 import re
 import subprocess
@@ -64,6 +65,7 @@ class Rect(C.Structure):
 Fill = C.CFUNCTYPE(None,C.c_void_p,Rect,C.c_uint16)
 Text = C.CFUNCTYPE(None,C.c_void_p,Rect,C.c_char_p,C.c_uint16,C.c_uint16)
 Present = C.CFUNCTYPE(C.c_int,C.c_void_p)
+ScaledText = C.CFUNCTYPE(None,C.c_void_p,Rect,C.c_char_p,C.c_uint16,C.c_uint16,C.c_uint8)
 
 
 class Layout(C.Structure):
@@ -79,6 +81,23 @@ class View(C.Structure):
         ("active_secondary",C.c_uint8),("status_role",C.c_int)]
 
 
+class Spectrum(C.Structure):
+    _fields_ = [("bins", C.POINTER(C.c_uint8)), ("count", C.c_uint16)]
+
+
+class Waterfall(C.Structure):
+    _fields_ = [("data", C.POINTER(C.c_uint8))] + [(k,C.c_uint16) for k in ("bins","rows","stride","head")] + [("bytes",C.c_uint32)]
+
+
+class Dashboard(C.Structure):
+    _fields_ = [("status",View),("spectrum",C.POINTER(Spectrum)),("waterfall",C.POINTER(Waterfall)),
+                ("meter_level",C.c_uint8),("meter_valid",C.c_uint8)]
+
+
+class SignalLayout(C.Structure):
+    _fields_ = [(k,Rect) for k in ("meter","spectrum","waterfall")]
+
+
 @lru_cache(maxsize=1)
 def renderer():
     # Compile only trusted checked-in sources, never input from a request.
@@ -86,13 +105,19 @@ def renderer():
     with tempfile.TemporaryDirectory(prefix="flux-preview-") as directory:
         lib = Path(directory) / "display.so"
         subprocess.run(["cc","-std=c99","-O2","-fPIC","-shared","-Wall","-Wextra","-Werror",
-                        str(ROOT/"c/common/flux_display.c"),"-o",str(lib)],
+                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),"-o",str(lib)],
                        check=True, capture_output=True, timeout=20)
         dll = C.CDLL(str(lib))
     dll.flux_display_status.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(View)]
     dll.flux_display_status.restype = C.c_int
     dll.flux_display_layout.argtypes = [C.POINTER(Caps),C.POINTER(Layout)]
     dll.flux_display_layout.restype = C.c_int
+    dll.flux_dashboard_draw.argtypes = [C.POINTER(Caps),C.POINTER(Ops),ScaledText,C.POINTER(Dashboard)]
+    dll.flux_dashboard_draw.restype = C.c_int
+    dll.flux_signal_layout.argtypes = [C.POINTER(Caps),C.POINTER(SignalLayout)]
+    dll.flux_signal_layout.restype = C.c_int
+    dll.flux_scan_draw.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(Dashboard)]
+    dll.flux_scan_draw.restype = C.c_int
     return dll
 
 
@@ -106,12 +131,28 @@ def rgb(value, fmt):
     return f"#{r*255//31:02x}{g*255//63:02x}{b*255//31:02x}"
 
 
-def render(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500"):
+def synthetic_signal(frame, level):
+    """Deterministic, normalized demo signal; not RF or calibrated power."""
+    bins, rows = 96, 48
+    def row(t):
+        rng = random.Random(t)
+        center = 44 + (t//4)%9
+        return [min(255, 18+rng.randrange(30)+
+                    max(0, level-30*abs(i-center))+
+                    max(0, level//2-18*abs(i-17)))
+                for i in range(bins)]
+    history = [row(frame-j) for j in range(rows)]
+    return history[0], [v for r in history for v in r], bins, rows
+
+
+def render(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500", dashboard=False, level=170, frame=0, scan=False):
     profiles = load_profiles()
     if profile_id not in profiles or active not in ("a","b") or status not in STATUS:
         raise ValueError("unknown profile, VFO or preview status")
     if any(not re.fullmatch(r"[0-9]{1,4}\.[0-9]{3,5}", f) for f in (frequency,secondary)):
         raise ValueError("frequency must be in MHz with 3–5 decimals")
+    if type(level) is not int or not 0 <= level <= 255 or type(frame) is not int or not 0 <= frame <= 1_000_000:
+        raise ValueError("signal preview outside allowed range")
     p = profiles[profile_id]
     d = p["display"]
     caps = Caps(d["width"],d["height"],FORMATS[d["format"]],d["cell_w"],d["cell_h"])
@@ -123,7 +164,9 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
     def fill(ctx, r, color):
         commands.append(("fill",(r.x,r.y,r.w,r.h),color))
     def text(ctx, r, s, fg, bg):
-        commands.append(("text",(r.x,r.y,r.w,r.h),s.decode("ascii"),fg,bg))
+        commands.append(("text",(r.x,r.y,r.w,r.h),s.decode("ascii"),fg,bg,1))
+    def scaled_text(ctx,r,s,fg,bg,scale):
+        commands.append(("text",(r.x,r.y,r.w,r.h),s.decode("ascii"),fg,bg,scale))
     def present(ctx):
         commands.append(("present",))
         return 0
@@ -131,7 +174,26 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
     header, role = STATUS[status]
     view = View(header.encode(),f"A {frequency}".encode(),f"B {secondary}".encode(),
                 b"S5 | SIMULATED",b"MENU    SCAN",active=="b",role)
-    if dll.flux_display_status(C.byref(caps),C.byref(ops),C.byref(view)) != 0:
+    sig = SignalLayout()
+    dll.flux_signal_layout(C.byref(caps),C.byref(sig))
+    if dashboard or scan:
+        trace, history, bins, rows = synthetic_signal(frame,level)
+        tracebuf = (C.c_uint8*bins)(*trace)
+        ringbuf = (C.c_uint8*len(history))(*history)
+        spectrum = Spectrum(tracebuf,bins)
+        waterfall = Waterfall(ringbuf,bins,rows,bins,0,len(history))
+        dview = Dashboard(view,C.pointer(spectrum),C.pointer(waterfall),level,1)
+        # A short label makes room for graphs; no suggestion of calibrated S units.
+        dview.status.detail = b"SIMULATED RF"
+        if scan:
+            dview.status.header = b"SIM RF SCAN"
+            dview.status.footer = (frequency if active=="a" else secondary).encode()
+            result = dll.flux_scan_draw(C.byref(caps),C.byref(ops),C.byref(dview))
+        else:
+            result = dll.flux_dashboard_draw(C.byref(caps),C.byref(ops),ScaledText(scaled_text),C.byref(dview))
+    else:
+        result = dll.flux_display_status(C.byref(caps),C.byref(ops),C.byref(view))
+    if result != 0:
         raise ValueError("portable renderer refused this geometry")
     # Each text rectangle gets a clip region; text remains legible at native geometry.
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{caps.width}" height="{caps.height}" viewBox="0 0 {caps.width} {caps.height}" role="img" aria-label="Portable Flux display preview">']
@@ -139,18 +201,22 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
         if cmd[0] == "present":
             continue
         x,y,w,h = cmd[1]
-        bg = cmd[-1]
+        bg = cmd[4] if cmd[0] == "text" else cmd[2]
         parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{rgb(bg,d["format"])}"/>')
         if cmd[0] == "text":
             s,fg = cmd[2:4]
-            s = s[:w//caps.cell_w]
-            fs = min(caps.cell_h - 1, caps.cell_w*5//3)
+            scale = cmd[5]
+            cw,ch = caps.cell_w*scale,caps.cell_h*scale
+            s = s[:w//cw]
+            fs = min(ch - 1, cw*5//3)
             if not s or fs < 1:
                 continue
             parts.append(f'<clipPath id="r{i}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></clipPath>')
-            parts.append(f'<text x="{x}" y="{y+(h-caps.cell_h)//2+caps.cell_h-2}" font-family="monospace" font-size="{fs}" textLength="{len(s)*caps.cell_w}" lengthAdjust="spacingAndGlyphs" fill="{rgb(fg,d["format"])}" clip-path="url(#r{i})">{escape(s)}</text>')
+            parts.append(f'<text x="{x}" y="{y+(h-ch)//2+ch-2*scale}" font-family="monospace" font-size="{fs}" textLength="{len(s)*cw}" lengthAdjust="spacingAndGlyphs" fill="{rgb(fg,d["format"])}" clip-path="url(#r{i})">{escape(s)}</text>')
     parts.append("</svg>")
     bits = BITS[d["format"]]
     return {"profile":p,"svg":"".join(parts),"frame_bytes":(caps.width*caps.height*bits+7)//8,
             "scanline_bytes":(caps.width*bits+7)//8, "commands":len(commands)-1,
-            "layout":"expanded" if layout.kind == 1 else "compact"}
+            "layout":"expanded" if layout.kind == 1 else "compact",
+            "dashboard":dashboard or scan, "view":"scan" if scan else "dashboard" if dashboard else "legacy",
+            "widgets":{k:bool(getattr(sig,k).h) for k in ("meter","spectrum","waterfall")} if dashboard and not scan else {"spectrum":True,"waterfall":True} if scan else {}}

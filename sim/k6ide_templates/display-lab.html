@@ -17,6 +17,10 @@
 </section><section class="panel"><div class="label">Device profile</div>
 <label>Display target<select id="profile">{% for p in profiles %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select></label>
 <p id="note" class="note"></p>
+<label>View<select id="view"><option value="dashboard">Adaptive dashboard</option><option value="scan">Dedicated spectrum / waterfall</option><option value="legacy">Basic status view</option></select></label>
+<label>Simulated signal intensity<input type="range" id="level" min="0" max="255" value="170"></label>
+<div class="buttons"><button id="advance" type="button">Advance signal</button></div>
+<p id="widgets" class="note"></p>
 <div class="label">Virtual VFO</div>
 <div class="buttons"><button type="button" data-vfo="a" aria-pressed="true">VFO A</button><button type="button" data-vfo="b" aria-pressed="false">VFO B</button></div>
 <label>VFO A (MHz)<input id="frequency" value="146.520" inputmode="decimal" maxlength="10"></label>
@@ -26,9 +30,9 @@
 <p id="error" role="alert"></p><p class="note">All non-K6 profiles are synthetic. UV-21 specifications are intentionally not assumed.</p>
 </section></div></main>
 <script>
-const el=id=>document.getElementById(id);let active='a',generation=0,currentURL=null,timer;
+const el=id=>document.getElementById(id);let active='a',generation=0,currentURL=null,timer,frame=0;
 async function refresh(){
- const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value});
+ const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value,view:el('view').value,level:el('level').value,frame});
  try{
  const response=await fetch('/api/display-preview?'+q,{cache:'no-store'}),r=await response.json();
  if(n!==generation)return;
@@ -38,14 +42,15 @@ async function refresh(){
  img.src=url;if(currentURL)URL.revokeObjectURL(currentURL);currentURL=url;
  el('title').textContent=p.label;el('geometry').textContent=d.width+' × '+d.height+' · '+d.format;
  el('layout').textContent=r.layout;el('frame').textContent=r.frame_bytes.toLocaleString()+' B';el('line').textContent=r.scanline_bytes.toLocaleString()+' B';
- el('note').textContent=p.notes;el('services').replaceChildren();
+ el('note').textContent=p.notes;el('widgets').textContent=r.dashboard?'Visible regions: '+(Object.entries(r.widgets).filter(([k,v])=>v).map(([k])=>k).join(', ')||'essential radio status only'):'Basic status view';el('services').replaceChildren();
  for(const [k,v] of Object.entries(p.services)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;el('services').append(dt,dd)}
  el('error').textContent='';
  }catch(e){if(n===generation)el('error').textContent=e.message}
 }
-for(const id of ['profile','status'])el(id).addEventListener('change',refresh);
-for(const id of ['frequency','secondary'])el(id).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,180)});
+for(const id of ['profile','status','view'])el(id).addEventListener('change',refresh);
+for(const id of ['frequency','secondary','level'])el(id).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,180)});
 document.querySelectorAll('[data-vfo]').forEach(b=>b.onclick=()=>{active=b.dataset.vfo;document.querySelectorAll('[data-vfo]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refresh()});
+el('advance').onclick=()=>{frame=(frame+1)%1000001;refresh()};
 window.addEventListener('pagehide',()=>{if(currentURL)URL.revokeObjectURL(currentURL)});
 refresh();
 </script></body></html>

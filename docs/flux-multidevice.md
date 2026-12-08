@@ -145,3 +145,49 @@ HTTP endpoints responded, including the live K6 state (running without a fault)
 and portable color preview. The focused 23-test regression suite passed.
 No browser visual/physical hardware parity or production firmware size change
 is claimed by this host-only checkpoint.
+
+## Adaptive widgets checkpoint — 2026-12-08
+
+`c/common/flux_widgets.{h,c}` adds optional scaled-font rendering, signal
+meters, spectrum traces and circular-history waterfalls over the existing
+rectangle/text display service. The scaled-text callback is separate from the
+previous display ops structure, preserving that contract. Fonts are sized by
+integer multiples of native cells, fitting the complete label where possible;
+otherwise the default text renderer handles clipping. The dashboard reserves
+mandatory radio status and uses optional regions for a meter and graphs; a
+separate scan view gives the graphs most of the screen even on small mono
+panels. The existing K6 firmware renderer and module ABI are unchanged.
+
+Signals are caller-owned normalized 8-bit intensities, not calibrated power.
+Horizontal downsampling max-pools bins to preserve narrow peaks; expansion
+uses nearest-neighbor bins. Waterfall history has explicit dimensions, stride,
+byte length and newest-row index; successive ring indices contain older rows.
+Invalid metadata is rejected before drawing. The history is neither allocated
+nor mutated by the widget. Color panels get a 16-step RGB565 intensity palette,
+grayscale gets 16 levels, and monochrome uses a fixed threshold of 128.
+Adjacent equal-color pixels are coalesced into horizontal runs. A future board
+backend can replace individual rectangle transfers with a scanline/tile sink;
+no real LCD throughput or RF timing has yet been measured. No calibrated axis,
+adaptive noise-floor threshold, or RF acquisition is implemented here.
+
+The display lab now offers basic, adaptive dashboard and dedicated scan views,
+a normalized intensity slider and manual time advancement through deterministic
+synthetic signal history. All five display profiles render scan mode. The K6
+and grayscale dashboards show the meter but omit graphs; the two color profiles
+show all three widgets; the minimum profile keeps essential status only. The
+SVG backend remains an approximation and the demo does not use real RF samples.
+
+Validation: 56 focused/legacy regression tests passed, including release module
+builds. Native raster tests verify max pooling, nearest-neighbor expansion,
+ring wrap/stride/length, clipping, font scale, meter endpoints and error
+propagation. The native widget test also passed ASan/UBSan. The Cortex-M0
+widget object is 2,146 B text with zero data/BSS, before linking; it references
+AEABI division and memory-clear helpers. This is not a linked firmware budget or
+proof of real-time suitability. The live loopback workbench served dashboard
+and scan previews with a running K6 emulator and no reported fault, then was
+stopped. Browser visual inspection and hardware tests remain outstanding.
+
+Next: define a real raster/tile backend and budgeted redraw scheduler, move
+frequency-axis metadata and normalization into a portable signal-view contract,
+and add the board-level RF service and target-aware module admission. Avoid
+binding display refresh to RF acquisition cadence.
