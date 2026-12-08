@@ -23,6 +23,7 @@
 #ifndef K6UI_H
 #define K6UI_H
 #include "../k6_mod.h"
+#include "../../common/flux_input.h"
 
 #ifndef UI_HOLD_MS
 #define UI_HOLD_MS 15000u          /* the end screen, unless a key comes first */
@@ -31,10 +32,6 @@
 #ifndef UI_LOG_N
 #define UI_LOG_N 3                 /* the log's lines at most (lb - lt + 1) */
 #endif
-#define UI_GPIOB 0x48000400u
-#define UI_GPIOC 0x48000800u
-#define UI_GPIOF 0x48001400u
-#define UI_ROWS_B ((1u << 0) | (1u << 4) | (1u << 9) | (1u << 10) | (1u << 11))
 
 #define UI_FN static __attribute__((unused, noinline))
 
@@ -169,33 +166,7 @@ UI_FN void ui_begin(ui_t *u, const k6_api_t *api, const char *title, const char 
 
 /* ---- the keypad ---- */
 
-static const char UI_KEYS[24] = {0,   'A', 0,   'B', '7', '8', '#', '9', '4', '5', '0', '6',
-                                 '1', '2', '*', '3', 'M', 'U', 'X', 'D', 'V', 'W', 0,   'N'};
-static const uint8_t UI_ROWPIN[6] = {0xFF, 0, 4, 10, 11, 9};
-
-UI_FN uint32_t ui_rd(uint32_t a) { return *(volatile uint32_t *)(uintptr_t)a; }
-UI_FN void ui_wr(uint32_t a, uint32_t v) { *(volatile uint32_t *)(uintptr_t)a = v; }
-
-/* the key held now (0: none); only on an image with the screen (key_poll: level 4) */
-UI_FN int ui_scan(ui_t *u) {
-  int ph, k = 0;
-  if (!u->on || !u->api->key_poll()) return 0;
-  for (ph = 0; ph < 6 && !k; ph++) {
-    uint32_t c, col;
-    ui_wr(UI_GPIOB + 0x18, UI_ROWS_B);
-    if (ph) ui_wr(UI_GPIOB + 0x28, 1u << UI_ROWPIN[ph]);
-    u->api->delay_us(5);
-    c = ui_rd(UI_GPIOC + 0x10);
-    if (!(c & (1u << 13))) col = 0;
-    else if (!(c & (1u << 14))) col = 1;
-    else if (!(ui_rd(UI_GPIOF + 0x10) & (1u << 6))) col = 2;
-    else if (!(ui_rd(UI_GPIOB + 0x10) & (1u << 14))) col = 3;
-    else continue;
-    k = UI_KEYS[4 * ph + col];
-  }
-  ui_wr(UI_GPIOB + 0x18, UI_ROWS_B);
-  return k;
-}
+#include "k6_keypad.h"
 
 /* a key press: the key once it reads the same twice at least 10 ms apart; UP and DOWN repeat.
    Call it often (every 10-100 ms); 0 most of the time. Without the screen: 0, always. */
@@ -205,23 +176,12 @@ UI_FN int ui_key(ui_t *u) {
   if (!u->on) return 0;
   if (km_power_switch_off()) return 'X';
   t = u->api->ms();
-  if (t - u->t_key < 10) return 0;
+  if (!flux_key_due(t, u->t_key)) return 0;
   u->t_key = t;
   k = ui_scan(u);
-  if (k != u->raw) {
-    u->raw = (uint8_t)k;
-    return 0;
-  }
-  if (k != u->key) {
-    u->key = (uint8_t)k;
-    u->t_rep = t + 400;
-    return k;
-  }
-  if (k && (k == 'U' || k == 'D') && (int32_t)(t - u->t_rep) >= 0) {
-    u->t_rep = t + 150;
-    return k;
-  }
-  return 0;
+  flux_key_event_t ev = flux_key_sample(&u->raw, &u->key, &u->t_rep,
+                                        (uint8_t)k, t, 400, 150);
+  return ev.kind == FLUX_KEY_PRESS || ev.kind == FLUX_KEY_REPEAT ? ev.key : 0;
 }
 
 /* wait (up to 3 s) until no key is held */
