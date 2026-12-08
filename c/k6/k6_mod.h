@@ -295,6 +295,13 @@ typedef struct k6_api {
 #define KM_DATE(day, mon, yr) ((uint32_t)(day) | (uint32_t)(mon) << 8 | (uint32_t)(yr) << 16)
 #define KM_DAY_MS 86400000u
 
+#define KM_LCD_WIDTH 128
+#define KM_LCD_HEIGHT 64
+#define KM_LCD_COLS 21
+#define KM_LCD_LINES 6
+#define KM_LCD_CELL_W 6
+#define KM_LCD_CELL_H 10
+
 #define KM_WF_TOP 21                /* lcd_wf's first pixel row */
 #define KM_WF_ROWS 30
 

@@ -1,0 +1,84 @@
+# Flux multi-device architecture — initial display contract
+
+Status: portable C prototype, host-tested. No production firmware or module ABI
+change. The UV-21 hardware is not yet identified. Do not use this work to flash it.
+
+## Boundary and migration
+
+Keep a single Flux project. Separate board identity (MCU, memory, bootloader,
+pins), device services (display, keys, clock, storage, serial, audio, RF) and
+portable behavior (VFO, channel logic, modules, layouts). RF chip capabilities
+must be independent of display and board identity. Avoid direct register and
+GPIO access in new portable modules; keep it behind board-specific adapters.
+Unsupported services must report unavailable, not emulate success. Never infer
+TX capability from the screen, RF chip family or an unverified board profile.
+
+Existing K6 modules use a fixed six-line 21-character screen, 128-pixel-wide
+monochrome waterfall and custom glyphs. They also may directly scan KD32 GPIO.
+Retain all existing API table offsets and level semantics. A legacy display
+adapter can preserve the old text canvas, glyphs and waterfall. That alone
+does not confer binary compatibility: architecture, relocations, ABI, memory
+map and direct peripheral accesses must be checked separately. Keep existing
+K6 binaries target-bound; a future portable module manifest must declare
+required service capabilities and compatible ABI/target.
+
+## Display service
+
+The new c/common/flux_display.{h,c} contract reports logical width, height,
+native pixel format and default font metrics. The board adapter owns rotation,
+pixel transport, font rasterization, clipping at glyph level and physical
+panel initialization. Logical coordinates start at the top-left. Rectangles
+are half-open. Pixel values are canonical mono ink (0/1), gray4 (0..15), or
+RGB565 (the driver converts wire byte order if needed). No allocation or
+framebuffer is required by the contract.
+
+Portable views use semantic roles for background, text, muted, accent,
+selection, RX, TX and warning. Mono retains inverse selection and explicit
+labels; never rely on color alone for safety or status. Colors in this initial
+palette are provisional. A later theme provider can substitute role colors
+without changing the view. The display backend must render text within the
+supplied rectangle; text is borrowed for the duration of the callback.
+
+Layout is based on available font cells rather than model name: compact needs
+12 columns and 5 rows; expanded needs 20 columns and 9 rows. Both reserve
+header, active/secondary VFO and footer; detail gets remaining height and may
+be omitted. The sample status renderer is a smoke-test reference, not a
+replacement for the current K6 VFO. More sophisticated layouts (side-by-side,
+larger frequency fonts, spectrum and waterfall) follow after driver integration.
+
+For a color panel avoid a mandatory full framebuffer: at 128x160 RGB565 it
+would cost 40,960 bytes. A single scanline costs 256 bytes; eight rows cost
+2,048 bytes. These are example dimensions, not measured UV-21 specifications.
+Use tiles/line buffers, dirty regions and bounded display flush scheduling to
+protect RF/audio deadlines. Start with opaque rectangle and text primitives;
+optional accelerators (blit, palette waterfall, scrolling) can be added once
+a target proves them.
+
+Designer themes need a versioned responsive schema: anchors, priority,
+minimum size, optional regions and semantic roles. Keep existing fixed K6
+theme packages unchanged and reject incompatible packages unless an explicit
+compatibility adapter exists. Do not silently reinterpret existing binary art.
+
+## Next integration sequence
+
+1. Build a real K6 adapter around its existing embedded-graphics draw target;
+   keep old VFO rendering and module ABI in place until pixel/behavior parity.
+   Rust/C boundary and link-size budget are explicit gates.
+2. Implement normalized keypad events (press/release/repeat/hold) on a board
+   service; move direct GPIO users to adapters. Keep established K6 shortcuts.
+3. Add RF/audio/storage/serial service contracts with capability discovery;
+   do not put RF register maps into the generic interface.
+4. Add target profiles to the emulator, workbench, screenshot protocol,
+   Designer and Catalog. Preserve legacy K6 screenshot wire format; negotiate
+   dimensions, pixel format, stride and encoding for new targets. Simulated
+   color profiles are not hardware evidence.
+5. Identify the actual UV-21 MCU, display controller, orientation, RF chip,
+   programming protocol and recovery path. No production target profile
+   until evidence is available.
+6. Validate hardware with RX-only bring-up before enabling any TX path.
+   Compare flash/RAM/stack, timing, input semantics and RF/audio regressions.
+
+The initial tests cover 128x64 mono, synthetic 128x160 portrait RGB565,
+240x135 landscape RGB565, 96x64 gray4, minimum and invalid geometries,
+clipping, legacy line geometry, role mapping, selected VFO rendering and
+backend error propagation. None establishes hardware behavior.

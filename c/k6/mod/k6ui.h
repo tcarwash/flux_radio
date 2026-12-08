@@ -27,7 +27,7 @@
 #ifndef UI_HOLD_MS
 #define UI_HOLD_MS 15000u          /* the end screen, unless a key comes first */
 #endif
-#define UI_COLS 21
+#define UI_COLS KM_LCD_COLS
 #ifndef UI_LOG_N
 #define UI_LOG_N 3                 /* the log's lines at most (lb - lt + 1) */
 #endif
@@ -158,7 +158,7 @@ UI_FN void ui_begin(ui_t *u, const k6_api_t *api, const char *title, const char 
   u->t_fl = u->t_key = u->t_rep = 0;
   for (i = 0; i < UI_LOG_N; i++) u->log[i][0] = 0;
   if (!u->on) return;
-  for (i = 0; i < 6; i++) api->lcd_text(i, "");
+  for (i = 0; i < KM_LCD_LINES; i++) api->lcd_text(i, "");
   ui_text(u, 0, title);
   ui_text(u, 1, status);
   /* -1: no display (a test bench's image): no screen, and no end screen to wait on */
