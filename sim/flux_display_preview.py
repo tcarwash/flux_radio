@@ -1,0 +1,156 @@
+"""Display-only workbench: invoke the shared C renderer, not a Python layout clone.
+
+Synthetic profiles are never accepted by the firmware emulator or flasher.
+The host SVG adapter approximates fonts; it does not emulate a physical LCD.
+"""
+from __future__ import annotations
+import ctypes as C
+from functools import lru_cache
+from html import escape
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "radios/profiles/devices.json"
+FORMATS = {"mono1": 1, "gray4": 2, "rgb565": 3}
+BITS = {"mono1": 1, "gray4": 4, "rgb565": 16}
+SERVICES = {"display", "input", "rf", "audio", "storage"}
+STATUS = {"idle": ("IDLE FM", 1), "rx": ("RX FM", 6),
+          "tx-preview": ("TX PREVIEW", 7), "warning": ("WARNING", 8)}
+
+
+def load_profiles(path=MANIFEST):
+    data = json.loads(Path(path).read_text())
+    if data.get("schema") != 1 or not isinstance(data.get("devices"), list):
+        raise ValueError("unsupported device profile schema")
+    profiles = {}
+    for p in data["devices"]:
+        key, d = p["id"], p["display"]
+        if not re.fullmatch(r"[a-z0-9-]{1,64}", key) or key in profiles:
+            raise ValueError("invalid or duplicate profile identity")
+        if d["format"] not in FORMATS or any(type(d[n]) is not int for n in ("width","height","cell_w","cell_h")):
+            raise ValueError("invalid display format or geometry")
+        if not (1 <= d["cell_w"] <= 64 and 1 <= d["cell_h"] <= 64 and
+                12*d["cell_w"] <= d["width"] <= 1024 and
+                5*d["cell_h"] <= d["height"] <= 1024):
+            raise ValueError("display outside preview bounds")
+        if set(p["services"]) != SERVICES or not set(p["services"].values()) <= {"available","simulated","unknown","unavailable"}:
+            raise ValueError("invalid service capabilities")
+        if p["evidence"] == "synthetic":
+            if p["execution"] != "display-preview" or p["services"] != {
+                    "display":"simulated","input":"simulated","rf":"unavailable",
+                    "audio":"unavailable","storage":"unavailable"}:
+                raise ValueError("synthetic profiles must be display-only")
+        elif (key, p["evidence"], p["execution"]) != ("k6-fd6818b","established-display","k6-emulator"):
+            raise ValueError("unrecognized hardware evidence")
+        elif d != {"width":128,"height":64,"format":"mono1","cell_w":6,"cell_h":10}:
+            raise ValueError("K6 legacy display geometry mismatch")
+        profiles[key] = p
+    return profiles
+
+
+class Caps(C.Structure):
+    _fields_ = [("width", C.c_uint16), ("height", C.c_uint16),
+                ("format", C.c_uint8), ("cell_w", C.c_uint8), ("cell_h", C.c_uint8)]
+
+
+class Rect(C.Structure):
+    _fields_ = [(k,C.c_uint16) for k in ("x","y","w","h")]
+
+
+Fill = C.CFUNCTYPE(None,C.c_void_p,Rect,C.c_uint16)
+Text = C.CFUNCTYPE(None,C.c_void_p,Rect,C.c_char_p,C.c_uint16,C.c_uint16)
+Present = C.CFUNCTYPE(C.c_int,C.c_void_p)
+
+
+class Layout(C.Structure):
+    _fields_ = [("kind", C.c_int)] + [(k,Rect) for k in ("header","primary","secondary","detail","footer")]
+
+
+class Ops(C.Structure):
+    _fields_ = [("ctx",C.c_void_p),("fill",Fill),("text",Text),("present",Present)]
+
+
+class View(C.Structure):
+    _fields_ = [(n,C.c_char_p) for n in ("header","primary","secondary","detail","footer")] + [
+        ("active_secondary",C.c_uint8),("status_role",C.c_int)]
+
+
+@lru_cache(maxsize=1)
+def renderer():
+    # Compile only trusted checked-in sources, never input from a request.
+    # The loaded object survives unlink on the Linux workbench host.
+    with tempfile.TemporaryDirectory(prefix="flux-preview-") as directory:
+        lib = Path(directory) / "display.so"
+        subprocess.run(["cc","-std=c99","-O2","-fPIC","-shared","-Wall","-Wextra","-Werror",
+                        str(ROOT/"c/common/flux_display.c"),"-o",str(lib)],
+                       check=True, capture_output=True, timeout=20)
+        dll = C.CDLL(str(lib))
+    dll.flux_display_status.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(View)]
+    dll.flux_display_status.restype = C.c_int
+    dll.flux_display_layout.argtypes = [C.POINTER(Caps),C.POINTER(Layout)]
+    dll.flux_display_layout.restype = C.c_int
+    return dll
+
+
+def rgb(value, fmt):
+    if fmt == "mono1":
+        return "#172018" if value else "#e7e6d6"
+    if fmt == "gray4":
+        v = value * 17
+        return f"#{v:02x}{v:02x}{v:02x}"
+    r,g,b = (value >> 11) & 31,(value >> 5) & 63,value & 31
+    return f"#{r*255//31:02x}{g*255//63:02x}{b*255//31:02x}"
+
+
+def render(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500"):
+    profiles = load_profiles()
+    if profile_id not in profiles or active not in ("a","b") or status not in STATUS:
+        raise ValueError("unknown profile, VFO or preview status")
+    if any(not re.fullmatch(r"[0-9]{1,4}\.[0-9]{3,5}", f) for f in (frequency,secondary)):
+        raise ValueError("frequency must be in MHz with 3–5 decimals")
+    p = profiles[profile_id]
+    d = p["display"]
+    caps = Caps(d["width"],d["height"],FORMATS[d["format"]],d["cell_w"],d["cell_h"])
+    layout = Layout()
+    dll = renderer()
+    if not dll.flux_display_layout(C.byref(caps),C.byref(layout)):
+        raise ValueError("portable renderer refused this geometry")
+    commands = []
+    def fill(ctx, r, color):
+        commands.append(("fill",(r.x,r.y,r.w,r.h),color))
+    def text(ctx, r, s, fg, bg):
+        commands.append(("text",(r.x,r.y,r.w,r.h),s.decode("ascii"),fg,bg))
+    def present(ctx):
+        commands.append(("present",))
+        return 0
+    ops = Ops(None,Fill(fill),Text(text),Present(present))
+    header, role = STATUS[status]
+    view = View(header.encode(),f"A {frequency}".encode(),f"B {secondary}".encode(),
+                b"S5 | SIMULATED",b"MENU    SCAN",active=="b",role)
+    if dll.flux_display_status(C.byref(caps),C.byref(ops),C.byref(view)) != 0:
+        raise ValueError("portable renderer refused this geometry")
+    # Each text rectangle gets a clip region; text remains legible at native geometry.
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{caps.width}" height="{caps.height}" viewBox="0 0 {caps.width} {caps.height}" role="img" aria-label="Portable Flux display preview">']
+    for i, cmd in enumerate(commands):
+        if cmd[0] == "present":
+            continue
+        x,y,w,h = cmd[1]
+        bg = cmd[-1]
+        parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{rgb(bg,d["format"])}"/>')
+        if cmd[0] == "text":
+            s,fg = cmd[2:4]
+            s = s[:w//caps.cell_w]
+            fs = min(caps.cell_h - 1, caps.cell_w*5//3)
+            if not s or fs < 1:
+                continue
+            parts.append(f'<clipPath id="r{i}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></clipPath>')
+            parts.append(f'<text x="{x}" y="{y+(h-caps.cell_h)//2+caps.cell_h-2}" font-family="monospace" font-size="{fs}" textLength="{len(s)*caps.cell_w}" lengthAdjust="spacingAndGlyphs" fill="{rgb(fg,d["format"])}" clip-path="url(#r{i})">{escape(s)}</text>')
+    parts.append("</svg>")
+    bits = BITS[d["format"]]
+    return {"profile":p,"svg":"".join(parts),"frame_bytes":(caps.width*caps.height*bits+7)//8,
+            "scanline_bytes":(caps.width*bits+7)//8, "commands":len(commands)-1,
+            "layout":"expanded" if layout.kind == 1 else "compact"}

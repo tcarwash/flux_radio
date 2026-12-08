@@ -1,0 +1,80 @@
+"""Exercise the actual portable C renderer and isolate it from radio operations."""
+from copy import deepcopy
+import json
+from xml.etree import ElementTree as ET
+import pytest
+from sim.flux_display_preview import load_profiles, render, rgb
+
+NS = {"s": "http://www.w3.org/2000/svg"}
+
+@pytest.mark.parametrize("profile,geometry,layout,bytes_,line", [
+    ("k6-fd6818b",(128,64),"compact",1024,16),
+    ("virtual-color-portrait",(128,160),"expanded",40960,256),
+    ("virtual-color-landscape",(240,135),"expanded",64800,480),
+    ("virtual-gray",(96,64),"compact",3072,48),
+    ("virtual-mono-small",(72,50),"compact",450,9),
+])
+def test_real_renderer(profile,geometry,layout,bytes_,line):
+    r = render(profile)
+    root = ET.fromstring(r["svg"])
+    w,h = geometry
+    assert root.attrib["viewBox"] == f"0 0 {w} {h}"
+    assert r["layout"] == layout
+    assert (r["frame_bytes"],r["scanline_bytes"]) == (bytes_,line)
+    for rect in root.findall(".//s:rect",NS):
+        x,y,rw,rh = (int(rect.attrib[k]) for k in ("x","y","width","height"))
+        assert 0 <= x < w and 0 <= y < h and x+rw <= w and y+rh <= h
+    text = [node.text for node in root.findall("s:text",NS)]
+    assert "RX FM" in text and "A 146.520" in text and "B 443.500" in text
+    assert any(s.startswith("S5") for s in text) == (profile != "virtual-mono-small")
+
+def test_selection_and_color():
+    def fill(profile,active,status):
+        root=ET.fromstring(render(profile,active,status)["svg"])
+        return [r.attrib["fill"] for r in root.findall("s:rect",NS)]
+    assert fill("k6-fd6818b","a","rx") != fill("k6-fd6818b","b","rx")
+    assert fill("virtual-color-portrait","a","rx") != fill("virtual-color-portrait","b","rx")
+    def header_color(status):
+        root=ET.fromstring(render("virtual-color-portrait",status=status)["svg"])
+        return root.find("s:text",NS).attrib["fill"]
+    assert len({header_color("rx"),header_color("tx-preview"),header_color("warning")}) == 3
+    assert rgb(0xf800,"rgb565") == "#ff0000"
+
+@pytest.mark.parametrize("kwargs",[
+    {"profile_id":"uv21-unverified"},
+    {"active":"c"},
+    {"status":"tx"},
+    {"frequency":"<svg>"},
+    {"secondary":"1.0"},
+])
+def test_invalid_preview(kwargs):
+    with pytest.raises(ValueError):
+        render(**({"profile_id":"k6-fd6818b"} | kwargs))
+
+def test_synthetic_profile_cannot_claim_hardware(tmp_path):
+    profiles=list(load_profiles().values())
+    p=deepcopy(profiles[1])
+    p["services"]["rf"]="available"
+    path=tmp_path/"profiles.json"
+    path.write_text(json.dumps({"schema":1,"devices":[p]}))
+    with pytest.raises(ValueError,match="display-only"):
+        load_profiles(path)
+    p=deepcopy(profiles[1])
+    p["execution"]="k6-emulator"
+    path.write_text(json.dumps({"schema":1,"devices":[p]}))
+    with pytest.raises(ValueError,match="display-only"):
+        load_profiles(path)
+
+def test_workbench_routes_are_independent():
+    pytest.importorskip("flask")
+    pytest.importorskip("unicorn")
+    from sim.k6ide import create_app
+    # No methods: any attempt to access the running K6 would fail.
+    client=create_app(object()).test_client()
+    page=client.get("/display-lab")
+    assert page.status_code==200 and b"Virtual color" in page.data
+    response=client.get("/api/device-profiles")
+    assert len(response.json["devices"])==5
+    response=client.get("/api/display-preview?profile=virtual-color-portrait&active=b&status=warning")
+    assert response.status_code==200 and "WARNING" in response.json["svg"]
+    assert client.get("/api/display-preview?profile=unknown").status_code==400

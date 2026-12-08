@@ -5,6 +5,7 @@ import argparse
 from collections import deque
 import json
 import threading
+import subprocess
 import time
 from pathlib import Path
 from typing import Protocol
@@ -453,6 +454,30 @@ def create_app(workbench: RadioAdapter):
     @app.get("/")
     def index():
         return render_template("index.html", state=workbench.state())
+
+    from sim.flux_display_preview import load_profiles, render as render_display_preview
+
+    @app.get("/display-lab")
+    def display_lab():
+        return render_template("display-lab.html", profiles=list(load_profiles().values()))
+
+    @app.get("/api/device-profiles")
+    def api_device_profiles():
+        return jsonify(schema=1, devices=list(load_profiles().values()))
+
+    @app.get("/api/display-preview")
+    def api_display_preview():
+        try:
+            return jsonify(render_display_preview(
+                request.args.get("profile", "k6-fd6818b"),
+                active=request.args.get("active", "a"),
+                status=request.args.get("status", "rx"),
+                frequency=request.args.get("frequency", "146.520"),
+                secondary=request.args.get("secondary", "443.500")))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        except (OSError, subprocess.SubprocessError):
+            return jsonify(error="Portable preview compiler/backend unavailable"), 503
 
     @app.get("/api/state")
     def api_state():

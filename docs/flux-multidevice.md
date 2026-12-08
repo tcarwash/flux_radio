@@ -113,3 +113,35 @@ suite passed. Hardware and interactive emulator parity remain unverified.
 Next: connect portable views to a real display adapter without replacing the
 legacy module path; define a target identity/capability manifest and simulated
 color display backend; then migrate input consumers and RF/audio services.
+
+## Display lab checkpoint — 2026-12-08
+
+The version-1 profile manifest is `radios/profiles/devices.json`. It separates
+profile identity, evidence, execution mode, display geometry and service state.
+The established K6 profile describes its known display; RF/audio/storage are
+intentionally not asserted by this display manifest. Synthetic profiles are
+strictly display-only and cannot claim RF, audio, storage or firmware execution.
+This is not yet a hardware discovery, module admission or flashing manifest.
+
+The browser workbench now links to `/display-lab`. It offers five profiles,
+VFO selection, frequency editing and explicit idle/RX/TX-preview/warning status.
+The preview compiles the checked-in portable C renderer into a temporary host
+shared object (requires a C compiler), caches it in-process, and invokes its
+layout, semantic palette and draw callbacks using ctypes. The SVG backend clips
+text to the native pixel geometry and approximates fonts. It is not a physical
+LCD driver or a bit-exact pixel emulator. The K6 Unicorn board and virtual SPI
+remain independent; preview routes do not access either. No UV-21 profile is
+claimed until hardware evidence exists.
+
+Run on the development host from the worktree (Linux, Python, Flask, Unicorn,
+and cc):
+
+    .venv/bin/python -m sim.k6ide --host 127.0.0.1 --port 5056
+
+Open http://127.0.0.1:5056/display-lab on that host. Use the existing trusted-LAN
+binding option only on a trusted network; the workbench is unauthenticated.
+The temporary loopback server was started and tested, then stopped. All six
+HTTP endpoints responded, including the live K6 state (running without a fault)
+and portable color preview. The focused 23-test regression suite passed.
+No browser visual/physical hardware parity or production firmware size change
+is claimed by this host-only checkpoint.

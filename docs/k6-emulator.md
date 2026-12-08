@@ -128,3 +128,10 @@ get the radio back to its normal running screen (remove/reseat the battery if it
 a cable session), connect the cable, and substitute the current `/dev/ttyUSB*` path if it differs.
 The file contains factory calibration. Keep it local and do not commit or share it. No `--key-file`
 is needed for this backup.
+
+### Multi-device display lab
+
+Open `/display-lab` in the browser workbench to compare the portable C renderer
+across five monochrome, grayscale and color display profiles. It needs a host C
+compiler (`cc`) and does not execute firmware on the synthetic profiles or
+interact with the virtual K6 board. See [multi-device architecture](flux-multidevice.md).

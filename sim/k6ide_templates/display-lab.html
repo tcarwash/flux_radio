@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flux · Display lab</title>
+<style>
+:root{color-scheme:dark;--bg:#101615;--panel:#18211e;--line:#30423b;--muted:#9aada4;--ink:#eef6f0;--lime:#c8f169;--mint:#64d6a3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:26px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-weight:800;letter-spacing:.1em;color:var(--lime)}a{color:var(--mint)}h1{font-size:36px;line-height:1.1;margin-bottom:10px}p{color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr);gap:18px}.panel{border:1px solid var(--line);background:var(--panel);padding:20px;border-radius:16px}.stage{background:#090d0b;min-height:400px;display:grid;place-items:center;padding:20px;border-radius:12px;overflow:hidden}.stage img{max-width:100%;max-height:480px;image-rendering:pixelated;object-fit:contain}.label{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--mint);font-weight:700}.tag{border:1px solid var(--line);padding:4px 10px;border-radius:99px;color:var(--muted);font-size:12px}.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.fact{background:#111815;border:1px solid var(--line);padding:10px;border-radius:8px}.fact small{display:block;color:var(--muted);font-size:11px}.fact strong{font-variant-numeric:tabular-nums}label{display:block;margin-top:14px;color:var(--muted);font-size:13px}select,input,button{font:inherit}select,input{display:block;width:100%;background:#101615;color:var(--ink);border:1px solid var(--line);padding:9px;border-radius:8px;margin-top:4px}.buttons{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}button{border:1px solid var(--line);background:#26342d;color:var(--ink);padding:9px 12px;border-radius:8px;cursor:pointer}button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}.note{font-size:12px;color:var(--muted)}#error{color:#ff9a8c}dl{display:grid;grid-template-columns:1fr 1fr;font-size:13px;gap:5px}dt{color:var(--muted)}dd{margin:0;text-align:right}@media(max-width:760px){.layout{grid-template-columns:1fr}.stage{min-height:280px}main{padding:15px}}
+</style></head>
+<body><main>
+<header><div class="brand">FLUX / DEVICE LAB</div><a href="/">← Live K6 workbench</a></header>
+<h1>One UI, different radios.</h1><p>Run the portable C renderer on interchangeable virtual panels. No firmware, RF or physical radio is controlled by this lab.</p>
+<div class="layout"><section class="panel">
+<div class="label">Portable display preview</div><h2 id="title">Loading preview</h2>
+<div class="stage"><img id="preview" alt="Portable Flux screen"></div>
+<div class="facts"><div class="fact"><small>Native geometry</small><strong id="geometry">—</strong></div><div class="fact"><small>Layout</small><strong id="layout">—</strong></div><div class="fact"><small>Packed full frame</small><strong id="frame">—</strong></div><div class="fact"><small>One packed scanline</small><strong id="line">—</strong></div></div>
+<p class="note">Buffer estimates exclude driver overhead and alignment. Preview fonts approximate the LCD, rather than reproducing its physical controller.</p>
+</section><section class="panel"><div class="label">Device profile</div>
+<label>Display target<select id="profile">{% for p in profiles %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select></label>
+<p id="note" class="note"></p>
+<div class="label">Virtual VFO</div>
+<div class="buttons"><button type="button" data-vfo="a" aria-pressed="true">VFO A</button><button type="button" data-vfo="b" aria-pressed="false">VFO B</button></div>
+<label>VFO A (MHz)<input id="frequency" value="146.520" inputmode="decimal" maxlength="10"></label>
+<label>VFO B (MHz)<input id="secondary" value="443.500" inputmode="decimal" maxlength="10"></label>
+<label>Display status<select id="status"><option value="rx">Receiving</option><option value="idle">Idle</option><option value="tx-preview">Transmit color preview only</option><option value="warning">Warning</option></select></label>
+<div class="label" style="margin-top:20px">Profile capabilities</div><dl id="services"></dl>
+<p id="error" role="alert"></p><p class="note">All non-K6 profiles are synthetic. UV-21 specifications are intentionally not assumed.</p>
+</section></div></main>
+<script>
+const el=id=>document.getElementById(id);let active='a',generation=0,currentURL=null,timer;
+async function refresh(){
+ const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value});
+ try{
+ const response=await fetch('/api/display-preview?'+q,{cache:'no-store'}),r=await response.json();
+ if(n!==generation)return;
+ if(!response.ok)throw Error(r.error||'Preview unavailable');
+ const p=r.profile,d=p.display,img=el('preview'),url=URL.createObjectURL(new Blob([r.svg],{type:'image/svg+xml'}));
+ img.style.width=Math.min(d.width*Math.max(1,Math.floor(Math.min(520/d.width,440/d.height))),520)+'px';
+ img.src=url;if(currentURL)URL.revokeObjectURL(currentURL);currentURL=url;
+ el('title').textContent=p.label;el('geometry').textContent=d.width+' × '+d.height+' · '+d.format;
+ el('layout').textContent=r.layout;el('frame').textContent=r.frame_bytes.toLocaleString()+' B';el('line').textContent=r.scanline_bytes.toLocaleString()+' B';
+ el('note').textContent=p.notes;el('services').replaceChildren();
+ for(const [k,v] of Object.entries(p.services)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;el('services').append(dt,dd)}
+ el('error').textContent='';
+ }catch(e){if(n===generation)el('error').textContent=e.message}
+}
+for(const id of ['profile','status'])el(id).addEventListener('change',refresh);
+for(const id of ['frequency','secondary'])el(id).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,180)});
+document.querySelectorAll('[data-vfo]').forEach(b=>b.onclick=()=>{active=b.dataset.vfo;document.querySelectorAll('[data-vfo]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refresh()});
+window.addEventListener('pagehide',()=>{if(currentURL)URL.revokeObjectURL(currentURL)});
+refresh();
+</script></body></html>
