@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "flux_display.h"
 
-const flux_display_caps_t flux_display_k6 = {128, 64, FLUX_PIXEL_MONO1, 6, 10};
-
 int flux_display_valid(const flux_display_caps_t *c) {
     return c && c->width && c->height && c->cell_w && c->cell_h &&
            c->cell_w <= c->width && c->cell_h <= c->height &&

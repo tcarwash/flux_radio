@@ -82,3 +82,34 @@ The initial tests cover 128x64 mono, synthetic 128x160 portrait RGB565,
 240x135 landscape RGB565, 96x64 gray4, minimum and invalid geometries,
 clipping, legacy line geometry, role mapping, selected VFO rendering and
 backend error propagation. None establishes hardware behavior.
+
+## Integration checkpoint — 2026-12-08
+
+The K6 display descriptor now lives in `radios/k6/display_profile.{h,c}`;
+its geometry is taken from the existing C module ABI constants. The generated
+Rust K6 legacy module renderers consume compile-time geometry via
+`apply-display-profile.py` in the firmware builder. The overlay refuses an
+unexpected legacy geometry or missing anchor and is idempotent. The native
+SC5260 page path, font, glyphs, waterfall and module ABI remain in place. The
+portable status renderer itself is not linked into the production K6 image.
+
+`c/common/flux_input.h` implements the portable single-key press/release/repeat
+policy; `c/k6/mod/k6_keypad.h` isolates existing K6 matrix scanning used by
+`k6ui.h`. Existing modules still consume only press and repeat events, with
+10 ms sample cadence, 400 ms initial repeat and 150 ms repeat interval. A direct
+key replacement reports a new press, not a separate release. The native Rust
+keypad and custom module scanners (SURF, GW, etc.) remain to be migrated.
+Long-press/accelerated-repeat semantics and a safe host-level input service are
+follow-up work. No new target should use the legacy K6 GPIO adapter.
+
+Matched default cable-only builds (baseline c00e430a vs this checkpoint):
+105,840-byte firmware binary in both; ELF text 105,828 B, data 12 B, BSS 17,204 B
+in both. This is not a full-feature pack or stack/timing qualification. The
+24 release modules compared against the unchanged develop tree all retain their
+exact sizes; 21 are byte-identical, alarm, ft8rx and rtls differ in bytes only.
+The combined 33-test display, input, overlay, capability and release-module
+suite passed. Hardware and interactive emulator parity remain unverified.
+
+Next: connect portable views to a real display adapter without replacing the
+legacy module path; define a target identity/capability manifest and simulated
+color display backend; then migrate input consumers and RF/audio services.

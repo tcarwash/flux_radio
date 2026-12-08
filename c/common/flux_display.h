@@ -32,7 +32,6 @@ typedef struct {
     int (*present)(void *); /* 0 success, negative error */
 } flux_display_ops_t;
 
-extern const flux_display_caps_t flux_display_k6;
 int flux_display_valid(const flux_display_caps_t *caps);
 int flux_display_layout(const flux_display_caps_t *caps, flux_layout_t *out);
 int flux_display_clip(const flux_display_caps_t *caps, flux_rect_t *rect);

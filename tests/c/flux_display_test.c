@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include <assert.h>
 #include "flux_display.h"
+#include "display_profile.h"
 #include "k6_mod.h"
 
 static int calls;
