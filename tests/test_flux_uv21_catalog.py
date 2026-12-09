@@ -107,6 +107,12 @@ def test_uv21_web_catalog_runs_real_modules():
         assert bad.value.code==400
         for module,ret in (("hello","00004829"),("apiprobe","00000055"),("rssimon","0000000a")):
             job=http(base,"/api/flux/run-module",{"id":module})
+            # The catalog API must answer immediately even while the
+            # emulated CPU thread holds the board lock for module loading.
+            t0=time.monotonic()
+            early=http(base,"/api/flux/job")
+            assert early["id"]==job["id"]
+            assert time.monotonic()-t0<3.0, "job status is blocked by emulator CPU lock"
             end=time.monotonic()+40
             while time.monotonic()<end:
                 status=http(base,"/api/flux/job")

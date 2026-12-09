@@ -50,6 +50,10 @@ def serve(source, image, host, port):
 
     class FluxWorkbench(workbench.Workbench):
         def __init__(self):
+            # Board execution can hold self.lock for many seconds while a
+            # Cortex-M4 module runs. Keep job status independent so polling
+            # never blocks on virtual CPU execution.
+            self.job_lock = threading.Lock()
             self.jobs = {"status":"idle"}
             self.sequence = 0
             super().__init__()
@@ -57,7 +61,7 @@ def serve(source, image, host, port):
         def submit(self, module_id):
             if module_id not in modules:
                 raise ValueError("no matching UV-21 module")
-            with self.lock:
+            with self.job_lock:
                 if self.jobs["status"] in ("queued","running"):
                     raise ValueError("module already running")
                 self.sequence += 1
@@ -67,8 +71,9 @@ def serve(source, image, host, port):
             return job.copy()
 
         def execute(self, job):
-            with self.lock:
+            with self.job_lock:
                 job["status"] = "running"
+            with self.lock:
                 board_obj = self.board
                 try:
                     m,(code,entry) = modules[job["module"]]
@@ -93,10 +98,13 @@ def serve(source, image, host, port):
                             raise RuntimeError("module refused line: " + match.group()[:80])
                     if any(r==0x36 and v!=0x22 for r,v in board_obj.tx_watch):
                         raise RuntimeError("unexpected PA control while running module")
-                    job.update(status="done",return_hex=match.group(1),output=result[-5000:])
                     self.serial = (self.serial + result)[-8000:]
+                    with self.job_lock:
+                        job.update(status="done",return_hex=match.group(1),
+                                   output=result[-5000:])
                 except Exception as exc:
-                    job.update(status="error",error=str(exc))
+                    with self.job_lock:
+                        job.update(status="error",error=str(exc))
 
     wb = FluxWorkbench()
     page = Path(source)/"sim/uv21/templates/index.html"
@@ -114,8 +122,9 @@ def serve(source, image, host, port):
                     return self.send({"target":"uv21","abi":"U2M","emulated":True,
                                       "real_radio":False,"modules":catalog.entries()})
                 if route == "/api/flux/job":
-                    with wb.lock:
-                        return self.send(wb.jobs.copy())
+                    with wb.job_lock:
+                        snapshot = wb.jobs.copy()
+                    return self.send(snapshot)
                 if route == "/api/flux/build":
                     return self.send({"target":"uv21","upstream":ref.REV,
                                       "image_sha256":__import__("hashlib").sha256(data).hexdigest(),
