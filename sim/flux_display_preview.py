@@ -94,6 +94,13 @@ RefreshClock = C.CFUNCTYPE(C.c_uint32,C.c_void_p)
 RefreshTile = C.CFUNCTYPE(C.c_int,C.c_void_p,Rect)
 
 
+class ScheduleResult(C.Structure):
+    _fields_ = [(k,C.c_uint32) for k in (
+        "elapsed_us","audio_jobs","audio_misses","audio_response_us",
+        "input_jobs","input_misses","input_response_us","rf_bins",
+        "lcd_tiles","pending_tiles","idle_us","overruns","rf_sweeps")]
+
+
 class ResourcePlan(C.Structure):
     _fields_ = [(k,C.c_uint32) for k in ("tile_bytes","trace_bytes","history_bytes","free_bytes")] + [
         ("tile_rows",C.c_uint16),("history_rows",C.c_uint16),
@@ -124,9 +131,11 @@ def renderer():
     with tempfile.TemporaryDirectory(prefix="flux-preview-") as directory:
         lib = Path(directory) / "display.so"
         subprocess.run(["cc","-std=c99","-O2","-fPIC","-shared","-Wall","-Wextra","-Werror",
-                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),str(ROOT/"c/common/flux_resources.c"),"-o",str(lib)],
+                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),str(ROOT/"c/common/flux_resources.c"),str(ROOT/"c/common/flux_scheduler.c"),str(ROOT/"radios/virtual/schedule_lab.c"),"-o",str(lib)],
                        check=True, capture_output=True, timeout=20)
         dll = C.CDLL(str(lib))
+    dll.flux_schedule_lab.argtypes = [C.POINTER(Caps),C.c_uint32,C.c_uint32,C.c_uint32,C.c_uint16,C.c_uint,C.c_uint,C.POINTER(ScheduleResult)]
+    dll.flux_schedule_lab.restype = C.c_int
     dll.flux_resource_plan.argtypes = [C.c_uint32,C.c_uint32,C.c_uint16,C.c_uint16,C.c_uint16,C.c_uint,C.POINTER(ResourcePlan)]
     dll.flux_resource_plan.restype = C.c_int
     dll.flux_virtual_preview_row.argtypes = [C.c_uint32,C.c_uint,C.POINTER(C.c_uint8),C.c_uint16,C.c_uint32,C.c_uint32,C.c_uint32,C.c_uint]
@@ -351,3 +360,20 @@ def refresh_plan(profile_id, rows=8, budget_us=2000, spi_mhz=8):
             "worst_us":worst,"budget_us":budget_us,"bands":state.bands,
             "remaining":state.pending,"cycles":len(schedule),"total_transfer_us":time,
             "schedule":schedule}
+
+def schedule_lab(profile_id, cpu=48, spi=8, dwell=3000, rows=4, audio=1, split=1):
+    """One second of modeled scheduling, not hardware measurements."""
+    profiles = load_profiles()
+    if (profile_id not in profiles or any(type(x) is not int for x in (cpu,spi,dwell,rows,audio,split))
+            or not 8 <= cpu <= 240 or not 1 <= spi <= 40 or not 100 <= dwell <= 20000
+            or not 1 <= rows <= 64 or audio not in (0,1) or split not in (0,1)):
+        raise ValueError("invalid scheduling parameters")
+    d = profiles[profile_id]["display"]
+    caps = Caps(d["width"],d["height"],FORMATS[d["format"]],d["cell_w"],d["cell_h"])
+    result = ScheduleResult()
+    if not renderer().flux_schedule_lab(C.byref(caps),cpu,spi,dwell,rows,audio,split,C.byref(result)):
+        raise ValueError("unsupported scheduling geometry")
+    values = {name:getattr(result,name) for name,_ in result._fields_}
+    values.update(model_only=True,cpu_mhz=cpu,spi_mhz=spi,dwell_us=dwell,tile_rows=rows,
+                  audio_enabled=bool(audio),split_settle=bool(split))
+    return values

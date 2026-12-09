@@ -232,3 +232,38 @@ def test_budget_api():
     assert r.status_code==200 and r.json["resources"]["history_rows"]==1
     for query in ("ram=-1","ram=1024&reserve=2048","tile_rows=0","features=bogus","ram=1048577"):
         assert client.get("/api/display-preview?"+query).status_code==400
+
+
+def test_schedule_lab_protects_deadlines_and_reports_starvation():
+    from sim.flux_display_preview import schedule_lab
+    p = "virtual-color-portrait"
+    blocking = schedule_lab(p,rows=4,split=0)
+    split = schedule_lab(p,rows=4,split=1)
+    for result in (blocking,split):
+        assert result["model_only"] and result["elapsed_us"] == 1000000
+        assert result["audio_jobs"] == 500 and result["audio_misses"] == 0
+        assert result["input_jobs"] == 100 and result["input_misses"] == 0
+        assert result["lcd_tiles"] == 400 and result["overruns"] == 0
+    assert blocking["rf_bins"] == 0 and split["rf_bins"] > 200
+    assert split["rf_sweeps"] == split["rf_bins"]//96
+    large = schedule_lab(p,rows=8)
+    assert large["lcd_tiles"] == 0 and large["pending_tiles"] == 20
+    assert large["rf_bins"] > 0
+    slow = schedule_lab(p,cpu=16,rows=4)
+    assert slow["lcd_tiles"] == 0 and slow["pending_tiles"] == 40
+    assert schedule_lab(p,cpu=16,rows=2)["lcd_tiles"] > 0
+    no_audio = schedule_lab(p,rows=4,audio=0,split=0)
+    assert no_audio["audio_jobs"] == 0 and no_audio["rf_bins"] > 0
+    for result in (blocking,split,large,slow,no_audio):
+        assert 0 <= result["idle_us"] <= result["elapsed_us"]
+
+
+def test_schedule_lab_route():
+    pytest.importorskip("flask")
+    pytest.importorskip("unicorn")
+    from sim.k6ide import create_app
+    client = create_app(object()).test_client()
+    r = client.get("/api/schedule-lab?profile=virtual-color-portrait&rows=4")
+    assert r.status_code == 200 and r.json["rf_bins"] > 200
+    for q in ("cpu=7","spi=0","dwell=0","rows=0","audio=2","split=bogus","profile=unknown"):
+        assert client.get("/api/schedule-lab?"+q).status_code == 400

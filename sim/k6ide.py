@@ -507,6 +507,19 @@ def create_app(workbench: RadioAdapter):
         except (OSError, subprocess.SubprocessError):
             return jsonify(error="Portable preview compiler/backend unavailable"),503
 
+    @app.get("/api/schedule-lab")
+    def api_schedule_lab():
+        from sim.flux_display_preview import schedule_lab
+        try:
+            return jsonify(schedule_lab(request.args.get("profile","k6-fd6818b"),
+                cpu=int(request.args.get("cpu","48")),spi=int(request.args.get("spi","8")),
+                dwell=int(request.args.get("dwell","3000")),rows=int(request.args.get("rows","4")),
+                audio=int(request.args.get("audio","1")),split=int(request.args.get("split","1"))))
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+        except (OSError, subprocess.SubprocessError):
+            return jsonify(error="Portable preview compiler/backend unavailable"),503
+
     @app.get("/api/state")
     def api_state():
         return jsonify(workbench.state())

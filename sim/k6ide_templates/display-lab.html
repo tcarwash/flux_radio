@@ -46,6 +46,12 @@
 <label>Display work budget per cycle (µs)<input id="budget" type="number" min="100" max="20000" step="100" value="2000"></label>
 <label>Illustrative SPI speed (MHz)<input id="spi" type="number" min="1" max="40" value="8"></label>
 <dl id="refresh-plan"></dl><p class="note">Modeled packed pixel transfer plus 100 µs per tile. Not measured hardware timing; RF acquisition timing is not coupled to this transfer planner.</p>
+<div class="label" style="margin-top:20px">Cooperative timing lab</div>
+<label>Modeled CPU speed (MHz)<input id="cpu" type="number" min="8" max="240" value="48"></label>
+<label>Audio workload<select id="audio"><option value="1">2 ms periodic service</option><option value="0">Disabled</option></select></label>
+<label>Receiver settling strategy<select id="split"><option value="1">Split tune / wait / sample</option><option value="0">Blocking per bin</option></select></label>
+<dl id="schedule-facts"></dl>
+<p class="note">Independent one-second timing model using selected display, tile height, SPI rate and scan dwell. CPU work costs are illustrative, RF and LCD resources assumed independent. No actual audio, bus contention or hardware timing measurement.</p>
 <p id="error" role="alert"></p><p class="note">All non-K6 profiles are synthetic. UV-21 specifications are intentionally not assumed.</p>
 </section></div></main>
 <script>
@@ -90,5 +96,19 @@ async function plan(){
  }catch(e){if(n===planGeneration)out.textContent=e.message}
 }
 for(const id of ['profile','tile-rows','budget','spi'])el(id).addEventListener('change',plan);
-refresh();plan();
+let scheduleGeneration=0;
+async function timing(){
+ const n=++scheduleGeneration,out=el('schedule-facts');
+ try{
+ const q=new URLSearchParams({profile:el('profile').value,cpu:el('cpu').value,spi:el('spi').value,dwell:el('dwell').value,rows:el('tile-rows').value,audio:el('audio').value,split:el('split').value});
+ const response=await fetch('/api/schedule-lab?'+q,{cache:'no-store'}),r=await response.json();
+ if(n!==scheduleGeneration)return;
+ out.replaceChildren();
+ if(!response.ok)throw Error(r.error||'Timing model unavailable');
+ const values={'Audio jobs / misses':r.audio_enabled?r.audio_jobs+' / '+r.audio_misses:'Disabled','Audio worst response':r.audio_enabled?r.audio_response_us+' µs':'—','Input jobs / misses':r.input_jobs+' / '+r.input_misses,'Input worst response':r.input_response_us+' µs','RF bins / sweeps':r.rf_bins+' / '+r.rf_sweeps,'LCD tiles sent':r.lcd_tiles,'LCD pending tiles':r.pending_tiles,'Cost overruns':r.overruns,'Idle time':(100*r.idle_us/r.elapsed_us).toFixed(1)+'%'};
+ for(const [k,v] of Object.entries(values)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;out.append(dt,dd)}
+ }catch(e){if(n===scheduleGeneration)out.textContent=e.message}
+}
+for(const id of ['profile','tile-rows','spi','dwell','cpu','audio','split'])el(id).addEventListener('change',timing);
+refresh();plan();timing();
 </script></body></html>

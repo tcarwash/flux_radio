@@ -384,3 +384,38 @@ These configurations are illustrative, not claims about any physical
 radio. Host allocations are not capped by the simulated device budget;
 the renderer uses the selected effective widgets and history depth.
 The portable policy is not linked into the K6 firmware yet.
+
+### Cooperative deadline dispatcher and timing lab
+
+`c/common/flux_scheduler.{h,c}` is a caller-owned, allocation-free dispatcher
+for up to eight tasks. Periodic jobs have implicit deadlines at their next
+release and are selected earliest-deadline first; best-effort work is
+round-robin and admitted only when its declared bound fits before the next
+periodic release. It runs at most one synchronous callback per dispatch,
+counts expired releases without catch-up bursts, and exposes deadline misses,
+callback overruns and maximum periodic response time. Time arithmetic supports
+32-bit microsecond wrap within the documented half-counter interval. The
+caller must serialize operations, bound callbacks and provide a suitable clock.
+The scheduler is not preemptive, is not an admission proof for periodic loads,
+and does not guarantee background progress when a work unit is too long.
+
+The display lab's timing model runs the actual C dispatcher and dirty-band
+LCD refresh scheduler against assumed costs: audio every 2 ms (12,000 CPU
+cycles), input every 10 ms (1,200 cycles), tune/sample each 2,400 cycles,
+and tile transfer at configured SPI rate plus 100 us and eight CPU cycles
+per byte. It compares blocking per-bin dwell with a modeled split tune,
+wait and sample, and assumes independent RF and LCD resources. This is a
+one-second host-only simulation, not actual audio, RF acquisition, LCD traffic,
+measured CPU overhead or bus contention. The resource planner is independent.
+
+At 48 MHz, 8 MHz SPI, 3 ms dwell, 128x160 RGB565 and 4-row tiles, both
+strategies service 500 audio and 100 input jobs without deadline loss;
+blocking RF is starved (0 bins), split RF obtains 265 bins, and both send
+400 tiles. With 8-row tiles the LCD cannot fit before an audio release and
+stays dirty. At 16 MHz even four-row tiles are too long under these assumptions;
+two-row tiles restore progress. This demonstrates a scheduling tradeoff,
+not a measured K6/UV-21 speed claim. The split RF path is modeled here;
+production RF service still needs an actual asynchronous tune/sample state
+machine and ownership arbitration. No production firmware build inputs changed.
+
+Cortex-M0 scheduler object: 676 bytes text, zero data/BSS, before linking.
