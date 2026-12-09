@@ -76,9 +76,11 @@ def test_original_fd6818_build_dispatch(monkeypatch, capsys):
     assert flux.main(["build", "--target", "k6-fd6818", "base"]) == 0
     assert flux.main(["plan", "--target", "k6-fd6818", "scan", "designer"]) == 0
     assert flux.main(["build", "--target", "k6-fd6818", "scan", "designer"]) == 0
-    assert receipts == ["rx-only", (["base"], "flux", "ce"), (["scan", "designer"], "flux", "ce")]
+    assert flux.main(["plan", "--target", "k6-fd6818", "data"]) == 0
+    assert flux.main(["build", "--target", "k6-fd6818", "data"]) == 0
+    assert receipts == ["rx-only", (["base"], "flux", "ce"), (["scan", "designer"], "flux", "ce"), (["data"], "flux", "ce")]
     for verb, extra in (
-        ("build", ["data"]), ("build", ["sotto"]), ("build", ["ota"]),
+        ("build", ["sotto"]), ("build", ["ota"]),
         ("build", ["rx-only", "--iq"]),
         ("build", ["rx-only", "--sotto"]),
         ("build", ["rx-only", "--output", "/tmp/test.bin"]),

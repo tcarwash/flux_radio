@@ -55,15 +55,21 @@ def describe(target, selected=('base',), *, theme=DEFAULT_THEME, tx_profile=DEFA
                            K6_USER_STORE='1',K6_MEMORY_BANK='1',K6_SYSTEM_INSTALL='0',
                            K6_CHANNEL_PAGE='0',K6_SETTINGS_PAGE='0',K6_IQ_PAGE='0',
                            K6_SERIAL_IQ='0',K6_SERIAL_LAB='0',K6_SERIAL_TRANSPORT='1',
-                           K6_CONFIG_FSK='0',K6_MOD_KEY_FILE='')
+                           K6_CONFIG_FSK='0',K6_MOD_KEY_FILE='',
+                           K6_FD6818_RX_ONLY_DATA=('1' if 'data' in plan['packs'] else '0'))
     effective['build_allowed']=not bool(denied)
     # A rejected selection is an informative plan, never an executable set
     # of service flags (e.g. unsafe FSK/OTA=1 on the original chip).
     effective['build_environment']=environment if not denied else None
     if target=='k6-fd6818':
         effective['module_install']='KUL2 enabled in 0x110000..0x190000; install after first-boot conversion'
-        effective['modules_pending_install']=list(plan['modules']) if not denied else []
-        effective['modules_blocked']=list(plan['modules']) if denied else []
+        # Card Link expects full TX, PXK6 card storage, and API 24.
+        # None is enabled by the original-chip RX-only Data research profile.
+        blocked_modules={'cardlink'}
+        effective['modules_pending_install']=[m for m in plan['modules'] if m not in blocked_modules] if not denied else []
+        effective['modules_blocked']=[m for m in plan['modules'] if m in blocked_modules or denied]
+        effective['data_profile']='rx-only-fsk-1200-16-byte' if 'data' in plan['packs'] else 'disabled'
+        effective['data_tx_allowed']=False
         effective['modules']=[]
     effective['hardware_flash_allowed']=target=='k6-fd6818b'
     effective['module_install_allowed']=True

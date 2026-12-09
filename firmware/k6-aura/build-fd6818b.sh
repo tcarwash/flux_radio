@@ -93,6 +93,12 @@ python3 "$HERE/apply-capability-query.py"
 python3 "$HERE/apply-ota-service.py"
 python3 "$HERE/trim-generated-host.py"
 python3 "$HERE/apply-pack-service-gates.py"
+if [ "${K6_FD6818_RX_ONLY_DATA:-0}" = 1 ]; then
+  [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] && [ "${K6_FD6818_STOCK_PRESERVE:-0}" = 1 ] || {
+    echo "Original FD6818 RX-only Data requires FSK service and stock safety guards" >&2; exit 2;
+  }
+  python3 "$HERE/apply-fd6818-data-rx.py"
+fi
 K6_SOTTO_SERVICE="$K6_SOTTO_SERVICE" python3 "$HERE/apply-sotto-service.py"
 if [ "${K6_MODULE_REMOVE:-1}" = 1 ]; then
   python3 "$HERE/apply-library-erase.py"
@@ -265,6 +271,9 @@ if [ "${K6_FD6818_STOCK_PRESERVE:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_fd6818_stock_preserve"
   if [ "${K6_FD6818_FLUX_STORAGE:-0}" = 1 ]; then
     PACK_CFG="$PACK_CFG --cfg k6_fd6818_flux_storage"
+  fi
+  if [ "${K6_FD6818_RX_ONLY_DATA:-0}" = 1 ]; then
+    PACK_CFG="$PACK_CFG --cfg k6_fd6818_data_rx"
   fi
 fi
 if [ -n "$PACK_CFG" ]; then

@@ -75,15 +75,16 @@ def test_generated_code_guards_every_flash_write_and_tx_entry():
 @pytest.mark.parametrize('env,needle', [
     ({'K6_FD6818_STOCK_PRESERVE':'0'},'preservation'),
     ({'K6_AURA_FEATURES':'blowfang-host,fd6818b'},'shared Base host features'),
-    ({'K6_OTA_SERVICE':'1'},'Unverified OTA/voice/FSK'),
+    ({'K6_OTA_SERVICE':'1'},'Unverified OTA/voice'),
     ({'K6_NATIVE_FM':'1'},'broadcast FM tuner unverified'),
+    ({'K6_FSK_RX_SERVICE':'1'},'explicitly RX-only'),
     ({'K6_USER_STORE':'1'},'read-only firmware requires')
 ])
 def test_wrapper_rejects_unsafe_settings_before_any_build(env,needle):
     runenv=os.environ.copy()
     for key in ('K6_AURA_FEATURES','K6_FD6818_STOCK_PRESERVE',
                 'K6_OTA_SERVICE','K6_SOTTO_SERVICE','K6_FSK_RX_SERVICE',
-                'K6_NATIVE_FM', 'K6_USER_STORE'):
+                'K6_NATIVE_FM', 'K6_USER_STORE', 'K6_FD6818_RX_ONLY_DATA'):
         runenv.pop(key,None)
     runenv.update(env)
     out=subprocess.run(['sh',str(full.BUILD)],cwd=ROOT,env=runenv,

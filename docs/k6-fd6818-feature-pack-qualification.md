@@ -76,3 +76,50 @@ python3 tools/k6_fd6818_qualify_packs.py
 
 This reboots the radio only by closing the normal cable session; it
 never sends module installs, erases, programs NOR or keys TX.
+
+## Data pack research — original FD6818 RX-only candidate
+
+The owner's physical SURF test displayed normally. EXPLORE started
+identifying repeaters immediately, confirming the scan module's hardware
+runtime beyond its installation and reboot persistence. EXPLORE has a
+candidate-list mode: **MENU** switches into and out of the list;
+**UP/DOWN** select other candidates, **A** temporarily listens,
+**B** hands the selected frequency to VFO B, `*` ignores/unignores
+it, and `#` changes scan band. The compact EXPLORE build does *not*
+define `K6_EXPLORE_ENABLE_TABLE_SAVE`, so key `5` currently reports
+save unavailable rather than writing a permanent repeater entry.
+The installed SURF is classic RSSI-based SURF, not SURF-IQ.
+
+With Data prioritized over Sotto and OTA, the existing original-chip
+`fd6818.rs` hardware RX FIFO functions were exposed through the
+shared Flux API-23 callbacks under `k6_fd6818_data_rx` and
+`K6_FD6818_RX_ONLY_DATA=1`. Its one-frame FIFO primitive receives
+**eight 16-bit words / 16 bytes** at the original driver's FSK rate.
+The normal Data pack remains shared in `config/k6-feature-packs.json`.
+The original-FD6818 capability matrix permits an experimental RX-only
+Data build; **TX, Card Link and PXK6 writes remain unsupported**.
+The Card Link binary requires the separately gated configured-FSK
+API 24 and is correctly excluded from the original-chip install plan.
+The original-FD6818 TX entry points remain hard-disabled even when
+Data RX is compiled.
+
+`python3 tools/flux.py build --target k6-fd6818 scan designer data`
+compiles Base + Scan + Designer + Data RX-only in **114,340 bytes** with
+**8,540 bytes headroom**, module ABI level 23. Image SHA-256:
+`1645556fb2a7134fedd06bcab22fe7ec7e91e2fdd59881ef452d5da9cff4d9af`.
+The compiled image booted for six million CPU instructions on the
+original FD6818 emulator against the *physical installed* KUL2 flash
+readback. It opened the existing KUL2 directory without changing a
+single NOR sector, activating TX or faulting; wrong-chip ID `0x4829`
+was rejected before touching RF registers. The shared RX-only
+diagnostic `c/k6/mod/rffskrx.c` now accepts either K6 RF chip ID;
+its compiled module has API 10 and keys no transmitter.
+
+**This candidate is compiled and emulated, NOT physically flashed or
+RF-validated.** It will not claim Data support on original FD6818
+until a real FSK RX frame is measured on hardware, alongside existing
+SURF/EXPLORE/Designer regression checks. Exact-image bootloader
+flasher `tools/k6_fd6818_data_rx_flash.py` requires
+`--flash --accept-fd6818-rx-only-data` and refuses an active radio.
+The orange K6 still runs the earlier physically validated firmware,
+and its installed KUL2 modules have not been touched.

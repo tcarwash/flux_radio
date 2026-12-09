@@ -42,7 +42,7 @@ def test_original_chip_inherits_shared_pack_service_gates(name,env):
     assert p['hardware_flash_allowed'] is False
 
 
-@pytest.mark.parametrize('name', ['data','sotto','ota'])
+@pytest.mark.parametrize('name', ['sotto','ota'])
 def test_unvalidated_services_are_known_but_not_compilable(name):
     plan=describe('k6-fd6818',[name],enforce=False)
     assert name in plan['pack_availability']
@@ -54,6 +54,22 @@ def test_unvalidated_services_are_known_but_not_compilable(name):
         describe('k6-fd6818',[name],enforce=True)
     assert describe('k6-fd6818b',[name],enforce=True)['blocked_requested_packs']=={}
 
+
+
+
+def test_original_chip_data_uses_same_pack_and_receive_only_implementation():
+    plan=describe('k6-fd6818',['scan','designer','data'],enforce=True)
+    assert plan['packs']==describe('k6-fd6818b',['scan','designer','data'])['packs']
+    assert plan['build_allowed'] is True
+    assert plan['build_environment']['K6_FSK_RX_SERVICE']=='1'
+    assert plan['build_environment']['K6_FD6818_RX_ONLY_DATA']=='1'
+    assert plan['build_environment']['K6_CONFIG_FSK']=='0'
+    assert plan['hardware_flash_allowed'] is False
+    assert plan['data_tx_allowed'] is False
+    assert 'cardlink' in plan['modules_blocked']
+    assert 'cardlink' not in plan['modules_pending_install']
+    assert 'surf' in plan['modules_pending_install']
+    assert describe('k6-fd6818',['base'])['build_environment']['K6_FD6818_RX_ONLY_DATA']=='0'
 
 def test_pack_matrix_is_total_and_does_not_modify_canonical_spec():
     matrix=json.loads(TARGETS.read_text())

@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "target": "k6-fd6818",
+  "status": "RX-only Data build compiled, emulated, not physically flashed",
+  "physical_flash_performed": false,
+  "module_api_level": 23,
+  "features": "Base+Scan+Designer+Data (raw FSK RX only)",
+  "full_data_pack_supported": false,
+  "fsk_tx_enabled": false,
+  "cardlink_enabled": false,
+  "build": {
+    "target": "k6-fd6818",
+    "profile": "base-scan-designer-data",
+    "kind": "full Flux host, original FD6818 driver, bounded Flux KUL2 store",
+    "source_pin": "c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac",
+    "image_bytes": 114340,
+    "flash_remaining_bytes": 8540,
+    "static_ram_bytes": 17600,
+    "image_sha256": "1645556fb2a7134fedd06bcab22fe7ec7e91e2fdd59881ef452d5da9cff4d9af",
+    "app_origin": "0x08002000",
+    "module_api_level": 23,
+    "packs": [
+      "base",
+      "scan",
+      "designer",
+      "data"
+    ],
+    "capabilities": [
+      "module-loader",
+      "explore-scanner-api",
+      "explore-engine-api",
+      "explore-ui-api",
+      "candidate-ranking",
+      "cw-tone-observation",
+      "theme-renderer",
+      "fd6818-fsk-rx"
+    ],
+    "modules_pending_install": [
+      "surf",
+      "explore_scan"
+    ],
+    "modules_installed": [],
+    "module_install_allowed": true,
+    "broadcast_fm_menu_enabled": false,
+    "normal_vhf_uhf_fm_enabled": true,
+    "rx_only_data_enabled": true,
+    "fsk_rx_implementation": "fd6818-0x4819-fixed-16-byte-rx",
+    "fsk_tx_allowed": false,
+    "tx_allowed": false,
+    "external_nor_writes_allowed": true,
+    "external_nor_write_range": [
+      "0x110000",
+      "0x190000"
+    ],
+    "calibration_writes_allowed": false,
+    "stock_formatting_allowed": false,
+    "hardware_flash_allowed": false
+  },
+  "tests": {
+    "emulator_original_chip_boot": true,
+    "emulator_preserves_installed_KUL2": true,
+    "emulator_no_tx_writes": true,
+    "emulator_wrong_chip_rejects_RF": true,
+    "physical_RF_decode": false
+  },
+  "diagnostic_module_source": "c/k6/mod/rffskrx.c",
+  "current_physical_firmware_sha256": "8ad75ed37da6cbe96cb33bacad4c3ee0c347ba580bd8e15338d8da993591b020"
+}

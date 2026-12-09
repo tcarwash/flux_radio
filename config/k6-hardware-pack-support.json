@@ -11,12 +11,12 @@
     },
     "k6-fd6818": {
       "rf_driver_cargo_feature": null,
-      "supported_packs": ["base", "scan", "designer"],
+      "supported_packs": ["base", "scan", "designer", "data"],
       "blocked_packs": {
-        "data": "FD6818 raw FSK RX/TX path not physically validated; TX locked for bench",
         "sotto": "voice and audio paths not physically validated on FD6818",
         "ota": "factory NOR remains read-only; remote install and TX locked"
       },
+      "data_profile": "RX-only 16-byte framed FSK research; no TX; no Card Link storage until validated",
       "broadcast_fm_tuner": "unverified-hidden",
       "nor_writes": "KUL2-only: 0x110000..0x190000, factory assets disposable, calibration protected",
       "tx": "forbidden-until-verified",

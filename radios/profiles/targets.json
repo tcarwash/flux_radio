@@ -44,18 +44,18 @@
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Full Flux Base+Scan+Designer 110900B installed on orange original FD6818 K6 via AIOC 2bbaa2ec (109/109 ACK). Post-END UART confirms full-host boot and first-boot KUL2 format result=0. NOR write range limited 0x110000..0x190000, TX disabled. Physical NOR readback and display/module function post-new-flash not separately verified. Factory image archived as RE reference, not required to restore.",
+      "note": "Physical full Flux Base+Scan+Designer, SURF and Explore receivers confirmed by user. New RX-only Data research firmware built/emulated, not flashed; TX remains hard disabled; Card Link API24 not enabled. Firmware flash KUL2 region protected outside 0x110000..0x190000.",
       "rx_services_evidence": "RF-ID-physical; RSSI-physical; full-Flux-UI-visible-user-confirmed; reception-owner-confirmed",
       "software_status": "physical-full-flux-base-scan-designer-booted-KUL2-created; display-and-module-install-pending-physical-check",
       "pack_spec": "config/k6-feature-packs.json",
       "hardware_pack_capabilities": "config/k6-hardware-pack-support.json",
       "pack_status": {
         "base": "physical-UI-and-reception-confirmed",
-        "scan": "physical-module-service-and-SURF-EXPLORE-install-persist-verified; runtime-launch-not-yet-tested",
+        "scan": "physical-SURF-and-EXPLORE-running-receivers-confirmed; list-scroll-keypad-exists",
         "designer": "physical-service-and-named-theme-install-persist-verified; display-render-not-yet-tested",
-        "data": "not-supported-original-FD6818-FSK-validation-needed",
-        "sotto": "not-supported-original-FD6818-voice-validation-needed",
-        "ota": "not-supported-transmitter-locked"
+        "data": "RX-only-Data-compiled-and-emulated-not-flashed-FSK-RX-awaits-air-test",
+        "sotto": "deprioritized-untested",
+        "ota": "deprioritized-untested"
       },
       "module_installs_physically_verified": [
         {

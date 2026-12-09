@@ -1,5 +1,5 @@
 #!/bin/sh
-# Full Flux host, ORIGINAL FD6818 driver, read-only factory NOR, TX forbidden.
+# Full Flux original FD6818 driver, bounded KUL2 NOR and TX forbidden.
 set -eu
 HERE=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # Same four shared core Cargo features as FD6818B Base, minus its RF
@@ -16,13 +16,19 @@ HERE=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
   echo "Original FD6818 broadcast FM tuner unverified; native FM must remain hidden" >&2
   exit 2
 }
-[ "${K6_OTA_SERVICE:-0}" = 0 ] && [ "${K6_SOTTO_SERVICE:-0}" = 0 ] && [ "${K6_FSK_RX_SERVICE:-0}" = 0 ] || {
-  echo "Unverified OTA/voice/FSK services not enabled on original FD6818" >&2
+[ "${K6_OTA_SERVICE:-0}" = 0 ] && [ "${K6_SOTTO_SERVICE:-0}" = 0 ] || {
+  echo "Unverified OTA/voice services not enabled on original FD6818" >&2
   exit 2
 }
+case "${K6_FSK_RX_SERVICE:-0}:${K6_FD6818_RX_ONLY_DATA:-0}" in
+  0:0|1:1) ;;
+  *) echo "Original FD6818 Data must be explicitly RX-only or entirely disabled" >&2; exit 2 ;;
+esac
 export K6_AURA_FEATURES=spilib,txdog-quiet,lean,blowfang-host
 export K6_FD6818_STOCK_PRESERVE=1
-export K6_OTA_SERVICE=0 K6_SOTTO_SERVICE=0 K6_FSK_RX_SERVICE=0
+export K6_OTA_SERVICE=0 K6_SOTTO_SERVICE=0
+export K6_FSK_RX_SERVICE=${K6_FSK_RX_SERVICE:-0}
+export K6_FD6818_RX_ONLY_DATA=${K6_FD6818_RX_ONLY_DATA:-0}
 export K6_NATIVE_FM=0
 # Only an explicit Flux-only conversion may initialize the KUL2 library in
 # 0x110000..0x190000; calibration and fonts stay protected.
