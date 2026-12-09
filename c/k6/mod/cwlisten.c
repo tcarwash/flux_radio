@@ -28,6 +28,7 @@
 #define K6_MODULE_LEVEL 2
 #define K6_MODULE_OPT z
 #include "../k6_mod.h"
+#include "../flux_k6_tone_backend.h"
 #include "../cwid.c"
 #include "k6ui.h"
 #ifndef K6_NAME
@@ -118,6 +119,7 @@ typedef struct {
   uint8_t fl;               /* its flags (CW_CALL_*) */
   uint8_t tone, q;          /* this transmission's tone index, and % of key-down polls on it */
   uint32_t tk;              /* ms of the last key-down poll (the screen flushes in the gaps) */
+  flux_tone_gate_event_t sample; /* in module scratch, not the polling stack */
   ui_t u;                   /* the screen (k6ui.h) */
 } work_t;
 
@@ -198,20 +200,19 @@ NOINLINE static void say_end(const k6_api_t *api, int why, int msgs, int junk) {
 NOINLINE static int run(const k6_api_t *api, work_t *w) {
   int i, stop = 0, msgs = 0, junk = 0, ok = 0;
   uint32_t t, start;
+  flux_tone_gate_hal_t detector;
+  if(!flux_k6_tone_bind(api,&detector))return -3;
 
   cw_init_shared(api, &w->cw);
   for (i = 0; i < 16; i++) w->hist[i] = 0;
   w->last[0] = 0; w->seen = 0; w->fl = 0; w->tone = 0; w->q = 0;
 
-  /* the tone detector as the probe set it up: single tone, 16 tones, its interrupt (the
-     firmware re-arms the pager's set-up when the module returns) */
-  for (i = 0; i < 16; i++) api->fd_write(0x09, (uint16_t)((i << 12) | tone_coef[i]));
-  api->fd_write(0x24, (uint16_t)(0x8000 | (TONE_TH << 7) | (TONE_IDLE << 6) | 0x20 | 0x0F));
-  api->fd_write(0x3F, 0x0800);
-  api->fd_write(0x02, 0);
-#if AF_ON
-  api->fd_write(0x47, 0x6040 | (1 << 8));   /* Aura's AF_OUT_BASE | RX audio (AF_STATE 1) */
-#endif
+  /* The native backend owns detector register setup, polling and
+     acknowledgement. This module consumes only timestamped marks and
+     tone bins, never raw chip status. The firmware still restores the
+     receiver's register setup when the module ends. */
+  if(detector.start(detector.ctx,tone_coef,16u,TONE_TH,TONE_IDLE,AF_ON)<0)
+      return -5;
   say_start(api);
   {
     char l[24];
@@ -222,13 +223,16 @@ NOINLINE static int run(const k6_api_t *api, work_t *w) {
 
   start = api->ms();
   while (!stop) {
-    uint16_t b;
     int keyed;
     t = api->ms() - start;
     if (t >= (uint32_t)LISTEN_S * 1000u) stop = 1;
     if (api->key_down()) stop = 2;
-    b = api->fd_read(0x0B);
-    keyed = (b >> 12) & 1;
+    if(detector.poll(detector.ctx,t,&w->sample)<0 ||
+       !flux_tone_gate_event_valid(&w->sample)) {
+      detector.stop(detector.ctx);
+      return -5;
+    }
+    keyed = w->sample.keyed;
     if (keyed) w->tk = t;
     if (w->u.on && t - w->tk >= 500 && api->ms() - w->u.t_fl >= 1000) {
       /* the screen's status, only in a gap (a flush is 20-40 ms the detector isn't read) */
@@ -237,9 +241,9 @@ NOINLINE static int run(const k6_api_t *api, work_t *w) {
       ui_text(&w->u, 5, l);
       ui_now(&w->u);
     }
-    if (keyed && w->hist[(b >> 8) & 15] < 0xFFFF) w->hist[(b >> 8) & 15]++;
-    if (api->fd_read(0x0C) & 1) { api->fd_write(0x02, 0); (void)api->fd_read(0x02); }
-    if (stop ? cw_flush_shared(api, &w->cw, t) : cw_feed_shared(api, &w->cw, t, keyed)) {
+    if (keyed && w->hist[w->sample.tone_bin] < 0xFFFF) w->hist[w->sample.tone_bin]++;
+    if (stop ? cw_flush_shared(api, &w->cw, w->sample.monotonic_ms) :
+               cw_feed_shared(api, &w->cw, w->sample.monotonic_ms, keyed)) {
       if (w->cw.nd) {
         int r = report(api, w);
         if (r < 0) junk++;
@@ -252,6 +256,7 @@ NOINLINE static int run(const k6_api_t *api, work_t *w) {
       if (used < POLL_MS) api->delay_us((POLL_MS - used) * 1000u);
     }
   }
+  detector.stop(detector.ctx);
   say_end(api, stop, msgs, junk);
   ui_end(&w->u, stop == 3 ? 0 : stop == 2 ? "STOPPED" : "TIME UP", stop == 2);
   return ok;

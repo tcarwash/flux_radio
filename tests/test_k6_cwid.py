@@ -266,6 +266,12 @@ def run_m0(code, entry, fd_read, key_at_ms, spare, max_ms=None, screen=None):
     mu.ctl_set_cpu_model(A.UC_CPU_ARM_CORTEX_M0)
     ram = 0x20000000
     mu.mem_map(ram, 1 << 20)
+    # The REAL K6 UI's wait-for-key path reads PA15 power-switch status
+    # at GPIOA->IDR. Previously our emulator omitted this MMIO region,
+    # causing the UNMODIFIED baseline CW LISTEN to fault on its final
+    # screen. Knob on = low. This is not a new radio capability.
+    mu.mem_map(0x48000000, 0x1000)
+    mu.mem_write(0x48000010, (0).to_bytes(4, "little"))
     base, api, stubs, stop, sp0 = ram + 0x1000, ram + 0x8000, ram + 0x9000, ram + 0x9F00, ram + 0x7F00
     mu.mem_write(base, code)
     names = ["say", "ticks", "fd_read", "fd_write", "delay_us", "tune", "rx_hz", "ms", "key_down", "scratch"]
