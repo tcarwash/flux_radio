@@ -298,10 +298,13 @@ assert b.regs.get(0x47)==0x6140 and b.pins.out(board.B,2)==1
 assert b.regs.get(0x4f)==0x7f7f
 assert b.regs.get(0x78)==0
 assert b.regs.get(0x36)==0x22
-tap(b,'MENU',.3)
-wait(b,.3)
+tap(b,'MENU',.3) # second press: experimental AUTO, no carrier
+wait(b,.5)
 assert b.regs.get(0x47)==0x6040 and b.pins.out(board.B,2)==0
 assert all(b.regs.get(reg,0)==value for reg,value in saved.items())
+tap(b,'MENU',.3) # third press: OFF
+wait(b,.3)
+assert b.regs.get(0x47)==0x6040 and b.pins.out(board.B,2)==0
 # Monitor ON + exit to SURF is fail-closed, not a stuck loudspeaker.
 tap(b,'MENU',.3)
 wait(b,.3)
@@ -358,3 +361,62 @@ assert b.mu.mem_read(syms['uv21_mon_on'],1)==b'\x00'
 assert all(v==0x22 for reg,v in b.tx_watch if reg==0x36)
 """
     subprocess.run([sys.executable,"-c",script,image],cwd=source,check=True,timeout=95)
+
+
+def test_uv21_experimental_auto_squelch_tracks_signal_and_never_keys_pa():
+    """Real ARM firmware: carrier debounce/hysteresis, presets and VFO isolation."""
+    source=os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE for real-image emulator")
+    image=uv21.build(source)["image"]
+    script=r"""
+import pathlib,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait,tap
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={c[2]:int(c[0],16) for line in nm.splitlines() if len(c:=line.split())==3}
+station=board.Station('bench carrier',439500000,-70,kind='carrier',enabled=False)
+b=board.UV21Board(p.read_bytes(),syms,band=[station],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+for _ in range(4):tap(b,'DOWN',.2)
+tap(b,'MENU',.2)  # OFF -> MON
+assert b.pins.out(board.B,2)==1
+tap(b,'MENU',.2)  # MON -> AUTO (default threshold -100 dBm)
+wait(b,.8)
+assert b.pins.out(board.B,2)==0 and b.regs.get(0x47)==0x6040
+assert b.mu.mem_read(syms['rx_audio_mode'],1)==b'\x02'
+station.enabled=True
+wait(b,1.4)
+assert b.pins.out(board.B,2)==1 and b.regs.get(0x47)==0x6140
+station.enabled=False
+wait(b,1.9)
+assert b.pins.out(board.B,2)==0 and b.regs.get(0x47)==0x6040
+# -95 dBm must remain muted at the stricter -90 dBm preset.
+station.dbm=-95
+station.enabled=True
+tap(b,'#',.2) # -100 -> -90, rearm and clear prior gate
+wait(b,1.35)
+assert b.mu.mem_read(syms['rx_sql_index'],1)==b'\x02'
+assert b.pins.out(board.B,2)==0
+tap(b,'#',.2) # -90 -> -110
+wait(b,1.35)
+assert b.mu.mem_read(syms['rx_sql_index'],1)==b'\x00'
+assert b.pins.out(board.B,2)==1
+# Switching VFO must close auto audio before retune, then may reopen
+# only after consecutive samples on the *new* frequency.
+tap(b,'AB',.2)
+assert b.tuned_hz()==146520000
+wait(b,1.2)
+assert b.pins.out(board.B,2)==0
+tap(b,'AB',.2)
+assert b.tuned_hz()==439500000
+wait(b,1.5)
+assert b.pins.out(board.B,2)==1
+tap(b,'EXIT',.2)
+assert b.mu.mem_read(syms['uv21_mon_on'],1)==b'\x00'
+assert all(v==0x22 for reg,v in b.tx_watch if reg==0x36)
+"""
+    subprocess.run([sys.executable,"-c",script,image],
+                   cwd=source,check=True,timeout=145)

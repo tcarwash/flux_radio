@@ -8,6 +8,7 @@
 #include "../../../c/common/flux_widgets.h"
 #include "../../../c/common/flux_theme.h"
 #include "../../../c/common/flux_vfo.h"
+#include "../../../c/common/flux_rx_squelch.h"
 
 extern uint32_t surf_backlight_time; /* runtime-only, 5-second units */
 /* Both VFOs live in RAM; SURF is authoritative on a return handoff. */
@@ -19,6 +20,39 @@ static const flux_vfo_range_t uv21_rx_ranges[] = {
     {400000000u,520000000u}
 };
 #define UV21_RX_N 3u
+
+/* All receiver audio starts OFF; AUTO is RSSI-only and experimental until
+ * physical noise floor and AF behavior have been calibrated. No NOR writes. */
+enum { RX_AUDIO_OFF, RX_AUDIO_MON, RX_AUDIO_AUTO };
+static uint8_t rx_audio_mode;
+static uint8_t rx_sql_index=1u;
+static const int16_t rx_sql_open_dbm[3]={-110,-100,-90};
+static flux_rx_squelch_t rx_sql;
+
+static void rx_audio_hush(void) {
+    uv21_rx_monitor_set(0);
+    flux_rx_squelch_reset(&rx_sql);
+}
+static void rx_audio_rearm(void) {
+    rx_audio_hush();
+    (void)flux_rx_squelch_init(&rx_sql,rx_sql_open_dbm[rx_sql_index],6u);
+    if(rx_audio_mode==RX_AUDIO_MON)uv21_rx_monitor_set(1);
+}
+static void rx_audio_set_mode(uint8_t mode) {
+    rx_audio_mode=mode<=RX_AUDIO_AUTO?mode:RX_AUDIO_OFF;
+    rx_audio_rearm();
+}
+static void rx_audio_sample(int dbm) {
+    if(rx_audio_mode!=RX_AUDIO_AUTO)return;
+    int changed=flux_rx_squelch_sample(&rx_sql,dbm);
+    if(changed) {
+        uv21_rx_monitor_set(changed>0);
+        con_puts("flux rx squelch");
+        con_kv_dec("open",(uint32_t)(changed>0));
+        con_kv_dec("threshold_absdbm",(uint32_t)(-rx_sql.open_dbm));
+        con_nl();
+    }
+}
 
 const flux_display_caps_t flux_uv21_display={LCD_W,LCD_H,FLUX_PIXEL_RGB565,6,10};
 static void fill(void *ctx,flux_rect_t r,uint16_t color) {
@@ -81,6 +115,8 @@ static void health_log(void) {
     con_kv_dec("bars",h.battery_bars);
     con_kv_dec("valid",h.battery_valid);
     con_kv_dec("mon",h.monitor_active);
+    con_kv_dec("mode",rx_audio_mode);
+    con_kv_dec("sql_absdbm",(uint32_t)(-rx_sql_open_dbm[rx_sql_index]));
     con_nl();
 }
 
@@ -95,7 +131,7 @@ static void rx_status_draw(uint32_t hz, int dbm) {
     health[4]=h.battery_valid?(char)('0'+h.battery_bars):'-';
     unsigned raw=h.battery_raw_adc;
     for(unsigned i=0;i<4u;i++) {
-        health[15u-i]=(char)('0'+raw%10u);raw/=10u;
+        health[16u-i]=(char)('0'+raw%10u);raw/=10u;
     }
     const flux_status_view_t view={"FLUX RX STATUS",freq,level,health,
                                     "EXIT: FLUX HOME",0,FLUX_UI_RX};
@@ -103,7 +139,14 @@ static void rx_status_draw(uint32_t hz, int dbm) {
 }
 
 static const char *audio_label(void) {
-    return uv21_rx_monitor_enabled() ? "RX AUDIO: MON" : "RX AUDIO: OFF";
+    if(rx_audio_mode==RX_AUDIO_OFF)return "RX AUDIO: OFF";
+    if(rx_audio_mode==RX_AUDIO_MON)return "RX AUDIO: MON";
+    static char label[]="RX AUTO: -000dBm";
+    unsigned n=(unsigned)(-rx_sql_open_dbm[rx_sql_index]);
+    label[10]=(char)('0'+n/100u);
+    label[11]=(char)('0'+n/10u%10u);
+    label[12]=(char)('0'+n%10u);
+    return label;
 }
 
 static const char *light_label(void) {
@@ -191,6 +234,7 @@ static void home_draw(const flux_vfo_t *vfo,int dbm,unsigned selected) {
         text_draw(9,y,title,rowfg,rowbg,1);
     }
     text_draw(4,150,vfo->edit_len ? "MENU SAVE # DEL X CANCEL" :
+              rx_audio_mode==RX_AUDIO_AUTO ? "AUTO: # SQL * STEP" :
               "V MODE * STEP W A/B",dim,bg,0);
 }
 
@@ -296,9 +340,8 @@ uint32_t flux_uv21_home(uint32_t hz) {
     const flux_rf_t rf={0};
     unsigned selected=0,screen=0;
     uint32_t last_sample=uptime_ticks(),light_at=last_sample;
-    /* The Flux home owns the receiver; upstream SURF no longer owns audio.
-     * Default mute is deliberately conservative until user selects monitor. */
-    uv21_rx_monitor_set(0);
+    /* The Flux foreground session always starts muted. */
+    rx_audio_set_mode(RX_AUDIO_OFF);
     flux_rf_tune_rx(&rf,hz,FLUX_RF_WIDE);
     int dbm=flux_rf_rssi_dbm(&rf);
     gpio_set(LCD_BL,1);
@@ -313,7 +356,7 @@ uint32_t flux_uv21_home(uint32_t hz) {
          * control to its existing upload/session dispatcher without losing
          * the request; the browser emulator and cable use the same path. */
         if(umod_service()) {
-            uv21_rx_monitor_set(0);
+            rx_audio_set_mode(RX_AUDIO_OFF);
             return hz;
         }
         keys_poll();
@@ -331,7 +374,9 @@ uint32_t flux_uv21_home(uint32_t hz) {
                 }
                 if(a&FLUX_VFO_RETUNE) {
                     hz=flux_vfo_current(&station_vfo);
+                    rx_audio_hush(); /* no stale open squelch on another VFO */
                     flux_rf_tune_rx(&rf,hz,FLUX_RF_WIDE);
+                    if(rx_audio_mode==RX_AUDIO_MON)uv21_rx_monitor_set(1);
                     dbm=flux_rf_rssi_dbm(&rf);
                     last_sample=uptime_ticks();
                     con_puts("flux vfo");
@@ -344,10 +389,21 @@ uint32_t flux_uv21_home(uint32_t hz) {
                     if(a&FLUX_VFO_RETUNE)home_signal(dbm);
                 }
                 if(a && !(a&FLUX_VFO_MENU))continue;
+                if(e.key=='#' && rx_audio_mode==RX_AUDIO_AUTO) {
+                    /* Keypad '#' in AUTO cycles experimental thresholds.
+                     * Frequency entry captures '#' above for backspace. */
+                    rx_sql_index=(uint8_t)((rx_sql_index+1u)%3u);
+                    rx_audio_rearm();
+                    home_draw(&station_vfo,dbm,selected);
+                    con_puts("flux squelch");
+                    con_kv_dec("threshold_absdbm",(uint32_t)(-rx_sql_open_dbm[rx_sql_index]));
+                    con_nl();
+                    continue;
+                }
             }
             if(e.key==FLUX_KEY_EXIT) {
                 if(screen==0) {
-                    uv21_rx_monitor_set(0);
+                    rx_audio_set_mode(RX_AUDIO_OFF);
                     return hz;
                 }
                 screen=0;home_draw(&station_vfo,dbm,selected);
@@ -357,14 +413,15 @@ uint32_t flux_uv21_home(uint32_t hz) {
                 home_draw(&station_vfo,dbm,selected);
             } else if(screen==0 && e.key==FLUX_KEY_MENU) {
                 if(selected==3) {
-                    uv21_rx_monitor_set(0);
+                    rx_audio_set_mode(RX_AUDIO_OFF);
                     return hz;
                 }
                 if(selected==4) {
-                    uv21_rx_monitor_set(!uv21_rx_monitor_enabled());
+                    rx_audio_set_mode((uint8_t)((rx_audio_mode+1u)%3u));
                     home_draw(&station_vfo,dbm,selected);
                     con_puts("flux rx audio");
                     con_kv_dec("monitor",(uint32_t)uv21_rx_monitor_enabled());
+                    con_kv_dec("mode",rx_audio_mode);
                     con_nl();
                     continue;
                 }
@@ -402,10 +459,9 @@ uint32_t flux_uv21_home(uint32_t hz) {
                 } else if(screen==3) {
                     /* The scanner owns RF and LCD until it returns, then SURF
                      * or the home shell can safely retune/repaint. */
-                    const int was_monitor=uv21_rx_monitor_enabled();
-                    uv21_rx_monitor_set(0);
+                    rx_audio_hush();
                     flux_uv21_spectrum(hz);
-                    if(was_monitor)uv21_rx_monitor_set(1);
+                    rx_audio_rearm();
                     screen=0;home_draw(&station_vfo,dbm,selected);
                 } else {
                     info_draw();con_puts("flux device");con_nl();
@@ -421,12 +477,18 @@ uint32_t flux_uv21_home(uint32_t hz) {
         if(screen==1 && (uint32_t)(now-last_sample)>=4000u) {
             last_sample=now;
             int next=flux_rf_rssi_dbm(&rf);
+            rx_audio_sample(next);
             if(next!=dbm) {dbm=next;rx_status_draw(hz,dbm);}
         }
         if(screen==0 && (uint32_t)(now-last_sample)>=3000u) {
             last_sample=now;
             int next=flux_rf_rssi_dbm(&rf);
+            rx_audio_sample(next);
             if(next!=dbm) {dbm=next;home_signal(dbm);}
+        }
+        if(screen==2 && (uint32_t)(now-last_sample)>=3000u) {
+            last_sample=now;
+            rx_audio_sample(flux_rf_rssi_dbm(&rf));
         }
         /* The Flux foreground screen obeys the same configurable inactivity
          * timer as SURF. Never modify the factory SPI settings record. */
