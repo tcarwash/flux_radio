@@ -46,7 +46,11 @@ def test_read_bounds_and_busy():
     link = LiveLink(p)
     assert link.read(0xb000, 64) == bytes(range(64))
     assert len(p.writes) == 1
-    with pytest.raises(ValueError): link.read(0xb040, 1)
+    # New live transport extends the legacy 0xB040 read ceiling through
+    # a capability-gated bulk path. This synthetic old-radio fixture
+    # rejects CAPS; it must NOT attempt a blind unrestricted SPI read.
+    with pytest.raises(InstallError, match="capability"):
+        link.read(0xb040, 1)
     with pytest.raises(ValueError): link.read(1, 64)
     p.reply = lambda d: cps_frame(d[6], d[7], b"\x01")
     with pytest.raises(InstallError, match="busy"): link.read(0, 64)

@@ -43,6 +43,14 @@ jobs:
           tests/test_k6_catalog_compatibility.py
           tests/test_k6_local_catalog.py
           tests/test_k6_target_packs.py
+      - name: Preserve K6 live serial, screenshots, virtual keys and module UI
+        run: >-
+          python -m pytest -q
+          tests/test_k6_live_control.py
+          tests/test_k6_live_control_extended.py
+          tests/test_k6_live_remote_ui.py
+          tests/test_k6_live_v2.py
+          tests/test_k6_module_ui_lab.py
       - name: Build and verify cable-only starter
         run: |
           python tools/flux.py build --target k6-fd6818b ${{ matrix.packs }} --tx-profile ${{ matrix.tx }} --output firmware/k6-aura/out-fd6818b/starter

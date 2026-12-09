@@ -2,3 +2,5 @@ numpy>=1.26,<3
 scipy>=1.11,<2
 pyserial>=3.5,<4
 -r tools/k6_store_requirements.txt
+# Native 128x64 LCD screenshot rendering in k6_live.py / k6_module_ui_lab.py.
+Pillow>=10,<13
