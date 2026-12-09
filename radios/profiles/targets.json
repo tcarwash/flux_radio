@@ -28,25 +28,25 @@
     },
     {
       "id": "k6-fd6818",
-      "status": "hardware-identified",
+      "status": "experimental",
       "mcu": "KD32F328",
       "cpu": "cortex-m0",
       "compiler_target": "thumbv6m-none-eabi",
       "rf": "FD6818 (REG00=0x4819 physically read three times)",
       "display_profile": "k6-fd6818",
-      "builder": "k6-original-rx-isolated",
+      "builder": "k6-original-full-preserve",
       "pack_target": null,
       "flash_limit_bytes": 122880,
-      "module_abi": null,
+      "module_abi": "k6-v1 API 23 (store read-only, module install disabled)",
       "rx_services": [
         "tune",
         "relative-bandwidth",
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Orange V0.22 FD6818 K6, 12,760 byte RX-only with LCD initialization and refresh, 13/13 bootloader ACKs, CHIP 4819, LCD DRAW INITIAL and RSSI telemetry physically observed. User confirmed the physical screen looks good. NOAA demodulation and audio not yet confirmed. No normal deployment, TX or NOR writes.",
+      "note": "Full Flux host builds on original FD6818 (0x4819) with shared UI/VFO/catalog and original RF driver. Existing orange K6 hardware still runs RX+LCD prototype. Full build not flashed, no TX, NOR writes disabled and first-boot formatting bypassed to preserve stock resources. Module API23 compiled but installation blocked by stock preservation.",
       "rx_services_evidence": "RF-ID-physical; RSSI-physical; LCD-visible-user-confirmed",
-      "software_status": "physical-rx-and-display-user-confirmed"
+      "software_status": "full-flux-host-built-and-emulated-stock-preserving"
     },
     {
       "id": "uv380",

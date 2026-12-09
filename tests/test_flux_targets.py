@@ -35,9 +35,9 @@ def test_registry_matches_k6_and_display_profiles():
     assert k6["display_profile"] in {d["id"] for d in displays}
     original = reg["k6-fd6818"]
     assert original["rf"].startswith("FD6818 (") and original["flash_allowed"] is False
-    assert original["builder"] == "k6-original-rx-isolated" and original["pack_target"] is None
+    assert original["builder"] == "k6-original-full-preserve" and original["pack_target"] is None
     assert original["rx_services_evidence"].startswith("RF-ID-physical; RSSI-physical;")
-    assert original["software_status"] == "physical-rx-and-display-user-confirmed"
+    assert original["software_status"] == "full-flux-host-built-and-emulated-stock-preserving"
     receipt = json.loads((ROOT / "radios/profiles/receipts/k6-fd6818-original-aura.json").read_text())
     assert receipt["target_id"] == "k6-fd6818" and receipt["physical_flash_allowed"] is False
     assert receipt["application_limit_bytes"] - receipt["image_bytes"] == receipt["flash_headroom_bytes"]
@@ -53,7 +53,7 @@ def test_target_dispatch(monkeypatch):
     assert calls[0][0][2:] == ["build", "base", "scan", "--no-iq"]
     assert flux.main(["plan", "--target", "k6-fd6818b", "base"]) == 0
     assert calls[1][0][2:] == ["plan", "base"]
-    for target in ("k6-fd6818", "uv21", "uv380", "display-lab", "virtual-color-portrait"):
+    for target in ("uv21", "uv380", "display-lab", "virtual-color-portrait"):
         for verb in ("plan", "build"):
             with pytest.raises(SystemExit) as exc:
                 flux.main([verb, "--target", target, "base"])
@@ -65,14 +65,17 @@ def test_target_dispatch(monkeypatch):
 
 def test_original_fd6818_build_dispatch(monkeypatch, capsys):
     receipts=[]
-    monkeypatch.setattr(flux.k6_original, "build", lambda: receipts.append(True) or {
+    monkeypatch.setattr(flux.k6_full, "build", lambda: receipts.append("base") or {"target": "k6-fd6818", "hardware_flash_allowed": False})
+    monkeypatch.setattr(flux.k6_original, "build", lambda: receipts.append("rx-only") or {
         "target": "k6-fd6818", "flash_allowed": False, "image_bytes": 5300,
     })
     assert flux.main(["plan", "--target", "k6-fd6818", "rx-only"]) == 0
     assert flux.main(["build", "--target", "k6-fd6818", "rx-only"]) == 0
-    assert receipts == [True]
+    assert flux.main(["plan", "--target", "k6-fd6818", "base"]) == 0
+    assert flux.main(["build", "--target", "k6-fd6818", "base"]) == 0
+    assert receipts == ["rx-only", "base"]
     for verb, extra in (
-        ("build", ["base"]), ("plan", ["scan"]),
+        ("build", ["scan"]), ("plan", ["scan"]),
         ("build", ["rx-only", "--iq"]),
         ("build", ["rx-only", "--sotto"]),
         ("build", ["rx-only", "--output", "/tmp/test.bin"]),

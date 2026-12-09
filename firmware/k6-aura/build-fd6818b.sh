@@ -257,6 +257,13 @@ fi
 if [ "$K6_SOTTO_SERVICE" = 0 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_no_sotto"
 fi
+# The 0x4819 K6 has factory SPI content overlapping the Flux store.
+# Preserve ALL NOR sectors and forbid all TX during the first full-host test.
+if [ "${K6_FD6818_STOCK_PRESERVE:-0}" = 1 ]; then
+  case ",$FEATURES," in *,fd6818b,*) echo "Refusing FD6818B driver on original K6" >&2; exit 1 ;; esac
+  python3 "$HERE/apply-fd6818-preserve.py" --source "$WORK"
+  PACK_CFG="$PACK_CFG --cfg k6_fd6818_stock_preserve"
+fi
 if [ -n "$PACK_CFG" ]; then
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
 else

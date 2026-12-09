@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "target_id": "k6-fd6818",
+  "verification_status": "full host cross-built and emulated, not physically flashed",
+  "build": {
+    "target": "k6-fd6818",
+    "profile": "base",
+    "kind": "full Flux host, original FD6818 driver, stock-preserving",
+    "source_pin": "c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac",
+    "image_bytes": 102248,
+    "flash_remaining_bytes": 20632,
+    "static_ram_bytes": 17200,
+    "image_sha256": "d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e",
+    "app_origin": "0x08002000",
+    "module_api_level": 23,
+    "tx_allowed": false,
+    "external_nor_writes_allowed": false,
+    "stock_formatting_allowed": false,
+    "hardware_flash_allowed": false
+  },
+  "simulation": {
+    "target": "k6-fd6818",
+    "simulated_image_sha256": "d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e",
+    "cpu_instructions": 12500000,
+    "fault": null,
+    "radio_powered_off": false,
+    "lcd_spi_operations": 8062,
+    "lcd_lit_pixels": 1115,
+    "backlight_pf7": true,
+    "rf_register_writes": 128,
+    "tx_register_writes": [],
+    "nor_commands": [
+      [
+        "0x3",
+        102
+      ]
+    ],
+    "nor_wren_program_erase_seen": false,
+    "nor_sha256_before": "6ee83d2152ba028a646d2dc9e1837476447217b4d978b2d31aeffeeea89639de",
+    "nor_sha256_after": "6ee83d2152ba028a646d2dc9e1837476447217b4d978b2d31aeffeeea89639de",
+    "nor_byte_exact": true,
+    "uart_start": "K6 LCD hook registered\r\n"
+  }
+}

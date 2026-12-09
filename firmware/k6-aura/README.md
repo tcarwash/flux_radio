@@ -16,3 +16,19 @@ K6_MOD_KEY_FILE="$HOME/.config/flux/k6-mod.key" \
 The output directory is `firmware/k6-aura/out-fd6818b/`. The main artifact is `flux-fd6818b.bin`; module bundles are emitted beside it. Never commit the signing key or generated binary files.
 
 The feature-pack builder and matrix use the same Flux base profile. The Scan pack delivers Explore through the local module catalog. Sotto remains a separate module/feature pack. Standalone Explore and pager images are reference-only and rejected by the FD6818B builder.
+
+## Original FD6818 K6 full-host target (research)
+
+The *same* complete Flux application/patch stack can also build with
+the original FD6818 driver selected at compile time. Use the separate
+`sh firmware/k6-aura/build-fd6818.sh` wrapper or the explicit target
+`python3 tools/flux.py build --target k6-fd6818 base`.
+
+Unlike the normal FD6818B build, the original-chip research profile
+**always preserves factory NOR** and refuses TX. It will not run
+Aura's destructive first-boot formatter, will not accept unverified
+digital/voice feature flags, and leaves hardware flashing disabled.
+Its module ABI is 23 but its module storage is intentionally
+read-only pending migration of vendor assets.
+
+Full discussion and validation: `docs/k6-fd6818-full-flux-port.md`.

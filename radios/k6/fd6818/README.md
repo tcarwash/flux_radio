@@ -160,3 +160,19 @@ Private receipts and captures are stored under
 `~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/rx-only-lcd-first-flash/`.
 The UV-21, production FD6818B K6 and original
 upstream checkout remain untouched.
+
+## Full Flux supersedes the RX-only research image
+
+The limited RX-only/LCD prototype in this folder was the hardware
+identity and startup validation vehicle; the next implementation
+uses the actual **full Flux host**, not a duplicated application.
+Build it with
+`python3 tools/flux.py build --target k6-fd6818 base` from the
+same isolated worktree. This emits
+`firmware/k6-aura/out-fd6818/flux-fd6818.bin`, based on the same
+Flux code and overlays as the FD6818B production K6.
+For now it has a mandatory original-chip preserve gate:
+read-only factory NOR, no TX, no factory formatting, verified ABI 23.
+The orange K6 still runs this folder's RX/LCD prototype until the
+full-host image passes a separate hardware deployment review.
+Details: `docs/k6-fd6818-full-flux-port.md`.
