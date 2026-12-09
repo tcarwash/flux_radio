@@ -64,7 +64,12 @@
         <div class="editor-library">
           <button type="button" data-editor-design-export>Export cross-platform .fluxdesign.json</button>
           <label>Import design <input type="file" data-editor-design-file accept=".fluxdesign.json,.json,application/json"></label>
+          <button type="button" data-editor-uv21-command>Copy UV-21 live preview command</button>
         </div>
+        <label class="studio-theme-command">RAM-only UV-21 command (115200 baud)
+          <input readonly data-editor-uv21-command-value value="" placeholder="Generate command; never flashes firmware">
+        </label>
+        <p class="radio-note">Works only after flashing firmware with the Designer RAM preview service. For direct cable use, run <code>python3 tools/flux_theme_uart.py design.fluxdesign.json --apply --port /dev/serial/by-id/…</code>. Preview reverts on reboot.</p>
       </div>
       <div class="editor-tabs" role="group" aria-label="Preview active VFO"><button type="button" data-editor-vfo="0" aria-pressed="true">VFO A</button><button type="button" data-editor-vfo="1" aria-pressed="false">VFO B</button></div>
       <div class="editor-layout-controls"><label>Preview A <select data-preview-side-mode="a"><option value="vfo">VFO</option><option value="memory">Memory</option></select></label><label>Preview B <select data-preview-side-mode="b"><option value="vfo">VFO</option><option value="memory">Memory</option></select></label><label>Memory display <select data-preview-memory-display><option value="frequency">Frequency</option><option value="name">Name</option><option value="namefreq" selected>Name + frequency</option></select></label></div>

@@ -73,6 +73,17 @@ def test_theme_studio_profiles_and_portable_routes_preserve_k6_package():
     assert restored.status_code == 200
     assert restored.json["design"] == saved
 
+    from flux_theme_uart import command_from_palette
+    live=client.post("/themes/uv21/live-command",data={
+        "theme":token(),"palette":json.dumps(design.DEFAULT_PALETTE)})
+    assert live.status_code==200
+    assert live.json=={
+        "target":"uv21","command":command_from_palette(design.DEFAULT_PALETTE),
+        "ram_only":True,"flash_written":False,"native_installable":False}
+    assert client.post("/themes/uv21/live-command",data={
+        "theme": "not-a-k6-theme", "palette":json.dumps(design.DEFAULT_PALETTE)
+    }).status_code==400
+
     # Existing K6 binary stays a separate, installable K6T artifact.
     k6 = client.post("/themes/export", data={"theme": token(), "name": "K6"})
     assert k6.status_code == 200

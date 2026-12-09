@@ -77,3 +77,14 @@
   native `.fluxtheme` K6T routes and K6 signed-theme storage unchanged.
   UV-21 native Designer install/runtime is not yet implemented or signed.
   See `docs/flux-designer-portable.md` for validation gates.
+
+## UV-21 Designer runtime safety gate
+
+- Only seven RGB565 palette roles currently have a real UV-21 runtime
+  preview. `th set` uses a bounded CRC16-XMODEM checked UART line and
+  changes RAM only. `th ?`/`th reset` are safe text commands. They never
+  flash or modify the signed U2M loader, calibration, or NOR theme storage.
+- Do not claim the K6 bitmap/layout/studio format is installable on UV-21.
+  Native SURF still has some hardcoded colors. See
+  `docs/flux-designer-portable.md`. The CLI requires explicit `--apply
+  --port`, and the editor's copy button does not contact the radio.

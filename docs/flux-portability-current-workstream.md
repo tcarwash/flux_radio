@@ -307,3 +307,30 @@ key cancellation; UV-21 keeps serial reporting and a bounded receive
 loop. Neither native loader ABI, signed module format, theme runtime
 nor physical radio firmware is modified. Tests include K6 LCD and
 cancel behavior and UV-21 native-machine execution.
+
+## December 9 checkpoint: UV-21 native palette live preview
+
+- Shared `flux_theme` now supports a checked RAM-only seven-role Designer
+  RGB565 override while preserving native K6 mono, four built-in UV-21
+  palettes, and an existing 16-color native waterfall interface.
+- Versioned, bounded UART command `th set HEX CRC16` is handled by the
+  existing UV-21 module-console line dispatcher; `th ?` reports state
+  and `th reset` returns to the built-in theme. Complete checksum and
+  palette validation must pass before any color changes. K6M/U2M ABI,
+  signed uploader and firmware flash paths remain unchanged.
+- Flux home/status watches a theme generation and repaints after a
+  command, outside the UART ISR. The Designer UI generates/copies the
+  volatile command; `tools/flux_theme_uart.py` is dry-run by default,
+  requiring `--apply --port` for an explicit physical cable action.
+- Linked UV-21 Cortex-M4 emulator verified visible pixels, checksum
+  failure with no color change, reset, native theme cycling, U2M console,
+  and RX-only RF guard. Full K6 Designer layout, mono bitmap assets and
+  the hardcoded upstream native SURF colors are NOT installed on UV-21.
+- New linked resources: 37,072 B application flash (24,368 B free),
+  14,064 B static RAM (2,320 B left before stack/ISR); up 1,392 B flash
+  and 184 B RAM from the earlier baseline. Development flash alarm is
+  raised only to 37,500 B, with 2-KiB RAM reserve still enforced.
+
+Next: get browser, native UV-21 module/GUI and K6 integration tests green;
+then work toward a versioned physical theme runtime (layout and color
+roles, controlled storage, signed admission and flash/stack gates).

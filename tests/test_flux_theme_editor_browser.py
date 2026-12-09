@@ -78,6 +78,15 @@ def test_designer_target_switch_palette_and_source_export(tmp_path):
                 with page.expect_download() as downloaded:
                     page.locator("[data-editor-design-export]").click()
                 content=json.loads(Path(downloaded.value.path()).read_text())
+                page.locator("[data-editor-uv21-command]").click()
+                page.wait_for_function("""() => document.querySelector(
+                    '[data-editor-uv21-command-value]').value.startsWith('th set ')""",
+                    timeout=6000)
+                wire=page.locator("[data-editor-uv21-command-value]").input_value()
+                from flux_theme_uart import command_from_palette
+                from flux_theme_design import DEFAULT_PALETTE
+                assert wire==command_from_palette({
+                    **DEFAULT_PALETTE,"background":"#202b37"})
                 assert content["name"]=="Shared Designer"
                 assert content["palette"]["background"]=="#202b37"
                 assert content["native_installable"] is False

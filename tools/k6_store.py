@@ -680,6 +680,20 @@ def create_app(store: ModuleStore | None = None):
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
             return jsonify(error=str(exc)), 400
 
+    @app.post("/themes/uv21/live-command")
+    def uv21_designer_preview_command():
+        """Return a checksum-protected RAM palette, never touch UART/flash."""
+        from flux_theme_design import build_design
+        from flux_theme_uart import command_from_palette
+        try:
+            palette = json.loads(request.form.get("palette", ""))
+            design = build_design(request.form.get("theme", ""), palette)
+            command = command_from_palette(design["palette"])
+            return jsonify(target="uv21", command=command, ram_only=True,
+                           flash_written=False, native_installable=False)
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            return jsonify(error=str(exc)), 400
+
     @app.post("/themes/design/import")
     def import_portable_theme_design():
         from flux_theme_design import parse_design, MAX_BYTES

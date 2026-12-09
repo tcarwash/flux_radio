@@ -260,6 +260,26 @@
   });
   // Cross-platform designs are SOURCE DOCUMENTS, not native K6T/U2M
   // packages. The server validates tokens, palette and non-installable flags.
+  q('[data-editor-uv21-command]').addEventListener('click',async()=>{
+    try{
+      const token=actionToken();if(!token)return;
+      const data=new FormData();
+      data.append('theme',token);
+      data.append('palette',JSON.stringify(targetPreview.palette()));
+      const r=await fetch('/themes/uv21/live-command',{method:'POST',body:data});
+      const result=await r.json();
+      if(!r.ok)throw Error(result.error||'Command rejected');
+      const command=q('[data-editor-uv21-command-value]');
+      command.value=result.command;
+      command.focus();command.select();
+      try{
+        await navigator.clipboard.writeText(result.command);
+        message.textContent='UV-21 RAM preview command copied; no radio contacted or flashed.';
+      }catch(_){
+        message.textContent='Select/copy the command manually. No radio contacted or flashed.';
+      }
+    }catch(err){message.textContent='Cannot generate UV-21 preview: '+err.message;}
+  });
   q('[data-editor-design-export]').addEventListener('click',async()=>{
     try{
       const token=actionToken();if(!token)return;
