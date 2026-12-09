@@ -38,6 +38,11 @@ if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan DSP requires FD6818B" >&2; exit 2;; esac
 fi
 export K6_REMOTE_UI
+if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ]; then
+  [ "${K6_SCAN_DSP:-0}" = 1 ] && [ "${K6_SYSTEM_INSTALL:-0}" = 1 ] && [ "${K6_IQ_PAGE:-0}" = 0 ] || { echo "FFT page requires Scan DSP and system installer, no legacy IQ page" >&2; exit 2; }
+  case ,$FEATURES, in *,lean,*) ;; *) echo "FFT page requires lean stack layout" >&2; exit 2;; esac
+fi
+
 # Inbox recovery is experimental and only enabled on the protected Scan/live
 # profile; API26/27 are admitted together, not as unsupported ABI holes.
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
@@ -212,6 +217,7 @@ fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   python3 "$HERE/apply-scan-dsp-api.py"
   python3 "$HERE/apply-module-remote-ui.py"
+  if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ]; then python3 "$HERE/apply-system-page-runtime.py"; fi
 fi
 python3 "$HERE/apply-display-profile.py"
 grep -q 'FD6818B FSK TBD' "$WORK/src/ui/pager.rs" || {
@@ -239,6 +245,7 @@ if [ "${K6_INBOX_TIM17_PWM:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_t
 if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_live_serial"; fi
 if [ "$K6_REMOTE_UI" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_remote_ui"; fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_module_remote"; fi
+if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_scan_fft_page"; fi
 if [ "${K6_USER_STORE:-0}" = 1 ]; then
   python3 "$HERE/apply-user-store.py"
   python3 "$HERE/apply-user-restore.py"
@@ -392,6 +399,12 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
     exit 1
   fi
 done
+# This measurement-only profile must not produce a flashable image even if
+# it fits: page21 provisioning/stack/RF acceptance are separate gates.
+if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ]; then
+  echo "FFT system-page research link: $FLASH bytes (no installable image)" >&2
+  exit 1
+fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ] && [ "$FLASH" -gt 122368 ]; then
   echo "Scan DSP image needs $FLASH bytes; 512-byte release reserve limits it to 122368 bytes" >&2
   exit 1

@@ -18,7 +18,7 @@ void k6_if_scan_levels(k6_complex16_t *x,uint8_t *levels){
  }
 }
 #ifndef K6_SCAN_LEVELS_ONLY
-int k6_if_scan_frame(const k6_api_t *api,k6_if_scan_frame_t *frame,unsigned ratio){
+int k6_if_scan_capture(const k6_api_t *api,k6_if_scan_frame_t *frame,unsigned ratio){
  if(!api||!frame||(ratio!=4&&ratio!=8&&ratio!=16&&ratio!=32))return -3;
  if(km_power_switch_off())return -2;
  if(REG(GPIO)&12u)return -4; /* PB1 must be input */
@@ -33,12 +33,23 @@ int k6_if_scan_frame(const k6_api_t *api,k6_if_scan_frame_t *frame,unsigned rati
  api->delay_us(1000);
  REG(APB)=apb|TIM17_CLOCK;
  rc=k6_if_snapshot_capture(&frame->snapshot,ratio,MIXSTEP,&frame->rate);
+ /* Do not lend the retired ring to executable code unless DMA is stopped. */
+ if(REG(DMA+8)&1u)rc=-7;
  REG(DMA+0xc)=0;REG(DMA+0x10)=0;REG(DMA+0x14)=0;
  REG(APB)=apb;
- if(!rc)k6_if_scan_levels(frame->snapshot.fft,frame->levels);
-done:
- api->fd_write(0x73,r73);api->fd_write(0x34,r34);api->fd_write(0x33,r33);
+done:;
+ /* Attempt every restoration even if an earlier write failed. Never lend
+  * the buffer to a page after a reported RF restoration failure. */
+ int restore=api->fd_write(0x73,r73);
+ restore|=api->fd_write(0x34,r34);
+ restore|=api->fd_write(0x33,r33);
  REG(AHB)=ahb;
+ if(!rc && restore)rc=-9;
+ return rc;
+}
+int k6_if_scan_frame(const k6_api_t *api,k6_if_scan_frame_t *frame,unsigned ratio){
+ int rc=k6_if_scan_capture(api,frame,ratio);
+ if(!rc)k6_if_scan_levels(frame->snapshot.fft,frame->levels);
  return rc;
 }
 #endif

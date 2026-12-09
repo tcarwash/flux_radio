@@ -63,7 +63,22 @@ unsafe extern "C" fn mod_scan_iq(frame:*mut u8,bytes:u32,ratio:u32)->i32{
     let (app,_)=unsafe{mod_ctx()};
     if app.radio_mut().ptt_asserted(){return -4;}
     unsafe extern "C" {fn k6_if_scan_frame(api:*const ffi::K6Api,frame:*mut u8,ratio:u32)->i32;}
-    unsafe{k6_if_scan_frame(&MOD_API,frame,ratio)}
+    #[cfg(not(k6_scan_fft_page))]
+    {unsafe{k6_if_scan_frame(&MOD_API,frame,ratio)}}
+    #[cfg(k6_scan_fft_page)]
+    {
+        // Exact placement of page 21, not just any caller-supplied scratch.
+        if c.stack_from_arena || arena::ARENA_BYTES != 11776
+            || p.checked_add(SIZE) != Some(arena::end().saturating_sub(1040)) {return -10;}
+        unsafe extern "C" {fn k6_if_scan_capture(api:*const ffi::K6Api,frame:*mut u8,ratio:u32)->i32;}
+        let rc=unsafe{k6_if_scan_capture(&MOD_API,frame,ratio)};
+        if rc!=0{return rc;}
+        // The retired DMA ring is now private scratch, never the module image.
+        // Use the disjoint callback stack, no LCD or live dispatch inside it.
+        let mut call=ScanFftCall{frame,result:-10};
+        unsafe{ffi::km_call_host_stack(scan_fft_on_stack,core::ptr::addr_of_mut!(call).cast(),module_lcd_stack_top())};
+        call.result
+    }
 }
 '''
 s+='''
