@@ -273,3 +273,21 @@ key continuity and front-end mode handling, NOT evidence for
 hardware-tested audio/squelch VFO controls, long-term stability,
 battery voltage, microphone, or TX functionality. The source
 manifest correctly retains physical_tested=false for those.
+
+### Shared SURF lens extraction — development checkpoint, not physical release
+
+See [userland convergence audit](flux-userland-convergence-audit-20261208.md).
+The original K6 SURF geometric frequency lens is now in
+`c/common/flux_surf_lens.h`, consumed by K6 SURF and the UV-21's
+**temporary diagnostic** spectrum/waterfall. UV-21 uses 63 nonlinear bins
+instead of its independent 48-bin linear sweep. This is shared source,
+not a reimplementation of the Flux SURF application.
+
+The K6 SURF policy still owns peak/caret maintenance, channel raster,
+zoom/input navigation, receiver settle/floor tracking, audio parking and
+repeater overlays. The UV-21 does **not** yet implement those workflows.
+The next Scan milestone should extract/port this existing behavior under
+the shared receiver-session and bounded acquisition services, retaining
+target-specific radio/panel operations. Keep the native upstream UV-21
+SURF behind a separate temporary entrypoint until that parity is tested.
+Do not label the diagnostic waterfall as SURF or SURF-IQ in a release.

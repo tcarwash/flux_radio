@@ -1,0 +1,93 @@
+# Flux userland convergence audit — first implementation slice
+
+Scope: K6 FD6818B as behavioral reference, UV-21 Pro V4 V01 as experimental
+backend. Authority: [portability goal](flux-portability-goal.md). Evidence here
+is source inspection and targeted builds/tests, **not** a claim of feature parity.
+
+## Current split, with named implementation locations
+
+| Behavior | Established K6 code | UV-21 today | Convergence requirement |
+| --- | --- | --- | --- |
+| VFO, navigation, launcher | K6 Aura Rust host and its build overlays in `firmware/k6-aura/`; module UI in `c/k6/mod/` | `radios/uv21-reference/flux_panel.c` uses shared `c/common/flux_vfo.c`, but has its own seven-item menu and input loop | Extract K6 userland actions, modes and navigation into common policy, leaving layout/key events in adapters. Do **not** declare the current UV-21 shell equivalent. |
+| Scan/SURF | Full peak-detecting 63-bin logarithmic SURF in `c/k6/mod/surf.c`; additional EXPLORE and IQ paths in K6 source | Upstream UV-21 SURF via disposable overlay plus Flux diagnostic waterfall | Port **actual** Flux SURF behaviors through a board RX/audio/input/display service. Keep SURF, EXPLORE, SURF-IQ distinct. |
+| Scan frequency lens | Original K6 Q12 nonlinear 63-bin lens, six spans and ±20-kHz fixed detail region | Previous independent 48-bin 5-kHz linear sweep | **First shared-code slice:** `c/common/flux_surf_lens.h` now supplies precisely the K6 frequency map to both K6 SURF and UV-21 receive-only diagnostic view. No claim of peaks, navigation, or IQ parity. |
+| RF/audio | `radios/k6/rf_rx.h` and existing K6 services | `radios/uv21-reference/rf_rx.h`, upstream BK driver and GPIO amplifier | Preserve shared service contracts; finish calibrated signal-quality, audio, demod, power and handoff lifecycle. |
+| Theme/Designer | K6 Designer + custom assets through `firmware/k6-aura/` | Shared palette roles/presets on Flux pages only; upstream SURF unchanged | Extract the Designer data model and responsive layout; don't rename preset themes as full Designer. |
+| Data | K6 feature pack + module services | No equivalent UV-21 integrated Data apps | Define target capability dependencies and port shared application logic; don't infer IQ or native GP0 acquisition. |
+| Memories/settings | K6 packed system/user libraries and settings | RAM-only VFO/theme/backlight; external NOR protected read-only | Build shared versioned persistence API with board mapping and rollback; no factory-region writes without separate validation. |
+| Module lifecycle | K6 module ABI, catalog, signing, library | Physical U2M ABI 2 signed RAM diagnostics, no shared catalog install flow | Portable source and manifests, target-native binaries/signatures, capability admission, run/return/error handling. |
+| Tools/emulator | K6 builder, module catalog, K6 emulator/workbench | Pinned UV-21 reference builder/emulator/catalog supports diagnostics | One target-selected workflow; keep flash and feature packs gated to evidence. |
+
+## Evidence and limits of the lens extraction
+
+The K6 lens keeps exactly **63** sampling positions, indices 0–62 and center
+index 31; offsets are 500-Hz units. Six fixed-point parameter pairs preserve
+the K6 geometry: ±100 kHz, ±250 kHz, ±500 kHz, ±1 MHz, ±2.5 MHz and ±5 MHz
+with the innermost eight bins covering about 20 kHz. The common routine has
+no hardware I/O or dynamic allocation and returns zero for invalid or
+out-of-band sample positions.
+
+UV-21 diagnostic scan uses that same curve at ±100 kHz in place of its prior
+independent linear sweep. It now records 63 bins × 12 rows (756 B) instead of
+48 × 16 (768 B), with 63 B instead of 48 B for its current spectrum.
+This changes the history-plus-spectrum static allocation by **+3 bytes**.
+The offset table uses 64 B of stack while the diagnostic view runs. None
+of this substitutes for the real K6 SURF application or implements its
+peak detection, auto-park, axis annotation, frequency controls, repeater
+overlay, waterfall semantics, or audio behavior.
+
+The shared source is deliberately statically compiled into each target:
+there is **no** cross-ABI module binary, and no K6 radio-specific register
+access in the common lens.
+
+## Successive acceptance gates
+
+1. **Lens source parity:** Native unit tests compare all 63 positions and six
+   spans against the original K6 fixed-point policy; invalid-range tests;
+   K6 module build and emulator regression.
+2. **UV-21 backend integration:** Pinned lean firmware builds within 60 KiB
+   flash / 16 KiB RAM, emulator runs a receive-only scan, restores RF/AF
+   state and never transmits. Then compare against physical capture,
+   separately from a firmware flash.
+3. **Application convergence:** Map K6 launcher actions and VFO behavior to
+   target-independent transitions rather than bolting more commands into
+   `flux_panel.c`. Maintain input/exit and U2M handoff during migration.
+4. **SURF parity:** Shared policy for tuning lens, peaks, settle/RSSI quality,
+   auto/monitor, selection and scan state; platform operations for RF,
+   audio, display, keys and clock. K6 remains golden behavior.
+5. **Pack parity:** Base and Scan workflows real on both targets; Designer
+   and Data follow with explicit memory/service constraints. Optional
+   Sotto/OTA/TX do not block initial receive parity.
+
+Full feature parity remains **unverified**. This audit is a migration map,
+not a declaration that the temporary UV-21 UI is Flux-complete.
+
+## Historical source review and resource constraints
+
+The originating multi-device discussion (shared by the operator at
+<https://chatgpt.com/share/6b18dfa9-b5ec-83e8-b6c2-bd50c1d80ce6>)
+was reviewed in addition to the current goal document. It established:
+- Extract the **existing** K6 userland, not only UI lookalikes or new
+  reference applications, and preserve the existing Rust/C firmware behavior.
+- Respond to screen size and color through semantic roles and adaptive
+  layout instead of scaling the K6 image wholesale.
+- Preserve current K6 behavior/ABI with static target binding and resource
+  gates; original milestones had identical K6 binaries or zero linked growth.
+- Reuse the already-established common resource planner, cooperative scheduler,
+  RF leases and async scan instead of creating a second concurrency system.
+- Advance emulator/catalog/feature-pack workflows together with firmware.
+
+The baseline before this slice compiled K6 SURF/SURFAUTO/SURFKEYS to
+9,060/9,288/9,288 code bytes. Current shared lens compile gives
+9,068/9,296/9,296 bytes (+8 B each), no change to the module ABI.
+The K6 linked **host firmware** itself has not changed in this slice.
+K6 SURF's four known historical failures remain the same as the
+previous source baseline: key response during refresh, pulsed caret,
+and paused caret height for HOLD and MON; they are not evidence of new
+regression. See `docs/flux-multidevice.md` for earlier baseline evidence.
+
+UV-21 previous 34,032 B candidate vs shared-lens 34,128 B (96 B increase);
+static RAM changes from .data 72 + .bss 13,672 to .data 72 + .bss 13,680
+(+8 B, including alignment). The earlier candidate predates the shared lens,
+and neither build authorizes flashing. RX-only physical tests apply to the
+previous flashed image, **not** this new candidate.
