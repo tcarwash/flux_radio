@@ -18,9 +18,9 @@
         "ota": "factory NOR remains read-only; remote install and TX locked"
       },
       "broadcast_fm_tuner": "unverified-hidden",
-      "nor_writes": "forbidden-until-preserving-migration",
+      "nor_writes": "KUL2-only: 0x110000..0x190000, factory assets disposable, calibration protected",
       "tx": "forbidden-until-verified",
-      "module_install": "blocked; firmware scan APIs may build but catalog objects cannot be written"
+      "module_install": "KUL2 writable in dedicated Flux library; requires first boot of Flux storage image"
     }
   }
 }

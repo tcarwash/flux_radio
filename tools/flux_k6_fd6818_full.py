@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build complete Flux host using original FD6818, preserving all factory NOR.
+"""Build complete Flux host using original FD6818 with bounded Flux library.
 
 This is the same shared Flux patch pipeline as FD6818B, not a new firmware.
-No USB connection or flashing is performed. TX and all NOR writes are
-hard-disabled until the storage migration and board behavior are validated.
+No USB connection or flashing is performed. TX and factory/calibration NOR
+writes stay disabled; only the opted-in KUL2 allocation is writable.
 """
 from __future__ import annotations
 import hashlib
@@ -67,7 +67,7 @@ def inspect(*, plan=None):
     return {
         "target": "k6-fd6818",
         "profile": "-".join(plan["packs"]) if plan else "base",
-        "kind": "full Flux host, original FD6818 driver, stock-preserving",
+        "kind": "full Flux host, original FD6818 driver, bounded Flux KUL2 store",
         "source_pin": AURA_PIN,
         "image_bytes": len(data),
         "flash_remaining_bytes": LIMIT - used,
@@ -82,11 +82,13 @@ def inspect(*, plan=None):
         "capabilities": list(plan["capabilities"]) if plan else ["module-loader"],
         "modules_pending_install": list(plan["modules_pending_install"]) if plan else [],
         "modules_installed": [],
-        "module_install_allowed": False,
+        "module_install_allowed": bool(plan and plan["module_install_allowed"]),
         "broadcast_fm_menu_enabled": False,
         "normal_vhf_uhf_fm_enabled": True,
         "tx_allowed": False,
-        "external_nor_writes_allowed": False,
+        "external_nor_writes_allowed": True,
+        "external_nor_write_range": ["0x110000", "0x190000"],
+        "calibration_writes_allowed": False,
         "stock_formatting_allowed": False,
         "hardware_flash_allowed": False,
     }

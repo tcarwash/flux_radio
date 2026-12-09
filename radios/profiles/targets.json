@@ -44,18 +44,18 @@
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Physical FD6818 full Flux base is running: owner confirmed UI and RX. Original chip now shares the FD6818B feature-pack resolver and gates: base, scan and designer compiled; data, sotto, ota gated pending chipset and stock NOR validation. Installed firmware remains earlier 102248B full base. TX/NOR writes off.",
+      "note": "Owner approves treating factory image as reverse-engineering backup; both K6s will remain Flux. Bench-only candidate now includes writable KUL2 store (0x110000..0x190000), first-boot library directory conversion and original FD6818 guards. Factory firmware restore not required. RF calibration and fonts protected. New build only emulated; current orange K6 remains older 102248B full-Flux image.",
       "rx_services_evidence": "RF-ID-physical; RSSI-physical; full-Flux-UI-visible-user-confirmed; reception-owner-confirmed",
-      "software_status": "physical-full-flux-base-and-reception-owner-confirmed; shared-base-scan-designer-built-emulator-pending",
+      "software_status": "physical-full-flux-base-and-reception-owner-confirmed; Flux-KUL2-store-base-scan-designer-built-not-flashed",
       "pack_spec": "config/k6-feature-packs.json",
       "hardware_pack_capabilities": "config/k6-hardware-pack-support.json",
       "pack_status": {
-        "base": "compiled",
-        "scan": "compiled",
-        "designer": "compiled",
+        "base": "compiled-KUL2",
+        "scan": "compiled-KUL2",
+        "designer": "compiled-KUL2",
         "data": "blocked-untested-fsk",
         "sotto": "blocked-untested-audio",
-        "ota": "blocked-read-only-store"
+        "ota": "blocked-unverified-TX"
       }
     },
     {

@@ -24,9 +24,25 @@ export K6_AURA_FEATURES=spilib,txdog-quiet,lean,blowfang-host
 export K6_FD6818_STOCK_PRESERVE=1
 export K6_OTA_SERVICE=0 K6_SOTTO_SERVICE=0 K6_FSK_RX_SERVICE=0
 export K6_NATIVE_FM=0
-# Factory flash overlaps existing vendor resources. No pack may override
-# storage protection to enable writes, regardless of build-time services.
-for key in K6_USER_STORE K6_MEMORY_BANK K6_SYSTEM_INSTALL K6_CHANNEL_PAGE K6_SETTINGS_PAGE K6_IQ_PAGE K6_SERIAL_IQ K6_CONFIG_FSK; do
+# Only an explicit Flux-only conversion may initialize the KUL2 library in
+# 0x110000..0x190000; calibration and fonts stay protected.
+case "${K6_FD6818_FLUX_STORAGE:-0}" in 0|1) ;; *) exit 2 ;; esac
+if [ "${K6_FD6818_FLUX_STORAGE:-0}" = 1 ]; then
+  for key in K6_USER_STORE K6_MEMORY_BANK; do
+    eval "v=\${$key:-1}"
+    [ "$v" = 1 ] || { echo "$key=1 required for Flux library" >&2; exit 2; }
+  done
+  export K6_USER_STORE=1 K6_MEMORY_BANK=1
+else
+  for key in K6_USER_STORE K6_MEMORY_BANK; do
+    eval "v=\${$key:-0}"
+    [ "$v" = 0 ] || { echo "read-only firmware requires $key=0" >&2; exit 2; }
+  done
+  export K6_USER_STORE=0 K6_MEMORY_BANK=0
+fi
+# Other storage services still gated until their exact address ranges are
+# validated; never erase below 0x110000 (including RF calibration).
+for key in K6_SYSTEM_INSTALL K6_CHANNEL_PAGE K6_SETTINGS_PAGE K6_IQ_PAGE K6_SERIAL_IQ K6_CONFIG_FSK; do
   eval "v=\${$key:-0}"
   [ "$v" = 0 ] || { echo "Original FD6818 requires $key=0 until NOR migration" >&2; exit 2; }
 done

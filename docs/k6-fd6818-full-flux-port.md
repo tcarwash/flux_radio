@@ -278,3 +278,52 @@ flashed: the orange K6 continues running the previously validated
 102,248-byte full-host image. The revised 98,764-byte FM-hidden
 candidate is preserved separately for reference but also has not been
 flashed. The UV-21 and FD6818B worktrees were not modified.
+
+## Factory resources are a reference, not a permanent dependency
+
+The owner confirmed **both K6 radios will remain on Flux**; neither
+radio's exact factory-restoration procedure has been demonstrated, and
+it is not a prerequisite for claiming the full available NOR for Flux.
+The first two-pass byte-identical 2 MiB external NOR dump and CPS/
+calibration exports remain in the private reverse-engineering archive.
+There is no requirement to preserve vendor voice-prompt data in sectors
+which Flux needs for its own library. The missing original application
+page means the earlier MCU dump is not a byte-exact stock firmware image.
+
+The new original FD6818 profile has **opt-in writable KUL2 storage**
+controlled by `K6_FD6818_FLUX_STORAGE=1`, with `K6_USER_STORE=1` and
+`K6_MEMORY_BANK=1` inherited from the shared Flux pack builder.
+It changes NO FD6818B build defaults. The initial original-chip driver
+check and TX lockout remain in place, as do protected RF calibration
+and fonts. At NOR-driver level, *write, erase and page program* are
+restricted to `[0x110000, 0x190000)` (the exact Flux KUL2 library
+allocation). Whole-chip erase is unconditionally forbidden, and
+Aura's legacy `first_boot_format()` is suppressed. On the first boot
+of this compiled storage-enabled firmware, the KUL2 startup initializer
+opens the logical directory. If neither directory copy bears the
+`KUL2` magic and the directory is invalid, it erases/initializes ONLY
+the two 4KiB directory sectors (`0x110000`, `0x111000`), committing
+its magic last. Later module installs erase other library sectors on
+allocation, deliberately reclaiming their vendor voice resources.
+If either directory has `KUL2` magic but fails validation, it refuses
+to autoformat and leaves the directory for explicit recovery.
+
+**Verified in emulator:** fresh startup changed exactly the two directory
+sectors and printed successful `KUL2 format result=0`; a second boot
+made no NOR writes; a corrupted CRC with retained KUL2 magic produced
+`KUL2 recovery needed; refusing autoformat` and no writes. Neither
+case touched calibration (`0xF000` through the `0x10F000` sector),
+fonts or any other vendor sectors. The wrong chip ID was blocked
+before radio writes or storage conversion. `tests/test_k6_fd6818_flux_store.py`
+replays these transitions against the physical factory NOR dump.
+
+The updated full shared **Base + Scan + Designer** image is 110,900 bytes
+(11,980 bytes of MCU application flash left), retains Module API 23,
+and supports the KUL2 directory and module writes in the whitelisted
+storage range. SURF and Explore binaries are still pending actual
+installation and radio testing. This storage-enabled image has
+**NOT** been flashed to the orange K6, so no factory resource sector
+has been reclaimed on physical hardware yet. The radio still runs
+the earlier 102,248-byte full-Flux RX-tested image. VFO/settings
+records outside KUL2 are not writable under this first scoped guard;
+those are the next map ranges to validate for complete parity.

@@ -21,7 +21,7 @@ def test_all_pack_names_and_dependencies_are_shared():
     assert p1['shared_pack_target']==p2['shared_pack_target']=='fd6818b'
     assert set(p1['cargo_features']) ^ set(p2['cargo_features'])=={'fd6818b'}
     assert p1['modules_pending_install']==['surf','explore_scan']
-    assert p1['modules']==[] and p1['module_install_allowed'] is False
+    assert p1['modules']==[] and p1['module_install_allowed'] is True
     assert p2['modules']==['surf','explore_scan']
 
 
@@ -35,8 +35,9 @@ def test_original_chip_inherits_shared_pack_service_gates(name,env):
     for k,v in env.items():assert p['build_environment'][k]==v
     assert p['build_environment']['K6_NATIVE_FM']=='0'
     assert p['build_environment']['K6_FD6818_STOCK_PRESERVE']=='1'
-    assert p['build_environment']['K6_USER_STORE']=='0'
-    assert p['build_environment']['K6_MEMORY_BANK']=='0'
+    assert p['build_environment']['K6_USER_STORE']=='1'
+    assert p['build_environment']['K6_MEMORY_BANK']=='1'
+    assert p['build_environment']['K6_FD6818_FLUX_STORAGE']=='1'
     assert p['build_environment']['K6_OTA_SERVICE']=='0'
     assert p['hardware_flash_allowed'] is False
 

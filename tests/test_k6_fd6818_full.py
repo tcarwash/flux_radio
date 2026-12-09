@@ -34,12 +34,14 @@ def test_full_build_report_has_staged_abi_and_safety():
     assert receipt['static_ram_bytes']<20_000
     assert receipt['module_api_level']==23
     assert receipt['modules_installed']==[]
-    assert receipt['module_install_allowed'] is False
+    assert receipt['module_install_allowed'] is True
     assert receipt['modules_pending_install']==plan['modules_pending_install']
     assert receipt['broadcast_fm_menu_enabled'] is False
     assert receipt['normal_vhf_uhf_fm_enabled'] is True
     assert receipt['tx_allowed'] is False
-    assert receipt['external_nor_writes_allowed'] is False
+    assert receipt['external_nor_writes_allowed'] is True
+    assert receipt['external_nor_write_range']==['0x110000','0x190000']
+    assert receipt['calibration_writes_allowed'] is False
     assert receipt['stock_formatting_allowed'] is False
     assert receipt['hardware_flash_allowed'] is False
 
@@ -59,7 +61,7 @@ def test_generated_code_guards_every_flash_write_and_tx_entry():
     assert 'LauncherEntry::ChannelMgr' in launcher
 
     for name in ('write_enable(', 'write_page(', 'write_bytes(', 'erase_sector(', 'erase_chip('):
-        snippet=nor[nor.index(name):nor.index(name)+180]
+        snippet=nor[nor.index(name):nor.index(name)+270]
         assert 'k6_fd6818_stock_preserve' in snippet
         assert 'return;' in snippet
     for name in ('enter_tx(', 'enter_tx_keyed(', 'transmit_afsk(', 'enter_tx_sstv('):
@@ -75,7 +77,7 @@ def test_generated_code_guards_every_flash_write_and_tx_entry():
     ({'K6_AURA_FEATURES':'blowfang-host,fd6818b'},'shared Base host features'),
     ({'K6_OTA_SERVICE':'1'},'Unverified OTA/voice/FSK'),
     ({'K6_NATIVE_FM':'1'},'broadcast FM tuner unverified'),
-    ({'K6_USER_STORE':'1'},'until NOR migration')
+    ({'K6_USER_STORE':'1'},'read-only firmware requires')
 ])
 def test_wrapper_rejects_unsafe_settings_before_any_build(env,needle):
     runenv=os.environ.copy()
@@ -109,9 +111,20 @@ def test_full_flux_original_chip_emulation_and_factory_nor_preservation(chip,sho
     with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())):
         b.run(2_200_000)
     assert b.fault is None and not b.powered_off
-    assert hashlib.sha256(b.flash_data).hexdigest()==original
+    if should_start:
+        stock=PRIVATE_SPI.read_bytes() if PRIVATE_SPI.is_file() else bytes([255])*len(b.flash_data)
+        changed={p for p in range(0,len(stock),0x1000)
+                 if b.flash_data[p:p+0x1000]!=stock[p:p+0x1000]}
+        assert changed == {0x110000,0x111000}
+        assert b.flash_data[0x110000:0x110004]==b'KUL2'
+        assert b.flash_data[0x10f000:0x110000]==stock[0x10f000:0x110000]
+        assert not any(p<0x110000 or p>=0x190000 for p in changed)
+        assert 0x20 in commands and 0x02 in commands
+    else:
+        assert hashlib.sha256(b.flash_data).hexdigest()==original
+        assert not ({0x06,0x02,0x20,0xc7} & set(commands))
     assert b.flash_wel is False
-    assert not ({0x06,0x02,0x20,0xc7} & set(commands))
+    assert 0xc7 not in commands
     assert not any(addr == 0x30 and value & 0x0e for addr,value in b.fd_writes)
     assert len(b.lcd_trace)>1000
     assert bool(b.gpio_odr['F'] & 0x80)

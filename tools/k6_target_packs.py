@@ -51,7 +51,8 @@ def describe(target, selected=('base',), *, theme=DEFAULT_THEME, tx_profile=DEFA
     if target=='k6-fd6818':
         # The storage and RF operational fences are independent of pack IDs.
         environment.update(K6_NATIVE_FM='0',K6_FD6818_STOCK_PRESERVE='1',
-                           K6_USER_STORE='0',K6_MEMORY_BANK='0',K6_SYSTEM_INSTALL='0',
+                           K6_FD6818_FLUX_STORAGE='1',
+                           K6_USER_STORE='1',K6_MEMORY_BANK='1',K6_SYSTEM_INSTALL='0',
                            K6_CHANNEL_PAGE='0',K6_SETTINGS_PAGE='0',K6_IQ_PAGE='0',
                            K6_SERIAL_IQ='0',K6_SERIAL_LAB='0',K6_SERIAL_TRANSPORT='1',
                            K6_CONFIG_FSK='0',K6_MOD_KEY_FILE='')
@@ -60,12 +61,12 @@ def describe(target, selected=('base',), *, theme=DEFAULT_THEME, tx_profile=DEFA
     # of service flags (e.g. unsafe FSK/OTA=1 on the original chip).
     effective['build_environment']=environment if not denied else None
     if target=='k6-fd6818':
-        effective['module_install']='blocked: factory NOR remains read-only, no module writes'
+        effective['module_install']='KUL2 enabled in 0x110000..0x190000; install after first-boot conversion'
         effective['modules_pending_install']=list(plan['modules']) if not denied else []
         effective['modules_blocked']=list(plan['modules']) if denied else []
         effective['modules']=[]
     effective['hardware_flash_allowed']=target=='k6-fd6818b'
-    effective['module_install_allowed']=target=='k6-fd6818b'
+    effective['module_install_allowed']=True
     return effective
 
 
