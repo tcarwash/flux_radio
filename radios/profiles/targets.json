@@ -37,7 +37,7 @@
       "builder": "k6-original-full-preserve",
       "pack_target": null,
       "flash_limit_bytes": 122880,
-      "module_abi": "k6-v1 API 23; original-FD6818 KUL2 store enabled on physical hardware, module installs still require hardware validation",
+      "module_abi": "k6-v1 API 23, physical cable protocol 5, KUL2 modules+theme verified",
       "rx_services": [
         "tune",
         "relative-bandwidth",
@@ -50,13 +50,33 @@
       "pack_spec": "config/k6-feature-packs.json",
       "hardware_pack_capabilities": "config/k6-hardware-pack-support.json",
       "pack_status": {
-        "base": "compiled-KUL2",
-        "scan": "compiled-KUL2",
-        "designer": "compiled-KUL2",
-        "data": "blocked-untested-fsk",
-        "sotto": "blocked-untested-audio",
-        "ota": "blocked-unverified-TX"
-      }
+        "base": "physical-UI-and-reception-confirmed",
+        "scan": "physical-module-service-and-SURF-EXPLORE-install-persist-verified; runtime-launch-not-yet-tested",
+        "designer": "physical-service-and-named-theme-install-persist-verified; display-render-not-yet-tested",
+        "data": "not-supported-original-FD6818-FSK-validation-needed",
+        "sotto": "not-supported-original-FD6818-voice-validation-needed",
+        "ota": "not-supported-transmitter-locked"
+      },
+      "module_installs_physically_verified": [
+        {
+          "id": "surf",
+          "slot": 0,
+          "name": "SURF",
+          "code_sha256": "0229b31d10f71b3b801759ca133145d6b992c94dbde325710e845e089ce97b63"
+        },
+        {
+          "id": "explore_scan",
+          "slot": 1,
+          "name": "EXPLORE",
+          "code_sha256": "9674f79aece9474ed6f0ef33ca3c0fdf8944f64833f8e1e6649be2274c344395"
+        }
+      ],
+      "theme_install_physically_verified": {
+        "name": "Flux Test",
+        "slot": 16,
+        "code_sha256": "2fed4cab3e7a3fbfc31660fb2682fd04fce4784811c2374f65ee45d1a3605b45"
+      },
+      "live_serial_protocol": "unavailable-in-this-build; cable-only status and module storage available"
     },
     {
       "id": "uv380",

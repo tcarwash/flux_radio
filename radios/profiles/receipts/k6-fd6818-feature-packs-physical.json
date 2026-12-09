@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "radio": "k6-fd6818",
+  "hardware_id": "0x4819",
+  "software_version": "full Flux Base+Scan+Designer, original FD6818",
+  "firmware_sha256": "8ad75ed37da6cbe96cb33bacad4c3ee0c347ba580bd8e15338d8da993591b020",
+  "physical_cable_api": {
+    "proto": 5,
+    "module_api": 23,
+    "capabilities": {
+      "module_loader": true,
+      "scanner": true,
+      "designer": true,
+      "fsk_rx": false,
+      "sotto": false,
+      "ota": false
+    }
+  },
+  "factory_nor_post_conversion": {
+    "entire_2m_readback_verified": true,
+    "factory_non_kul2_sectors_identical": true,
+    "initial_changed_4k_sectors": [
+      "0x110000",
+      "0x111000"
+    ],
+    "rf_calibration_byte_identical": true
+  },
+  "pack_tests": {
+    "base": {
+      "ui_visual_confirmed_by_owner": true,
+      "reception_confirmed_by_owner": true
+    },
+    "scan": {
+      "module_loader_installs_verified": true,
+      "shared_modules": [
+        {
+          "id": "surf",
+          "slot": 0,
+          "code_sha256": "0229b31d10f71b3b801759ca133145d6b992c94dbde325710e845e089ce97b63"
+        },
+        {
+          "id": "explore_scan",
+          "slot": 1,
+          "code_sha256": "9674f79aece9474ed6f0ef33ca3c0fdf8944f64833f8e1e6649be2274c344395"
+        }
+      ],
+      "persisted_after_reboot": true,
+      "modules_executed_on_physical_radio": false
+    },
+    "designer": {
+      "theme_name": "Flux Test",
+      "theme_slot": 16,
+      "theme_sha256": "2fed4cab3e7a3fbfc31660fb2682fd04fce4784811c2374f65ee45d1a3605b45",
+      "theme_install_readback_and_reboot_persistence": true,
+      "rendered_selection_physically_verified": false
+    },
+    "data": {
+      "supported": false,
+      "reason": "unverified raw FSK"
+    },
+    "sotto": {
+      "supported": false,
+      "reason": "unverified mic/audio"
+    },
+    "ota": {
+      "supported": false,
+      "reason": "TX intentionally disabled"
+    }
+  },
+  "unavailable_this_firmware": [
+    "Live Serial protocol (nonrebooting)",
+    "physical module launch verification",
+    "physical theme selection/render",
+    "TX bench test"
+  ],
+  "private_evidence_path": "~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/physical-qualification/",
+  "qualified_for_full_parity": false,
+  "post_module_install_nor_readback": {
+    "complete_2MiB_readback": true,
+    "sha256": "df08a3d7ee7d427d1bb7adbed63efb4a3fdf0f62994636f528c9b971b58f5aa3",
+    "changed_4k_sectors": [
+      "0x110000",
+      "0x111000",
+      "0x112000",
+      "0x113000",
+      "0x114000",
+      "0x115000",
+      "0x116000"
+    ],
+    "all_changed_sectors_inside_flux_KUL2_512KiB": true,
+    "all_non_library_bytes_equal_factory": true,
+    "rf_calibration_unchanged": true
+  }
+}
