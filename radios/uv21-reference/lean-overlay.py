@@ -47,7 +47,7 @@ def apply(root):
     b = s.index('  wake_hz = api.wake_hz;', a)
     surf.write_text(s[:a] + '''  if (status_requested) {
     status_requested=0;
-    flux_uv21_home(cen ? cen : start_hz);
+    cen = flux_uv21_home(cen ? cen : start_hz);
   }
 ''' + s[b:])
     # The stock setting is only 0-4 (always, 5, 10, 15, 20 seconds).
@@ -58,7 +58,7 @@ def apply(root):
             '  (void)nor_read_backlight_setting(); /* preserved on SPI, not used */\n'
             '  surf_backlight_time = 12u; /* 12 x 5 s = 60 s; 0 = always */')
     replace(main, '  for (;;) {\n    uint32_t cen = surf_run(start);',
-            '  flux_uv21_home(start); /* native Flux front page on boot */\n'
+            '  start = flux_uv21_home(start); /* Flux is the authoritative RX VFO */\n'
             '  for (;;) {\n    uint32_t cen = surf_run(start);')
     umod = base / "umod.c"
     s = umod.read_text()
@@ -71,7 +71,7 @@ def apply(root):
     s = mf.read_text()
     a = s.index('SOTTO_LIB :=')
     b = s.index('# (base.bin', a)
-    s = s[:a] + '''CFLAGS += -DFLUX_ENABLE_RGB565_THEMES\nLEAN_OBJ := build/base/common_flux_theme.o build/base/common_flux_widgets.o build/base/common_flux_display.o build/base/common_mod_core.o build/base/k6_mem.o build/base/k6_uldiv.o
+    s = s[:a] + '''CFLAGS += -DFLUX_ENABLE_RGB565_THEMES\nLEAN_OBJ := build/base/common_flux_vfo.o build/base/common_flux_theme.o build/base/common_flux_widgets.o build/base/common_flux_display.o build/base/common_mod_core.o build/base/k6_mem.o build/base/k6_uldiv.o
 build/base/k6_%.o: ../../c/k6/k6_%.c | build/base
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections -c -o $@ $<
 build/base.elf: $(BASE_OBJ) base/base.ld $(LEAN_OBJ)

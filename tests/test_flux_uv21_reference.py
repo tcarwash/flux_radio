@@ -196,3 +196,62 @@ assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
 """
     subprocess.run([sys.executable,"-c",script,image],
                    cwd=source,check=True,timeout=90)
+
+
+def test_uv21_real_image_vfo_edit_tune_and_surf_roundtrip():
+    """Run the linked Cortex-M4 image against the UV-21 emulated RF/keys."""
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE for pinned real-image emulator")
+    image = uv21.build(source)["image"]
+    script = r"""
+import pathlib,re,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait,tap
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={c[2]:int(c[0],16) for line in nm.splitlines()
+      if len(c:=line.split())==3}
+b=board.UV21Board(p.read_bytes(),syms,
+    band=[board.Station('wx',162550000,-72)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+# A/B selection and real tuning both operate through the physical RF adapter.
+log=tap(b,'AB',.2)
+assert 'flux vfo slot=1 hz=08bbb7c0' in log,log
+assert b.tuned_hz()==146520000
+tap(b,'VM',.2)
+log=tap(b,'UP',.2)
+assert 'flux vfo slot=1 hz=08bbcb48' in log,log
+assert b.tuned_hz()==146525000
+tap(b,'VM',.2)
+# Six out-of-band digits cannot change the radio.
+for digit in '799999':
+    tap(b,digit,.1)
+log=tap(b,'MENU',.2)
+assert 'flux vfo rejected' in log,log
+assert b.tuned_hz()==146525000
+tap(b,'EXIT',.2)  # cancel invalid entry
+# Valid keypad programming commits atomically on MENU.
+for digit in '162550':
+    tap(b,digit,.1)
+assert b.tuned_hz()==146525000
+log=tap(b,'MENU',.2)
+assert 'flux vfo slot=1 hz=09b050f0' in log,log
+assert b.tuned_hz()==162550000
+log=tap(b,'EXIT',.2)
+assert 'surf MAR/WX 162.550 25k' in log,log
+b.tap('0',1.3)
+assert until(b,'flux home',5)[0]
+assert b.tuned_hz()==162550000
+# Both VFOs survive returning from SURF.
+log=tap(b,'AB',.2)
+assert 'flux vfo slot=0 hz=1a323ce0' in log,(log,b.tuned_hz())
+assert b.tuned_hz()==439500000
+log=tap(b,'AB',.2)
+assert 'flux vfo slot=1 hz=09b050f0' in log,log
+assert b.tuned_hz()==162550000
+assert all(v==0x22 for reg,v in b.tx_watch if reg==0x36)
+"""
+    subprocess.run([sys.executable, "-c", script, image],
+                   cwd=source, check=True, timeout=115)
