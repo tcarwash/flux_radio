@@ -1,5 +1,24 @@
 # Project guidance
 
+## Required architecture direction: one Flux userland
+
+- Read [Flux portability goal](docs/flux-portability-goal.md) before porting
+  hardware or refactoring applications. **One shared Flux userland, multiple
+  hardware backends.** Preserve existing Flux apps, feature packs, navigation,
+  settings, theme model, module lifecycle and workflows as closely as hardware
+  permits; extract existing implementation into shared source rather than
+  reimplementing Flux independently for each radio.
+- Board/chip differences belong in target adapters. Select drivers at build
+  time; use capabilities and measured resource limits to gate features.
+  Shared source does not imply identical module binaries across ABIs.
+- A Flux-branded bring-up shell or upstream app is temporary scaffolding,
+  not userland parity. Any unavoidable application divergence requires a
+  documented hardware reason and convergence plan. Keep catalog, emulator,
+  Designer and build/install tooling target-aware and consistent with the
+  same feature model.
+
+## Working conventions
+
 - Work in the intended Flux checkout; inspect Git status and preserve unrelated work.
 - Keep the K6 browser workbench (`sim/k6ide.py` and `sim/k6ide_templates/`) aligned with changes
   to the emulator and app UI.

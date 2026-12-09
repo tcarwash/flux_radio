@@ -8,10 +8,15 @@ flashed 31/31 pages, booted into Flux, and retained calibration.
 
 ## Goal
 
-One Flux app/feature framework for both K6 and UV-21, with native
-board-specific hardware drivers and capability-gated components.
+Follow the [Flux portability goal](flux-portability-goal.md):
+**run the existing Flux userland as closely as hardware permits**, with
+native board-specific drivers and capability-gated components.
+The UV-21 is a backend of Flux, not a separate Flux-like firmware.
+Reuse and extract existing K6 Flux application behavior; a temporary
+UV-21 shell and upstream SURF are bring-up steps, not parity.
 **Shared source and APIs do not mean identical module binaries.**
-Keep working upstream UV-21 drivers for now; avoid reinventing them.
+Keep working upstream UV-21 hardware drivers for now; avoid reinventing
+them, and converge the application layer on shared Flux source.
 
 ## Actual split today
 

@@ -1,7 +1,12 @@
 # Flux multi-device architecture — initial display contract
 
-Status: portable C prototype, host-tested. No production firmware or module ABI
-change. The UV-21 hardware is not yet identified. Do not use this work to flash it.
+**Architecture goal:** [One Flux userland, multiple hardware backends](flux-portability-goal.md).
+Reuse existing Flux applications and feature-pack behavior; target adapters
+provide the hardware mechanisms. This document records implementation
+checkpoints, some of which describe historical rather than current support.
+For current UV-21 progress see the [target parity roadmap](uv21-flux-parity-roadmap.md)
+and target manifest. The initial checkpoint below predates physical UV-21
+identification and bring-up; it is not a current flash qualification.
 
 ## Boundary and migration
 
