@@ -91,6 +91,17 @@ void uv21_rx_monitor_set(int on) {
 
 void bk_tune(uint32_t hz, int wide) {''')
     umod = base / "umod.c"
+    # The existing, bounded serial line parser owns all palette commands
+    # in either home or SURF mode. No new ISR, no extra UART consumer, and
+    # no changes to the signed U2M command/loader flow.
+    replace(umod, '#include "base.h"',
+            '#include "base.h"\n'
+            '#include "../../../c/common/flux_theme.h"\n'
+            '#include "flux_theme_uart.h"')
+    replace(umod,
+            '  const uint8_t *tok[5] = {0};',
+            '  if (flux_uv21_theme_handle(line,n)) return CONT;\n'
+            '  const uint8_t *tok[5] = {0};')
     s = umod.read_text()
     a = s.index('  } else if (len[1] == 1 && cmd[0] == \'s\') {')
     b = s.index('  } else if (len[1] == 1 && cmd[0] == \'r\') {', a)
@@ -125,5 +136,7 @@ build/base.elf: $(BASE_OBJ) base/base.ld $(LEAN_OBJ)
     source = source[:begin] + '#include "uv21_horizontal.inc"\n' + source[end:]
     screen.write_text(source)
     from shutil import copyfile
+    copyfile(Path(__file__).with_name("flux_theme_uart.h"),
+             base / "flux_theme_uart.h")
     copyfile(Path(__file__).with_name("uv21_horizontal.inc"),
              screen.with_name("uv21_horizontal.inc"))

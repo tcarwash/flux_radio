@@ -16,9 +16,9 @@ def test_lean_reference_boot_and_modules():
         pytest.skip("set FLUX_UV21_REFERENCE to the pinned upstream checkout")
     result = uv21.build(source)
     assert not result["sotto_enabled"] and not result["flash_allowed"]
-    # Horizontal color SURF keeps a strict size gate without the old
-    # pre-renderer 36,000-byte ceiling (candidate currently ~36,048 B).
-    assert result["flash_bytes"] < 36500
+    # Horizontal color SURF + checked live Designer palette retain a measured
+    # development-size gate separate from the real 60-KiB flash limit.
+    assert result["flash_bytes"] < 37500  # native RAM Designer preview; still 23+ KiB flash free
     assert result["ram_remaining_bytes"] >= 2048  # before ISR/stack, not stack itself
     assert result["build_id"].startswith("flux-")
     assert result["build_id"].encode() in Path(result["image"]).read_bytes()
@@ -611,3 +611,79 @@ assert not b.pins.out(board.B,2)
 """
     subprocess.run([sys.executable, "-c", script, image], cwd=source,
                    check=True, timeout=115)
+
+
+def test_uv21_designer_ram_palette_uart_over_real_firmware():
+    """Actual linked Cortex-M4, native USART parser, LCD pixels and RF idle.
+
+    No device connected, no flash write.  Only emulator serial bytes.
+    """
+    source=os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE for native image emulation")
+    from flux_theme_uart import command_from_palette,rgb565
+    from flux_theme_design import DEFAULT_PALETTE
+    result=uv21.build(source)
+    cmd=command_from_palette(DEFAULT_PALETTE)
+    expected_bg=rgb565(DEFAULT_PALETTE["background"])
+    expected_accent=rgb565(DEFAULT_PALETTE["accent"])
+    script=r"""
+import pathlib,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait
+from test_uv21_mod import send
+p=pathlib.Path(sys.argv[1]);cmd=sys.argv[2]
+bg=int(sys.argv[3]);accent=int(sys.argv[4])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+symbols={q[2]:int(q[0],16) for line in nm.splitlines()
+         if len(q:=line.split())==3}
+b=board.UV21Board(p.read_bytes(),symbols,
+    band=[board.Station('carrier',439500000,-73)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,r'flux home',5)[0]
+wait(b,.3)
+assert b.lfb[20][1]==0x08c4
+got,_=send(b,'th ?',want=r'th status id=0 custom=0')
+assert 'custom=0' in got
+assert b.lfb[20][1]==0x08c4
+# Corrupted checksum does not alter any palette bytes or redraw the LCD.
+bad=cmd[:-1]+('0' if cmd[-1]!='0' else '1')
+got,_=send(b,bad,want=r'th bad crc')
+assert got=='th bad crc'
+wait(b,.2)
+assert b.lfb[20][1]==0x08c4
+got,_=send(b,'th set 0000',want=r'th bad format')
+assert got=='th bad format'
+assert b.lfb[20][1]==0x08c4
+# Correct complete verified command changes RAM and the visible real UI.
+got,_=send(b,cmd,want=r'th ok custom')
+assert got=='th ok custom'
+wait(b,.25)
+assert b.lfb[20][1]==bg,(hex(b.lfb[20][1]),hex(bg))
+assert b.lfb[3][1]==accent,(hex(b.lfb[3][1]),hex(accent))
+got,_=send(b,'th ?',want=r'th status id=4 custom=1')
+assert 'custom=1' in got
+# Native selector keeps all four factory palettes, selecting default
+# after a Designer preview; it never overwrites stored settings.
+b.tap('UP',.15) # backlight
+wait(b,.2)
+b.tap('UP',.15) # theme
+wait(b,.2)
+b.tap('MENU',.15)
+assert until(b,r'flux theme id=0',5)[0]
+wait(b,.2)
+assert b.lfb[20][1]==0x08c4
+send(b,cmd,want=r'th ok custom')
+wait(b,.2)
+assert b.lfb[20][1]==bg
+send(b,'th reset',want=r'th ok reset')
+wait(b,.2)
+assert b.lfb[20][1]==0x08c4
+got,_=send(b,'um ?',want=r'um abi=2 room=3000')
+assert got.startswith('um abi=2 room=3000')
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
+assert not b.pins.out(board.B,2)
+"""
+    subprocess.run([sys.executable,"-c",script,result["image"],cmd,
+                    str(expected_bg),str(expected_accent)],
+                   cwd=source,check=True,timeout=95)

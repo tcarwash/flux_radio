@@ -515,6 +515,7 @@ uint32_t flux_uv21_home(uint32_t hz) {
     const flux_rf_t rf={0};
     unsigned selected=0,screen=0;
     uint32_t last_sample=uptime_ticks(),light_at=last_sample;
+    uint32_t last_theme_generation=flux_theme_generation();
     /* The Flux foreground session always starts muted. */
     rx_audio_set_mode(RX_AUDIO_OFF);
     flux_rf_tune_rx(&rf,hz,FLUX_RF_WIDE);
@@ -533,6 +534,15 @@ uint32_t flux_uv21_home(uint32_t hz) {
         if(umod_service()) {
             rx_audio_set_mode(RX_AUDIO_OFF);
             return hz;
+        }
+        /* Complete Designer UART palettes take effect on the radio without
+         * an extra key press. Redraw from the foreground (never ISR/USART),
+         * at most once per accepted palette update. */
+        if(last_theme_generation!=flux_theme_generation()) {
+            last_theme_generation=flux_theme_generation();
+            if(screen==0)home_draw(&station_vfo,dbm,selected);
+            else if(screen==1)rx_status_draw(hz,dbm);
+            else if(screen==2)info_draw();
         }
         keys_poll();
         key_event_t key;
@@ -601,7 +611,8 @@ uint32_t flux_uv21_home(uint32_t hz) {
                     continue;
                 }
                 if(selected==5) {
-                    (void)flux_theme_select((flux_theme_current()+1u)%FLUX_THEME_COUNT);
+                    (void)flux_theme_select(flux_theme_custom_active()?0u:
+                        (flux_theme_current()+1u)%FLUX_THEME_COUNT);
                     home_draw(&station_vfo,dbm,selected);
                     con_puts("flux theme");
                     con_kv_dec("id",flux_theme_current());

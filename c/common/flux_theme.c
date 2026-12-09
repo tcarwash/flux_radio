@@ -31,24 +31,72 @@ static const flux_palette_t palettes[FLUX_THEME_COUNT] = {
 };
 
 static uint8_t active; /* BSS default is FLUX DARK */
+static uint8_t custom_on;
+static uint32_t generation;
+static uint16_t custom_roles[FLUX_UI_ROLE_COUNT];
+static uint16_t custom_waterfall[16];
 
-unsigned flux_theme_current(void) { return active; }
+unsigned flux_theme_current(void) { return custom_on ? FLUX_THEME_COUNT : active; }
+unsigned flux_theme_custom_active(void) { return custom_on; }
+uint32_t flux_theme_generation(void) { return generation; }
 
 int flux_theme_select(unsigned id) {
     if (id >= FLUX_THEME_COUNT) return 0;
+    if (active != id || custom_on) ++generation;
     active = (uint8_t)id;
+    custom_on = 0;
     return 1;
 }
 
 const char *flux_theme_name(unsigned id) {
+    if (id == FLUX_THEME_COUNT && custom_on) return "DESIGNER";
     return id < FLUX_THEME_COUNT ? palettes[id].name : 0;
+}
+
+/* RGB565 channel interpolation needs no framebuffer or floating point.
+ * Called once per palette upload (16 entries), never for every LCD pixel. */
+static uint16_t mix565(uint16_t a,uint16_t b,unsigned step) {
+    const unsigned ar=(a>>11)&31u,ag=(a>>5)&63u,ab=a&31u;
+    const unsigned br=(b>>11)&31u,bg=(b>>5)&63u,bb=b&31u;
+    const unsigned r=(ar*(15u-step)+br*step+7u)/15u;
+    const unsigned g=(ag*(15u-step)+bg*step+7u)/15u;
+    const unsigned bl=(ab*(15u-step)+bb*step+7u)/15u;
+    return (uint16_t)((r<<11)|(g<<5)|bl);
+}
+
+int flux_theme_custom_set(const uint16_t c[FLUX_THEME_DESIGN_ROLE_COUNT]) {
+    if (!c || c[FLUX_THEME_DESIGN_BG] == c[FLUX_THEME_DESIGN_TEXT] ||
+        c[FLUX_THEME_DESIGN_BG] == c[FLUX_THEME_DESIGN_ACCENT] ||
+        c[FLUX_THEME_DESIGN_BG] == c[FLUX_THEME_DESIGN_WATERFALL] ||
+        c[FLUX_THEME_DESIGN_BG] == c[FLUX_THEME_DESIGN_WARNING])
+        return 0;
+    const uint16_t temp[FLUX_UI_ROLE_COUNT] = {
+        c[FLUX_THEME_DESIGN_BG], c[FLUX_THEME_DESIGN_TEXT],
+        c[FLUX_THEME_DESIGN_MUTED], c[FLUX_THEME_DESIGN_ACCENT],
+        c[FLUX_THEME_DESIGN_ACCENT], c[FLUX_THEME_DESIGN_BG],
+        c[FLUX_THEME_DESIGN_SIGNAL], c[FLUX_THEME_DESIGN_WARNING],
+        c[FLUX_THEME_DESIGN_WARNING]
+    };
+    for (unsigned i=0;i<FLUX_UI_ROLE_COUNT;i++) custom_roles[i]=temp[i];
+    for (unsigned i=0;i<16;i++)
+        custom_waterfall[i]=mix565(c[FLUX_THEME_DESIGN_BG],
+                                  c[FLUX_THEME_DESIGN_WATERFALL],i);
+    custom_on=1;
+    ++generation;
+    return 1;
+}
+
+void flux_theme_custom_reset(void) {
+    if (custom_on) ++generation;
+    custom_on=0;
 }
 
 uint16_t flux_theme_color(flux_color_role_t role) {
     if ((unsigned)role >= FLUX_UI_ROLE_COUNT) return 0;
-    return palettes[active].roles[role];
+    return custom_on ? custom_roles[role] : palettes[active].roles[role];
 }
 
 uint16_t flux_theme_waterfall(uint8_t intensity) {
-    return palettes[active].waterfall[intensity >> 4];
+    return custom_on ? custom_waterfall[intensity >> 4] :
+                       palettes[active].waterfall[intensity >> 4];
 }
