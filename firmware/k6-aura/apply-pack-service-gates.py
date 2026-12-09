@@ -45,6 +45,17 @@ if tx_stub not in text:
 # stub so the module-specific flash writer can be dead-stripped from the link.
 card_store = '#[cfg(feature = "spilib")]\nunsafe extern "C" fn mod_card_store('
 card_store_guard = '#[cfg(all(feature = "spilib", not(k6_no_fsk_rx)))]\nunsafe extern "C" fn mod_card_store('
+# Original FD6818 RX-only research runs after this shared gate on each
+# incremental build; restore its previous Card Link guard to the generic
+# form before applying shared pack service logic. This affects generated
+# research sources only and changes no FD6818B service behavior.
+fd_rx_store = '#[cfg(all(feature = "spilib", not(k6_no_fsk_rx), not(k6_fd6818_data_rx)))]\nunsafe extern "C" fn mod_card_store('
+fd_rx_stub = '#[cfg(all(feature = "spilib", any(k6_no_fsk_rx, k6_fd6818_data_rx)))]\nunsafe extern "C" fn mod_card_store('
+old_store_stub = '#[cfg(all(feature = "spilib", k6_no_fsk_rx))]\nunsafe extern "C" fn mod_card_store('
+if fd_rx_store in text or fd_rx_stub in text:
+    if text.count(fd_rx_store)!=1 or text.count(fd_rx_stub)!=1:
+        raise SystemExit('unexpected original-chip FSK storage guards')
+    text=text.replace(fd_rx_store,card_store_guard,1).replace(fd_rx_stub,old_store_stub,1)
 if card_store_guard not in text:
     if text.count(card_store) != 1:
         raise SystemExit('pager.rs Card Link store callback anchor changed; refusing to patch')

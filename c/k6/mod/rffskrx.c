@@ -6,7 +6,10 @@ K6_MODULE_NAME("RF FSK RX");
 int k6_main(const k6_api_t *a){
   ui_t u;uint16_t w[8];uint32_t start,n=0;unsigned i,j;
   char line[60],*p;int r=0;
-  if(a->level<10||a->fd_read(0)!=0x4829)return -3;
+  /* Both K6 RF chip variants export the stable API 10 fixed-frame
+     RX callback. The original 0x4819 build enables only its RX side;
+     this diagnostic never keys the transmitter. */
+  {uint16_t chip=a->fd_read(0);if(a->level<10||(chip!=0x4829&&chip!=0x4819))return -3;}
   ui_begin(&u,a,"RF FSK RX","Native FIFO; 60s");
   ui_mhz(line,a->rx_hz());ui_text(&u,2,line);
   ui_text(&u,5,"Any key: stop");ui_now(&u);

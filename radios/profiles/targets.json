@@ -27,6 +27,59 @@
       "note": "Established K6 platform; list describes the SURF adapter, not every installed firmware capability."
     },
     {
+      "id": "k6-fd6818",
+      "status": "experimental",
+      "mcu": "KD32F328",
+      "cpu": "cortex-m0",
+      "compiler_target": "thumbv6m-none-eabi",
+      "rf": "FD6818 (REG00=0x4819 physically read three times)",
+      "display_profile": "k6-fd6818",
+      "builder": "k6-original-full-preserve",
+      "pack_target": null,
+      "flash_limit_bytes": 122880,
+      "module_abi": "k6-v1 API 23, physical cable protocol 5, KUL2 modules+theme verified",
+      "rx_services": [
+        "tune",
+        "relative-bandwidth",
+        "rssi-estimate"
+      ],
+      "flash_allowed": false,
+      "note": "Original FD6818 radio boots updated 114340-byte Base+Scan+Designer+Data RX-only firmware via serial reboot and bootloader UPDATE capture. 112/112 page ACK, post-boot existing KUL2 open=0. FSK RX diagnostic slot 2 verified; RF packet decode pending. TX hard disabled; factory NOR regions outside KUL2 protected. SURF/EXPLORE physical run confirmed on prior build.",
+      "rx_services_evidence": "RF-ID-physical; RSSI-physical; full-Flux-UI-visible-user-confirmed; reception-owner-confirmed",
+      "software_status": "physical-base-scan-designer-data-rx-booted-KUL2-preserved; real-FSK-frame-awaits-test",
+      "pack_spec": "config/k6-feature-packs.json",
+      "hardware_pack_capabilities": "config/k6-hardware-pack-support.json",
+      "pack_status": {
+        "base": "physical-UI-and-reception-confirmed",
+        "scan": "physical-SURF-and-EXPLORE-running-receivers-confirmed; list-scroll-keypad-exists",
+        "designer": "physical-service-and-named-theme-install-persist-verified; display-render-not-yet-tested",
+        "data": "DEFERRED per owner; RX-only capability physically enabled on prior firmware, packet decode not validated",
+        "sotto": "deprioritized-untested",
+        "ota": "deprioritized-untested"
+      },
+      "module_installs_physically_verified": [
+        {
+          "id": "surf",
+          "slot": 0,
+          "name": "SURF",
+          "code_sha256": "0229b31d10f71b3b801759ca133145d6b992c94dbde325710e845e089ce97b63"
+        },
+        {
+          "id": "explore_scan",
+          "slot": 1,
+          "name": "EXPLORE",
+          "code_sha256": "9674f79aece9474ed6f0ef33ca3c0fdf8944f64833f8e1e6649be2274c344395"
+        }
+      ],
+      "theme_install_physically_verified": {
+        "name": "Flux Test",
+        "slot": 16,
+        "code_sha256": "2fed4cab3e7a3fbfc31660fb2682fd04fce4784811c2374f65ee45d1a3605b45"
+      },
+      "live_serial_protocol": "unavailable-in-this-build; cable-only status and module storage available",
+      "qualification_focus": "Base and Scan portability; Designer shared UI; target-aware catalog, emulator, installer and updater integration. Data/Sotto/OTA deferred."
+    },
+    {
       "id": "uv380",
       "status": "experimental",
       "mcu": "STM32F405",

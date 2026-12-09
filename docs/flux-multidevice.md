@@ -692,3 +692,34 @@ ST7735 controller and the radio's keypad.
 This is a preset-based foundation for a future user-designer/editor/pack
 workflow. No custom theme file is accepted or stored on the physical UV-21 yet,
 and there is no unsafe SPI settings write.
+
+## Original FD6818 K6 joins the shared multidevice target registry
+
+Integration checkpoint (December 8–9, 2026). The orange LCD K6 V0.22,
+chip `FD6818`/REG00 `0x4819`, now uses **the existing K6 Flux userland**
+with an original-chip RF adapter rather than a replica shell. Physical
+proof includes full-Flux VFO/menu operation, analog receive audio, shared
+SURF and Explore modules running, and a KUL2 library that preserves
+both modules and a Designer theme across reboot. The complete physical
+NOR readback proves the stock-calibration and non-library sectors were
+not modified during conversion/installation.
+
+The shared pack resolver and hardware matrix are in
+`config/k6-feature-packs.json`, `config/k6-service-gates.json`, and
+`config/k6-hardware-pack-support.json`. The target-aware wrapper and
+actual-chip firmware builder are under `tools/flux.py` and
+`tools/flux_k6_fd6818_full.py`. The `k6-fd6818` board profile exists
+alongside `k6-fd6818b` and the physically observed UV-21 V0.06, with a
+common portable display preview. Unlike UV-21, the original K6 retains
+the K6 Cortex-M0 module ABI, but the chip ID and board need specific
+validation; binary parity is not assumed from nominal ABI alone.
+
+**Not parity yet:** original-chip Data has only a physical RX-service
+capability and module install—not verified packet reception. It is
+**deferred** along with optional Sotto and OTA at the owner's direction.
+SURF-IQ and nonrebooting live-serial/screenshot operation on the
+original chip remain unverified; the radio has working regular SURF.
+This integration is an isolated worktree, not a claim that the other
+active UV-21 firmware or physical radios were changed. See
+`docs/k6-fd6818-feature-pack-qualification.md` and
+`docs/flux-portability-goal.md` for evidence and criteria.

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "target_id": "k6-fd6818",
+  "source_of_truth": ["config/k6-feature-packs.json", "config/k6-service-gates.json"],
+  "device_capabilities": "config/k6-hardware-pack-support.json",
+  "physical_flash_performed_for_new_profiles": false,
+  "base": {"image_bytes": 88424, "flash_headroom_bytes": 34456, "sha256": "89877feaeb8e76424cfb2ddbdb088d5025ba4b0ede0c0d1f0198acdc777665c1"},
+  "base_scan_designer": {"image_bytes": 106804, "flash_headroom_bytes": 16076, "sha256": "7370b3a9f5bc0f9acdd7e8a351b23b401b17c8c4a20f455ec2852b26d60b8f53", "modules_pending_install": ["surf", "explore_scan"], "emulated_instructions": 6000000, "no_tx_register_writes": true, "no_nor_modifications": true, "cpu_fault": false},
+  "blocked_until_hardware_validation": ["data", "sotto", "ota"],
+  "physical_radio_current_image_sha256": "d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e"
+}

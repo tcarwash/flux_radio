@@ -93,6 +93,12 @@ python3 "$HERE/apply-capability-query.py"
 python3 "$HERE/apply-ota-service.py"
 python3 "$HERE/trim-generated-host.py"
 python3 "$HERE/apply-pack-service-gates.py"
+if [ "${K6_FD6818_RX_ONLY_DATA:-0}" = 1 ]; then
+  [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] && [ "${K6_FD6818_STOCK_PRESERVE:-0}" = 1 ] || {
+    echo "Original FD6818 RX-only Data requires FSK service and stock safety guards" >&2; exit 2;
+  }
+  python3 "$HERE/apply-fd6818-data-rx.py"
+fi
 K6_SOTTO_SERVICE="$K6_SOTTO_SERVICE" python3 "$HERE/apply-sotto-service.py"
 if [ "${K6_MODULE_REMOVE:-1}" = 1 ]; then
   python3 "$HERE/apply-library-erase.py"
@@ -256,6 +262,19 @@ if [ "${K6_SCAN_SERVICE:-1}" = 0 ]; then
 fi
 if [ "$K6_SOTTO_SERVICE" = 0 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_no_sotto"
+fi
+# The 0x4819 K6 has factory SPI content overlapping the Flux store.
+# Preserve ALL NOR sectors and forbid all TX during the first full-host test.
+if [ "${K6_FD6818_STOCK_PRESERVE:-0}" = 1 ]; then
+  case ",$FEATURES," in *,fd6818b,*) echo "Refusing FD6818B driver on original K6" >&2; exit 1 ;; esac
+  python3 "$HERE/apply-fd6818-preserve.py" --source "$WORK"
+  PACK_CFG="$PACK_CFG --cfg k6_fd6818_stock_preserve"
+  if [ "${K6_FD6818_FLUX_STORAGE:-0}" = 1 ]; then
+    PACK_CFG="$PACK_CFG --cfg k6_fd6818_flux_storage"
+  fi
+  if [ "${K6_FD6818_RX_ONLY_DATA:-0}" = 1 ]; then
+    PACK_CFG="$PACK_CFG --cfg k6_fd6818_data_rx"
+  fi
 fi
 if [ -n "$PACK_CFG" ]; then
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")

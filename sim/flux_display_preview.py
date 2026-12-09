@@ -49,6 +49,13 @@ def load_profiles(path=MANIFEST):
                 raise ValueError("synthetic/reference profiles must be display-only")
             if p["evidence"] == "upstream-reference" and (key != "uv21-at32f421-reference" or d != {"width":128,"height":160,"format":"rgb565","cell_w":6,"cell_h":10}):
                 raise ValueError("unrecognized upstream reference geometry")
+        elif key == "k6-fd6818":
+            # This is the physically verified original K6. Shared preview
+            # geometry must not be mistaken for the actual Flux UI's pixels.
+            assert_mono={"width":128,"height":64,"format":"mono1","cell_w":6,"cell_h":10}
+            assert_services={key:"available" for key in SERVICES}
+            if p["evidence"] != "physical-k6-fd6818" or p["execution"] != "k6-emulator" or d != assert_mono or p["services"] != assert_services:
+                raise ValueError("original FD6818 physical profile mismatch")
         elif p["evidence"] == "hardware-validated":
             if key != "uv21" or p["execution"] != "uv21-emulator" or d != {"width":128,"height":160,"format":"rgb565","cell_w":6,"cell_h":10} or p["services"] != {"display":"emulated","input":"emulated","rf":"emulated","audio":"emulated","storage":"simulated-blank"}:
                 raise ValueError("unrecognized UV-21 physical capability profile")

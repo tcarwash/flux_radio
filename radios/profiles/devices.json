@@ -3,7 +3,7 @@
   "devices": [
     {
       "id": "k6-fd6818b",
-      "label": "K6 \u00b7 SC5260",
+      "label": "K6 · SC5260",
       "evidence": "established-display",
       "display": {
         "width": 128,
@@ -23,8 +23,29 @@
       "notes": "Known K6 display geometry; preview uses the portable renderer rather than the existing native firmware UI."
     },
     {
+      "id": "k6-fd6818",
+      "label": "K6 · original FD6818 V0.22",
+      "evidence": "physical-k6-fd6818",
+      "display": {
+        "width": 128,
+        "height": 64,
+        "format": "mono1",
+        "cell_w": 6,
+        "cell_h": 10
+      },
+      "execution": "k6-emulator",
+      "services": {
+        "display": "available",
+        "input": "available",
+        "rf": "available",
+        "audio": "available",
+        "storage": "available"
+      },
+      "notes": "Actual original FD6818 REG00=0x4819, Flux LCD, keys, voice FM RX, SURF and EXPLORE confirmed on physical V0.22 unit. KUL2 module storage and named Designer theme verified across reboot. TX, SURF-IQ and full Data unverified; this preview uses shared C widgets, not native runtime LCD."
+    },
+    {
       "id": "virtual-color-portrait",
-      "label": "Virtual color \u00b7 portrait",
+      "label": "Virtual color · portrait",
       "evidence": "synthetic",
       "display": {
         "width": 128,
@@ -45,7 +66,7 @@
     },
     {
       "id": "virtual-color-landscape",
-      "label": "Virtual color \u00b7 landscape",
+      "label": "Virtual color · landscape",
       "evidence": "synthetic",
       "display": {
         "width": 240,
@@ -108,7 +129,7 @@
     },
     {
       "id": "uv21-at32f421-reference",
-      "label": "UV-21 \u00b7 upstream reference",
+      "label": "UV-21 · upstream reference",
       "evidence": "upstream-reference",
       "display": {
         "width": 128,
@@ -129,7 +150,7 @@
     },
     {
       "id": "uv21",
-      "label": "UV-21 Pro V4 \u00b7 V0.06 physical",
+      "label": "UV-21 Pro V4 · V0.06 physical",
       "evidence": "hardware-validated",
       "display": {
         "width": 128,
