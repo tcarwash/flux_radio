@@ -11,6 +11,12 @@ typedef enum {
     FLUX_RF_WIDE = 1
 } flux_rf_bandwidth_t;
 
+typedef enum {
+    FLUX_RF_FM = 0,
+    FLUX_RF_DSB = 1,
+    FLUX_RF_AM = 2
+} flux_rf_mode_t;
+
 /* RX tuning is restricted to the range validated by the caller and board.
  * Bandwidth is relative to the target's receive filters, not a fixed Hz value.
  * RSSI is a signed dBm estimate at the current tuning; it may be unsettled.

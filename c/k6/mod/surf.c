@@ -151,12 +151,8 @@ K6_ACTION(K6_ACTION_SURF_OPEN);
 #define ODR 0x14u
 #define BSRR 0x18u
 #define BRR 0x28u
-#define SPK (1u << 2)
 #define ROWS_B ((1u << 0) | (1u << 4) | (1u << 9) | (1u << 10) | (1u << 11))
-#define AF_FM 0x6140u
-#define AF_AM 0x6740u           /* REG_47 AF 7 (Aura and egzumer's AM set-up, docs/k6-afsweep.md) */
-#define AF_DSB 0x6540u          /* REG_47 AF 5, the firmwares' "USB": with REG_3D 0 (zero IF) it is DSB */
-#define AF_MUTE 0x6040u
+
 
 static uint32_t rd(uint32_t a) { return *(volatile uint32_t *)a; }
 static void wr(uint32_t a, uint32_t v) { *(volatile uint32_t *)a = v; }
@@ -198,15 +194,6 @@ static const band_t BANDS[] = {
 /* fixed receiver gains (REG_13: LNA short [9:8], LNA [7:5], mixer [4:3], PGA [2:0]) from the
    most down, about 0, -7, -12, -17, -22, -27, -33 and -45 dB by egzumer's table of the steps;
    -7 is Aura's own top AGC entry */
-static const uint16_t GAINS[] = {
-    0x03FFu,
-    0x03BEu,
-    0x037Eu,
-    0x035Eu,
-    0x033Eu,
-    0x031Eu,
-    0x031Cu,
-    0x031Au};
 static const int8_t GAIN_DB[] = {
     0,
     -7,
@@ -239,9 +226,6 @@ static const uint8_t ROWPIN[6] = {0xFF, 0, 4, 10, 11, 9};
 static const uint16_t FALL_MS[] = {100, 400, 2000, 8000};
 static const char FALL[4][4] = {"15s", "1m", "5m", "20m"};
 #define NFALL 4
-#define MD_FM 0
-#define MD_DSB 1
-#define MD_AM 2
 #define NMD 3
 static const char MD_NAME[NMD][4] = {"FM", "DSB", "AM"};
 /* the title's own glyphs (API level 9; Jeff 2026-11-12 picked them from mock-ups): 0x80 a surfer
@@ -251,11 +235,6 @@ static const uint16_t GLYPHS[3 * 6] = {
     0x108, 0x1C4, 0x0A4, 0x09F, 0x0E7, 0x048,
     0x038, 0x038, 0x07C, 0x1FF, 0x000, 0x0BA,
     0x000, 0x0FE, 0x0FE, 0x000, 0x0FE, 0x0FE};
-/* the chip's squelch: glitch close (REG_4D [7:0]), glitch open (REG_4E [7:0]), noise close/open
-   (REG_4F), RSSI open/close (REG_78); open all the way = egzumer's squelch 0: glitch 255, noise
-   127, RSSI 0 */
-static const uint8_t SQ_REGS[4] = {0x4D, 0x4E, 0x4F, 0x78};
-
 /* a remembered peak: where (the loudest read's frequency), how wide the bin that heard it was
    (a coarse outer bin only says roughly where), its caret's height (0: free) and whether a
    settled read confirmed it (a quick-read noise bump stays BAD, unhoppable, until it falls) */
@@ -274,19 +253,18 @@ typedef struct {
   int next, sweeps, npm;
   int sfl, sel_dbm;
   uint8_t si, qfl, parked, tuned, check, mon, hold, audio, hush, key, raw, full, refine, stale;
-  uint8_t st, gx;               /* the channel step (STEPS index); fixed gain GAINS[gx - 1], 0 auto */
+  uint8_t st, gx;               /* the channel step (STEPS index); fixed gain index, 0 auto */
   uint8_t qk, k1, w_down, w_fired; /* key caught mid-sweep; A/B long-press tracking */
   uint8_t sc;                   /* surfkeys: the script's next key */
   uint8_t fall;                 /* FALL_MS index */
-  uint8_t md, zif;              /* key 4: the demodulator (MD_FM, MD_DSB, MD_AM); REG_3D written */
+  uint8_t md, zif;              /* key 4: the demodulator (FLUX_RF_FM, FLUX_RF_DSB, FLUX_RF_AM); REG_3D written */
   uint32_t t_fall;              /* the carets' fall: worked up to here */
   uint32_t rw;                  /* a jump's refine: how far (Hz) from the middle it may look */
   pm_t *pm;                     /* the remembered peaks (npm of them; none with no room) */
-  uint16_t af;                  /* REG_47 with the audio open: FM or AM */
+  flux_rf_audio_t af;            /* target audio route */
   uint16_t off[C + 1];          /* bin C+-k's offset from the middle, x L_HZ */
   uint32_t pk[NB];              /* where in its range a bin's loudest read was */
-  uint32_t r47, odr, r13, r73, r7e, r3d;
-  uint16_t sq[4];               /* monitor: the chip's squelch (SQ_REGS) as Aura had it */
+  flux_rf_saved_t saved;         /* target-owned receiver snapshot */
   uint8_t lvl[NB];              /* bars: quick reads, dBm + 174, 0 unknown */
   uint32_t heard[2];            /* bins whose last read held their bar up (not a bar falling) */
   uint8_t cf[NB];               /* this sweep: a bin's settled read right after its quick read rose
@@ -374,8 +352,7 @@ static int dbm(sf_t *s) { return flux_rf_rssi_dbm(s->api); }
 static void hush(sf_t *s, int on) {
   if (!s->audio || on == s->hush) return;
   s->hush = (uint8_t)on;
-  s->api->fd_write(0x47, on ? AF_MUTE : s->af);
-  wr(GPIOB + (on ? BRR : BSRR), SPK);
+  flux_rf_audio_route(s->api, s->af, !on);
 }
 
 static void kp_peek(sf_t *s);
@@ -397,8 +374,7 @@ static void audio(sf_t *s, int on) {
   if (on == s->audio && !s->hush) return;
   s->audio = (uint8_t)on;
   s->hush = 0;
-  s->api->fd_write(0x47, on ? s->af : AF_MUTE);
-  wr(GPIOB + (on ? BSRR : BRR), SPK);
+  flux_rf_audio_route(s->api, s->af, on);
 }
 
 /* the demodulator (the band's, or key 4's): AM (REG_47 AF 7) with the AFC off, as Aura's
@@ -408,43 +384,26 @@ static void audio(sf_t *s, int on) {
    (docs/k6-if-modem.md, 2026-11-06), and the bars and the squelch are all RSSI. REG_3D is
    written only once DSB has been used (the tuning keeps it: docs/k6-acars.md, seventh run) */
 static void demod(sf_t *s) {
-  int md = s->md;
-  const k6_api_t *api = s->api;
-  s->af = (uint16_t)(md == MD_AM ? AF_AM : md == MD_DSB ? AF_DSB : AF_FM);
-  if (md == MD_DSB || s->zif) {
-    s->zif = 1;
-    api->fd_write(0x3D, (uint16_t)(md == MD_DSB ? 0 : s->r3d));
-  }
-  api->fd_write(0x73, (uint16_t)((s->r73 & ~0x10u) | (md != MD_FM ? 0x10u : 0)));
-  if (s->audio && !s->hush) api->fd_write(0x47, s->af);
+  flux_rf_demod(s->api, &s->saved, (flux_rf_mode_t)s->md,
+                &s->zif, &s->af, s->audio && !s->hush);
 }
 
 /* monitor: the chip's own squelch open all the way (on), or put back as Aura had it. Jeff heard
    MON cut weak signals (2026-11-11) though the module never closes the audio there: the chip
    (or Aura under it) still follows its squelch result, REG_0C bit 1 */
 static void squelch(sf_t *s, int on) {
-  const k6_api_t *api = s->api;
-  int k;
-  if (on)
-    for (k = 0; k < 4; k++) s->sq[k] = api->fd_read(SQ_REGS[k]);
-  api->fd_write(0x4D, on ? (uint16_t)((s->sq[0] & 0xFF00u) | 0xFFu) : s->sq[0]);
-  api->fd_write(0x4E, on ? (uint16_t)((s->sq[1] & 0xFF00u) | 0xFFu) : s->sq[1]);
-  api->fd_write(0x4F, on ? 0x7F7Fu : s->sq[2]);
-  api->fd_write(0x78, on ? 0x0000u : s->sq[3]);
+  flux_rf_monitor(s->api, &s->saved, on);
 }
 
-/* the receiver's gain: Aura's AGC (gx 0), or fixed at GAINS[gx - 1] (REG_7E bit 15, index 3
+/* the receiver's gain: Aura's AGC (gx 0), or fixed at the selected gain (REG_7E bit 15, index 3
    = REG_13); the RSSI moves with it, so the settled floor is measured again */
 static void gain(sf_t *s) {
-  const k6_api_t *api = s->api;
   char *p = put(s->msg, "gain ");
   if (s->gx) {
-    api->fd_write(0x13, GAINS[s->gx - 1]);
-    api->fd_write(0x7E, (uint16_t)((s->r7e & 0x0FFFu) | 0xB000u));
+    flux_rf_gain(s->api, &s->saved, s->gx);
     p = put(sint(p, GAIN_DB[s->gx - 1]), " dB");
   } else {
-    api->fd_write(0x13, (uint16_t)s->r13);
-    api->fd_write(0x7E, (uint16_t)s->r7e);
+    flux_rf_gain(s->api, &s->saved, 0);
     p = put(p, "auto");
   }
   *p = 0;
@@ -890,7 +849,7 @@ static void band(sf_t *s, const band_t *b) {
   s->bd = b;
   s->st = b->st;
   s->si = b->si;
-  s->md = b->am ? MD_AM : MD_FM;
+  s->md = b->am ? FLUX_RF_AM : FLUX_RF_FM;
   demod(s);
   window(s, b->home);
 }
@@ -1326,13 +1285,8 @@ int k6_main(const k6_api_t *api) {
   s->pm = (pm_t *)(z + sizeof(sf_t));
   s->npm = room >> 3 < NPM ? (int)(room >> 3) : NPM;
   for (n = 0; n < (uint32_t)s->npm; n++) s->pm[n].h = 0;
-  s->r47 = api->fd_read(0x47);
-  s->r13 = api->fd_read(0x13);
-  s->r73 = api->fd_read(0x73);
-  s->r7e = api->fd_read(0x7E);
-  s->r3d = api->fd_read(0x3D);
-  s->odr = rd(GPIOB + ODR) & SPK;
-  s->af = AF_FM;
+  flux_rf_save(api, &s->saved);
+  s->af = flux_rf_audio_mode(FLUX_RF_FM);
   s->audio = 1;
   audio(s, 0);
   {
@@ -1342,7 +1296,7 @@ int k6_main(const k6_api_t *api) {
       if (hz >= BANDS[i].lo && hz <= BANDS[i].hi) s->bd = &BANDS[i];
     s->st = s->bd->st;
     s->si = s->bd->si;
-    s->md = s->bd->am ? MD_AM : MD_FM;
+    s->md = s->bd->am ? FLUX_RF_AM : FLUX_RF_FM;
     s->now = api->ms();
     rt_load(s);
     demod(s);
@@ -1399,7 +1353,7 @@ int k6_main(const k6_api_t *api) {
     if (k == 'X') break;
     if (k == 'w' && s->parked && s->audio && s->sel_dbm >= s->sfl + SQ_DB &&
         api->level >= 16) {
-      uint8_t mode = (uint8_t)(s->md == MD_AM ? 1 : s->md == MD_DSB ? 2 : 0);
+      uint8_t mode = (uint8_t)(s->md == FLUX_RF_AM ? 1 : s->md == FLUX_RF_DSB ? 2 : 0);
       if (api->level >= 22) api->action_chirp(0);
       if (api->vfo_b_tune(s->cen, mode) == 0) {
         api->say("surf tuned VFO B");
@@ -1425,13 +1379,9 @@ int k6_main(const k6_api_t *api) {
     if (s->now - s->t_flush >= FLUSH_MS) draw(s);
   }
   /* put back the audio path, the demodulator and the gain; wait (up to 3 s) for the keys' release */
-  api->fd_write(0x47, (uint16_t)s->r47);
-  api->fd_write(0x13, (uint16_t)s->r13);
-  api->fd_write(0x73, (uint16_t)s->r73);
-  api->fd_write(0x7E, (uint16_t)s->r7e);
-  if (s->zif) api->fd_write(0x3D, (uint16_t)s->r3d);
+  flux_rf_restore(api, &s->saved, s->zif);
   if (s->mon) squelch(s, 0);
-  wr(GPIOB + (s->odr ? BSRR : BRR), SPK);
+  flux_rf_restore_speaker(&s->saved);
   for (i = 0, n = 0; i < 300 && n < 5 && !km_power_switch_off(); i++) {
     n = kp_scan(s) ? 0 : n + 1;
     api->delay_us(10000);

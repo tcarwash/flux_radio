@@ -255,3 +255,19 @@ before merging production integrations; cross-compiled object sizes alone
 are insufficient. Reject unsupported board targets rather than emit an
 apparently flashable binary. The virtual display profiles are not firmware
 build targets.
+
+### SURF receiver controls migration
+
+The K6 adapter now owns FM/AM/DSB register selection, receiver snapshot
+and restore, gain register mapping, monitor squelch and speaker routing.
+SURF still owns the scan policy and uses the original K6 gain indices,
+keypad, display, and module API. The snapshot preserves the legacy scratch
+layout and restore order; no new runtime dispatch table or TX service.
+Matched module sizes: SURF 9,104 -> 9,060 B; SURFAUTO and SURFKEYS
+9,256 -> 9,288 B each. All three still fit the module arena.
+The focused adapter/SURF/release suite had 66 passes and four failures.
+The four failing cases (A/B response timing, pulsed signal caret, and
+paused caret height in hold and monitor) also fail on the original
+byte-verified 9,104-byte SURF baseline. These existing issues remain open.
+The host adapter tests verify mode, register restore, gain and monitor
+behavior; physical radio and full-feature linked firmware are not tested.
