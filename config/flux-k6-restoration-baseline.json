@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "project": "one Flux userland, K6 reference first, UV-21 extension second",
+  "reference_target": "k6-fd6818b",
+  "reference_packs": [
+    "base",
+    "scan",
+    "designer",
+    "data"
+  ],
+  "reference_modules": [
+    "surf",
+    "explore_scan",
+    "cardlink"
+  ],
+  "minimum_flash_free_bytes": 512,
+  "minimum_visible_local_catalog_entries": 12,
+  "required_catalog_modules": [
+    "surf",
+    "explore_scan",
+    "cardlink",
+    "aprs",
+    "aprs-beacon",
+    "aprs-gps-sync",
+    "gw"
+  ],
+  "original_target": "k6-fd6818",
+  "original_packs": [
+    "base",
+    "scan",
+    "designer"
+  ],
+  "original_module_api": 23,
+  "original_tx_allowed": false,
+  "original_nor_write_range": [
+    "0x110000",
+    "0x190000"
+  ],
+  "known_surf_failures": [
+    "tests/test_k6_surf.py::test_keys_answer_at_once_even_during_a_refresh_sweep",
+    "tests/test_k6_surf.py::test_a_station_that_pulses_gets_its_caret_from_the_sweep_that_heard_it",
+    "tests/test_k6_surf.py::test_carets_stop_falling_while_the_scan_is_paused[0]",
+    "tests/test_k6_surf.py::test_carets_stop_falling_while_the_scan_is_paused[*]"
+  ],
+  "physical_reference_acceptance": [
+    "FD6818B identity read and four-pack firmware version verified",
+    "Original K6 identity read and RX-only storage/driver boundary verified separately",
+    "Catalog menu and signed-module install/list/launch/exit/restart verified",
+    "SURF acquisition/caret/zoom/pause and EXPLORE repeater/list/key actions verified",
+    "VFO A/B tuning, keypad, settings, memories, themed Designer UI and persistent KUL2 verified",
+    "Data RX and Card Link verified for supported profile; no implicit TX",
+    "AF/IF/IQ and optional Sotto explicitly qualified or marked deferred"
+  ]
+}
