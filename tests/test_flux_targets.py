@@ -33,7 +33,10 @@ def test_registry_matches_k6_and_display_profiles():
     assert k6["pack_target"] == json.loads((ROOT / "config/k6-feature-packs.json").read_text())["target"]
     displays = json.loads((ROOT / "radios/profiles/devices.json").read_text())["devices"]
     assert k6["display_profile"] in {d["id"] for d in displays}
-    assert reg["uv21"]["mcu"] is None
+    assert reg["uv21"]["mcu"].startswith("AT32F421")
+    assert reg["uv21"]["physical_evidence"]["rf_id"] == "4829"
+    assert reg["uv21"]["display_profile"] == "uv21"
+    assert reg["uv21"]["flash_allowed"] is False
     assert reg["uv380"]["flash_limit_bytes"] == 1024*1024 - 48*1024 - 128*1024
 
 
@@ -44,7 +47,7 @@ def test_target_dispatch(monkeypatch):
     assert calls[0][0][2:] == ["build", "base", "scan", "--no-iq"]
     assert flux.main(["plan", "--target", "k6-fd6818b", "base"]) == 0
     assert calls[1][0][2:] == ["plan", "base"]
-    for target in ("uv21", "uv380", "display-lab", "virtual-color-portrait"):
+    for target in ("uv380", "display-lab", "virtual-color-portrait"):
         for verb in ("plan", "build"):
             with pytest.raises(SystemExit) as exc:
                 flux.main([verb, "--target", target, "base"])
@@ -101,6 +104,12 @@ def test_uv21_reference_dispatch(monkeypatch, capsys):
         with pytest.raises(SystemExit):
             flux.main(args)
     assert len(calls) == 2
+    def physical(source, sotto, target):
+        assert target == "uv21" and source == Path("/tmp/reference") and not sotto
+        return {"target": target, "flash_allowed": False}
+    monkeypatch.setattr(flux.uv21, "build", physical)
+    assert flux.main(["build", "--target", "uv21", "--source", "/tmp/reference", "base"]) == 0
+    assert flux.main(["plan", "--target", "uv21", "base"]) == 0
 
 
 def test_uv21_reference_budget():

@@ -11,6 +11,7 @@ NS = {"s": "http://www.w3.org/2000/svg"}
     ("k6-fd6818b",(128,64),"compact",1024,16),
     ("virtual-color-portrait",(128,160),"expanded",40960,256),
     ("uv21-at32f421-reference",(128,160),"expanded",40960,256),
+    ("uv21",(128,160),"expanded",40960,256),
     ("virtual-color-landscape",(240,135),"expanded",64800,480),
     ("virtual-gray",(96,64),"compact",3072,48),
     ("virtual-mono-small",(72,50),"compact",450,9),
@@ -75,7 +76,7 @@ def test_workbench_routes_are_independent():
     page=client.get("/display-lab")
     assert page.status_code==200 and b"Virtual color" in page.data
     response=client.get("/api/device-profiles")
-    assert len(response.json["devices"])==6
+    assert len(response.json["devices"])==7
     response=client.get("/api/display-preview?profile=virtual-color-portrait&active=b&status=warning")
     assert response.status_code==200 and "WARNING" in response.json["svg"]
     assert client.get("/api/display-preview?profile=unknown").status_code==400
@@ -91,7 +92,7 @@ def test_dashboard_and_scan(profile):
     d = dashboard.findall("s:text",NS)[1]
     assert b.text == d.text == "A 146.520"
     assert int(d.attrib["font-size"]) >= int(b.attrib["font-size"])
-    if profile.startswith("virtual-color") or profile=="uv21-at32f421-reference":
+    if profile.startswith("virtual-color") or profile in ("uv21-at32f421-reference","uv21"):
         assert result["widgets"] == {"meter":True,"spectrum":True,"waterfall":True}
         assert int(d.attrib["font-size"]) > int(b.attrib["font-size"])
         assert render(profile,dashboard=True,frame=5)["svg"] != result["svg"]

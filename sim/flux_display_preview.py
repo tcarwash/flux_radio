@@ -37,7 +37,7 @@ def load_profiles(path=MANIFEST):
                 12*d["cell_w"] <= d["width"] <= 1024 and
                 5*d["cell_h"] <= d["height"] <= 1024):
             raise ValueError("display outside preview bounds")
-        if set(p["services"]) != SERVICES or not set(p["services"].values()) <= {"available","simulated","unknown","unavailable"}:
+        if set(p["services"]) != SERVICES or not set(p["services"].values()) <= {"available","simulated","unknown","unavailable","emulated","simulated-blank"}:
             raise ValueError("invalid service capabilities")
         if p["evidence"] in ("synthetic", "upstream-reference"):
             if p["execution"] != "display-preview" or p["services"] != {
@@ -46,6 +46,9 @@ def load_profiles(path=MANIFEST):
                 raise ValueError("synthetic/reference profiles must be display-only")
             if p["evidence"] == "upstream-reference" and (key != "uv21-at32f421-reference" or d != {"width":128,"height":160,"format":"rgb565","cell_w":6,"cell_h":10}):
                 raise ValueError("unrecognized upstream reference geometry")
+        elif p["evidence"] == "hardware-validated":
+            if key != "uv21" or p["execution"] != "uv21-emulator" or d != {"width":128,"height":160,"format":"rgb565","cell_w":6,"cell_h":10} or p["services"] != {"display":"emulated","input":"emulated","rf":"emulated","audio":"emulated","storage":"simulated-blank"}:
+                raise ValueError("unrecognized UV-21 physical capability profile")
         elif (key, p["evidence"], p["execution"]) != ("k6-fd6818b","established-display","k6-emulator"):
             raise ValueError("unrecognized hardware evidence")
         elif d != {"width":128,"height":64,"format":"mono1","cell_w":6,"cell_h":10}:

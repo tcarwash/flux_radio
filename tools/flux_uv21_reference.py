@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 TARGET = "uv21-at32f421-reference"
+PHYSICAL_TARGET = "uv21"
 REV = "e8de83fa0574040a6309ad1a6a295b3977690027"
 SOTTO_REV = "e28cb94086b80bef05fa1ee3d411e2ac7bb8209b"
 FLASH_LIMIT = 60 * 1024
@@ -35,7 +36,9 @@ def validate_source(source, require_sotto=True):
     return source
 
 
-def inspect_image(image, report):
+def inspect_image(image, report, target=TARGET):
+    if target not in (TARGET, PHYSICAL_TARGET):
+        raise ValueError("unknown UV-21 target")
     sections = {}
     for line in report.splitlines():
         fields = line.split()
@@ -61,7 +64,7 @@ def inspect_image(image, report):
     used = bss[1] + bss[0] - 0x20000000
     if not 0 <= used < RAM_LIMIT:
         raise ValueError("UV-21 static RAM leaves no stack room")
-    return {"target": TARGET, "upstream": REV, "sotto": SOTTO_REV,
+    return {"target": target, "upstream": REV, "sotto": SOTTO_REV,
             "flash_bytes": len(image), "flash_free_bytes": FLASH_LIMIT - len(image),
             "static_ram_bytes": used, "ram_remaining_bytes": RAM_LIMIT - used,
             "sha256": hashlib.sha256(image).hexdigest(), "flash_allowed": False}
@@ -99,7 +102,7 @@ def lean_build(source):
     return output
 
 
-def build(source, sotto=False):
+def build(source, sotto=False, target=TARGET):
     source = validate_source(source, require_sotto=sotto)
     if sotto:
         subprocess.run(["make", "-B", "-C", str(source / "radios/uv21"), "base"], check=True)
@@ -108,7 +111,7 @@ def build(source, sotto=False):
         directory = lean_build(source)
     image = (directory / "base.bin").read_bytes()
     report = subprocess.check_output(["llvm-size", "-A", str(directory / "base.elf")], text=True)
-    result = inspect_image(image, report)
+    result = inspect_image(image, report, target=target)
     result["sotto_enabled"] = sotto
     result["image"] = str(directory / "base.bin")
     return result

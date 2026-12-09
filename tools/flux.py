@@ -86,7 +86,7 @@ def main(argv=None):
             cmd.add_argument("--output", type=Path)
             cmd.add_argument("--iq", action=argparse.BooleanOptionalAction, default=None)
     emu = sub.add_parser("emulate", help="start the pinned upstream UV-21 simulator")
-    emu.add_argument("--target", required=True, choices=[uv21.TARGET])
+    emu.add_argument("--target", required=True, choices=[uv21.TARGET, uv21.PHYSICAL_TARGET])
     emu.add_argument("--source", required=True, type=Path)
     emu.add_argument("--sotto", action="store_true")
     emu.add_argument("--host", default="127.0.0.1")
@@ -107,7 +107,7 @@ def main(argv=None):
             return 0
         if args.verb == "emulate":
             return uv21.emulate(args.source, args.host, args.port, args.sotto)
-        if args.target == uv21.TARGET:
+        if args.target in (uv21.TARGET, uv21.PHYSICAL_TARGET):
             if args.verb == "size-check":
                 raise ValueError("K6 size-check is not valid for UV-21 reference")
             if args.packs != ["base"] or args.theme is not None or args.tx_profile is not None or (
@@ -116,7 +116,7 @@ def main(argv=None):
             if args.verb == "plan":
                 print(json.dumps(targets()[args.target], indent=2))
                 return 0
-            print(json.dumps(uv21.build(args.source, args.sotto), indent=2))
+            print(json.dumps(uv21.build(args.source, args.sotto, **({"target": args.target} if args.target == uv21.PHYSICAL_TARGET else {})), indent=2))
             return 0
         if getattr(args, "source", None) is not None:
             raise ValueError("--source applies only to the UV-21 reference")
