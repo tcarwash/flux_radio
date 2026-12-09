@@ -201,3 +201,34 @@ Next: replace the UV-21 temporary diagnostic with actual shared Flux SURF
 navigation/actions under common receiver-ownership services, while keeping
 hardware-dependent RF/audio/display in adapters. Data/Sotto/OTA remain
 explicitly deferred. Do not label emulated diagnostics as physical parity.
+
+## December 9 checkpoint: portable modules and horizontal UV-21 SURF
+
+- **Portable native modules:** `c/common/radio_api.h` and
+  `c/common/flux_module_port.h` expose the common receive-only prefix
+  plus checked target-selected entrypoints. A single source,
+  `modules/portable/rx_status.c`, builds as K6M/ARMv6-M for both K6
+  chip variants and U2M/ARMv7E-M for UV-21. The unsigned target build
+  and per-target receipt entrypoint is `tools/flux_module_portable.py`.
+  The loader, signature and binary format stay target-native; there is
+  no cross-ABI executable or installable bundle yet. No signing secrets
+  are read or changed by this build tool. See [portable module design]
+  (flux-portable-modules.md).
+- **UV-21 SURF presentation:** the upstream rotated-frequency view is
+  replaced at overlay time by a horizontal 63-bin/126-pixel frequency
+  axis. Bars grow upward; newest-to-oldest history rows grow downward.
+  Frequency and messages stay upright on the 128x160 portrait panel.
+  The stock pinned source remains untouched. Core scan state, RF, wake,
+  key and module-lifecycle behavior are not copied or refactored in
+  this UI slice. This is not a 90-degree LCD hardware rotation.
+- **Validation gate:** the linked firmware emulator sees an offset
+  carrier on the right-hand side of the horizontal spectrum and
+  frequency-aligned history beneath it, without enabling the PA.
+  The receive-only module source is compiler-checked against both ABI
+  prefixes and run on the emulated native machines. This is not a
+  physical test. No radios flashed.
+
+Next: source-port an actual K6 feature module through this common
+service boundary and add capability-based catalog/installer admission.
+Keep per-target memory/stack checks and revalidate real hardware before
+calling the UI or modules physically ready.

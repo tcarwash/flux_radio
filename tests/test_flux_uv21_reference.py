@@ -16,7 +16,10 @@ def test_lean_reference_boot_and_modules():
         pytest.skip("set FLUX_UV21_REFERENCE to the pinned upstream checkout")
     result = uv21.build(source)
     assert not result["sotto_enabled"] and not result["flash_allowed"]
-    assert result["flash_bytes"] < 36000
+    # Horizontal color SURF keeps a strict size gate without the old
+    # pre-renderer 36,000-byte ceiling (candidate currently ~36,048 B).
+    assert result["flash_bytes"] < 36500
+    assert result["ram_remaining_bytes"] >= 2048  # before ISR/stack, not stack itself
     assert result["build_id"].startswith("flux-")
     assert result["build_id"].encode() in Path(result["image"]).read_bytes()
     script = r"""
@@ -564,3 +567,47 @@ assert not b.pins.out(board.B,2)
 """
     subprocess.run([sys.executable, "-c", script, image], cwd=source,
                    check=True, timeout=100)
+
+
+def test_uv21_real_surf_frequency_axis_is_horizontal_with_history_below():
+    """Use the real upstream SURF engine, not the temporary Flux diagnostic.
+
+    Emulated carrier 15 kHz above the current center must be to the
+    RIGHT of the center in both spectrum and history. Text stays upright.
+    """
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE to pinned ARM firmware checkout")
+    image = uv21.build(source)["image"]
+    script = r"""
+import pathlib,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait,tap
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={a[2]:int(a[0],16) for line in nm.splitlines() if len(a:=line.split())==3}
+b=board.UV21Board(p.read_bytes(),syms,
+    band=[board.Station('offset',439515000,-70,width_hz=3000)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+assert 'surf 70cm 439.500' in tap(b,'EXIT',.3)
+wait(b,2.5)
+pix=b.screen_rgb()
+assert len(pix)==160 and all(len(row)==128 for row in pix)
+# Horizontal bars extend upward from y=82 and the carrier is right of x=63.
+# Reject a mistaken reintroduction of vertical x-length bars/y-bin layout.
+bright=lambda p: p[0] > 110 and p[1] > 110
+signal_right=sum(bright(pix[y][x]) for y in range(30,82) for x in range(70,90))
+signal_left=sum(bright(pix[y][x]) for y in range(30,82) for x in range(5,30))
+assert signal_right > 15,(signal_right,signal_left)
+assert signal_right > signal_left * 4,(signal_right,signal_left)
+# History runs down the display, following the same horizontal frequency.
+assert len({pix[y][74] for y in range(98,143)}) >= 2
+assert any(pix[y][x] != pix[y][10] for y in range(98,105) for x in range(72,86))
+# Header and tuning text remain above the scan, not physically rotated.
+assert any(pix[y][x] != (0,0,0) for y in range(0,22) for x in range(1,125))
+assert all(v == 0x22 for r,v in b.tx_watch if r==0x36)
+assert not b.pins.out(board.B,2)
+"""
+    subprocess.run([sys.executable, "-c", script, image], cwd=source,
+                   check=True, timeout=115)

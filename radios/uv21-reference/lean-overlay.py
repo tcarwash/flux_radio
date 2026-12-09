@@ -109,3 +109,21 @@ build/base.elf: $(BASE_OBJ) base/base.ld $(LEAN_OBJ)
 
 ''' + s[b:]
     mf.write_text(s)
+
+    # The legacy UV-21 SURF drew frequency vertically. Keep the real,
+    # shared SURF state machine, radio reads and input behavior unchanged;
+    # change only its RGB565 presentation to a familiar horizontal scan.
+    # The pinned upstream checkout is never modified.
+    screen = root / "radios/uv21/surf/uv21_surf.c"
+    source = screen.read_text()
+    marker = "#define SF_API uv_api_t\n"
+    if source.count(marker) != 1:
+        raise ValueError("unexpected UV-21 SURF API marker")
+    source = source.replace(marker, marker + "#define SURF_OWN_ROWS 1\n", 1)
+    begin = source.index("static void axis(sf_t *s) {")
+    end = source.index("\n#ifdef SURF_OWN_ROWS\nstatic void rows_draw", begin)
+    source = source[:begin] + '#include "uv21_horizontal.inc"\n' + source[end:]
+    screen.write_text(source)
+    from shutil import copyfile
+    copyfile(Path(__file__).with_name("uv21_horizontal.inc"),
+             screen.with_name("uv21_horizontal.inc"))

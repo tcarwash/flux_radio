@@ -45,3 +45,18 @@
   only files for the current change; preserve unrelated in-progress work.
 - Emulator evidence does not establish physical-radio or RF behavior.
 - For new firmware/module UI work, consult `docs/k6-ui-conventions.md` and keep key semantics, VFO handoff and simulator interactions consistent; document deliberate exceptions.
+
+## Cross-platform module discipline
+
+- Keep module behavior in shared sources and consume the minimal checked
+  `radio_api_t` service prefix through `flux_module_port.h` whenever
+  possible. K6M/ABI1 and UV-21 U2M/ABI2 remain distinct native signed
+  binaries; never reinterpret or bypass their loader/signer checks.
+- See `docs/flux-portable-modules.md` and
+  `tools/flux_module_portable.py`. Generated PIC code/receipts are
+  unsigned and non-installable; capability/target identity is mandatory
+  before packaging a physical module.
+- UV-21 SURF's horizontal UI lives in its pinned source overlay and
+  `radios/uv21-reference/uv21_horizontal.inc`. Keep the core scanner,
+  RF services and source-portable module behavior independent of screen
+  orientation; preserve physical portrait layout and control semantics.

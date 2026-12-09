@@ -80,6 +80,7 @@ def lean_build_id():
     repo = Path(__file__).resolve().parents[1]
     names = (
         "radios/uv21-reference/lean-overlay.py",
+        "radios/uv21-reference/uv21_horizontal.inc",
         "radios/uv21-reference/flux_panel.c",
         "radios/uv21-reference/flux_panel.h",
         "radios/uv21-reference/rf_rx.h",
