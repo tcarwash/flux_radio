@@ -295,3 +295,15 @@ folders, with negative tests for simulated late compiler failure.
 Next: a shared target-neutral module view/action service with a safe
 serial-only fallback on the UV-21 U2M ABI, then implement an actual
 UV-21 runtime Designer palette/theme renderer behind a versioned service.
+
+### Shared module view/action follow-up
+
+`c/common/flux_module_view.h` introduces checked title, line, progress,
+flush and optional cancel functions. It calls the existing K6 native
+LCD service only on ABI1 level>=6 and never assumes an LCD or key API
+exists in the UV-21 U2M ABI2 table. RX Survey uses these optional
+wrappers: K6 has a module title, eight-bin progress/results screen and
+key cancellation; UV-21 keeps serial reporting and a bounded receive
+loop. Neither native loader ABI, signed module format, theme runtime
+nor physical radio firmware is modified. Tests include K6 LCD and
+cancel behavior and UV-21 native-machine execution.

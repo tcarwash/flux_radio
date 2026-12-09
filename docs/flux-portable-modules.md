@@ -194,3 +194,26 @@ then publishes the unsigned code, per-module receipts and `catalog.json`
 Existing nonempty output directories are refused and left untouched.
 `tools/flux.py catalog --target uv21 list` retains its prior, explicitly
 UV-21-native U2M catalog and does not mislabel its modules as portable.
+
+## First capability-gated shared module view (2026-12-09)
+
+`c/common/flux_module_view.h` adds one small source-portable view/action
+surface without adding fields to either signed native loader ABI. On K6M
+it detects the optional existing level-6+ `lcd_text` / `lcd_bar` /
+`lcd_flush` services and renders a title, status/progress, per-bin result
+and completion message. On U2M the same module compiles without those
+fields and continues to report on the existing serial `say()` service;
+**the current UV-21 loader has no module-screen or key callback**.
+Never cast a U2M API table to K6M or assume target runtime screens are
+interchangeable. K6's optional `key_down()` cancellation is used between
+RX reads; UV-21 work remains short and bounded, with native host exit.
+
+Portable `rx_survey.c` now consumes these wrappers and keeps its RX MAP
+measurement code common. K6 Emulator tests verify the native title,
+progress 8/8, result screen, and pressing a key to stop; the UV-21
+signed-test-key emulator still confirms serial telemetry and restored
+module lifecycle with no PA/speaker activation. **No native UV-21
+module-widget service is implemented yet.** Adding one needs an explicit
+versioned API extension, a guaranteed receiver lease, bounded display
+updates and physical stack/ISR confirmation; the existing U2M ABI2
+must not be modified in place.

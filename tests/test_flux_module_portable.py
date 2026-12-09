@@ -289,3 +289,53 @@ def test_flux_cli_portable_and_native_catalog_routes(tmp_path):
                           "--output",str(uvdest),"stage"))
         assert uv["modules"][0]["module_magic"]=="U2M"
         assert (uvdest/"rx_survey.uv21-v006.code.bin").is_file()
+
+
+def test_rx_survey_k6_native_module_screen_and_key_cancel():
+    """Optional view is gated at level 6; the base ABI stays level 2."""
+    import sys
+    sys.path.insert(0,str(portable.ROOT/"tests"))
+    from test_k6_i2s import START,run
+    from test_k6_rxmap import Receiver
+    from modem import k6mod
+    src=str(portable.MODULES["rx_survey"])
+    code,entry=k6mod.build(src,
+        cflags=k6mod.CFLAGS+["-DFLUX_MODULE_TARGET_K6=1"])
+    m=Receiver([(439_515_000,-70,0,10**12)])
+    lcd={}
+    result,said,_,writes=run({**START,0:0x4829,0x67:m.rssi,
+        0x63:m.noise},code=(code,entry),level=9,rx_hz=439_500_000,
+        tune=m.tune,lcd=lcd,count=80_000_000)
+    assert result>=1,(result,said)
+    assert not writes
+    frames=lcd.get("frames",[])
+    assert frames, "K6 level 9 must show native module screen"
+    assert any(f["text"][0]=="RX SURVEY" for f in frames)
+    assert any(f["bar"][1]==(8,8) for f in frames)
+    assert frames[-1]["text"][1]=="DONE  KEY: BACK"
+    assert frames[-1]["text"][3].startswith("RXMAP hits=")
+
+    # Keys cancel RX work promptly; don't continue scanning all 8 bins.
+    m2=Receiver([(439_515_000,-70,0,10**12)])
+    lcd2={}
+    stopped, lines, _, writes=run({**START,0:0x4829,0x67:m2.rssi,
+        0x63:m2.noise},code=(code,entry),level=9,rx_hz=439_500_000,
+        tune=m2.tune,lcd=lcd2,count=80_000_000,
+        keys=[(80_000,2_000_000)])
+    assert stopped==-2,(stopped,lines)
+    assert any(f["text"][1]=="STOPPED" for f in lcd2["frames"])
+    assert not any(line.startswith("RXMAP hits=") for line in lines)
+    assert writes==[]
+
+
+def test_portable_view_never_assumes_uv21_has_k6_lcd_api():
+    header=(portable.ROOT/"c/common/flux_module_view.h").read_text()
+    assert "#if defined(FLUX_MODULE_TARGET_K6)" in header
+    assert "api->level < 6" in header
+    assert "k6->lcd_text" in header
+    assert "const k6_api_t" in header
+    assert "flux_module_action_cancel" in header
+    assert "return 0;" in header
+    source=portable.MODULES["rx_survey"].read_text()
+    assert "flux_module_view_progress" in source
+    assert "flux_module_action_cancel" in source

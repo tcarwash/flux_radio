@@ -11,6 +11,7 @@
 #define K6_MODULE_OPT z /* avoid Armv6-M libcall division in PIC RAM modules */
 #include "../../c/common/flux_module_port.h"
 #include "../../c/common/flux_rxmap_core.h"
+#include "../../c/common/flux_module_view.h"
 
 #define RX_BINS 8u
 #define RX_BIN_HZ 20000u
@@ -61,25 +62,41 @@ static int rx_survey(const radio_api_t *api) {
     char line[60],*p;
     p=put(line,"RXMAP center=");
     p=hex(p,center,8);*p=0;api->say(line);
+    flux_module_view_title(api,"RX SURVEY");
+    flux_module_view_line(api,1,"SCANNING  KEY: STOP");
+    flux_module_view_progress(api,0,RX_BINS);
+    (void)flux_module_view_flush(api);
     uint32_t begin=api->ms();
     for(unsigned bin=0;bin<RX_BINS;bin++) {
         flux_rxmap_bin_t m;
         uint32_t hz=start+bin*RX_BIN_HZ;
         int rc=flux_rxmap_measure_bin(
-            api,hz,RX_STEP_HZ,4u,1,3000u,12000u,0,0,&m);
-        if(rc)return rc;
+            api,hz,RX_STEP_HZ,4u,1,3000u,12000u,
+            flux_module_action_cancel,(void *)api,&m);
+        if(rc) {
+            flux_module_view_line(api,1,rc==-2?"STOPPED":"RX FAILED");
+            flux_module_view_progress(api,0,0);
+            (void)flux_module_view_flush(api);
+            return rc;
+        }
         if(m.peak_dbm>=m.floor_dbm+10)signals++;
         p=put(line,"B ");
         p=hex(p,hz+m.strongest_step*RX_STEP_HZ,8);
         p=put(p," pk=");p=num(p,m.peak_dbm);
         p=put(p," fl=");p=num(p,m.floor_dbm);
         *p=0;api->say(line);
+        flux_module_view_line(api,2,line);
+        flux_module_view_progress(api,bin+1,RX_BINS);
+        (void)flux_module_view_flush(api);
     }
     p=put(line,"RXMAP hits=");
     p=num(p,(int)signals);
     p=put(p," elapsed=");
     p=num(p,(int)(api->ms()-begin));
     *p=0;api->say(line);
+    flux_module_view_line(api,1,"DONE  KEY: BACK");
+    flux_module_view_line(api,3,line);
+    (void)flux_module_view_flush(api);
     return (int)signals;
 }
 FLUX_PORTABLE_MODULE(rx_survey)

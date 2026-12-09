@@ -74,3 +74,14 @@ an actual UV-21 Designer runtime adapter, with a bounded native API for
 display and key events. Integrate module-view rendering without changing
 signed loader ABIs; data-only designs must remain explicitly non-installable
 until that adapter passes emulator, RAM/stack and physical gates.
+
+## Module view portability boundary
+
+`c/common/flux_module_view.h` now provides optional, **source-level**
+module view operations. K6 level-6+ uses its existing native monochrome
+LCD text/bar/flush service. UV-21 U2M still exposes only serial `say()`
+for a module; its responsive browser theme preview does not create
+hardware module-screen callbacks or a radio-installable theme. The
+portable RX Survey uses the same title/progress code on K6 and emits the
+same data as serial on UV-21. The native UV-21 screen service is a later
+ABI/capability-gated development milestone.
