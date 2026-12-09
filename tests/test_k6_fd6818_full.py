@@ -27,6 +27,8 @@ def test_full_build_report_has_staged_abi_and_safety():
     assert receipt['flash_remaining_bytes']>=512
     assert receipt['static_ram_bytes']<20_000
     assert receipt['module_api_level']==23
+    assert receipt['broadcast_fm_menu_enabled'] is False
+    assert receipt['normal_vhf_uhf_fm_enabled'] is True
     assert receipt['tx_allowed'] is False
     assert receipt['external_nor_writes_allowed'] is False
     assert receipt['stock_formatting_allowed'] is False
@@ -40,6 +42,13 @@ def test_generated_code_guards_every_flash_write_and_tx_entry():
     radio=(full.STAGE/'src/device/radio.rs').read_text()
     main=(full.STAGE/'src/main.rs').read_text()
     pager=(full.STAGE/'src/app/pager.rs').read_text()
+    launcher=(full.STAGE/'src/app/launcher.rs').read_text()
+    keyfn=(full.STAGE/'src/app/keyfn.rs').read_text()
+    assert '#[cfg(not(k6_no_native_fm))]\n    LauncherEntry::FmRadio' in launcher
+    assert '#[cfg(not(k6_no_native_fm))]\n        KeyFunction::FmRadio' in keyfn
+    assert 'LauncherEntry::Blowfang' in launcher  # module catalog preserved
+    assert 'LauncherEntry::ChannelMgr' in launcher
+
     for name in ('write_enable(', 'write_page(', 'write_bytes(', 'erase_sector(', 'erase_chip('):
         snippet=nor[nor.index(name):nor.index(name)+180]
         assert 'k6_fd6818_stock_preserve' in snippet
@@ -55,12 +64,14 @@ def test_generated_code_guards_every_flash_write_and_tx_entry():
 @pytest.mark.parametrize('env,needle', [
     ({'K6_FD6818_STOCK_PRESERVE':'0'},'preservation'),
     ({'K6_AURA_FEATURES':'blowfang-host,fd6818b'},'pinned host features'),
-    ({'K6_OTA_SERVICE':'1'},'Unverified OTA/voice/FSK')
+    ({'K6_OTA_SERVICE':'1'},'Unverified OTA/voice/FSK'),
+    ({'K6_NATIVE_FM':'1'},'broadcast FM tuner unverified')
 ])
 def test_wrapper_rejects_unsafe_settings_before_any_build(env,needle):
     runenv=os.environ.copy()
     for key in ('K6_AURA_FEATURES','K6_FD6818_STOCK_PRESERVE',
-                'K6_OTA_SERVICE','K6_SOTTO_SERVICE','K6_FSK_RX_SERVICE'):
+                'K6_OTA_SERVICE','K6_SOTTO_SERVICE','K6_FSK_RX_SERVICE',
+                'K6_NATIVE_FM'):
         runenv.pop(key,None)
     runenv.update(env)
     out=subprocess.run(['sh',str(full.BUILD)],cwd=ROOT,env=runenv,

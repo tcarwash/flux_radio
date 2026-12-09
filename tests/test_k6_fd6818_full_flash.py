@@ -8,11 +8,11 @@ sys.path.insert(0,str(ROOT/'tools'))
 import k6_fd6818_full_flash as flash
 
 
-def test_preflight_and_100_framed_pages():
+def test_preflight_and_97_framed_pages():
     image,frames,receipt=flash.prepare()
-    assert len(image)==102248 and len(frames)==100
+    assert len(image)==98764 and len(frames)==97
     assert receipt['hardware_flash_allowed'] is False
-    assert frames[0][2]==0 and frames[-1][2]==99
+    assert frames[0][2]==0 and frames[-1][2]==96
     for index,payload in enumerate(frames):
         assert payload[:2]==b'\xaa\x03' and payload[-1]==0xef
         assert payload[2]==index and payload[3:5]==b'\x04\x00'

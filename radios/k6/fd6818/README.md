@@ -177,9 +177,18 @@ The orange K6 still runs this folder's RX/LCD prototype until the
 full-host image passes a separate hardware deployment review.
 Details: `docs/k6-fd6818-full-flux-port.md`.
 
-The full-host 100-page bench updater is `tools/k6_fd6818_full_flash.py`.
+The locked full-host bench updater is `tools/k6_fd6818_full_flash.py`,
+with the page count derived from the current verified binary.
 Its dry run and byte-exact CRC/framing tests pass. It will refuse to
 flash while the orange K6 is still running its RX+LCD firmware, which
 is the last observed hardware state. Put only this radio into UPDATE
 mode before invoking the explicit guarded flash command described in
 `docs/k6-fd6818-full-flux-port.md`.
+
+The older K6 owner's post-flash check confirmed the full Flux display
+and actual reception. The inherited **FM RADIO** launcher item is a
+separate Aura RDA5807 broadcast-FM tuner, *not* the FD6818 FM voice
+mode. Original-FD6818 builds now default to `K6_NATIVE_FM=0` until the
+separate broadcast tuner is physically identified/validated. The next
+build hides that menu feature (98,764 bytes) without disabling normal
+FM voice reception, but is not physically flashed yet.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Locked 100-page full-Flux FD6818 (0x4819) bench updater; DRY RUN by default.
+"""Locked stock-preserving full-Flux FD6818 (0x4819) bench updater; DRY RUN by default.
 
 This targets only the orange K6's spare AIOC serial identity. It checks
 permanent factory MCU/NOR backups and full-Flux image policy before opening
@@ -20,12 +20,12 @@ from k6_boot_paced import APP_BASE, DEVICE, PORT, frame, read_ack, send_paced
 from k6_fd6818_bench_flash import check_backups
 from flux_k6_fd6818_full import IMAGE, OUT, inspect
 
-EXPECTED_SHA = "d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e"
-EXPECTED_BYTES = 102_248
+EXPECTED_SHA = "253d9fd70858440bbb89acd25f7a207ce507bd8c2f7b4f2acd6e383e64bd8772"
+EXPECTED_BYTES = 98_764
 PAGE_BYTES = 1024
-EXPECTED_PAGES = 100
+EXPECTED_PAGES = 97
 BACKUP_ROOT = Path.home() / "radio-backups/k6-orange-v022/firmware-full-20261208-1852"
-LOG_DIR = BACKUP_ROOT / "full-flux-first-flash"
+LOG_DIR = BACKUP_ROOT / "full-flux-broadcast-fm-hidden"
 
 
 def prepare():
@@ -98,7 +98,7 @@ def transfer(port, pages, after_seconds=5):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--flash",action="store_true",help="send firmware to original FD6818 K6")
-    p.add_argument("--accept-100-page-overwrite",action="store_true",help="confirm destructive application update")
+    p.add_argument("--accept-application-overwrite",action="store_true",help="confirm destructive application update")
     p.add_argument("--port",default=PORT)
     args=p.parse_args()
     image,pages,receipt=prepare()
@@ -111,8 +111,8 @@ def main():
     if not args.flash:
         print("DRY RUN: no serial device opened and no flash commands sent",flush=True)
         return
-    if not args.accept_100_page_overwrite:
-        raise SystemExit("requires --accept-100-page-overwrite")
+    if not args.accept_application_overwrite:
+        raise SystemExit("requires --accept-application-overwrite")
     s=serial.Serial(port=None,baudrate=115200,timeout=.04,write_timeout=2,
                     exclusive=True,rtscts=False,dsrdtr=False)
     s.dtr=False

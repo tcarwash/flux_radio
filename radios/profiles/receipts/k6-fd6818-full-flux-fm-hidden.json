@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "target_id": "k6-fd6818",
+  "validation_status": "built and emulated; not physically flashed",
+  "physical_flash_completed": false,
+  "change": "RDA5807 broadcast FM menu hidden on original FD6818; normal analog FM voice RX retained",
+  "build": {
+    "target": "k6-fd6818",
+    "profile": "base",
+    "kind": "full Flux host, original FD6818 driver, stock-preserving",
+    "source_pin": "c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac",
+    "image_bytes": 98764,
+    "flash_remaining_bytes": 24116,
+    "static_ram_bytes": 17200,
+    "image_sha256": "253d9fd70858440bbb89acd25f7a207ce507bd8c2f7b4f2acd6e383e64bd8772",
+    "app_origin": "0x08002000",
+    "module_api_level": 23,
+    "broadcast_fm_menu_enabled": false,
+    "normal_vhf_uhf_fm_enabled": true,
+    "tx_allowed": false,
+    "external_nor_writes_allowed": false,
+    "stock_formatting_allowed": false,
+    "hardware_flash_allowed": false
+  },
+  "emulator": {
+    "cpu_instructions": 4000000,
+    "cpu_fault": false,
+    "display_drawn": true,
+    "factory_nor_identical_before_after": true,
+    "nor_write_erase_opcodes": [],
+    "transmitter_register_state_writes": []
+  },
+  "previous_physically_installed_image_sha256": "d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e"
+}

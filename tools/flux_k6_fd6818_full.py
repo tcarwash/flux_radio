@@ -51,6 +51,15 @@ def inspect():
     if any(not p.exists() or 'k6_fd6818_stock_preserve' not in p.read_text()
            for p in (guard,main,radio,api)):
         raise ValueError("FD6818 factory-preservation, ABI or TX guards absent")
+    launcher=(STAGE / "src/app/launcher.rs").read_text()
+    if not all(
+        marker in launcher for marker in (
+            '#[cfg(not(k6_no_native_fm))]',
+            'LauncherEntry::FmRadio',
+            'LauncherEntry::Blowfang',
+        )
+    ):
+        raise ValueError("original-chip broadcast FM menu gate missing")
     if 'pub mod fd6818;' not in (STAGE / "src/drivers/mod.rs").read_text():
         raise ValueError("original FD6818 driver not present")
     return {
@@ -67,6 +76,8 @@ def inspect():
         "image_sha256": hashlib.sha256(data).hexdigest(),
         "app_origin": "0x08002000",
         "module_api_level": 23,
+        "broadcast_fm_menu_enabled": False,
+        "normal_vhf_uhf_fm_enabled": True,
         "tx_allowed": False,
         "external_nor_writes_allowed": False,
         "stock_formatting_allowed": False,
@@ -83,6 +94,7 @@ def build():
         "K6_SOTTO_SERVICE": "0",
         "K6_OTA_SERVICE": "0",
         "K6_FSK_RX_SERVICE": "0",
+        "K6_NATIVE_FM": "0",
         "K6_MODULE_REMOVE": "1",
         "K6_MOD_KEY_FILE": "",
     })

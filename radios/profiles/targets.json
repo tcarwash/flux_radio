@@ -44,9 +44,9 @@
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Full Flux host (102248B) flashed over spare AIOC: 100/100 bootloader pages ACK, END ACK and startup UART LCD-hook registered. Real screen/menu/keypad/audio still need physical observation. Original-chip NOR writes and TX disabled. General deployment remains prohibited.",
-      "rx_services_evidence": "RF-ID-physical; RSSI-physical; LCD-visible-user-confirmed",
-      "software_status": "physical-full-flux-host-started-display-unverified"
+      "note": "The physical 102248B FD6818 full Flux image boots: user confirmed Flux UI and receiving signals. A newer 98764B original-chip build hides unverified RDA5807 broadcast FM menu only; it has NOT been flashed. Analog FM voice RX is preserved. TX and external NOR writes disabled.",
+      "rx_services_evidence": "RF-ID-physical; RSSI-physical; full-Flux-UI-visible-user-confirmed; reception-owner-confirmed",
+      "software_status": "physical-full-flux-ui-and-reception-owner-confirmed; updated-fm-menu-gate-built-not-flashed"
     },
     {
       "id": "uv380",

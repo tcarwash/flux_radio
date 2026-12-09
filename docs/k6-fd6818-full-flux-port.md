@@ -138,21 +138,21 @@ running-firmware data was present. Its actual transfer attempt ended
 before the initial handshake.
 
 The locked full-host deployment tool is `tools/k6_fd6818_full_flash.py`.
-It verifies the complete 102,248-byte full-Flux image SHA-256
-`d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e`,
-checks linked-size/ABI, stock-preserve and TX policy, validates the two
-full MCU and SPI NOR backup passes, fixes the original-chip AIOC identity,
-and prepares **100 CRC-framed 1KiB pages**, paced in 32-byte chunks.
-With no flags it performs an offline dry run; actual transfer requires
-`--flash --accept-100-page-overwrite`. It refuses any mismatched digest,
-unknown serial port, untrusted image, or active application traffic.
-The already verified RX+LCD prototype remains the physical running
-firmware until the orange radio is placed in its UPDATE bootloader.
+It checks linked-size/ABI, stock-preserve and TX policy, verifies both
+complete MCU and NOR backup passes, fixes the original-chip AIOC identity,
+and sends CRC-framed 1KiB pages paced in 32-byte chunks. Its binary digest
+and expected page count are intentionally pinned to the **current tested
+candidate**. No flags performs an offline dry run; actual transfer requires
+`--flash --accept-application-overwrite`. It rejects any mismatched digest,
+port, unsafe artifact, or active application traffic. This utility was
+updated to the broadcast-FM-gated build after the earlier successful
+full-host deployment; the historical image and 100-page ACKs below remain
+recorded separately.
 
-Once UPDATE mode has been entered, the authorized physical command is:
+Only after deliberately entering UPDATE mode, the *new* candidate command is:
 
 ```sh
-python3 tools/k6_fd6818_full_flash.py --flash --accept-100-page-overwrite
+python3 tools/k6_fd6818_full_flash.py --flash --accept-application-overwrite
 ```
 
 This command runs only from the isolated K6 original-chip research
@@ -184,3 +184,28 @@ Evidence: private backup tree `full-flux-first-flash/receipt.json` and
 `post-end.bin`, and the sanitized receipt at
 `radios/profiles/receipts/k6-fd6818-full-flux-base.json`.
 The original FD6818B K6 and UV-21 were not opened or flashed.
+
+## Original FD6818 broadcast-FM capability gate (new build, NOT flashed)
+
+After the user confirmed that the 102,248-byte full Flux image displayed
+Flux and could receive signals, they noticed an unexpected **FM RADIO**
+launcher item. Tracing the shared Aura source showed this is specifically
+the legacy **RDA5807 broadcast FM** application (65–108 MHz), independent
+of the FD6818 narrowband FM voice receiver. It is real hardware support
+on K6 boards with a connected RDA5807 but has **not yet been validated**
+on this orange V0.22 device. In the original-chip target, the optional
+`K6_NATIVE_FM` service is now forced off, using the existing
+`k6_no_native_fm` compile-time menu, key-assignment and mode-dispatch
+guards. The FM radio launcher option is omitted; analog VHF/UHF FM
+reception and the Flux module catalog remain present. This option may
+be exposed later as a validated board capability rather than an
+unconditional app menu entry.
+
+The subsequent unflashed build is **98,764 bytes** (97 bootloader pages),
+SHA-256 `253d9fd70858440bbb89acd25f7a207ce507bd8c2f7b4f2acd6e383e64bd8772`,
+leaving 24,116 bytes free. The emulator confirmed display pixels,
+no CPU faults, no NOR mutations or write/erase opcodes, and no TX state
+writes. Target profile safeguards remain mandatory: factory NOR read-only,
+first-boot format disabled and transmitter locked out. The physical radio
+still runs the **previous** 102,248-byte image, so the user will still
+see FM RADIO until the next approved UPDATE-mode flash.

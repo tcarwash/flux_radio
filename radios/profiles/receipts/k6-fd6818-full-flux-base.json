@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "target_id": "k6-fd6818",
-  "verification_status": "full host physically flashed and startup UART observed; physical UI and NOR readback unverified",
+  "verification_status": "102248B full-Flux host physically flashed: owner visually confirmed Flux UI and reported reception",
   "build": {
     "target": "k6-fd6818",
     "profile": "base",
@@ -48,11 +48,12 @@
     "pages_all_acknowledged": true,
     "end_reply_ack": true,
     "startup_uart_banner": "K6 LCD hook registered",
-    "screen_visible": null,
-    "keypad_audio_or_rx_validated": false,
+    "screen_visible": true,
+    "keypad_audio_or_rx_validated": "Owner reports receiving signal; keypad, audio specifics, module installation and TX not separately bench verified",
     "tx_enable": false,
     "nor_write_enable": false,
     "post_flash_nor_integrity_measured": false,
-    "private_evidence_directory": "~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/full-flux-first-flash"
+    "private_evidence_directory": "~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/full-flux-first-flash",
+    "physical_rx_observation_source": "User: Looks like flux! I was able to receive."
   }
 }

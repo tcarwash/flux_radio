@@ -37,7 +37,7 @@ def test_registry_matches_k6_and_display_profiles():
     assert original["rf"].startswith("FD6818 (") and original["flash_allowed"] is False
     assert original["builder"] == "k6-original-full-preserve" and original["pack_target"] is None
     assert original["rx_services_evidence"].startswith("RF-ID-physical; RSSI-physical;")
-    assert original["software_status"] == "physical-full-flux-host-started-display-unverified"
+    assert original["software_status"].startswith("physical-full-flux-ui-and-reception-owner-confirmed")
     receipt = json.loads((ROOT / "radios/profiles/receipts/k6-fd6818-original-aura.json").read_text())
     assert receipt["target_id"] == "k6-fd6818" and receipt["physical_flash_allowed"] is False
     assert receipt["application_limit_bytes"] - receipt["image_bytes"] == receipt["flash_headroom_bytes"]
