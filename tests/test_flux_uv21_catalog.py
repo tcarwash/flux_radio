@@ -96,6 +96,7 @@ def test_uv21_web_catalog_runs_real_modules():
         assert "Flux UV-21 · native U2M catalog" in homepage
         assert "Flux RX VFO controls" in homepage
         assert "Type six digits" in homepage
+        assert "RX AUDIO defaults OFF" in homepage
         profile=http(base,"/api/flux/build")
         assert profile["image_bytes"]==result["flash_bytes"]
         assert profile["flashed"] is False

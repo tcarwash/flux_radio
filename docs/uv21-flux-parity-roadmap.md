@@ -164,3 +164,33 @@ source. Earlier builds all printed the upstream hash and were impossible
 to distinguish by UART banner alone. The new build ID also appears in
 the candidate bundle receipt alongside the complete SHA-256.
 This is identification, not an authorization or secure signature.
+
+### P1 receiver service slice: battery and manual audio monitor
+
+The Flux UV-21 adapter now exposes a portable receive-health snapshot:
+raw 12-bit battery ADC counts, 0–4 bars derived from the radio's six
+ascending factory thresholds, a validity indicator and the current manual
+monitor state. It intentionally makes no volts or percentage claim because
+the battery divider has not been measured. If the threshold record is blank,
+nonascending or ADC invalid, battery bars are unavailable rather than
+inventing a full battery. The observed factory V0.06 table from the private
+backup is [125,132,138,146,160,185], all ascending. The earlier
+upstream SURF helper tested its thresholds in the wrong order; the overlay
+now delegates that calculation to the same shared Flux health helper.
+
+The RX home header shows BAT X/4 or BAT -/4, and RX STATUS reports
+ADC counts and bars. Serial health diagnostics do not write settings.
+The menu now has RX AUDIO: OFF/MON, deliberately defaulting OFF.
+Selecting MON unmutes FM receive only, reuses the shared BK4829 squelch
+save/open/restore helper, and gates the physical speaker amplifier.
+Disabling monitor mutes REG_47, disables the amplifier and restores
+chip squelch registers to saved values. The waterfall suspends the
+monitor and restores it on return; SURF and U2M release Flux audio first.
+SURF may then independently enable its own speaker for a valid signal.
+
+This is a manual squelch-open monitor, not automatic calibrated squelch,
+software volume/ALC, AM voice mode or audio recording. No PA or TX register
+is set. Capabilities remain emulator-tested and physical test pending.
+Further work: voltage calibration, automatic FM squelch, audio levels,
+sound device binding, common ownership/leases, physical bench validation.
+Factory NOR remains read-only.
