@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build local Git repositories containing slot-independent K6 module bundles."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -90,9 +91,36 @@ def make_repo(name, source, output):
     return dest
 
 
+def verify_repo(name, source, output):
+    """Read-only source-code drift check for an existing catalog module.
+
+    Never overwrite or silently re-sign someone's existing library entry.
+    The K6 binary is compiled from the SAME shared source used for packs.
+    """
+    aliases = {"aprsapp":"aprs","aprsbeacon":"aprs-beacon",
+               "aprsgpssync":"aprs-gps-sync","aprskissrx":"aprs-kiss-rx",
+               "gw_flux":"gw"}
+    dest = Path(output) / aliases.get(name,name)
+    code = dest / "module.bin"
+    manifest = dest / "manifest.json"
+    if not code.is_file() or not manifest.is_file():
+        raise ValueError(f"{dest}: catalog bundle missing")
+    expected, _ = k6mod.build(str(source))
+    contents = code.read_bytes()
+    if contents != expected:
+        raise ValueError(f"{dest}: stale module, rebuild into a new staging directory")
+    data = json.loads(manifest.read_text())
+    if (data.get("format") != 1 or not data.get("library")
+        or data.get("sha256",{}).get("module.bin") != hashlib.sha256(contents).hexdigest()):
+        raise ValueError(f"{dest}: invalid module manifest")
+    return dest
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "local-modules")
+    parser.add_argument("--verify-existing", action="store_true",
+                        help="read-only compare installed local catalog binaries to current source")
     args = parser.parse_args(argv)
     # Keep the local starter catalog aligned with the current FD6818B Flux host.
     # Other upstream modules can be added when they are ported and validated there.
@@ -101,12 +129,13 @@ def main(argv=None):
     for name in names:
         source = ROOT / "c/k6/mod" / (name + ".c")
         try:
-            path = make_repo(name, source, args.output)
-            print(f"created {path}", flush=True)
+            path = (verify_repo(name,source,args.output) if args.verify_existing
+                    else make_repo(name, source, args.output))
+            print(f"{'verified' if args.verify_existing else 'created'} {path}", flush=True)
         except (OSError, ValueError, k6_install.InstallError, subprocess.CalledProcessError) as exc:
             print(f"FAILED {name}: {exc}", file=sys.stderr, flush=True)
             failed.append(name)
-    print(f"created {len(names) - len(failed)}/{len(names)} repositories")
+    print(f"{'verified' if args.verify_existing else 'created'} {len(names) - len(failed)}/{len(names)} repositories")
     return bool(failed)
 
 
