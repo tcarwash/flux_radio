@@ -267,3 +267,29 @@ def test_schedule_lab_route():
     assert r.status_code == 200 and r.json["rf_bins"] > 200
     for q in ("cpu=7","spi=0","dwell=0","rows=0","audio=2","split=bogus","profile=unknown"):
         assert client.get("/api/schedule-lab?"+q).status_code == 400
+
+
+def test_session_lab_handoff_and_fault():
+    from sim.flux_display_preview import session_lab
+    normal = session_lab()["events"]
+    assert normal[3]["event"] == "Receiver restored"
+    assert normal[4]["held"] == ["RF","Audio"]
+    assert normal[-1] == {"event":"Idle","hz":443500000,"epoch":2,"held":[]}
+    fault = session_lab(1)["events"]
+    assert fault[3]["event"] == "Restore failed; ownership retained"
+    assert fault[3]["held"] == ["RF"]
+    assert fault[:3] + fault[4:] == normal
+    with pytest.raises(ValueError):
+        session_lab(2)
+
+
+def test_session_lab_route_is_independent():
+    pytest.importorskip("flask")
+    pytest.importorskip("unicorn")
+    from sim.k6ide import create_app
+    client = create_app(object()).test_client()
+    result = client.get("/api/session-lab?fault=1")
+    assert result.status_code == 200 and result.json["model_only"]
+    assert result.json["events"][-1]["held"] == []
+    for q in ("fault=2","fault=bad"):
+        assert client.get("/api/session-lab?"+q).status_code == 400

@@ -94,6 +94,10 @@ RefreshClock = C.CFUNCTYPE(C.c_uint32,C.c_void_p)
 RefreshTile = C.CFUNCTYPE(C.c_int,C.c_void_p,Rect)
 
 
+class SessionEvent(C.Structure):
+    _fields_ = [(k,C.c_uint32) for k in ("event","hz","epoch","held_mask")]
+
+
 class ScheduleResult(C.Structure):
     _fields_ = [(k,C.c_uint32) for k in (
         "elapsed_us","audio_jobs","audio_misses","audio_response_us",
@@ -131,9 +135,11 @@ def renderer():
     with tempfile.TemporaryDirectory(prefix="flux-preview-") as directory:
         lib = Path(directory) / "display.so"
         subprocess.run(["cc","-std=c99","-O2","-fPIC","-shared","-Wall","-Wextra","-Werror",
-                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),str(ROOT/"c/common/flux_resources.c"),str(ROOT/"c/common/flux_scheduler.c"),str(ROOT/"radios/virtual/schedule_lab.c"),"-o",str(lib)],
+                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),str(ROOT/"c/common/flux_resources.c"),str(ROOT/"c/common/flux_scheduler.c"),str(ROOT/"radios/virtual/schedule_lab.c"),str(ROOT/"radios/virtual/session_lab.c"),"-o",str(lib)],
                        check=True, capture_output=True, timeout=20)
         dll = C.CDLL(str(lib))
+    dll.flux_session_lab.argtypes = [C.c_uint,C.POINTER(SessionEvent),C.c_uint]
+    dll.flux_session_lab.restype = C.c_int
     dll.flux_schedule_lab.argtypes = [C.POINTER(Caps),C.c_uint32,C.c_uint32,C.c_uint32,C.c_uint16,C.c_uint,C.c_uint,C.POINTER(ScheduleResult)]
     dll.flux_schedule_lab.restype = C.c_int
     dll.flux_resource_plan.argtypes = [C.c_uint32,C.c_uint32,C.c_uint16,C.c_uint16,C.c_uint16,C.c_uint,C.POINTER(ResourcePlan)]
@@ -377,3 +383,20 @@ def schedule_lab(profile_id, cpu=48, spi=8, dwell=3000, rows=4, audio=1, split=1
     values.update(model_only=True,cpu_mhz=cpu,spi_mhz=spi,dwell_us=dwell,tile_rows=rows,
                   audio_enabled=bool(audio),split_settle=bool(split))
     return values
+
+def session_lab(fault=0):
+    """Run a deterministic virtual ownership handoff; no physical hardware."""
+    if type(fault) is not int or fault not in (0,1):
+        raise ValueError("invalid restore fault setting")
+    events = (SessionEvent*16)()
+    n = renderer().flux_session_lab(fault,events,len(events))
+    if not 0 < n <= len(events):
+        raise ValueError("session scenario failed")
+    names = {0:"Idle",2:"Scan started",3:"Scan tuned",4:"Sample acquired",
+             5:"Receiver restored",6:"Foreground granted",100:"Operator requests RF and audio",
+             101:"Operator changes frequency",102:"Foreground released",
+             4294967295:"Restore failed; ownership retained"}
+    return {"model_only":True,"events":[
+        {"event":names[e.event],"hz":e.hz,"epoch":e.epoch,
+         "held":[name for i,name in enumerate(("RF","Audio","Display","Bus")) if e.held_mask & (1<<i)]}
+        for e in events[:n]]}

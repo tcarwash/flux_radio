@@ -460,3 +460,39 @@ and surfkeys (9288 B) rebuilt with identical SHA-256 to the prior checkpoint.
 The new path is not linked into production firmware. Next: integrate a
 host-level owner and explicit foreground handoff/restore with a real board
 adapter; add fault-reporting and measured callback bounds before deployment.
+
+### Foreground/background receiver lifecycle
+
+`c/common/flux_radio_session.h` coordinates one continuous background scanner
+and one foreground RF client, optionally requiring audio. The session uses
+existing resource leases and nonblocking scan primitives. It snapshots the
+current receiver under RF and optional bus ownership before each sweep.
+Snapshot callbacks are read-only: on failure the unmodified receiver is
+released. A foreground request cancels any scan, waits for restoration and
+then requests RF/audio together. A failed restore retains the scan lease;
+no foreground grant occurs until recovery. A pending request can be withdrawn
+without undoing cancellation. After the foreground owner explicitly releases
+its resources (only after quiescence), an enabled scanner starts a new sweep
+with a fresh snapshot. A monotonically increasing epoch identifies sweeps;
+consumers must discard old partial rows, and no epoch is reused on exhaustion.
+Disabling background scanning completes restoration before reaching idle.
+
+The Display Lab's foreground handoff scenario exercises this C implementation
+with a virtual receiver. It starts at 146.520 MHz, scans, takes foreground
+ownership, changes to 443.500 MHz, resumes scanning and restores 443.500 MHz.
+An optional single restoration failure shows ownership retained until retry.
+No PTT, actual TX authorization, physical receiver access, or general-purpose
+module loader/lifecycle is implemented. Other clients must cooperate; the
+foreground request has priority over this scanner, not arbitrary unrelated
+resource holders. A board-specific host integration must enforce all access,
+provide bounded fault-aware callbacks, and ensure transmitter quiescence.
+
+Native tests cover snapshot failure, bus/audio contention, failed restoration,
+request withdrawal, restart epochs, completed sweeps, disable/stop, and changed
+foreground tuning. The Cortex-M0 wrapper for configure/enable/request/withdraw/
+release/poll (including inlined scan/lease code) is 1,704 bytes text, zero
+static writable RAM, before linking. Caller-owned state uses RAM when allocated.
+The existing K6 firmware does not link this implementation.
+
+The combined 70-test regression suite and native ASan/UBSan checks passed;
+SURF, SURFAUTO and SURFKEYS SHA-256 hashes are unchanged.

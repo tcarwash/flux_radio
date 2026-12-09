@@ -52,6 +52,10 @@
 <label>Receiver settling strategy<select id="split"><option value="1">Split tune / wait / sample</option><option value="0">Blocking per bin</option></select></label>
 <dl id="schedule-facts"></dl>
 <p class="note">Independent one-second timing model using selected display, tile height, SPI rate and scan dwell. CPU work costs are illustrative, RF and LCD use cooperative bus ownership; no physical bus contention or actual audio/hardware timing measurement.</p>
+<div class="label" style="margin-top:20px">Foreground handoff lab</div>
+<label>Receiver restore scenario<select id="restore-fault"><option value="0">Normal handoff</option><option value="1">One failed restoration</option></select></label>
+<div id="session-trace" class="note"></div>
+<p class="note">Virtual operator takeover only; no PTT or physical radio control. A failed restore must recover before foreground access is granted.</p>
 <p id="error" role="alert"></p><p class="note">All non-K6 profiles are synthetic. UV-21 specifications are intentionally not assumed.</p>
 </section></div></main>
 <script>
@@ -110,5 +114,17 @@ async function timing(){
  }catch(e){if(n===scheduleGeneration)out.textContent=e.message}
 }
 for(const id of ['profile','tile-rows','spi','dwell','cpu','audio','split'])el(id).addEventListener('change',timing);
-refresh();plan();timing();
+let sessionGeneration=0;
+async function handoff(){
+ const n=++sessionGeneration,out=el('session-trace');
+ try{
+ const response=await fetch('/api/session-lab?fault='+el('restore-fault').value,{cache:'no-store'}),r=await response.json();
+ if(n!==sessionGeneration)return;
+ out.replaceChildren();
+ if(!response.ok)throw Error(r.error||'Handoff unavailable');
+ for(const e of r.events){const p=document.createElement('p');p.textContent=e.event+' · '+(e.hz/1e6).toFixed(3)+' MHz · sweep '+e.epoch+' · '+(e.held.join(' + ')||'Released');out.append(p)}
+ }catch(e){if(n===sessionGeneration)out.textContent=e.message}
+}
+el('restore-fault').addEventListener('change',handoff);
+refresh();plan();timing();handoff();
 </script></body></html>
