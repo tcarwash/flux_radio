@@ -91,3 +91,76 @@ static RAM changes from .data 72 + .bss 13,672 to .data 72 + .bss 13,680
 (+8 B, including alignment). The earlier candidate predates the shared lens,
 and neither build authorizes flashing. RX-only physical tests apply to the
 previous flashed image, **not** this new candidate.
+
+## Second convergence slice: shared SURF peaks and settled candidate evidence
+
+The original K6 peak/caret policy has been partially extracted into
+`c/common/flux_surf_peaks.h` and consumed by **both** the K6 SURF module
+and UV-21's temporary diagnostic view. It preserves K6's 8-byte peak record
+layout, RSSI encoding (dBm+174, 0=unknown), right-hand equal-level peak
+selection, lower-quartile noise-floor calculation, ±20-kHz plateau grouping,
+confirmed record matching, and time-driven caret decay. Caller-owned buffers;
+no heap, hardware register access, runtime backend selector, or binary ABI
+unification. Existing board-specific RF tuning/settling remains in adapters.
+
+The K6 uses the common functions for is_peak, floor_q, plateau grouping,
+`pm_heard`, `pm_good`, and the decay phase of `pm_fall`. The remainder of
+`pm_push`, including *immediate* confirmation of rising bursts, high-resolution
+sub-bin acquisition, retry policy and peak selection/refinement, is still in
+the original K6 source. Do not mistake this partial extraction for full
+SURF convergence.
+
+The UV-21 diagnostic lens now retains up to eight shared peak records. After
+its 63-bin acquisition it applies the common candidate/floor/plateau policy,
+performs up to four additional 12-ms settled readbacks to validate candidate
+frequencies, and marks surviving confirmed records above the waterfall. Its
+rechecks happen **after** a sweep, not during a rising bin as in the actual
+K6 SURF. It can miss short pulsed signals. The current noise floor is a
+relative estimate rather than a calibrated, hardware-comparable measure. No
+SURF peak-jump/selection workflow, gain, audio parking, scan zoom, repeater
+overlay, or SURF-IQ acquisition is claimed. The diagnostic remains receive-only
+and returns tuning to the selected VFO.
+
+A real linked UV-21 Cortex-M4 image in the emulator, with a synthetic
+439.500-MHz carrier at -70 dBm, reported `flux scan peaks
+floor_absdbm=125 confirmed=1 remembered=1`; a marker appeared at bin 31
+and the speaker/PA remained off. This is simulated RF + actual compiled
+firmware, **not** new physical RF evidence. A second no-carrier emulator
+run at the same -125-dBm floor produced `confirmed=0 remembered=0`,
+without speaker or PA activation. The physical radio still runs
+the previous verified image and has not been flashed for this change.
+
+Current linked UV-21 diagnostic candidate: **35,144 bytes** flash,
+`.text=35,072`, `.data=72`, `.bss=13,744`; 2,568 B of static-SRAM
+headroom in the 16,384 B region **before runtime stack and ISR usage**.
+Compared to the prior 34,128-B lens checkpoint, peak tracking added
+1,016 B flash and 64 B BSS. Native shared-policy tests exercise record
+layout, negative/edge cases, floor quantile, plateau ties, confirmation,
+expiration and replacement. The K6 SURF variants compile as
+9,032/9,368/9,252 bytes (SURF/SURFAUTO/SURFKEYS). These are module
+payload sizes, not production host firmware size; the SURFAUTO increase
+needs stack/headroom verification before using that bench variant on hardware.
+
+Next convergence step: move K6's *entire* `pm_push` candidate/confirmation
+state machine, variable-width sub-read acquisition and peak-jump/refinement
+into the shared app policy, supplied by bounded RF callbacks and the common
+resource owner. Avoid expanding UV-21 diagnostic-only UI logic into a second
+permanent SURF application. Preserve the K6's established module ABI and
+existing four baseline simulator issues independently.
+
+### Validation checkpoint for the second slice
+
+- Native shared SURF lens and peak-policy regression: **15 passed**.
+- K6 SURF full regression: **39 passed, four existing baseline failures**.
+  Those failures are exactly the previously recorded key timing, pulsed
+  caret and paused HOLD/MON caret assertions; no additional failures.
+- Final K6 module code sizes: SURF **9,032 B**, SURFAUTO **9,368 B**,
+  SURFKEYS **9,252 B**. Full-feature linked K6 host firmware and actual
+  module stack limits were not requalified in this slice.
+- Linked UV-21 Cortex-M4 firmware emulator: **three integration tests passed**
+  (boot/module handoff, theme/waterfall, settled peak + no-carrier case).
+  Catalog tests also passed; a follow-up run of the updated peak regression
+  passed after the final shared constants were aligned.
+- The UV-21 scanner's new candidate has **not** been flashed or tested on
+  physical hardware. Its flash and static-RAM margins do not constitute
+  safe ISR/stack or audio-timing qualification.
