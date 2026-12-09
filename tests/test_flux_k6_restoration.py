@@ -106,7 +106,9 @@ def fixtures(tmp_path):
 
 def test_source_gate_passes_both_targets_but_blocks_uv21(fixtures):
     report=gate.audit(*fixtures)
-    assert report["source_baseline_preserved"]
+    assert report["artifact_integrity_verified"]
+    assert report["source_baseline_preserved"] is False
+    assert report["live_reference"]["candidate_firmware_capabilities_verified"] is False
     assert report["fd6818b_catalog"]["visible"]==12
     assert report["fd6818b_build"]["modules"]==["surf","explore_scan","cardlink"]
     assert report["original_fd6818_build"]["module_abi"]==23
@@ -229,3 +231,19 @@ def test_surf_report_disallows_silent_regressions(tmp_path):
                    '1 failed, 12 passed in 3.00s\n')
     with pytest.raises(ValueError,match='incomplete'):
         gate.check_surf_report(log,spec)
+
+
+def test_live_reference_reveals_missing_commands_without_claiming_firmware_parity(tmp_path):
+    spec=json.loads(gate.SPEC.read_text())
+    path=tmp_path/'live.py'
+    path.write_text('p.add_parser("status")\n')
+    report=gate.check_live_reference(spec,path)
+    assert report['status']=='host-command-gap'
+    assert 'screenshot' in report['missing_host_commands']
+    assert 'install-module' in report['missing_host_commands']
+    assert 'module_ui' in report['required_firmware_features']
+    path.write_text('\n'.join(f'p.add_parser({name!r})' for name in spec['live_reference']['required_host_commands']))
+    report=gate.check_live_reference(spec,path)
+    assert report['host_command_inventory_complete']
+    assert report['status']=='candidate-evidence-pending'
+    assert not report['candidate_firmware_capabilities_verified']

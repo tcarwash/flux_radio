@@ -266,3 +266,44 @@ source/emulation **but not physically installed**.
 The next physical qualification must compare the actual installed
 core/capabilities and signed module dependencies against the staged
 candidate and preserve existing radio state before any install.
+
+## December 9: physical SURF FIX trial and live-reference regression
+
+The full 2 MiB SPI backup and independent calibration/module-bank rereads
+were verified before the non-replacing slot-27 SURF FIX installation.
+The private receipt records 9,644 installed bytes, 28 existing objects
+preserved, original slot 0 preserved, and unchanged calibration. The
+trial tool is committed as `64cff154`; no firmware flash or TX occurred.
+
+A non-rebooting status query after installation reported 7.89 V, TX off,
+idle standby and VFOs 146.560/446.000 MHz. The older, hardware-tested
+`research/scan-dsp-20261207` live tools confirmed build `773cac6cbea9e419`
+supports 21 live features, including cooperative native-module UI.
+Using that branch's bounded `k6_module_ui_lab.py`, slot 27 launched and
+five 1024-byte physical LCD frames were captured (start, 1, 2, UP, DOWN).
+The first two keys changed the image; UP/DOWN did not show a confirmed
+change. EXIT was acknowledged, but the RUN completion event was not
+observed within the harness timeout (exit code 2). A subsequent status
+query confirmed TX off, idle standby and both original VFO frequencies.
+Do not count this as full module lifecycle, RF, pause/caret or IQ acceptance.
+Frames: `/tmp/flux-k6-surf-fix-trial-20261209/` on the bench workstation.
+The original FD6818 radio was not accessed.
+
+**New blocker:** this integration branch forked before much of the live
+serial work (`d3ddd6b1` merge base with `research/scan-dsp-20261207`).
+Its simple live CLI does not preserve already-working remote LCD/keypad,
+cooperative module UI/cancellation, authenticated live library mutation,
+RAM execution, high-speed SPI, VFO/mode CAT and leased remote PTT. These
+are existing reference functionality, not new UV-21 features. The live
+reference research firmware itself has only 40 bytes of flash headroom;
+copying its binary is not an acceptable four-pack restoration. The source
+checkpoint now distinguishes artifact integrity from full reference parity
+and reports missing CLI commands; candidate-linked live capability evidence
+is still required even when the CLI inventory is complete.
+
+Recover the reviewed live-control commits and their dependencies from the
+research/main history, keeping the shared SURF work and original-chip
+safety gates intact. Reconcile the normal Base defaults (`e2e376c2`),
+remote module UI (`0d96a046`), catalog and rigctl, then rebuild at the
+512-byte headroom floor and verify exact candidate capability evidence.
+Do not flash the older four-pack as a supposedly restored reference.

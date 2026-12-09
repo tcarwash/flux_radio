@@ -50,6 +50,52 @@
     "SURF acquisition/caret/zoom/pause and EXPLORE repeater/list/key actions verified",
     "VFO A/B tuning, keypad, settings, memories, themed Designer UI and persistent KUL2 verified",
     "Data RX and Card Link verified for supported profile; no implicit TX",
-    "AF/IF/IQ and optional Sotto explicitly qualified or marked deferred"
-  ]
+    "AF/IF/IQ and optional Sotto explicitly qualified or marked deferred",
+    "Candidate-linked live serial capability and host workflow parity, including LCD/keypad inside native modules, authenticated live library mutation, cooperative cancellation, bulk read and leased PTT safety"
+  ],
+  "live_reference": {
+    "observed_build_id": "773cac6cbea9e419",
+    "reference_branch": "research/scan-dsp-20261207",
+    "required_features": [
+      "status",
+      "read",
+      "tune",
+      "run",
+      "mode",
+      "vfo",
+      "bulk_read",
+      "info",
+      "v2",
+      "ram_run",
+      "ram_status",
+      "fast_upload",
+      "lib_mutate",
+      "module_caps",
+      "lib_large",
+      "bulk_stream",
+      "coop_cancel",
+      "ptt",
+      "screenshot",
+      "virtual_keys",
+      "module_ui"
+    ],
+    "required_host_commands": [
+      "status",
+      "caps",
+      "backup",
+      "mode",
+      "vfo",
+      "screenshot",
+      "key",
+      "ptt-burst",
+      "tune",
+      "run",
+      "run-coop",
+      "run-ram",
+      "install-module",
+      "remove-module",
+      "verify-module",
+      "ram-status"
+    ]
+  }
 }

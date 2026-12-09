@@ -8,6 +8,7 @@ port. The latter needs an independently recorded physical acceptance.
 """
 from __future__ import annotations
 import argparse
+import ast
 import hashlib
 import json
 import re
@@ -186,6 +187,28 @@ def check_surf_report(report_path: Path, spec: dict) -> dict:
             "new_failures": [], "all_surf_regressions_resolved": failed == 0}
 
 
+def check_live_reference(spec: dict, host_cli: Path = ROOT / "tools/k6_live.py") -> dict:
+    """Inventory host commands without executing or contacting a radio.
+
+    Host command presence is not linked firmware capability evidence. The
+    observed feature list is from the physical reference, not the candidate.
+    """
+    reference = spec["live_reference"]
+    tree = ast.parse(host_cli.read_text())
+    commands = {node.args[0].value for node in ast.walk(tree)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "add_parser" and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)}
+    missing = sorted(set(reference["required_host_commands"]) - commands)
+    return {"reference_build_id": reference["observed_build_id"],
+            "required_firmware_features": reference["required_features"],
+            "missing_host_commands": missing,
+            "host_command_inventory_complete": not missing,
+            "candidate_firmware_capabilities_verified": False,
+            "status": "host-command-gap" if missing else "candidate-evidence-pending"}
+
+
 def audit(pack: Path, catalog: Path, original_image: Path,
           original_receipt: Path, spec_path: Path = SPEC,
           surf_results: Path | None = None) -> dict:
@@ -196,13 +219,16 @@ def audit(pack: Path, catalog: Path, original_image: Path,
     c = check_catalog(catalog, pack, spec)
     o = check_original(original_image, original_receipt, spec)
     surf = check_surf_report(surf_results,spec) if surf_results else None
+    live = check_live_reference(spec)
     return {
         "schema": 1,
         "project": spec["project"],
         "fd6818b_build": b,
         "fd6818b_catalog": c,
         "original_fd6818_build": o,
-        "source_baseline_preserved": True,
+        "artifact_integrity_verified": True,
+        "source_baseline_preserved": False,  # live reference parity is not yet established
+        "live_reference": live,
         "surf_regression_report": surf,
         # These are deliberately not guessed from compilation/fixtures:
         "known_surf_regressions": spec["known_surf_failures"],
