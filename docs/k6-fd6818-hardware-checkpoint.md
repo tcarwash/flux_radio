@@ -147,9 +147,10 @@ console printed `FLUX K6 FD6818 RX LCD`, `LCD INIT`,
 `RX START 162550000` RSSI values. Independent read-only UART
 capture produced 38 RSSI samples from -101 to -98 estimated dBm.
 Emulator decoded 908 visible pixels with backlight PF7 asserted,
-no external SPI NOR requests and no TX state writes; **the
-physical screen itself must still be visually checked** before
-declaring LCD hardware bring-up complete. Screen/keypad
-controller-specific differences remain a possibility.
+no external SPI NOR requests and no TX state writes. **The user
+subsequently confirmed the physical orange K6 screen looks good**;
+this closes the LCD visibility check based on owner observation
+rather than a remotely captured photo. Keypad, audio and actual
+receive demodulation remain untested.
 Evidence receipt:
 `radios/profiles/receipts/k6-fd6818-rx-lcd-first-hardware.json`.

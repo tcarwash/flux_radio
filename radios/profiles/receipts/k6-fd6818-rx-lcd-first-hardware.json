@@ -20,12 +20,15 @@
     -98
   ],
   "rssi_median_estimated_dbm": -99,
-  "hardware_LCD_pixels_visible": "not_verified_by_serial",
+  "hardware_LCD_pixels_visible": true,
   "emulator_lcd_data_pixels": 908,
   "emulator_backlight_pf7": true,
   "emulator_spi1_nor_accesses": 0,
   "physical_spi_nor_readback_verified_after_flash": false,
   "physical_TX_tested": false,
   "flash_allowed_by_target_catalog": false,
-  "other_radios_touched": false
+  "other_radios_touched": false,
+  "physical_lcd_observation_source": "User confirmed the screen looks good after the RX+LCD flash; direct assistant visual inspection not performed",
+  "physical_lcd_observation_date": "2026-12-08",
+  "physical_lcd_bringup_status": "confirmed-by-user"
 }

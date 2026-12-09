@@ -44,9 +44,9 @@
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Orange V0.22 FD6818 K6, 12,760 byte RX-only with LCD initialization and refresh, 13/13 bootloader ACKs, CHIP 4819, LCD DRAW INITIAL and RSSI telemetry physically observed. Actual screen pixels, NOAA demodulation and audio not yet confirmed. No normal deployment, TX or NOR writes.",
-      "rx_services_evidence": "RF-ID-physical; RSSI-physical; LCD-init-serial-only; panel-visibility-unconfirmed",
-      "software_status": "physical-rx-plus-lcd-commands-verified"
+      "note": "Orange V0.22 FD6818 K6, 12,760 byte RX-only with LCD initialization and refresh, 13/13 bootloader ACKs, CHIP 4819, LCD DRAW INITIAL and RSSI telemetry physically observed. User confirmed the physical screen looks good. NOAA demodulation and audio not yet confirmed. No normal deployment, TX or NOR writes.",
+      "rx_services_evidence": "RF-ID-physical; RSSI-physical; LCD-visible-user-confirmed",
+      "software_status": "physical-rx-and-display-user-confirmed"
     },
     {
       "id": "uv380",

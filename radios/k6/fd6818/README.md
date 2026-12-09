@@ -152,8 +152,9 @@ serial RSSI samples ranged from -101 to -98 estimated dBm
 (median -99). Emulator (separate evidence) generated
 1,945 LCD SPI operations and 908 illuminated framebuffer
 pixels with backlight PF7 high, no SPI1 accesses or TX.
-Actual **physical LCD visibility remains a human-observed
-question**; startup console is not a physical screenshot.
+**Physical LCD confirmed visible:** after the RX+LCD flash, the user
+reported that the screen looks good. This is user-reported visual
+confirmation, separate from serial and emulator evidence.
 No actual signal demodulation, audio or NOAA verification.
 Private receipts and captures are stored under
 `~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/rx-only-lcd-first-flash/`.
