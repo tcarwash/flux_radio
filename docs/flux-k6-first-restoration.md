@@ -226,3 +226,43 @@ possible cleanup, but must not bypass the pinned Aura overlay scripts.
 The source-level K6 SURF regression gate now requires **zero failures**.
 The original FD6818 image is still RX-only; UV-21 remains locked
 pending physical K6 qualification.
+
+## December 9 afternoon: first live FD6818B preflight (no radio changes)
+
+User reported the **orange original FD6818 K6 is off**. Prior physical
+hardware records map its AIOC serial `2bbaa2ec` to `ttyACM2` and the
+main **FD6818B** K6 AIOC `e6af84bd` to `ttyACM1`. Both USB AIOC
+interfaces remain enumerated even when their radios are off; their
+presence is **not** evidence of an active RF device.
+
+Read-only Flux cable handshake on `e6af84bd` **ACKed**, with protocol
+**5**, **32** slots and **11,776-byte** module arena. The B-chip radio
+advertised module API max **25**, scanner **yes**, Designer **no**,
+FSK RX **no**, Sotto **no**, OTA **no**, cable-only **yes**, firmware
+build ID **`773cac6cbea9e419`**. This differs from the freshly built
+FD6818B Base + Scan + Designer + Data firmware (`20d0958dd20432e2`)
+and therefore **does not demonstrate physical operation of the new
+four-pack, the repaired SURF module, Designer or FSK RX**.
+
+The existing KUL2 slot directory was readable: SURF slot **0**,
+EXPLORE slot **8**, Card Link **17**, TNC **18**, GPS SYNC **19**,
+4FSK TEXT **21**, FSK LAB TX **22**, FSK TEXT **23**, RF FSK RX
+**24**, GP0 PGA MTR **25**, SOTTO GP0 **26**; theme entries in
+**16** and **20**, with card records in **15** and **31**.
+Installed module presence alone does not prove the firmware exposes
+all required services (notably FSK RX). **No TX was exercised.**
+
+The *existing* B-chip slot-0 SURF image was read twice, compared
+byte-for-byte, and privately backed up at
+`~/radio-backups/k6-fd6818b-pre-surf-fix-20261209/slot00-surf-original.k6m`.
+Size **3,180 bytes**, SHA-256
+`26c57b95404d9c07ddf3ddfc8e0df93e0c027a395b157bf2698ddd76e23d841b`.
+The adjacent `receipt.json` records the read-only operation. There
+were **no CMD_END/restart, flash, erase, module install, SPI write,
+or PTT commands** in this preflight, and the orange K6 cable was
+not accessed. The newly built SURF module is staged and tested in
+source/emulation **but not physically installed**.
+
+The next physical qualification must compare the actual installed
+core/capabilities and signed module dependencies against the staged
+candidate and preserve existing radio state before any install.
