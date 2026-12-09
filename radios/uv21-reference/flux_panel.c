@@ -4,6 +4,8 @@
 #include "flux_panel.h"
 #include "rf_rx.h"
 #include "../../../c/common/flux_scan.h"
+#include "../../../c/common/flux_surf_lens.h"
+#include "../../../c/common/flux_surf_peaks.h"
 #include "../../../c/common/flux_input.h"
 #include "../../../c/common/flux_widgets.h"
 #include "../../../c/common/flux_theme.h"
@@ -246,13 +248,16 @@ static void info_draw(void) {
 }
 
 
-/* The first receive-only shared-widget scanner on the real UV-21 driver.
- * A compact history bounds RAM usage. It never turns on the PA or speaker.
- * Input is checked BETWEEN bins, not during the synchronous RF settle. */
-#define SCAN_BINS 48u
-#define SCAN_ROWS 16u
+/* Temporary receive-only diagnostic view using the *same logarithmic lens*
+ * as K6 SURF. The shared lens is not full K6 SURF: no peak tracking,
+ * nonlinear interaction, repeater overlay or SURF-IQ is implemented here.
+ * Use 12 history rows to keep SRAM roughly unchanged at 63 bins. */
+#define SCAN_BINS FLUX_SURF_LENS_BINS
+#define SCAN_ROWS 12u
 static uint8_t scan_history[SCAN_BINS*SCAN_ROWS];
 static uint8_t scan_bins[SCAN_BINS];
+#define SCAN_PEAK_SLOTS 8u
+static flux_surf_peak_t scan_peaks[SCAN_PEAK_SLOTS];
 
 static int scan_key_exit(void) {
     keys_poll();
@@ -265,29 +270,36 @@ static int scan_key_exit(void) {
     return 0;
 }
 
-static int receive_window(uint32_t hz,uint32_t *first) {
-    const uint32_t span=SCAN_BINS*5000u/2u;
-    static const uint32_t ranges[][2]={{108000000u,174000000u},
-                                        {220000000u,260000000u},
-                                        {400000000u,520000000u}};
-    for(unsigned i=0;i<3;i++) {
-        if(hz>=ranges[i][0]+span && hz<=ranges[i][1]-span) {
-            *first=hz-span;
+static int receive_window(uint32_t hz,uint32_t span,
+                          uint32_t *lo,uint32_t *hi) {
+    /* Require the whole lens to stay in a validated radio receive band. */
+    if(!span || !lo || !hi)return 0;
+    for(unsigned i=0;i<UV21_RX_N;i++) {
+        uint32_t low=uv21_rx_ranges[i].lo,high=uv21_rx_ranges[i].hi;
+        if(hz>=low && hz<=high && hz-low>=span && high-hz>=span) {
+            *lo=low;*hi=high;
             return 1;
         }
     }
-    return 0; /* do not scan outside measured/configured receive bands */
+    return 0;
 }
 
 static void flux_uv21_spectrum(uint32_t hz) {
-    uint32_t first;
-    if(!receive_window(hz,&first)) {
+    uint16_t offsets[FLUX_SURF_LENS_HALF_BINS+1u];
+    if(!flux_surf_lens_offsets(offsets,0u))return;
+    uint32_t lo,hi;
+    if(!receive_window(hz,(uint32_t)offsets[FLUX_SURF_LENS_HALF_BINS]*
+                         FLUX_SURF_LENS_UNIT_HZ,&lo,&hi)) {
         con_puts("flux scan invalid range");con_nl();
         return;
     }
     const flux_rf_t rf={0};
-    flux_scan_t scan;
-    char label[]="SCAN 000.000";
+    /* Shared K6-style candidate/floor and settled-caret records. This
+     * temporary view still lacks K6's within-bin multi-read, immediate
+     * pulse confirmation and interactive peak-selection policy. */
+    uint8_t scratch[SCAN_BINS];
+    for(unsigned i=0;i<SCAN_PEAK_SLOTS;i++)scan_peaks[i].h=0;
+    char label[]="LENS 000.000";
     dec3(label+5,hz/1000000u);dec3(label+9,hz/1000u%1000u);
     const flux_rect_t sp={0,18,LCD_W,57},wf={0,79,LCD_W,SCAN_ROWS};
     const flux_spectrum_t spectrum={scan_bins,SCAN_BINS};
@@ -298,19 +310,57 @@ static void flux_uv21_spectrum(uint32_t hz) {
     (void)flux_display_text(&flux_uv21_display,&flux_uv21_panel,(flux_rect_t){0,0,LCD_W,12},
         label,FLUX_UI_ACCENT,FLUX_UI_BG);
     (void)flux_display_text(&flux_uv21_display,&flux_uv21_panel,(flux_rect_t){0,137,LCD_W,12},
-        "RX ONLY / EXIT",FLUX_UI_TEXT,FLUX_UI_BG);
+        "K6 LENS / EXIT",FLUX_UI_TEXT,FLUX_UI_BG);
     con_puts("flux scan start");con_kv_hex("hz",hz,8);con_nl();
     unsigned head=0,frames=0;
-    uint32_t t0=uptime_ticks();
+    uint32_t t0=uptime_ticks(),last_decay=t0;
     while((uint32_t)(uptime_ticks()-t0)<200000u) { /* max 20 s */
         if(scan_key_exit())break;
-        if(!flux_scan_init(&scan,first,5000u,SCAN_BINS,3000u,FLUX_RF_WIDE))break;
         for(unsigned i=0;i<SCAN_BINS;i++) {
             surf_check_power_off();
             if(scan_key_exit())goto finished;
-            int dbm;
-            if(!flux_scan_step(&scan,&rf,&dbm))goto finished;
-            int amplitude=(dbm+130)*3; /* bounded visual power only, not calibrated */
+            uint32_t sample_hz=flux_surf_lens_frequency(hz,offsets,i,lo,hi);
+            if(!sample_hz) {scan_bins[i]=0;continue;}
+            flux_rf_tune_rx(&rf,sample_hz,FLUX_RF_WIDE);
+            flux_rf_wait_us(&rf,3000u);
+            int dbm=flux_rf_rssi_dbm(&rf);
+            int level=dbm+174;  /* same 0=unknown encoding as K6 SURF */
+            scan_bins[i]=(uint8_t)(level<1?1:level>255?255:level);
+        }
+        unsigned floor=flux_surf_floor_quartile(scan_bins,scratch,SCAN_BINS,0u);
+        int floor_dbm=(int)floor-174;
+        unsigned probes=0,confirmed=0;
+        for(unsigned i=0;i<SCAN_BINS && probes<FLUX_SURF_PEAK_CONFIRM_LIMIT;i++) {
+            if(!flux_surf_is_peak(scan_bins,SCAN_BINS,i,floor))continue;
+            unsigned a,z;
+            flux_surf_peak_plateau(scan_bins,SCAN_BINS,i,
+                                   FLUX_SURF_LENS_HALF_BINS,8u,&a,&z);
+            uint32_t left=flux_surf_lens_frequency(hz,offsets,a,lo,hi);
+            uint32_t right=flux_surf_lens_frequency(hz,offsets,z,lo,hi);
+            if(!left || !right)continue;
+            uint32_t center=(left+right)>>1;
+            /* K6 confirms candidates with a settled RF read. This first
+             * UV-21 implementation checks after the sweep; short bursts
+             * can still be missed, and the noise floor is not calibrated. */
+            probes++;
+            flux_rf_tune_rx(&rf,center,FLUX_RF_WIDE);
+            flux_rf_wait_us(&rf,12000u);
+            if(flux_rf_rssi_dbm(&rf)>=floor_dbm+(int)FLUX_SURF_PEAK_SETTLED_DB) {
+                flux_surf_peak_heard(scan_peaks,SCAN_PEAK_SLOTS,center,5000u,10u);
+                confirmed++;
+            }
+        }
+        const uint32_t now=uptime_ticks();
+        uint32_t elapsed=(now-last_decay)/1000u; /* 100 ms/caret unit */
+        if(elapsed) {
+            last_decay+=elapsed*1000u;
+            flux_surf_peak_decay(scan_peaks,SCAN_PEAK_SLOTS,elapsed);
+        }
+        /* Only now convert the K6 RSSI levels to normalized display ink.
+         * K6 and UV-21 peak qualification both use the *unscaled* samples. */
+        for(unsigned i=0;i<SCAN_BINS;i++) {
+            int dbm=(int)scan_bins[i]-174;
+            int amplitude=(dbm+130)*3;
             scan_bins[i]=(uint8_t)(amplitude<0?0:amplitude>255?255:amplitude);
         }
         head=(head+SCAN_ROWS-1u)%SCAN_ROWS;
@@ -320,6 +370,36 @@ static void flux_uv21_spectrum(uint32_t hz) {
         w.head=(uint16_t)head;
         (void)flux_widget_spectrum(&flux_uv21_display,&flux_uv21_panel,sp,&spectrum);
         (void)flux_widget_waterfall(&flux_uv21_display,&flux_uv21_panel,wf,&w);
+        const uint16_t accent=flux_display_color(&flux_uv21_display,FLUX_UI_ACCENT);
+        const uint16_t bg=flux_display_color(&flux_uv21_display,FLUX_UI_BG);
+        fill(0,(flux_rect_t){0,94,LCD_W,36},bg);
+        unsigned remembered=0;
+        for(unsigned k=0;k<SCAN_PEAK_SLOTS;k++) {
+            const flux_surf_peak_t *p=&scan_peaks[k];
+            if(!p->h || p->bad)continue;
+            uint32_t best_delta=UINT32_MAX;
+            unsigned best=SCAN_BINS;
+            for(unsigned i=0;i<SCAN_BINS;i++) {
+                uint32_t f=flux_surf_lens_frequency(hz,offsets,i,lo,hi);
+                if(!f)continue;
+                uint32_t delta=f>p->f?f-p->f:p->f-f;
+                if(delta<best_delta) {best_delta=delta;best=i;}
+            }
+            if(best<SCAN_BINS) {
+                fill(0,(flux_rect_t){(uint16_t)(best*2u),96,3,5},accent);
+                remembered++;
+            }
+        }
+        char state[]="CONF 0  LIVE 0";
+        state[5]=(char)('0'+confirmed);
+        state[13]=(char)('0'+remembered);
+        (void)flux_display_text(&flux_uv21_display,&flux_uv21_panel,
+            (flux_rect_t){0,108,LCD_W,12},state,FLUX_UI_TEXT,FLUX_UI_BG);
+        con_puts("flux scan peaks");
+        con_kv_dec("floor_absdbm",(uint32_t)(-floor_dbm));
+        con_kv_dec("confirmed",confirmed);
+        con_kv_dec("remembered",remembered);
+        con_nl();
         frames++;
     }
 finished:

@@ -1,0 +1,110 @@
+# Flux portability — unified working checkpoint
+
+**Active coordination:** this Flux portability conversation and
+`integration/flux-portability-20261208`, at
+`/storage5/dev/flux-portability-integration-20261208`.
+
+**Architectural authority:** [`flux-portability-goal.md`](flux-portability-goal.md),
+original [portability discussion](https://chatgpt.com/share/6b18dfa9-b5ec-83e8-b6c2-bd50c1d80ce6),
+and [`flux-userland-convergence-audit-20261208.md`](flux-userland-convergence-audit-20261208.md).
+This is a workstream checkpoint, **not** a replacement for those contracts.
+
+## One product, not parallel implementations
+
+- **Shared:** Flux VFO/menu/launcher/navigation/settings, feature-pack
+  semantics, module lifecycle, Designer/theme model, scanner behavior,
+  policies for timing/ownership, catalog and emulator/workbench.
+- **Hardware adapters:** radio registers/RF acquisition, audio, GPIO/keys,
+  LCD geometry and transfer, flash layout, chip initialization, reset and
+  bootloader, target-specific module build/relocation and signature.
+- **One source, multiple build artifacts:** K6 FD6818B and FD6818 both
+  compile the real Flux K6 userland; UV-21 V0.06 and its emulator must
+  converge on that same source and actions rather than maintaining a
+  second permanent application shell.
+- **No fake parity:** a SURF-looking UV-21 diagnostic or an RSSI waterfall
+  does not establish Flux SURF/SURF-IQ parity. Emulation does not establish
+  physical RF/audio behavior. Full Data, Sotto and OTA are **deferred**
+  per current owner priorities, regardless of earlier RX-only Data work.
+
+## Existing target evidence
+
+| Target | Verified so far | Work remaining |
+|---|---|---|
+| K6 FD6818B | Established Flux source/ABI and K6 module ecosystem | Preserve module semantics and memory budgets across refactors |
+| K6 original FD6818 (0x4819) | Full Flux UI/audio RX; real SURF and Explore repeaters; Designer theme and both modules installed/persisted on KUL2; serial UPDATE demonstrated | Shared userland regression, nonrebooting Live Serial, SURF-IQ acquisition and any TX validation; Data deferred |
+| UV-21 V0.06 | Physical signed boot and RF register/RSSI measurements; UV-21-specific bring-up service adapters | Shared Flux VFO, memory, launcher, module lifecycle; real audio and UI parity; physical validation of new SURF policy |
+| UV-21 receive-only linked candidate | Shared 63-bin K6 lens, confirmed peak/caret helpers and settled candidate checks; carrier/no-carrier tests in emulator | K6's full `pm_push`, pulsed-signal confirmation, fine-bin sub-sampling, peak selection and navigation, session ownership and nonblocking acquisition |
+
+### Shared SURF extraction
+
+Five UV-21 development commits, through `98fdc496`, were merged into the
+integrated source tree after original FD6818 integration commit `1ee301d7`.
+They include the K6 frequency lens (`c/common/flux_surf_lens.h`),
+K6 peak/plateau/caret policy (`c/common/flux_surf_peaks.h`), K6 use of
+those helpers, and UV-21 receive-only scanner integration.
+The lens and peak logic are common **application policy**;
+RF retuning/readback, analog audio and display transfer remain hardware
+services. Existing SURF/SURF-IQ differences stay explicit.
+
+The UV-21 **linked, not flashed** candidate from that workstream is
+35,144 B application flash and 13,816 B static RAM, leaving 2,568 B in
+the 16 KiB modeled SRAM region **before** stack/ISR requirements.
+The emulated 439.500-MHz -70 dBm carrier produced one confirmed/retained
+peak; no-carrier produced zero. Both scenarios kept the PA and audio
+amplifier off. These are simulated RF scenarios driven through actual
+linked Cortex-M4 firmware, *not* physical RX calibration.
+
+The previously observed K6 SURF module regression baseline is **39
+passes and four known failures** in the K6 source/emulator tests; these
+must be tracked and not hidden under a blanket "all tests passed".
+Previous UV tests confirmed no additional K6 failures. Preserve K6
+module ABI and monitor code size, stack and timer behavior.
+
+## Unified integration evidence
+
+- Latest original FD6818 original-chip Base+Scan+Designer linked image:
+  **110,880 B**, **12,000 B headroom** in the isolated integration tree.
+  Module API 23, TX disabled and only the bounded KUL2 region writable.
+- Four-million-instruction original-FD6818 emulator run against an actual
+  post-install KUL2 flash capture: LCD/RF activity, no fault, no NOR write
+  or sector change, no TX-register activation. Wrong-chip RF initialization
+  blocked.
+- After merging the UV-21 SURF lens and peak commits, **103 focused
+  cross-target regressions passed, 12 skipped**. Historical immutable
+  physical flash candidates absent from the integration worktree are
+  skipped rather than fabricated; negative updater safety tests still run.
+- No radios have been flashed from the integration worktree. The older
+  original-K6 and UV-21 branch worktrees have been left intact.
+
+## Next implementation order
+
+1. **Finish shared SURF policy**, extracting the remaining K6 `pm_push`
+   pulse/confirmation, sub-bin sampling, remembered peak selection and
+   refinement into common code. Feed it *real bounded receiver callbacks*
+   under existing radio leases/async scan/resource scheduler. Avoid a
+   second UV-21-specific SURF state machine.
+2. **Converge Flux userland actions** (VFO/menu/input/navigation,
+   memories/settings and module lifecycle) via common source and device
+   adapters. Treat UV-21's current reference shell as temporary.
+3. **Unify catalog, emulator and installation entrypoints** with real
+   per-target capabilities, module ABI and memory/flash budget validation.
+   KUL2 ARMv6-M binaries and UV-21 U2M binaries are not interchangeable.
+4. **Designer/layout parity:** responsive color and mono presentation
+   from the same theme and action model, not a separate set of menus.
+5. **Physical hardware gates:** actual RF/audio behavior, module load
+   and exit, screen/key semantics and crash/restart resilience before
+   updating support claims. Do not enable TX implicitly.
+
+## Coordination / branch policy
+
+This integration branch is the *single working merge point* for the
+portability refactor. Continue new cross-target work here (or through
+small reviewed topic branches merged back here), not two independent
+K6 and UV-21 application forks. Preserve the existing
+`feat/multidevice-display-20261208` and
+`research/k6-orange-dumper-20261208` branch refs for recovery and
+historical evidence. Do not force-reset their checkout directories.
+Before building or flashing, check the selected **physical radio ID**,
+firmware target, source revision, flash/NOR policy, signed-module ABI,
+existing owners of the port and test evidence. Physical writes are
+separate actions requiring exact-image and board verification.

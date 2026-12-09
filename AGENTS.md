@@ -17,6 +17,21 @@
   Designer and build/install tooling target-aware and consistent with the
   same feature model.
 
+## Unified portability integration
+
+- Current coordination point: `integration/flux-portability-20261208`
+  in `/storage5/dev/flux-portability-integration-20261208`. See
+  [`current workstream`](docs/flux-portability-current-workstream.md) for
+  verified K6 FD6818B, original FD6818, and UV-21 V0.06 status, the
+  combined SURF lens/peak policy, deferred Data/Sotto/OTA and next gates.
+- Do not continue separate permanent K6/UV-21 versions of shared Flux
+  SURF, VFO, menu, state, settings, theme or module lifecycle. Extract
+  common policy from the existing K6 implementation; board-specific
+  operations live in adapters. Preserve existing chip ABI and proven RF.
+- The older UV-21 and original-K6 worktree branches are historical sources;
+  do not reset them or copy generated images across targets. Merge reviewed
+  changes into the coordinated worktree and test both families.
+
 ## Working conventions
 
 - Work in the intended Flux checkout; inspect Git status and preserve unrelated work.

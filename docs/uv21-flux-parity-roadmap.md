@@ -273,3 +273,48 @@ key continuity and front-end mode handling, NOT evidence for
 hardware-tested audio/squelch VFO controls, long-term stability,
 battery voltage, microphone, or TX functionality. The source
 manifest correctly retains physical_tested=false for those.
+
+### Shared SURF lens extraction — development checkpoint, not physical release
+
+See [userland convergence audit](flux-userland-convergence-audit-20261208.md).
+The original K6 SURF geometric frequency lens is now in
+`c/common/flux_surf_lens.h`, consumed by K6 SURF and the UV-21's
+**temporary diagnostic** spectrum/waterfall. UV-21 uses 63 nonlinear bins
+instead of its independent 48-bin linear sweep. This is shared source,
+not a reimplementation of the Flux SURF application.
+
+The K6 SURF policy still owns peak/caret maintenance, channel raster,
+zoom/input navigation, receiver settle/floor tracking, audio parking and
+repeater overlays. The UV-21 does **not** yet implement those workflows.
+The next Scan milestone should extract/port this existing behavior under
+the shared receiver-session and bounded acquisition services, retaining
+target-specific radio/panel operations. Keep the native upstream UV-21
+SURF behind a separate temporary entrypoint until that parity is tested.
+Do not label the diagnostic waterfall as SURF or SURF-IQ in a release.
+
+### Shared SURF candidate/confirmed-peak policy (second convergence slice)
+
+`c/common/flux_surf_peaks.h` now provides reusable K6 SURF peak and caret
+policy. The UV-21's temporary 63-bin lens has up to eight caller-owned
+confirmed peak records and checks at most four candidates per sweep by
+settled RF readback. Its UI draws confirmed markers; no TX/audio paths are
+activated. K6's original SURF consumes the same peak/floor/plateau and
+caret-record helpers; the source is not a separate UV-21 reimplementation.
+
+This still does **not** qualify the UV-21 as K6 SURF parity: the K6
+immediately rechecks rising bins, samples wide bins at multiple frequencies,
+tracks peaks across changed lens positions, supports caret jumps/refinement,
+parked monitoring, gain/demod controls and repeater overlays. These remain to
+be extracted under the shared nonblocking radio/session contracts.
+
+Emulated linked-image evidence: carrier at 439.500 MHz produced one confirmed
+retained peak and a visible center marker; a no-carrier scene returned
+zero peaks. The amplifier and PA remained off in both cases.
+No firmware flash or physical new-image test has been performed. The current
+candidate uses 35,144 B flash and 13,816 B static RAM, leaving just 2,568 B
+before stack/interrupt allocations. Treat the candidate as test-only.
+
+Validation: native lens/peak tests 15 passed; K6 full SURF 39 passed +
+4 known baseline failures; UV-21 actual linked-image integration tests
+passed, including the no-signal case. Flash remains separately gated on
+stack/ISR headroom and receiver audio/UX verification.

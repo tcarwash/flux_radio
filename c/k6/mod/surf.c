@@ -119,6 +119,9 @@ K6_MODULE_NAME(K6_NAME);
 K6_ACTION(K6_ACTION_SURF_OPEN);
 #endif
 
+#include "../../common/flux_surf_lens.h"
+#include "../../common/flux_surf_peaks.h"
+
 #define NB 64                   /* bins in the arrays */
 #define NV 63                   /* bins on screen: the middle one and 31 each side */
 #define C 31                    /* the middle bin, the listening frequency (x = 62-63) */
@@ -133,21 +136,21 @@ K6_ACTION(K6_ACTION_SURF_OPEN);
 #define CHECK_US 12000          /* a settled read */
 #define CHK_MS 70               /* sweeping: a check of the bar's channel this often */
 #define SUB_HZ 20000u           /* a wide bin: one quick read this far apart across it */
-#define SQ_DB 10                /* squelch: settled dB over the settled floor */
+#define SQ_DB FLUX_SURF_PEAK_SETTLED_DB /* settled dB above the floor */
 #define HYST_DB 3
 #define HANG_MS 1500
 #define PARK_US 20000           /* a parked read every ~20 ms */
 #define REFRESH_MS 5000
 #define SFL_MS 30000            /* settled floor re-measured this often while sweeping */
 #define FLUSH_MS 200            /* the screen (each flush ~20-40 ms) */
-#define PEAK_DB 6               /* a peak: quick dB over the floor */
+#define PEAK_DB FLUX_SURF_PEAK_MARGIN_DB /* shared peak margin */
 #define DECAY_DB 3
 #define MSG_MS 1500
 #define NK 24                   /* known repeaters (the explorer's table) kept at a time */
 #define NPM 128                 /* remembered peaks (8 B each, in the module store's free RAM) */
-#define HMAX 152                /* a caret's height, x 1/8 px: 19 px above the axis's row 25 */
-#define PUSH 64                 /* a sweep that hears the peak again lifts its caret 8 px */
-#define NCONF 4                 /* settled reads a sweep may spend confirming new peaks */
+#define HMAX FLUX_SURF_PEAK_MAX_HEIGHT /* 1/8 px caret height */
+#define PUSH FLUX_SURF_PEAK_PUSH /* 8 px per confirmed revisit */
+#define NCONF FLUX_SURF_PEAK_CONFIRM_LIMIT /* settled checks per sweep */
 #define NBAD 6                  /* an unconfirmed peak is read again after this many sweeps hear it */
 
 #define GPIOB 0x48000400u
@@ -213,12 +216,7 @@ static const int8_t GAIN_DB[] = {
 /* the span: the last bin's offset from the middle, x 2.5 kHz (100 kHz to 5 MHz) */
 static const uint16_t SPANS[] = {40, 100, 200, 400, 1000, 2000};
 #define NSPANS 6
-/* the scale's curve for each span (Jeff 2026-11-10: log all the way, +-20 kHz kept in place):
-   off(j) = a (r^j - 1) in L_HZ units, each step r times the last, worked in fixed point as
-   g += g * k >> 12 from g = 256 a; k and 256 a found offline so that bin C lands exactly on
-   the span and bin KI on 20 kHz (20.5 at +-5 MHz) (tests/test_k6_surf.py lens() is the same) */
-static const uint16_t LK[] = {82, 344, 520, 688, 906, 1070};
-static const uint16_t LG[] = {60201, 11442, 6458, 4196, 2620, 1925};
+/* Lens geometry is the original K6 policy extracted into Flux common code. */
 /* the axis's ticks, kHz from the middle, as on log paper; 20 (the lens's edge), 100 and 1000 major */
 static const uint16_t TICKS[] = {5,   10,  15,  20,  30,  40,  50,  60,  70,   80,   90,   100,  200,
                                  300, 400, 500, 600, 700, 800, 900, 1000, 2000, 3000, 4000, 5000};
@@ -244,11 +242,7 @@ static const uint16_t GLYPHS[3 * 6] = {
 /* a remembered peak: where (the loudest read's frequency), how wide the bin that heard it was
    (a coarse outer bin only says roughly where), its caret's height (0: free) and whether a
    settled read confirmed it (a quick-read noise bump stays BAD, unhoppable, until it falls) */
-typedef struct {
-  uint32_t f;
-  uint16_t w;                   /* x L_HZ */
-  uint8_t h, bad;
-} pm_t;
+typedef flux_surf_peak_t pm_t;
 
 typedef struct {
   const k6_api_t *api;
@@ -518,13 +512,7 @@ static int kp_event(sf_t *s) {
 /* the offsets for the span: a smooth geometric curve out from the middle (LK, LG), each step at
    least one unit */
 static void lens(sf_t *s) {
-  uint32_t g0 = LG[s->si], g = g0, k = LK[s->si], j, v;
-  s->off[0] = 0;
-  for (j = 1; j <= C; j++) {
-    g += (g * k) >> 12;
-    v = (g - g0 + 128) >> 8;
-    s->off[j] = (uint16_t)(v > s->off[j - 1] ? v : s->off[j - 1] + 1u);
-  }
+  FLUX_SURF_LENS_OFFSETS_VALID(s->off, s->si);
 }
 
 /* bin i's distance from the middle, in bins */
@@ -532,15 +520,8 @@ static int dist(int i) { return i < C ? C - i : i - C; }
 
 /* A bin's current frequency is determined by the centre, lens and band. */
 static uint32_t bin_hz(sf_t *s, int i) {
-  uint32_t o = L_HZ * s->off[dist(i)], f;
-  if (i < C) {
-    if (s->cen < o) return 0;
-    f = s->cen - o;
-  } else {
-    f = s->cen + o;
-    if (f < s->cen) return 0;
-  }
-  return f >= s->bd->lo && f <= s->bd->hi ? f : 0;
+  return flux_surf_lens_frequency_valid(s->cen, s->off, (unsigned)i,
+                                        s->bd->lo, s->bd->hi);
 }
 
 /* the step around bin i, x L_HZ */
@@ -655,11 +636,7 @@ static void window(sf_t *s, uint32_t hz) {
 }
 
 static int is_peak(sf_t *s, int i) {
-  int v = s->lvl[i];
-  if (v < s->qfl + PEAK_DB) return 0;      /* (an unknown bin, 0, never is) */
-  if (i > 0 && s->lvl[i - 1] > v) return 0;
-  if (i + 1 < NV && s->lvl[i + 1] >= v) return 0;
-  return 1;
+  return flux_surf_is_peak(s->lvl, NV, (unsigned)i, s->qfl);
 }
 
 /* "sel <bar MHz> <its settled dBm> <the settled floor>" */
@@ -690,11 +667,10 @@ static void pm_push(sf_t *s) {
   for (i = 0; i < NV; i++) {
     uint32_t f, w, t, d, bd = ~0u;
     pm_t *e, *b = 0, *lo = s->pm;
-    int a = i, z = i;
+    unsigned a, z;
     if (!is_peak(s, i) || !(s->heard[i >> 5] & (1u << (i & 31)))) continue;   /* (heard now) */
-    /* a carrier fills the lens's bins inside the wide filter (+-12 kHz): its flat top's middle */
-    while (a > C - KI && z <= C + KI && s->lvl[a - 1] + 2 >= s->lvl[i]) a--;
-    while (z < C + KI && a >= C - KI && s->lvl[z + 1] + 2 >= s->lvl[i]) z++;
+    /* Passband-aware plateau grouping is shared with other Flux backends. */
+    flux_surf_peak_plateau(s->lvl,NV,(unsigned)i,C,KI,&a,&z);
     f = (s->pk[a] + s->pk[z]) >> 1;
     for (c = 0, k = a; k <= z; k++)
       if (s->cf[k] > c) c = s->cf[k];
@@ -753,43 +729,13 @@ static void pm_push(sf_t *s) {
    confirm read after a sweep can land between overs and leave a station that plays on the bar
    with no caret (Jeff, 2026-11-11: 464.500 sounded fine and its bar stood tall) */
 static void pm_heard(sf_t *s) {
-  pm_t *e, *b = 0, *lo = s->pm;
-  uint32_t d, t, bd = ~0u, f = s->cen;
-  int k;
-  if (!s->npm) return;
-  for (k = 0; k < s->npm; k++) {
-    e = &s->pm[k];
-    if (e->h < lo->h) lo = e;
-    if (!e->h) continue;
-    d = e->f > f ? e->f - f : f - e->f;
-    t = L_HZ * e->w;
-    if (t < s->ch) t = s->ch;
-    if (2 * d <= t && d < bd) bd = d, b = e;
-  }
-  if (!b) {
-    b = lo;
-    b->f = f;
-    b->w = (uint16_t)udiv(s->ch, L_HZ);
-    b->h = 0;
-  }
-  b->bad = 0;
-  if (b->h < PUSH) b->h = PUSH;
+  flux_surf_peak_heard(s->pm, (unsigned)s->npm, s->cen, s->ch,
+                       (uint16_t)udiv(s->ch, L_HZ));
 }
 
 /* 1 if a confirmed caret already covers f (no settled read needed for it) */
 static int pm_good(sf_t *s, uint32_t f) {
-  pm_t *e;
-  uint32_t d, t;
-  int k;
-  for (k = 0; k < s->npm; k++) {
-    e = &s->pm[k];
-    if (!e->h || e->bad) continue;
-    d = e->f > f ? e->f - f : f - e->f;
-    t = L_HZ * e->w;
-    if (t < s->ch) t = s->ch;
-    if (2 * d <= t) return 1;
-  }
-  return 0;
+  return flux_surf_peak_good(s->pm, (unsigned)s->npm, f, s->ch);
 }
 
 /* the carets fall one 1/8 px every FALL_MS (time, not sweeps: a sweep takes 0.1 to 2.5 s); not
@@ -797,12 +743,11 @@ static int pm_good(sf_t *s, uint32_t f) {
    where they were after it (Jeff, 2026-11-13) */
 static void pm_fall(sf_t *s) {
   uint32_t n = udiv(s->now - s->t_fall, FALL_MS[s->fall]);
-  int k;
   if (s->parked && (s->hold || s->mon)) n = 0, s->t_fall = s->now;
   if (!n) return;
   s->t_fall += n * FALL_MS[s->fall];
   if (n > 255) n = 255;
-  for (k = 0; k < s->npm; k++) s->pm[k].h = (uint8_t)(s->pm[k].h > n ? s->pm[k].h - n : 0);
+  flux_surf_peak_decay(s->pm, (unsigned)s->npm, n);
 }
 
 /* a side key: the middle to the nearest remembered peak (caret still up, confirmed, on another
@@ -981,19 +926,7 @@ static void sweep_bin(sf_t *s, int i) {
 
 /* the quartile of the scale's known bars */
 static void floor_q(sf_t *s) {
-  uint8_t *t = s->tmp;
-  int n = 0, i, j, k;
-  for (i = 0; i < NV; i++)
-    if (s->lvl[i]) t[n++] = s->lvl[i];
-  if (!n) return;
-  k = n >> 2;
-  for (i = 0; i <= k; i++)
-    for (j = i + 1; j < n; j++)
-      if (t[j] < t[i]) {
-        uint8_t x = t[i];
-        t[i] = t[j], t[j] = x;
-      }
-  s->qfl = t[k];
+  s->qfl = (uint8_t)flux_surf_floor_quartile(s->lvl, s->tmp, NV, s->qfl);
 }
 
 /* after a jump to a caret a coarse bin heard: the loudest bin of the lens within half that

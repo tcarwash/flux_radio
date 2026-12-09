@@ -37,3 +37,24 @@ The orange FD6818 (REG00 `0x4819`) work had a physically working shared-Flux hos
 5. Enforce resource budgets and measured nonblocking acquisition, audio, and display work before declaring complete userland parity. Include physical module execution, keypad, and response-time tests.
 
 This branch is a **merger/integration checkpoint**, not a new production flash release. No serial ports were opened, no radios flashed, and the active UV-21 worktree's uncommitted changes were neither overwritten nor staged here.
+
+## Unified follow-up: UV-21 shared SURF lens and peak extraction
+
+The latest five commits of `feat/multidevice-display-20261208`, through
+`98fdc496`, are now reconciled with the original-FD6818 integration.
+No cherry-picked or hand-copied variant of SURF was introduced: both
+radio targets consume `c/common/flux_surf_lens.h` and
+`c/common/flux_surf_peaks.h` directly where their hardware permits.
+The new UV-21 view is still a **diagnostic**, not the complete Flux SURF.
+The full K6 `pm_push` state machine and more source-level VFO/menu work
+remain the next convergence tasks.
+
+Cross-target merged tests: **103 passed, 12 skipped** for the focused
+shared Flux/K6/UV-21 suite; K6's separate full SURF emulator suite has
+four known historical failures that are not counted as passing.
+UV-21 linked candidate: **35,144 B flash and 13,816 B static RAM**,
+2,568 B static margin before stack and interrupts; no flash has been
+performed from this integration worktree.
+
+For the current authoritative status, future priorities and the
+single working branch, see [`flux-portability-current-workstream.md`](flux-portability-current-workstream.md).
