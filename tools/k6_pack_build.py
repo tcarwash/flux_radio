@@ -108,6 +108,8 @@ def main():
     args = p.parse_args()
     if os.environ.get('K6_SCAN_DSP') == '1':
         p.error('Scan DSP is link-test-only until API34 pack/catalog admission is implemented')
+    if os.environ.get('K6_COMPACT_UI') == '1' or os.environ.get('K6_C_LTO','0') != '0':
+        p.error('Compact UI/C LTO is link-test-only until size-profile catalog receipts are implemented')
     try:
         spec = json.loads(args.spec.read_text())
         policy = json.loads(POLICY.read_text())

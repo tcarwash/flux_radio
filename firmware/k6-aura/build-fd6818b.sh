@@ -38,6 +38,18 @@ if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan DSP requires FD6818B" >&2; exit 2;; esac
 fi
 export K6_REMOTE_UI
+# Explicit, experimental and reversible size profile. Require pristine
+# generated source for non-reversible page renderer optimizations.
+case "${K6_COMPACT_UI:-0}:${K6_RASTER_PACKBITS:-0}" in
+  0:0|1:0|1:1) ;;
+  *) echo "Invalid compact UI / PackBits profile" >&2; exit 2 ;;
+esac
+case "${K6_C_LTO:-0}" in 0|1|2) ;; *) echo "Invalid C LTO profile" >&2; exit 2;; esac
+if [ "${K6_COMPACT_UI:-0}" = 1 ]; then
+  [ "${K6_FONT_SUBSET:-0}" = 1 ] || { echo "Compact UI requires font subset" >&2; exit 2; }
+  [ "${K6_RASTER_PACKBITS:-0}" = 0 ] || [ "${K6_RASTER_BOOT:-0}" = 1 ] || { echo "PackBits requires raster boot" >&2; exit 2; }
+fi
+
 # Generated Scan overlays are intentionally applied only to clean Aura source.
 # Refuse reusing a previous Scan generation rather than silently changing ABI.
 
@@ -69,6 +81,10 @@ fi
   echo "checkout at $WORK is not pinned to $REV; preserve it and choose another AURA_FD6818B_REV" >&2
   exit 1
 }
+# Do not partially reapply late optimizations onto an old generated tree.
+if [ -f "$WORK/src/app/pager.rs" ] && { [ "${K6_COMPACT_UI:-0}" = 1 ] || [ -f "$WORK/src/ui/compact_text.rs" ]; }; then
+  echo "Compact UI requires a clean pinned generated Aura checkout" >&2; exit 2
+fi
 if [ -f "$WORK/src/app/pager.rs" ] && grep -q 'pub scan_iq:' "$WORK/src/app/pager.rs"; then
   echo "Generated Aura already contains Scan DSP overlays; use a clean pinned checkout (preserve the old build)." >&2
   exit 2
@@ -309,6 +325,20 @@ if [ "${K6_FD6818_STOCK_PRESERVE:-0}" = 1 ]; then
     PACK_CFG="$PACK_CFG --cfg k6_fd6818_data_rx"
   fi
 fi
+apply_size_ui() {
+  if [ "${K6_COMPACT_UI:-0}" = 1 ]; then
+    python3 "$HERE/apply-ascii-ui.py"
+    python3 "$HERE/apply-compact-text.py"
+    python3 "$HERE/apply-compact-text-draw-opt.py" "$WORK"
+    python3 "$HERE/apply-glyph-page-share-opt.py" "$WORK"
+    python3 "$HERE/apply-ui-out.py"
+    if [ "${K6_RASTER_PACKBITS:-0}" = 1 ]; then
+      python3 "$HERE/apply-raster-page-render-opt.py" "$WORK"
+      python3 "$HERE/apply-raster-packbits.py" "$WORK"
+    fi
+  fi
+}
+apply_size_ui
 if [ -n "$PACK_CFG" ]; then
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
 else
@@ -321,6 +351,7 @@ for pass in 1 2 3; do
   K6_FLASH_USED_BYTES="$FLASH" K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" python3 "$HERE/apply-flux-branding.py"
   python3 "$HERE/apply-theme-splash.py"
 K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
+  apply_size_ui
   if [ -n "$PACK_CFG" ]; then
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
   else
