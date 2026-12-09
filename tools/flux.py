@@ -8,6 +8,7 @@ import sys
 import flux_uv21_reference as uv21
 import flux_uv21_catalog as uv21_catalog
 import flux_module_portable as portable_modules
+import flux_module_coverage as module_coverage
 import flux_k6_fd6818 as k6_original
 import flux_k6_fd6818_full as k6_full
 from k6_target_packs import describe as describe_k6_packs
@@ -77,6 +78,10 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="verb", required=True)
     sub.add_parser("targets", help="list hardware targets and their evidence/status")
+    coverage=sub.add_parser("module-coverage",
+        help="audit all K6 modules and user catalog for UV-21 eligibility")
+    coverage.add_argument("--target", choices=["uv21-v006","uv21"],default="uv21-v006")
+    coverage.add_argument("--format",choices=["summary","json","markdown"],default="summary")
     show = sub.add_parser("target", help="describe one target")
     show.add_argument("target", choices=targets())
     for verb in ("plan", "build"):
@@ -115,6 +120,14 @@ def main(argv=None):
     check.add_argument("--min-free", type=int, default=512)
     args = p.parse_args(argv)
     try:
+        if args.verb=="module-coverage":
+            data=module_coverage.inventory()
+            result=(json.dumps(data["summary"],indent=2,sort_keys=True)
+                    if args.format=="summary" else
+                    json.dumps(data,indent=2,sort_keys=True)
+                    if args.format=="json" else module_coverage.markdown(data))
+            print(result)
+            return 0
         if args.verb in ("targets", "target"):
             registry = targets()
             value = list(registry.values()) if args.verb == "targets" else registry[args.target]

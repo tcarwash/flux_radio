@@ -217,3 +217,44 @@ module-widget service is implemented yet.** Adding one needs an explicit
 versioned API extension, a guaranteed receiver lease, bounded display
 updates and physical stack/ISR confirmation; the existing U2M ABI2
 must not be modified in place.
+
+## Module-wide UV-21 parity, U2M2 host UI and RF Limits (2026-12-09)
+
+The earlier U2M1-only serial statement documents the **previous**
+firmware. The new UV-21 host adds a strictly append-only **U2M ABI2 API
+level 2** that preserves the old module prefix, signed U2M format and
+reader compatibility. It exposes checked native `lcd_text`, `lcd_bar`,
+`lcd_flush`, and `key_poll` functions. The generic
+`c/common/flux_module_view.h` checks the actual table level before
+calling them; on older U2M1 firmware, the same module has a serial-only
+fallback. No module receives pointers to arbitrary panel GPIO, factory
+NOR, radio PA or external memory. The real emulator renders its bounded
+six-line module page on the physical portrait geometry.
+
+The third portable module, `rflimits`, calls the **unchanged original K6
+RF LIMITS sampling kernel**, now factored into
+`c/common/flux_rf_limits_core.h`. It reads only the known UV-21 receive
+bands, records the same REG0C and four-read RSSI averages, and restores
+the active receiver channel. It is not a claim that the UV-21 can receive
+at the K6 lab module's other 16 MHz–1.12 GHz candidate frequencies.
+The builds are K6M 1,464 B for either K6 and U2M 1,532 B with UI2;
+all staged code remains unsigned and non-installable.
+
+The module coverage report (`docs/flux-uv21-module-coverage.md`) is the
+canonical progress ledger for **33 curated** Flux modules and **156** K6
+source files. Use the main CLI to inspect that ledger and to plan/build
+only explicitly reviewed portable entries:
+
+```sh
+python3 tools/flux.py module-coverage --target uv21 --format markdown
+python3 tools/flux.py catalog --portable --target uv21-v006 list
+python3 tools/flux.py catalog --portable --target uv21-v006 \
+    --module rflimits plan
+```
+
+The UV-21's UI2 display/key support is recorded in
+`radios/profiles/targets.json` and build receipts as **optional** because
+there are still U2M1 radios with serial-only capabilities. Do not infer
+that APP-level VFO or SURF code is automatically accessible from signed
+modules, and do not mark audio, IF, FSK, flash journal or TX applications
+portable before their actual backing service passes a native-device test.
