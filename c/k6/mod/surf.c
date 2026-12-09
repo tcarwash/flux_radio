@@ -119,6 +119,8 @@ K6_MODULE_NAME(K6_NAME);
 K6_ACTION(K6_ACTION_SURF_OPEN);
 #endif
 
+#include "../../common/flux_surf_lens.h"
+
 #define NB 64                   /* bins in the arrays */
 #define NV 63                   /* bins on screen: the middle one and 31 each side */
 #define C 31                    /* the middle bin, the listening frequency (x = 62-63) */
@@ -213,12 +215,7 @@ static const int8_t GAIN_DB[] = {
 /* the span: the last bin's offset from the middle, x 2.5 kHz (100 kHz to 5 MHz) */
 static const uint16_t SPANS[] = {40, 100, 200, 400, 1000, 2000};
 #define NSPANS 6
-/* the scale's curve for each span (Jeff 2026-11-10: log all the way, +-20 kHz kept in place):
-   off(j) = a (r^j - 1) in L_HZ units, each step r times the last, worked in fixed point as
-   g += g * k >> 12 from g = 256 a; k and 256 a found offline so that bin C lands exactly on
-   the span and bin KI on 20 kHz (20.5 at +-5 MHz) (tests/test_k6_surf.py lens() is the same) */
-static const uint16_t LK[] = {82, 344, 520, 688, 906, 1070};
-static const uint16_t LG[] = {60201, 11442, 6458, 4196, 2620, 1925};
+/* Lens geometry is the original K6 policy extracted into Flux common code. */
 /* the axis's ticks, kHz from the middle, as on log paper; 20 (the lens's edge), 100 and 1000 major */
 static const uint16_t TICKS[] = {5,   10,  15,  20,  30,  40,  50,  60,  70,   80,   90,   100,  200,
                                  300, 400, 500, 600, 700, 800, 900, 1000, 2000, 3000, 4000, 5000};
@@ -518,13 +515,7 @@ static int kp_event(sf_t *s) {
 /* the offsets for the span: a smooth geometric curve out from the middle (LK, LG), each step at
    least one unit */
 static void lens(sf_t *s) {
-  uint32_t g0 = LG[s->si], g = g0, k = LK[s->si], j, v;
-  s->off[0] = 0;
-  for (j = 1; j <= C; j++) {
-    g += (g * k) >> 12;
-    v = (g - g0 + 128) >> 8;
-    s->off[j] = (uint16_t)(v > s->off[j - 1] ? v : s->off[j - 1] + 1u);
-  }
+  FLUX_SURF_LENS_OFFSETS_VALID(s->off, s->si);
 }
 
 /* bin i's distance from the middle, in bins */
@@ -532,15 +523,8 @@ static int dist(int i) { return i < C ? C - i : i - C; }
 
 /* A bin's current frequency is determined by the centre, lens and band. */
 static uint32_t bin_hz(sf_t *s, int i) {
-  uint32_t o = L_HZ * s->off[dist(i)], f;
-  if (i < C) {
-    if (s->cen < o) return 0;
-    f = s->cen - o;
-  } else {
-    f = s->cen + o;
-    if (f < s->cen) return 0;
-  }
-  return f >= s->bd->lo && f <= s->bd->hi ? f : 0;
+  return flux_surf_lens_frequency_valid(s->cen, s->off, (unsigned)i,
+                                        s->bd->lo, s->bd->hi);
 }
 
 /* the step around bin i, x L_HZ */
