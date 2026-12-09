@@ -2,6 +2,7 @@
 import binascii
 import hashlib
 from pathlib import Path
+import subprocess
 import struct
 import sys
 import pytest
@@ -9,6 +10,13 @@ import pytest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 import k6_boot_paced as kb
+
+
+@pytest.fixture(scope="module")
+def image_path():
+    target = ROOT/"radios/k6/dumper"
+    subprocess.run(["make", "-C", str(target)], check=True)
+    return target/"build/dumper.bin"
 
 
 class Fake:
@@ -22,8 +30,8 @@ class Fake:
         self.flushed+=1
 
 
-def test_paced_package_wire_matches_canonical_crc():
-    image=(ROOT/'radios/k6/dumper/build/dumper.bin').read_bytes()
+def test_paced_package_wire_matches_canonical_crc(image_path):
+    image=image_path.read_bytes()
     h=hashlib.sha256(image).hexdigest()
     page=kb.validate(image,h)
     f=kb.frame(3,0,page)
@@ -38,8 +46,8 @@ def test_paced_package_wire_matches_canonical_crc():
     assert spy.flushed==1
 
 
-def test_vectors_and_sha_gate():
-    image=(ROOT/'radios/k6/dumper/build/dumper.bin').read_bytes()
+def test_vectors_and_sha_gate(image_path):
+    image=image_path.read_bytes()
     with pytest.raises(ValueError,match='sha256'):
         kb.validate(image,'0'*64)
     wrong=bytearray(image)
