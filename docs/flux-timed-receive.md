@@ -108,3 +108,22 @@ existing stack limits remain in effect.
 
 No physical radio was keyed, flashed, retuned or otherwise modified
 during this checkpoint.
+
+## December 9 follow-up: UV-21 observational acquisition probe
+
+A bounded read-only native `rxp ?` / `rxp snap` UART diagnostic now
+samples the board's existing PA0/ADC0 VOX input and BK4829 raw
+REG6F/REG0B/RSSI status. It refuses non-analog PA0/PA1, checks the
+actual RF chip identity, restores ADC sample-time and channel setup,
+and reports **32 low-rate, unsynchronized diagnostics** as
+`rxp status samples=NOT_AUDIO`. This is not a PCM or IF implementation.
+
+`tools/flux_uv21_rx_probe.py --snap` is dry-run. On physical hardware,
+`--apply` requires an explicitly verified `/dev/serial/by-id/` cable
+and firmware handshake. This checkpoint was tested only in the real
+linked Cortex-M4 emulator; no serial device was opened. The user's
+connected Prolific cable cannot yet be uniquely associated with UV-21.
+
+See `docs/flux-uv21-acquisition-evidence.md` for reproducible evidence
+collection, source provenance, safety checks and physical validation
+conditions before advertising any timed RX sample capability.

@@ -456,3 +456,17 @@ coverage ledger. No radios flashed.
   radio firmware, key scan implementation or on-air RF.
 - Details and next evidence gates:
   `docs/flux-timed-receive.md`. No radios physically touched.
+
+## December 9: UV-21 sample-path evidence, not fabricated PCM
+
+The native UV-21 build now contains a bounded observational UART
+command, `rxp ?` / `rxp snap`, plus a host dry-run/explicitly opted-in
+read-only collection CLI. It reads only the existing VOX ADC0 input
+and BK4829 raw diagnostic registers and restores ADC configuration.
+The current board pin census identifies PA0 as VOX (possibly mic
+activity), *not* proven receive AF; no digital audio, IF or tone stream
+is advertised. The linked native emulator exercises command dispatch,
+RF/PA inactivity, ADC state restoration and refusal when GPIO
+preconditions are invalid. No physical radio was flashed, retuned
+or read. Evidence and next hardware qualification gates are in
+`docs/flux-uv21-acquisition-evidence.md`.

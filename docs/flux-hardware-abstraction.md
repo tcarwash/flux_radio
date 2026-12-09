@@ -157,3 +157,15 @@ now checks optional `required_timed_rx_services` before compilation
 and refuses the missing capability. This cannot by itself qualify a
 live APRS/FT8/DMR/AIS/CW capture module. Full evidence is in
 `docs/flux-timed-receive.md`.
+
+### UV-21 observational evidence is not an audio backend
+
+The experimental `rxp` UART snapshot is a deliberately separate
+*diagnostic* (`c/common/flux_acquisition_evidence.h`,
+`radios/uv21-reference/flux_rx_probe_uart.h`) and cannot satisfy any
+`required_timed_rx_services` declaration. It compares uncalibrated
+PA0 VOX/ADC0 readings, raw BK4829 REG6F/REG0B and RSSI with bounded
+counts and no transmit, speaker toggling or RF retune. The radio still
+advertises **zero** live timed sample inputs; see
+`docs/flux-uv21-acquisition-evidence.md`. A synthetic emulator ADC
+value cannot establish an electrical receive-audio connection.

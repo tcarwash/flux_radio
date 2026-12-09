@@ -243,7 +243,24 @@
       ],
       "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target",
       "timed_rx_services": [],
-      "timed_rx_evidence": "NO VERIFIED MODULE SAMPLE STREAM: speaker FM audio route and RSSI are not accessible PCM/IF/tone-gate acquisitions; tone detector not yet characterized on physical V0.06"
+      "timed_rx_evidence": "NO VERIFIED MODULE SAMPLE STREAM: speaker FM audio route and RSSI are not accessible PCM/IF/tone-gate acquisitions; tone detector not yet characterized on physical V0.06",
+      "rx_acquisition_evidence": {
+        "kind": "observation-only",
+        "service": "flux-uv21-rxp-v1",
+        "backend": "rxp UART native read-only snapshot",
+        "observations": [
+          "adc0-vox-unqualified",
+          "bk4829-reg6f-raw",
+          "bk4829-reg0b-raw",
+          "bk4829-rssi-raw"
+        ],
+        "sampling": "32 serial observations, nominal 2 ms interpoll, uncalibrated",
+        "emulator_tested": true,
+        "physical_tested": false,
+        "timed_sample_service": false,
+        "tx_enabled": false,
+        "flash_allowed": false
+      }
     },
     {
       "id": "display-lab",

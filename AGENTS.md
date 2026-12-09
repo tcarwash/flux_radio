@@ -147,3 +147,15 @@
   availability or introduce dummy/noise fallback to make a module
   'work'; obtain physical ADC/AF/IF evidence and verify capture
   provenance first. See `docs/flux-timed-receive.md`.
+
+### UV-21 acoustic/sample acquisition evidence guard
+
+The UART `rxp ?` / `rxp snap` diagnostic observes raw ADC0 (stock VOX),
+REG6F, REG0B and RSSI. All are *unqualified diagnostic inputs*, not
+PCM, IF, IQ or a confirmed tone-gate decoder source. Never set UV-21
+`timed_rx_services` based solely on `rxp` data, an emulator's synthetic
+ADC, audio audible through PB2 or raw REG0B status. The host CLI
+`tools/flux_uv21_rx_probe.py` is dry-run by default; physical runs
+must require a known radio, the exact stable cable path and explicit
+`--apply`. Never infer the UV-21 port from a ttyUSB number. Source,
+safety and evidence gate: `docs/flux-uv21-acquisition-evidence.md`.
