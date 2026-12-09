@@ -49,6 +49,14 @@ static void dec3(char *p,uint32_t v) {
 /* Upstream keys.c owns debouncing/long-press policy. Translate its event
  * vocabulary into the same logical IDs the K6 host uses; do not rescan GPIO. */
 static flux_key_event_t portable_key(key_event_t e) {
+    /* Native Flux handles the VFO/MR key at keydown. Upstream SURF's
+     * release-only mapping can lose a KEV_SINGLE after a slow SPI redraw.
+     * Ignore its subsequent release/long events to avoid toggling twice.
+     * SURF still uses the original driver/keymap unchanged. */
+    if(e.key==K_VM)
+        return e.kind==KEV_PRESS ?
+            (flux_key_event_t){FLUX_KEY_PRESS,FLUX_KEY_VM} :
+            (flux_key_event_t){FLUX_KEY_IDLE,0};
     int code=keys_surf_code(e);
     if(!code || (code&0x80))return (flux_key_event_t){FLUX_KEY_IDLE,0};
     return (flux_key_event_t){e.kind==KEV_REPEAT ? FLUX_KEY_REPEAT:FLUX_KEY_PRESS,

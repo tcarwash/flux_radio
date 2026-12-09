@@ -227,8 +227,8 @@ def action(key,expected):
         assert m,(log+rest)[-450:]
     return b.tuned_hz()
 def toggle_vfo_mode():
-    # The upstream keypad produces the VFO/MR action on KEV_SINGLE
-    # after release, not on the 'key id' log generated at keydown.
+    # Flux acts on VFO/MR keydown; upstream release events are ignored
+    # so a short press cannot double-toggle the VFO tuning mode.
     addr=syms['station_vfo']+10
     was=b.mu.mem_read(addr,1)
     tap(b,'VM',.25)
