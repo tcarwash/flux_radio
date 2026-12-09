@@ -1,0 +1,126 @@
+# UV-21 Pro V4: full Flux target roadmap
+
+Status: experimental Flux target, not yet K6 feature parity.
+Real board: factory V0.06 / hardware V01, IDCODE 50020100,
+RF register 0 = 0x4829, RGB565 128x160, internal 64 KiB flash,
+external 2 MiB NOR. The 2026-12-08 31,308-byte Flux theme image
+flashed 31/31 pages, booted into Flux, and retained calibration.
+
+## Goal
+
+One Flux app/feature framework for both K6 and UV-21, with native
+board-specific hardware drivers and capability-gated components.
+**Shared source and APIs do not mean identical module binaries.**
+Keep working upstream UV-21 drivers for now; avoid reinventing them.
+
+## Actual split today
+
+- Shared Flux: display widgets, themes, input event mapping, RF sample
+  and scan contracts, emulator/display preview, build and catalog tooling.
+- Pinned upstream UV-21 implementation: board initialization, RF registers,
+  speaker/audio, serial/U2M loader, keypad debouncing, power sensing,
+  manufacturer NOR reads, underlying SURF, initial calibration.
+- Flux boot home frequency/VFO label is NOT an editable native VFO yet.
+  SURF handles most normal receiver controls.
+- Theme applies only to native Flux pages, not original SURF; selection
+  and backlight override are RAM-only.
+- Three catalog modules are diagnostics and not yet physical-verified
+  as Flux-installed modules.
+- UV-21 is RX-only; TX is not implemented or qualified.
+
+## Milestones and acceptance gates
+
+### P0. Real Flux VFO and app shell — NEXT
+
+Replace the home-only menu with a portable app state machine, VFO A/B,
+real editable RX frequencies, band/step/mode display and status, with
+complete keyboard semantics. Integrate receiver ownership with SURF
+so tuning never forks into contradictory copies. Keep power switch,
+backlight and serial module servicing active in every screen.
+
+Acceptance: physical radio and firmware emulator both edit/tune a
+frequency, return through SURF unchanged, reject out-of-range edits,
+handle long keys, and never activate the PA.
+
+### P1. UV-21 hardware service adapter
+
+Extend common radio services: RX tune/bandwidth/RSSI already exist;
+add squelch, demodulator, speaker/AF volume, battery/threshold sensing,
+serial, key and clock services. Reuse upstream driver code behind the
+shared interfaces rather than porting its register logic again.
+Apply common RF ownership/lease and asynchronous scan contracts.
+
+Acceptance: physical RX audio, squelch and volume behave correctly;
+battery and frequency diagnostics are trustworthy; all screens
+respect shutdown and module handoff. Test against known signals.
+
+### P2. Real module lifecycle and capability catalog
+
+Use common source/API with target-specific K6 Cortex-M0 and UV-21
+Cortex-M4 U2M ABI 2 compilation. Add capability-gated manifests,
+module launch/discovery, permissions, dependencies, versions,
+checksums, signing, size limits, load/run/error/return states.
+
+Acceptance: one nontrivial shared-source RX module builds for both,
+appears in each target's catalog and launches/returns on each radio.
+Start with physical read-only hello and API-probe tests before
+higher-impact modules. No promise of cross-ABI binary compatibility.
+
+### P3. Flux library, memories and persistent settings
+
+Map external NOR partitions first. Keep manufacturer calibration and
+factory settings untouched, with a verified backup and rollback path.
+Build a versioned, CRC-checked, wear-aware object store for memories,
+VFO state, theme/backlight, and installed module metadata. Do not
+enable NOR writes until the safety boundary is proven and approved.
+
+Acceptance: corruption, power interruption and wear tests; power-cycle
+persistence; factory-area hashes unchanged.
+
+### P4. Feature packs
+
+Integrate Base (VFO, memories, settings, launcher); Scan (SURF/Explore
+and spectrum/waterfall); Designer (themes and configurable assets);
+then Data (digital receive, serial, IQ only if resource and hardware
+limits permit). Optional Sotto/voice and TX are NOT prerequisites
+for usable full RX Flux and are capability-gated.
+
+Acceptance: documented manifest matches what menus, emulator, and
+physical target actually support; no unsupported feature is implied.
+
+### P5. Separate TX qualification
+
+Remain RX-only until full receiving/service stability. On explicitly
+authorized dummy load, validate TX band/power/PTT/watchdog/audio,
+no stuck transmitter, calibration and rollback. Transmit features
+remain fail-closed without qualification for the specific board.
+
+### P6. Unified tooling and release path
+
+Make a reproducible build, true target-aware signed catalog, emulator,
+physical smoke tests, preflight/identity check, verified bootloader
+flash, recovery documentation and release process. When the interfaces
+settle, replace fragile upstream string-patch overlays with a maintained
+UV-21 HAL integration. Keep the original custom bring-up image.
+
+## Resource gates
+
+- Current image: 31,308 bytes / 61,440-byte app region.
+- Static SRAM: 13,688 / 16,384 bytes; **only 2,696 bytes before stack**
+  and interrupt/runtime headroom. RAM/stack, not flash, is the urgent gate.
+- External NOR: 2 MiB; contains manufacturer calibration/settings;
+  factory area remains protected and read-only.
+- Original stock first app page was replaced by diagnostic dumper:
+  preserve verified backups, never assert byte-identical stock recovery.
+- V0.06/V01 was tested; do not generalize to all UV-21 revisions.
+
+## Recommended next coding slice
+
+1. Build the shared editable RX VFO state machine, with dedicated
+   UV-21 binding and no new duplicated RF control.
+2. Integrate native squelch/speaker/volume and battery capability
+   discovery; preserve upstream drivers as implementations.
+3. Emulator tests for real edit/tune, power-off, SURF roundtrip,
+   U2M coexistence, and theme/backlight behavior.
+4. K6 regression tests plus UV-21 physical RX-only smoke test;
+   commit changes by feature and flash only after verification.
