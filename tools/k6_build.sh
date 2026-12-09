@@ -148,6 +148,7 @@ if [ -n "${K6_CB:-}" ]; then
 fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   CFLAGS="$CFLAGS -DKM_LEVEL=34 -DK6_SCAN_DSP_ABI"
+  if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_NATIVE_INBOX_ABI"; fi
 elif [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
   CFLAGS="$CFLAGS -DKM_LEVEL=25"
 elif [ "${K6_CONFIG_FSK:-0}" = 1 ]; then

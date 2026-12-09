@@ -153,11 +153,15 @@ typedef struct k6_mode_info {
   uint16_t max_payload;
 } k6_mode_info_t;
 
-/* Scan's append-only layout reserves APIs 26–31 but does not implement
-   them. The numeric ceiling is not proof that an intermediate ABI exists. */
+/* Scan reserves APIs 28–31; APIs 26–27 require the native Inbox/mailbox
+   profile. A numeric ceiling alone does not establish API availability. */
 static inline int km_level_supported(unsigned level) {
 #ifdef K6_SCAN_DSP_ABI
+#ifdef K6_NATIVE_INBOX_ABI
+  if (level >= 28 && level <= 31) return 0;
+#else
   if (level >= 26 && level <= 31) return 0;
+#endif
 #endif
   return level <= KM_LEVEL;
 }

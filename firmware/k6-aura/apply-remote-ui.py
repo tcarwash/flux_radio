@@ -16,6 +16,13 @@ keypad_path = root / "device/keypad.rs"
 def add_once(path: Path, anchor: str, insertion: str, marker: str):
     data = path.read_text()
     if marker in data:
+        if insertion not in data:
+            # Upgrade only the exact previous queue implementation, not a
+            # foreign or partly generated host.
+            previous = insertion.replace('self.queue.len != 0 || ', '').replace('        self.live_virtual_pending = true;\n','')
+            if previous == insertion or data.count(previous) != 1:
+                raise SystemExit(f"remote UI overlay inconsistent: {path}")
+            path.write_text(data.replace(previous,insertion,1))
         return
     if data.count(anchor) != 1:
         raise SystemExit(f"remote UI overlay anchor mismatch: {path}: {anchor[:90]!r}")
@@ -67,8 +74,9 @@ keypad_code = '''    /// Queue one synthetic *logical* short/long gesture, not G
     /// (programmable side-key TX-tone functions must not be synthesized).
     #[cfg(k6_remote_ui)]
     pub fn queue_virtual_key(&mut self, syst: &mut SYST, key: KeyId, long: bool) -> bool {
-        if self.stable.is_some() || self.scan(syst).is_some()
+        if self.queue.len != 0 || self.stable.is_some() || self.scan(syst).is_some()
             || (long && !key.supports_long()) { return false; }
+        self.live_virtual_pending = true;
         self.queue.push(KeyEvent {
             key,
             kind: if long { KeyEventKind::Long } else { KeyEventKind::Single },
@@ -80,4 +88,22 @@ keypad_code = '''    /// Queue one synthetic *logical* short/long gesture, not G
 add_once(keypad_path, '    pub fn pop_event(&mut self) -> Option<KeyEvent> {\n',
          keypad_code, "pub fn queue_virtual_key(&mut self, syst:")
 
+# A single queued virtual gesture is always the first event; preserve its
+# provenance until dispatch rather than relying only on mode at admission.
+k=keypad_path.read_text()
+for old,new in [
+    ('    queue: EventQueue,','    queue: EventQueue,\n    #[cfg(k6_remote_ui)]\n    live_virtual_pending: bool,'),
+    ('            queue: EventQueue::new(),','            queue: EventQueue::new(),\n            #[cfg(k6_remote_ui)]\n            live_virtual_pending: false,'),
+    ('        self.queue.pop()\n    }','        #[cfg(k6_remote_ui)] { self.live_virtual_pending = false; }\n        self.queue.pop()\n    }\n\n    #[cfg(k6_remote_ui)]\n    pub fn next_event_is_virtual(&self) -> bool { self.live_virtual_pending }'),
+]:
+    if new not in k:
+        assert k.count(old)==1,old
+        k=k.replace(old,new,1)
+keypad_path.write_text(k)
+a=app_path.read_text()
+old='        while let Some(ev) = self.keypad.pop_event() {\n            keys::dispatch(self, syst, ev);\n        }'
+new='        loop {\n            #[cfg(all(k6_remote_ui, k6_native_inbox))]\n            let virtual_event = self.keypad.next_event_is_virtual();\n            let Some(ev) = self.keypad.pop_event() else { break; };\n            #[cfg(all(k6_remote_ui, k6_native_inbox))]\n            if virtual_event && self.mode == Mode::Inbox && matches!(ev.key, crate::device::keypad::KeyId::Menu | crate::device::keypad::KeyId::Pound) { continue; }\n            keys::dispatch(self, syst, ev);\n        }'
+if new not in a:
+    assert a.count(old)==1
+    app_path.write_text(a.replace(old,new,1))
 print("Applied optional Flux live serial UI-key queue")

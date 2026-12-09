@@ -6,15 +6,22 @@ s=p.read_text()
 if 'pub scan_iq:' in s:
     raise SystemExit('Scan DSP patch already applied; rebuild from clean generated source')
 # Initially qualify the API25 host only; do not silently collide with experimental tails.
-for field in ('mode_info','mb_version','resource_open','fsk_async','mic_stream','fsk4800_rx'):
+import os
+mailbox=os.environ.get('K6_NATIVE_INBOX')=='1'
+for field in ('resource_open','fsk_async','mic_stream','fsk4800_rx'):
     if f'pub {field}:' in s:
         raise SystemExit('Scan DSP: optional ABI tails not yet qualified')
-anchor='        pub cancel_poll: unsafe extern "C" fn() -> i32,'
+if mailbox:
+    assert 'pub mode_info:' in s and 'pub mb_version:' in s
+    anchor='        pub publish_rx: unsafe extern "C" fn(u16, *const u8, u16) -> i32,'
+else:
+    assert 'pub mode_info:' not in s and 'pub mb_version:' not in s
+    anchor='        pub cancel_poll: unsafe extern "C" fn() -> i32,'
 assert s.count(anchor)==1
-s=s.replace(anchor,anchor+'''
-        // ABI26-31: unavailable optional services, fixed word positions.
+s=s.replace(anchor,anchor+('' if mailbox else '''
+        // ABI26-27 reserved when mailbox is absent.
         pub scan_mode_info_stub: usize,
-        pub scan_mailbox_stubs: [usize;7],
+        pub scan_mailbox_stubs: [usize;7],''')+'''
         pub scan_resource_open: unsafe extern "C" fn(u32)->i32,
         pub scan_resource_read: unsafe extern "C" fn(u32,u32,*mut u8,u32)->i32,
         pub scan_fsk_async: unsafe extern "C" fn(u32,*const u16,u32)->i32,
@@ -22,11 +29,11 @@ s=s.replace(anchor,anchor+'''
         pub scan_fsk4800_rx: unsafe extern "C" fn(u32,*mut u16,u32)->i32,
         pub scan_iq: unsafe extern "C" fn(*mut u8,u32,u32)->i32,
         pub scan_surf: unsafe extern "C" fn(usize,u32)->i32,''')
-anchor='    cancel_poll: mod_cancel_poll,'
+anchor='    publish_rx: mod_mb_publish_rx,' if mailbox else '    cancel_poll: mod_cancel_poll,'
 assert s.count(anchor)==1
-s=s.replace(anchor,anchor+'''
+s=s.replace(anchor,anchor+('' if mailbox else '''
     scan_mode_info_stub: 0,
-    scan_mailbox_stubs: [0;7],
+    scan_mailbox_stubs: [0;7],''')+'''
     scan_resource_open: scan_resource_open_unavailable,
     scan_resource_read: scan_resource_read_unavailable,
     scan_fsk_async: scan_fsk_async_unavailable,

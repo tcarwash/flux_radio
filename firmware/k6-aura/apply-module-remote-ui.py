@@ -258,4 +258,23 @@ s=s.replace(anchor,anchor+'\n    #[cfg(k6_module_remote)]\n    crate::cps::live:
 anchor='    rl!("K6 MOD ret={} ({:#x}) in {} ms stack_free={} B", ret, ret, ms, sfree);'
 assert s.count(anchor)==1
 s=s.replace(anchor,'    #[cfg(k6_module_remote)]\n    crate::cps::live::module_ui_clear();\n'+anchor,1)
+s += '''
+const _: () = {
+    assert!(core::mem::offset_of!(ffi::K6Api, cancel_poll) == 252);
+    assert!(core::mem::offset_of!(ffi::K6Api, scan_resource_open) == 288);
+    assert!(core::mem::offset_of!(ffi::K6Api, scan_iq) == 308);
+    assert!(core::mem::offset_of!(ffi::K6Api, scan_surf) == 312);
+    assert!(core::mem::offset_of!(ffi::K6Api, scan_key) == 316);
+    assert!(core::mem::size_of::<ffi::K6Api>() == 320);
+};
+#[cfg(k6_native_inbox)]
+const _: () = {
+    assert!(core::mem::offset_of!(ffi::K6Api, mode_info) == 256);
+    assert!(core::mem::offset_of!(ffi::K6Api, mb_version) == 260);
+    assert!(core::mem::offset_of!(ffi::K6Api, publish_rx) == 284);
+    assert!(core::mem::size_of::<K6MbBus>() == 708);
+    assert!(core::mem::offset_of!(K6MbBus, tx) == 8);
+    assert!(core::mem::offset_of!(K6MbBus, rx) == 164);
+};
+'''
 p.write_text(s)

@@ -38,6 +38,15 @@ if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan DSP requires FD6818B" >&2; exit 2;; esac
 fi
 export K6_REMOTE_UI
+# Inbox recovery is experimental and only enabled on the protected Scan/live
+# profile; API26/27 are admitted together, not as unsupported ABI holes.
+if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
+  [ "${K6_SCAN_DSP:-0}" = 1 ] && [ "${K6_USER_STORE:-0}" = 1 ] && [ "${K6_COMPACT_UI:-0}" = 1 ] || { echo "Inbox requires Scan DSP, KUL2 and compact UI" >&2; exit 2; }
+fi
+if [ "${K6_INBOX_TIM17_PWM:-0}" = 1 ]; then
+  [ "${K6_NATIVE_INBOX:-0}" = 1 ] && [ "${K6_INBOX_LED_BREATHE:-0}" = 0 ] && [ "${K6_INBOX_TIM3_PWM:-0}" = 0 ] || { echo "TIM17 LED PWM needs native Inbox and exclusive LED mode" >&2; exit 2; }
+fi
+
 # Explicit, experimental and reversible size profile. Require pristine
 # generated source for non-reversible page renderer optimizations.
 case "${K6_COMPACT_UI:-0}:${K6_RASTER_PACKBITS:-0}" in
@@ -195,6 +204,11 @@ python3 "$HERE/apply-fm-budget-gate.py"
 if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-font-subset.py"; fi
 python3 "$HERE/apply-live-serial.py"
 if [ "$K6_REMOTE_UI" = 1 ]; then python3 "$HERE/apply-remote-ui.py"; fi
+if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
+  python3 "$HERE/apply-mode-registry.py"
+  python3 "$HERE/apply-packet-mailbox.py"
+  python3 "$HERE/apply-packet-dispatch.py"
+fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   python3 "$HERE/apply-scan-dsp-api.py"
   python3 "$HERE/apply-module-remote-ui.py"
@@ -218,6 +232,10 @@ K6_EXPLORE_HOST="$K6_EXPLORE_HOST" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_PK
 mkdir -p "$WORK/lib"
 cp "$OUT/c-build/libsotto_k6.a" "$WORK/lib/libsotto_k6.a"
 PACK_CFG=""
+if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
+  PACK_CFG="$PACK_CFG --cfg k6_mode_registry --cfg k6_packet_mailbox --cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox"
+fi
+if [ "${K6_INBOX_TIM17_PWM:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_tim17_pwm"; fi
 if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_live_serial"; fi
 if [ "$K6_REMOTE_UI" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_remote_ui"; fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_module_remote"; fi
@@ -325,6 +343,11 @@ if [ "${K6_FD6818_STOCK_PRESERVE:-0}" = 1 ]; then
     PACK_CFG="$PACK_CFG --cfg k6_fd6818_data_rx"
   fi
 fi
+if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
+  python3 "$HERE/apply-native-inbox-build.py" "$WORK"
+  python3 "$HERE/apply-inbox-headroom.py" "$WORK/src/app/keys.rs" 1
+fi
+if [ "${K6_INBOX_TIM17_PWM:-0}" = 1 ]; then python3 "$HERE/apply-inbox-led-tim17.py" "$WORK"; fi
 apply_size_ui() {
   if [ "${K6_COMPACT_UI:-0}" = 1 ]; then
     python3 "$HERE/apply-ascii-ui.py"

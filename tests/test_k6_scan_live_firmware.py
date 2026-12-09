@@ -3,11 +3,13 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
 
 
-def test_scan_api_holes_are_not_executable(tmp_path):
+@pytest.mark.parametrize("inbox", [False, True])
+def test_scan_api_holes_are_not_executable(tmp_path, inbox):
     from modem import k6mod
     from host_link import gc_sections
     key=bytes(range(16))
@@ -31,7 +33,7 @@ int main(int argc,char **argv) {
 ''')
     binary=tmp_path/'api'
     subprocess.run(['cc','-O1','-ffunction-sections','-fdata-sections',gc_sections(),
-        '-DKM_LEVEL=34','-DK6_SCAN_DSP_ABI','-DKM_KEY='+','.join(map(str,key)),
+        '-DKM_LEVEL=34','-DK6_SCAN_DSP_ABI',*(['-DK6_NATIVE_INBOX_ABI'] if inbox else []),'-DKM_KEY='+','.join(map(str,key)),
         '-I'+str(ROOT/'c/k6'),'-I'+str(ROOT/'c'),str(src),
         str(ROOT/'c/k6/k6_mod.c'),'-o',str(binary)],check=True)
     levels=[25,26,27,28,29,30,31,32,33,34,35]
@@ -39,7 +41,8 @@ int main(int argc,char **argv) {
             for i,l in enumerate(levels)]
     rows=[tuple(map(int,x.split())) for x in subprocess.check_output(
         [str(binary),*images],text=True).splitlines()]
-    assert rows==[(2,0,1)]+[(-3,0,1)]*6+[(2,0,8),(2,0,9),(2,0,10),(-3,0,10)]
+    prefix = [(2,0,1),(2,0,2),(2,0,3)]+[(-3,0,3)]*4 if inbox else [(2,0,1)]+[(-3,0,1)]*6
+    assert rows==prefix+[(2,0,8),(2,0,9),(2,0,10),(-3,0,10)]
 
 
 def test_research_pack_is_not_catalog_admitted():
