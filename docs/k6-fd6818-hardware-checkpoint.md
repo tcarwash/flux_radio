@@ -84,3 +84,27 @@ Do **not** use an FD6818B build merely because the device says K6.
 
 The original Flux K6 and the UV-21 are intentionally excluded from
 this worktree and from all bench calls.
+
+## RX-only Flux integration / safety checkpoint
+
+Branch `research/k6-orange-dumper-20261208`, commit `eb431b39`,
+added a separate pinned original Aura source-archive builder, the portable
+Flux C receiver scan adapter compiled and linked to native Rust,
+a diagnostic emulator CLI and gated Flux target registration. The
+result is a 5,300-byte Cortex-M0 application at 0x08002000,
+SHA-256 `67630cd626e7b4bf8b164544a5931e924f1a6e4bcc5a312b725c716ae6dcf128`.
+Remaining nominal app flash 117,580 bytes. The app has no NOR
+module, storage formatting, PTT/TX or display code. It reads ID
+0x4819 before init; 0x4829/FFFF refuse RX. Real FD6818 init and
+PLL code run through a 136-174MHz-guarded C Flux scan interface
+to sample 162.550MHz wideband RSSI, with serial telemetry. The
+emulator replays the radio's private NOR image without flash writes,
+no REG30 transmitter state or SPI1 operations, and gets expected
+synthetic -70dBm from REG67. **RX-only app has NOT been physically
+flashed.** The installed hardware still has the 911-byte dumper.
+
+Focused new and shared tests passed (54/54), but broad legacy K6
+tests remain partially red: 55 passed / 9 skipped / 6 failed,
+including four existing SURF timing/peak cases (one independently
+reproduced on pre-change baseline) and two parity import failures
+due to missing Python `soundfile`.

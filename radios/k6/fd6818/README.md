@@ -71,3 +71,18 @@ Neither the reference build nor this prototype has been physically
 flashed to the orange K6. Preserve the private stock flash dumps.
 Run physical RX-only trials only after explicitly verifying the right
 cable, frequency, recovery and board behavior.
+
+## Regression snapshot
+
+Focused original-FD6818 build, emulator, shared display/target, K6 dumper,
+boot pacing and private backup parser tests: **54 passed** on the
+December 8 research worktree. The additional legacy K6 SURF/RX-DMA/
+RF-lab/parity run: **55 passed, 9 skipped, 6 failed**. Four SURF
+scan/peak-timing assertions have been reported in earlier baseline
+work; the first (`test_keys_answer_at_once_even_during_a_refresh_sweep`)
+was independently re-run against the unchanged `aad9d7fb` baseline
+and failed with exactly the same 134670µs timing as this build.
+The other two failures in the parity module are an **environment
+dependency** (`ModuleNotFoundError: soundfile`) and not RF or
+compiler regressions. The broad legacy suite is **not** marked green.
+The isolated baseline comparison worktree was deleted afterward.
