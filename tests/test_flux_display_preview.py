@@ -54,13 +54,13 @@ def test_invalid_preview(kwargs):
 
 def test_synthetic_profile_cannot_claim_hardware(tmp_path):
     profiles=list(load_profiles().values())
-    p=deepcopy(profiles[1])
+    p=deepcopy(next(profile for profile in profiles if profile["id"] == "virtual-color-portrait"))
     p["services"]["rf"]="available"
     path=tmp_path/"profiles.json"
     path.write_text(json.dumps({"schema":1,"devices":[p]}))
     with pytest.raises(ValueError,match="display-only"):
         load_profiles(path)
-    p=deepcopy(profiles[1])
+    p=deepcopy(next(profile for profile in profiles if profile["id"] == "virtual-color-portrait"))
     p["execution"]="k6-emulator"
     path.write_text(json.dumps({"schema":1,"devices":[p]}))
     with pytest.raises(ValueError,match="display-only"):
@@ -75,7 +75,8 @@ def test_workbench_routes_are_independent():
     page=client.get("/display-lab")
     assert page.status_code==200 and b"Virtual color" in page.data
     response=client.get("/api/device-profiles")
-    assert len(response.json["devices"])==6
+    assert len(response.json["devices"])==7
+    assert any(x["id"] == "k6-fd6818" for x in response.json["devices"])
     response=client.get("/api/display-preview?profile=virtual-color-portrait&active=b&status=warning")
     assert response.status_code==200 and "WARNING" in response.json["svg"]
     assert client.get("/api/display-preview?profile=unknown").status_code==400

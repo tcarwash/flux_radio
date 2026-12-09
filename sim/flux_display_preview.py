@@ -46,6 +46,15 @@ def load_profiles(path=MANIFEST):
                 raise ValueError("synthetic/reference profiles must be display-only")
             if p["evidence"] == "upstream-reference" and (key != "uv21-at32f421-reference" or d != {"width":128,"height":160,"format":"rgb565","cell_w":6,"cell_h":10}):
                 raise ValueError("unrecognized upstream reference geometry")
+        elif key == "k6-fd6818":
+            # Only the RF register-0 chip ID has been measured. Mono display
+            # geometry is a cautious preview assumption, not proof of its LCD.
+            if (p["evidence"] != "rf-chip-verified-display-geometry-assumed"
+                    or p["execution"] != "display-preview"
+                    or p["services"] != {k: "unknown" for k in SERVICES}):
+                raise ValueError("unverified K6 original hardware claims")
+            if d != {"width":128,"height":64,"format":"mono1","cell_w":6,"cell_h":10}:
+                raise ValueError("unverified K6 preview geometry")
         elif (key, p["evidence"], p["execution"]) != ("k6-fd6818b","established-display","k6-emulator"):
             raise ValueError("unrecognized hardware evidence")
         elif d != {"width":128,"height":64,"format":"mono1","cell_w":6,"cell_h":10}:

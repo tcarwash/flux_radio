@@ -33,6 +33,9 @@ def test_registry_matches_k6_and_display_profiles():
     assert k6["pack_target"] == json.loads((ROOT / "config/k6-feature-packs.json").read_text())["target"]
     displays = json.loads((ROOT / "radios/profiles/devices.json").read_text())["devices"]
     assert k6["display_profile"] in {d["id"] for d in displays}
+    original = reg["k6-fd6818"]
+    assert original["rf"].startswith("FD6818 (") and original["flash_allowed"] is False
+    assert original["builder"] is None and original["pack_target"] is None
     assert reg["uv21"]["mcu"] is None
     assert reg["uv380"]["flash_limit_bytes"] == 1024*1024 - 48*1024 - 128*1024
 
@@ -44,7 +47,7 @@ def test_target_dispatch(monkeypatch):
     assert calls[0][0][2:] == ["build", "base", "scan", "--no-iq"]
     assert flux.main(["plan", "--target", "k6-fd6818b", "base"]) == 0
     assert calls[1][0][2:] == ["plan", "base"]
-    for target in ("uv21", "uv380", "display-lab", "virtual-color-portrait"):
+    for target in ("k6-fd6818", "uv21", "uv380", "display-lab", "virtual-color-portrait"):
         for verb in ("plan", "build"):
             with pytest.raises(SystemExit) as exc:
                 flux.main([verb, "--target", target, "base"])

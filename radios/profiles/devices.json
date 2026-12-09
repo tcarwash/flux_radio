@@ -2,33 +2,129 @@
   "schema": 1,
   "devices": [
     {
-      "id": "k6-fd6818b", "label": "K6 · SC5260", "evidence": "established-display",
-      "display": {"width": 128, "height": 64, "format": "mono1", "cell_w": 6, "cell_h": 10},
-      "execution": "k6-emulator", "services": {"display": "available", "input": "available", "rf": "unknown", "audio": "unknown", "storage": "unknown"},
+      "id": "k6-fd6818b",
+      "label": "K6 \u00b7 SC5260",
+      "evidence": "established-display",
+      "display": {
+        "width": 128,
+        "height": 64,
+        "format": "mono1",
+        "cell_w": 6,
+        "cell_h": 10
+      },
+      "execution": "k6-emulator",
+      "services": {
+        "display": "available",
+        "input": "available",
+        "rf": "unknown",
+        "audio": "unknown",
+        "storage": "unknown"
+      },
       "notes": "Known K6 display geometry; preview uses the portable renderer rather than the existing native firmware UI."
     },
     {
-      "id": "virtual-color-portrait", "label": "Virtual color · portrait", "evidence": "synthetic",
-      "display": {"width": 128, "height": 160, "format": "rgb565", "cell_w": 6, "cell_h": 10},
-      "execution": "display-preview", "services": {"display": "simulated", "input": "simulated", "rf": "unavailable", "audio": "unavailable", "storage": "unavailable"},
+      "id": "k6-fd6818",
+      "label": "K6 \u00b7 FD6818 original (V0.22)",
+      "evidence": "rf-chip-verified-display-geometry-assumed",
+      "display": {
+        "width": 128,
+        "height": 64,
+        "format": "mono1",
+        "cell_w": 6,
+        "cell_h": 10
+      },
+      "execution": "display-preview",
+      "services": {
+        "display": "unknown",
+        "input": "unknown",
+        "rf": "unknown",
+        "audio": "unknown",
+        "storage": "unknown"
+      },
+      "notes": "Physical 0x4819 confirmed through K6 probe on 2026-12-08. Screen geometry inferred from the known K6 platform; panel functions not yet bench verified. No production firmware build or TX."
+    },
+    {
+      "id": "virtual-color-portrait",
+      "label": "Virtual color \u00b7 portrait",
+      "evidence": "synthetic",
+      "display": {
+        "width": 128,
+        "height": 160,
+        "format": "rgb565",
+        "cell_w": 6,
+        "cell_h": 10
+      },
+      "execution": "display-preview",
+      "services": {
+        "display": "simulated",
+        "input": "simulated",
+        "rf": "unavailable",
+        "audio": "unavailable",
+        "storage": "unavailable"
+      },
       "notes": "Example portrait color panel; not a measured UV-21 specification."
     },
     {
-      "id": "virtual-color-landscape", "label": "Virtual color · landscape", "evidence": "synthetic",
-      "display": {"width": 240, "height": 135, "format": "rgb565", "cell_w": 8, "cell_h": 12},
-      "execution": "display-preview", "services": {"display": "simulated", "input": "simulated", "rf": "unavailable", "audio": "unavailable", "storage": "unavailable"},
+      "id": "virtual-color-landscape",
+      "label": "Virtual color \u00b7 landscape",
+      "evidence": "synthetic",
+      "display": {
+        "width": 240,
+        "height": 135,
+        "format": "rgb565",
+        "cell_w": 8,
+        "cell_h": 12
+      },
+      "execution": "display-preview",
+      "services": {
+        "display": "simulated",
+        "input": "simulated",
+        "rf": "unavailable",
+        "audio": "unavailable",
+        "storage": "unavailable"
+      },
       "notes": "Example wide color panel; no hardware or firmware execution."
     },
     {
-      "id": "virtual-gray", "label": "Virtual grayscale", "evidence": "synthetic",
-      "display": {"width": 96, "height": 64, "format": "gray4", "cell_w": 6, "cell_h": 10},
-      "execution": "display-preview", "services": {"display": "simulated", "input": "simulated", "rf": "unavailable", "audio": "unavailable", "storage": "unavailable"},
+      "id": "virtual-gray",
+      "label": "Virtual grayscale",
+      "evidence": "synthetic",
+      "display": {
+        "width": 96,
+        "height": 64,
+        "format": "gray4",
+        "cell_w": 6,
+        "cell_h": 10
+      },
+      "execution": "display-preview",
+      "services": {
+        "display": "simulated",
+        "input": "simulated",
+        "rf": "unavailable",
+        "audio": "unavailable",
+        "storage": "unavailable"
+      },
       "notes": "Example compact grayscale display."
     },
     {
-      "id": "virtual-mono-small", "label": "Virtual compact mono", "evidence": "synthetic",
-      "display": {"width": 72, "height": 50, "format": "mono1", "cell_w": 6, "cell_h": 10},
-      "execution": "display-preview", "services": {"display": "simulated", "input": "simulated", "rf": "unavailable", "audio": "unavailable", "storage": "unavailable"},
+      "id": "virtual-mono-small",
+      "label": "Virtual compact mono",
+      "evidence": "synthetic",
+      "display": {
+        "width": 72,
+        "height": 50,
+        "format": "mono1",
+        "cell_w": 6,
+        "cell_h": 10
+      },
+      "execution": "display-preview",
+      "services": {
+        "display": "simulated",
+        "input": "simulated",
+        "rf": "unavailable",
+        "audio": "unavailable",
+        "storage": "unavailable"
+      },
       "notes": "Minimum supported layout; optional detail region is omitted."
     },
     {

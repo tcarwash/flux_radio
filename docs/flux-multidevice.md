@@ -557,3 +557,35 @@ cable modules still run and the RX-only register-state guard passes. 75 focused
 regressions passed; all three existing K6 SURF binaries are byte-identical.
 No physical radio was flashed; panel timing, hardware RF and recovery remain
 unverified.
+
+## Physical K6 FD6818 hardware checkpoint — 2026-12-08
+
+A second, orange-backlit K6 with factory firmware V0.22 is on the separate
+AIOC `usb-AIOC_All-In-One-Cable_2bbaa2ec-if04` (currently ttyACM2).
+Two identical reads of its 64 KiB CPS-address space were archived privately
+at `~/radio-backups/k6-orange-v022/cps-full-20261208-183057/`.
+This is not the internal MCU flash image.
+
+A 911-byte Cortex-M0 one-package read-only K6 diagnostic at
+`radios/k6/dumper/`, flashed to app origin 0x08002000, started on the
+real radio and returned `flux k6 dumper 1`, JEDEC `20 40 15`
+(2 MiB NOR) and three identical REG00 chip IDs `0x4819`. **This
+confirms the original FD6818 variant used in Jeff's K6 work**, rather
+than the FD6818B (0x4829) in our production Flux K6. Still unverified:
+physical panel controller, board revision, firmware restore image and
+some peripheral details.
+
+The spare AIOC could pass the 10-byte bootloader handshake and 1-byte
+package count but *not* an unpaced 1032-byte write: command 0x03
+returned E1. Increasing the declared package count to 113 did not
+help. Send the 1032-byte packet in up to 32-byte writes with 0.5 ms
+between writes: command 0x03 ACKed, reset followed and the diagnostic
+banner appeared. Do not assign E1 to an incompatible MCU/RF chip or
+assume it means flash was modified. The one-package experiment **did
+overwrite factory application page zero**; normal stock boot is no
+longer available without reconstructing/restoring that page. Two-pass
+read-only MCU/NOR recovery is being validated with
+`tools/k6_orange_dump.py`. The FD6818 hardware target is registered
+but **firmware building, deployment and TX remain disabled** until
+board and driver validation. The original K6 and separate UV-21 are
+untouched by this research branch.
