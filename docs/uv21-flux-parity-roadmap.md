@@ -154,3 +154,13 @@ The radio still runs the previously validated theme firmware.
 Do not flash a new VFO candidate until emulator tests and real RX
 bring-up gates pass. This completes frequency editing, NOT the
 full P0 app shell, audio, settings and memories milestones.
+
+### Reproducible firmware identity
+
+Every lean UV-21 build now prints a content-derived Flux build ID in the
+UART boot banner. The ID hashes the pinned upstream revision plus the
+Flux overlay, panel adapter, shared VFO, display, theme and RF service
+source. Earlier builds all printed the upstream hash and were impossible
+to distinguish by UART banner alone. The new build ID also appears in
+the candidate bundle receipt alongside the complete SHA-256.
+This is identification, not an authorization or secure signature.

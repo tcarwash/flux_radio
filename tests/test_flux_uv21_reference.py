@@ -17,6 +17,8 @@ def test_lean_reference_boot_and_modules():
     result = uv21.build(source)
     assert not result["sotto_enabled"] and not result["flash_allowed"]
     assert result["flash_bytes"] < 33000
+    assert result["build_id"].startswith("flux-")
+    assert result["build_id"].encode() in Path(result["image"]).read_bytes()
     script = r"""
 import pathlib,subprocess,sys,struct
 from sim.uv21 import board
@@ -93,6 +95,8 @@ def test_uv21_bundle_is_reproducible_and_nonflashing(tmp_path):
     assert not result["stock_restore_verified"] and not result["module_key_applied"]
     binary=(tmp_path/"image"/"firmware.bin").read_bytes()
     assert result["flash_bytes"]==len(binary)
+    assert result["build_id"].startswith("flux-")
+    assert result["build_id"].encode() in binary
     assert (tmp_path/"image"/"firmware.elf").stat().st_size > len(binary)
     assert __import__("hashlib").sha256(binary).hexdigest()==result["sha256"]
     assert __import__("json").loads((tmp_path/"image"/"receipt.json").read_text())["abi"]=="U2M"

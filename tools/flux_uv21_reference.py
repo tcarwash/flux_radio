@@ -71,6 +71,37 @@ def inspect_image(image, report, target=TARGET):
             "sha256": hashlib.sha256(image).hexdigest(), "flash_allowed": False}
 
 
+def lean_build_id():
+    """Content fingerprint of the Flux-specific overlay, not just upstream REV.
+
+    Printed in the firmware boot banner and bundled receipt, so a post-flash
+    UART banner distinguishes two builds based on the same pinned upstream.
+    """
+    repo = Path(__file__).resolve().parents[1]
+    names = (
+        "radios/uv21-reference/lean-overlay.py",
+        "radios/uv21-reference/flux_panel.c",
+        "radios/uv21-reference/flux_panel.h",
+        "radios/uv21-reference/rf_rx.h",
+        "c/common/flux_vfo.h",
+        "c/common/flux_vfo.c",
+        "c/common/flux_display.h",
+        "c/common/flux_display.c",
+        "c/common/flux_widgets.h",
+        "c/common/flux_widgets.c",
+        "c/common/flux_theme.h",
+        "c/common/flux_theme.c",
+        "c/common/flux_rf.h",
+        "c/common/flux_scan.h",
+        "c/common/flux_input.h",
+    )
+    digest = hashlib.sha256(REV.encode("ascii"))
+    for name in names:
+        digest.update(name.encode("ascii") + b"\0")
+        digest.update((repo / name).read_bytes())
+    return "flux-" + digest.hexdigest()[:8]
+
+
 def lean_build(source):
     """Copy only the required pinned source files; never edit the reference checkout."""
     overlay = Path(__file__).resolve().parents[1] / "radios/uv21-reference/lean-overlay.py"
@@ -93,7 +124,7 @@ def lean_build(source):
         for name in ("rf_rx.h", "flux_panel.h", "flux_panel.c"):
             shutil.copyfile(repo / "radios/uv21-reference" / name, root / "radios/uv21/base" / name)
         subprocess.run(["make", "-C", str(root / "radios/uv21"), "base",
-                        "BUILD_ID=flux-lean-" + REV[:8]], check=True)
+                        "BUILD_ID=" + lean_build_id()], check=True)
         built = root / "radios/uv21/build"
         for name in ("base.bin", "base.elf"):
             dest = output / name
@@ -114,6 +145,8 @@ def build(source, sotto=False, target=TARGET):
     report = subprocess.check_output(["llvm-size", "-A", str(directory / "base.elf")], text=True)
     result = inspect_image(image, report, target=target)
     result["sotto_enabled"] = sotto
+    if not sotto:
+        result["build_id"] = lean_build_id()
     result["image"] = str(directory / "base.bin")
     return result
 
