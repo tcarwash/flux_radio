@@ -82,6 +82,12 @@ def lean_build(source):
             "c/k6/k6_mod.h", "c/k6/k6_lib.h"])
         subprocess.run(["tar", "-xf", "-", "-C", str(root)], input=archive, check=True)
         mod.apply(root)
+        # Copy only Flux-owned interfaces and adapter into the temporary tree.
+        repo = Path(__file__).resolve().parents[1]
+        for name in ("flux_display.h", "flux_display.c", "flux_rf.h", "flux_scan.h"):
+            shutil.copyfile(repo / "c/common" / name, root / "c/common" / name)
+        for name in ("rf_rx.h", "flux_panel.h", "flux_panel.c"):
+            shutil.copyfile(repo / "radios/uv21-reference" / name, root / "radios/uv21/base" / name)
         subprocess.run(["make", "-C", str(root / "radios/uv21"), "base",
                         "BUILD_ID=flux-lean-" + REV[:8]], check=True)
         built = root / "radios/uv21/build"

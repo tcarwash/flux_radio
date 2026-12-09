@@ -533,3 +533,27 @@ module with the emulated chip ID 4829 and receive-state register check.
 The optional regression test requires FLUX_UV21_REFERENCE pointing to the
 pinned checkout. Physical compatibility and original V0.06 startup-page
 reconstruction remain outstanding.
+
+### Native UV-21 reference display and receiver adapters
+
+The lean overlay now compiles Flux's own display renderer against the upstream
+ST7735 panel driver, with immediate RGB565 rectangle fills and clipped native
+6x10 text. There is no full-screen framebuffer. SURF's tuning callback uses the
+portable RX adapter; its existing custom rendering, gain and demodulation logic
+are unchanged. The adapter implements tuning, relative bandwidth and RSSI only.
+Holding 0 requests a foreground status screen after SURF yields. The common
+one-bin scan samples the selected centre after 3 ms settling, then the shared
+status renderer shows the frequency and estimated RSSI. EXIT or six seconds
+returns to SURF; power-switch checks continue. A pending cable module takes
+precedence. This is a diagnostic snapshot, not a live VFO screen or concurrent
+scheduler; SURF reinitializes its scan state when it returns.
+
+The linked lean image is 26,156 B (35,284 B application flash remaining), with
+12,868 B occupied static RAM including alignment (3,516 B remaining for stack
+and runtime). Compared with the prior lean image: +1,700 B flash, +4 B static
+RAM. The emulator boots, measures a synthetic -70 dBm carrier at 439.500 MHz,
+paints the expected RGB565 pixels and returns to the same SURF centre. Signed
+cable modules still run and the RX-only register-state guard passes. 75 focused
+regressions passed; all three existing K6 SURF binaries are byte-identical.
+No physical radio was flashed; panel timing, hardware RF and recovery remain
+unverified.
