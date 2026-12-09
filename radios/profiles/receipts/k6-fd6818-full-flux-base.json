@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "target_id": "k6-fd6818",
-  "verification_status": "full host cross-built and emulated, not physically flashed",
+  "verification_status": "full host physically flashed and startup UART observed; physical UI and NOR readback unverified",
   "build": {
     "target": "k6-fd6818",
     "profile": "base",
@@ -40,5 +40,19 @@
     "nor_sha256_after": "6ee83d2152ba028a646d2dc9e1837476447217b4d978b2d31aeffeeea89639de",
     "nor_byte_exact": true,
     "uart_start": "K6 LCD hook registered\r\n"
+  },
+  "physical_flash": {
+    "interface": "spare AIOC 2bbaa2ec /dev/ttyACM2",
+    "bootloader_handshake_ack": true,
+    "bootloader_page_count": 100,
+    "pages_all_acknowledged": true,
+    "end_reply_ack": true,
+    "startup_uart_banner": "K6 LCD hook registered",
+    "screen_visible": null,
+    "keypad_audio_or_rx_validated": false,
+    "tx_enable": false,
+    "nor_write_enable": false,
+    "post_flash_nor_integrity_measured": false,
+    "private_evidence_directory": "~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/full-flux-first-flash"
   }
 }

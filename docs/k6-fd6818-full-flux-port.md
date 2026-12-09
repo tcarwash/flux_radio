@@ -128,8 +128,8 @@ audio or transmit behavior on physical hardware.
 
 ## Physical full-host flashing — current gate
 
-The first full-Flux hardware flash was authorized by the owner, but
-**has not been performed** as of this checkpoint. The orange K6's
+The full-Flux hardware flash was authorized by the owner and
+**successfully performed** following a verified UPDATE-mode handshake. The orange K6's
 spare AIOC on `usb-AIOC_All-In-One-Cable_2bbaa2ec-if04` (`/dev/ttyACM2`)
 was still streaming `RX 162550000 ...` telemetry from the existing
 RX+LCD application. The deliberately conservative updater refused to
@@ -160,3 +160,27 @@ worktree, never from the UV-21 or production FD6818B builds. Its 100
 application-page ACKs and any post-END UART are recorded privately.
 Even after full-host startup, screen visibility, keypad, audio and
 on-air RX will need a separate physical check.
+
+## Physical full-Flux deployment checkpoint — December 8, 2026
+
+The first two attempts correctly aborted with **no serial writes** because
+an active RX-only firmware was streaming RSSI. When the owner indicated
+UPDATE mode, both AIOCs were inspected, and the spare 2bbaa2ec
+(`/dev/ttyACM2`) gave a valid KDH bootloader HELLO reply; the other
+AIOC (e6af84bd, `/dev/ttyACM1`) did not. This confirmed the correct
+K6 before beginning the transfer. The locked bench updater sent the
+102,248-byte full Flux original-FD6818 image SHA-256
+`d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e`.
+**All 100 1KiB firmware pages ACKed**, END ACKed, and the physical
+radio emitted `K6 LCD hook registered` on its UART after reboot.
+
+This confirms on-device *startup* of the real full Flux host, but no
+physical confirmation yet of LCD contents, VFO, keypad input, audio
+or radio scanning. The build deliberately retains locked NOR writes,
+no first-boot formatting and disabled TX. Factory NOR integrity was
+verified in the emulator but has **not been reread on physical hardware
+after flashing**. It must not be reported as physically verified.
+Evidence: private backup tree `full-flux-first-flash/receipt.json` and
+`post-end.bin`, and the sanitized receipt at
+`radios/profiles/receipts/k6-fd6818-full-flux-base.json`.
+The original FD6818B K6 and UV-21 were not opened or flashed.

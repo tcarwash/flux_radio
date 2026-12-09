@@ -44,9 +44,9 @@
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Full Flux host builds on original FD6818 (0x4819) with shared UI/VFO/catalog and original RF driver. Existing orange K6 hardware still runs RX+LCD prototype. Full build not flashed, no TX, NOR writes disabled and first-boot formatting bypassed to preserve stock resources. Module API23 compiled but installation blocked by stock preservation.",
+      "note": "Full Flux host (102248B) flashed over spare AIOC: 100/100 bootloader pages ACK, END ACK and startup UART LCD-hook registered. Real screen/menu/keypad/audio still need physical observation. Original-chip NOR writes and TX disabled. General deployment remains prohibited.",
       "rx_services_evidence": "RF-ID-physical; RSSI-physical; LCD-visible-user-confirmed",
-      "software_status": "full-flux-host-built-and-emulated-stock-preserving"
+      "software_status": "physical-full-flux-host-started-display-unverified"
     },
     {
       "id": "uv380",
