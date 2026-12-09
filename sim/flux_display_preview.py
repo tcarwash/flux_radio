@@ -39,11 +39,13 @@ def load_profiles(path=MANIFEST):
             raise ValueError("display outside preview bounds")
         if set(p["services"]) != SERVICES or not set(p["services"].values()) <= {"available","simulated","unknown","unavailable"}:
             raise ValueError("invalid service capabilities")
-        if p["evidence"] == "synthetic":
+        if p["evidence"] in ("synthetic", "upstream-reference"):
             if p["execution"] != "display-preview" or p["services"] != {
                     "display":"simulated","input":"simulated","rf":"unavailable",
                     "audio":"unavailable","storage":"unavailable"}:
-                raise ValueError("synthetic profiles must be display-only")
+                raise ValueError("synthetic/reference profiles must be display-only")
+            if p["evidence"] == "upstream-reference" and (key != "uv21-at32f421-reference" or d != {"width":128,"height":160,"format":"rgb565","cell_w":6,"cell_h":10}):
+                raise ValueError("unrecognized upstream reference geometry")
         elif (key, p["evidence"], p["execution"]) != ("k6-fd6818b","established-display","k6-emulator"):
             raise ValueError("unrecognized hardware evidence")
         elif d != {"width":128,"height":64,"format":"mono1","cell_w":6,"cell_h":10}:

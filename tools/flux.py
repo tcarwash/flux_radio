@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import flux_uv21_reference as uv21
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ROOT / "radios/profiles/targets.json"
@@ -77,11 +78,19 @@ def main(argv=None):
         cmd = sub.add_parser(verb, help=f"{verb} feature packs for a specific hardware target")
         cmd.add_argument("--target", required=True, choices=targets())
         cmd.add_argument("packs", nargs="+")
+        cmd.add_argument("--source", type=Path, help="pinned upstream checkout (UV-21 reference only)")
         cmd.add_argument("--theme")
         cmd.add_argument("--tx-profile")
         if verb == "build":
+            cmd.add_argument("--sotto", action="store_true", help="include upstream UV-21 digital voice receiver")
             cmd.add_argument("--output", type=Path)
             cmd.add_argument("--iq", action=argparse.BooleanOptionalAction, default=None)
+    emu = sub.add_parser("emulate", help="start the pinned upstream UV-21 simulator")
+    emu.add_argument("--target", required=True, choices=[uv21.TARGET])
+    emu.add_argument("--source", required=True, type=Path)
+    emu.add_argument("--sotto", action="store_true")
+    emu.add_argument("--host", default="127.0.0.1")
+    emu.add_argument("--port", type=int, default=5057)
     check = sub.add_parser("size-check", help="compare matched linked K6 size reports")
     check.add_argument("--target", required=True, choices=targets())
     check.add_argument("--baseline", required=True, type=Path)
@@ -96,6 +105,23 @@ def main(argv=None):
             value = list(registry.values()) if args.verb == "targets" else registry[args.target]
             print(json.dumps(value, indent=2))
             return 0
+        if args.verb == "emulate":
+            return uv21.emulate(args.source, args.host, args.port, args.sotto)
+        if args.target == uv21.TARGET:
+            if args.verb == "size-check":
+                raise ValueError("K6 size-check is not valid for UV-21 reference")
+            if args.packs != ["base"] or args.theme is not None or args.tx_profile is not None or (
+                args.verb == "build" and (args.output is not None or args.iq is not None)):
+                raise ValueError("UV-21 reference supports only the upstream base build; no K6 pack flags")
+            if args.verb == "plan":
+                print(json.dumps(targets()[args.target], indent=2))
+                return 0
+            print(json.dumps(uv21.build(args.source, args.sotto), indent=2))
+            return 0
+        if getattr(args, "source", None) is not None:
+            raise ValueError("--source applies only to the UV-21 reference")
+        if getattr(args, "sotto", False):
+            raise ValueError("--sotto applies only to the UV-21 reference")
         target = build_target(args.target)
         if args.verb == "size-check":
             result = compare_sizes(target, args.baseline, args.candidate,
@@ -114,7 +140,7 @@ def main(argv=None):
             if args.iq is not None:
                 cmd += ["--iq" if args.iq else "--no-iq"]
         return subprocess.call(cmd, cwd=ROOT)
-    except (ValueError, OSError, KeyError) as exc:
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
         p.error(str(exc))
 
 

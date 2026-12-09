@@ -30,6 +30,27 @@
       "display": {"width": 72, "height": 50, "format": "mono1", "cell_w": 6, "cell_h": 10},
       "execution": "display-preview", "services": {"display": "simulated", "input": "simulated", "rf": "unavailable", "audio": "unavailable", "storage": "unavailable"},
       "notes": "Minimum supported layout; optional detail region is omitted."
+    },
+    {
+      "id": "uv21-at32f421-reference",
+      "label": "UV-21 \u00b7 upstream reference",
+      "evidence": "upstream-reference",
+      "display": {
+        "width": 128,
+        "height": 160,
+        "format": "rgb565",
+        "cell_w": 6,
+        "cell_h": 10
+      },
+      "execution": "display-preview",
+      "services": {
+        "display": "simulated",
+        "input": "simulated",
+        "rf": "unavailable",
+        "audio": "unavailable",
+        "storage": "unavailable"
+      },
+      "notes": "Geometry from upstream V0.07 board; our V0.06 panel/board not verified. Portable renderer preview only; separate upstream emulator available via tools/flux.py."
     }
   ]
 }

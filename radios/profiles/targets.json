@@ -44,7 +44,7 @@
       "flash_limit_bytes": null,
       "module_abi": null,
       "rx_services": [],
-      "note": "Identify physical hardware, memory map and recovery path before enabling a builder."
+      "note": "Our V0.06 UV-21 has matching CPS and KDH replies, but physical MCU/board and startup-page recovery remain unverified. Build the separate upstream reference target instead."
     },
     {
       "id": "display-lab",
@@ -60,6 +60,24 @@
       "module_abi": null,
       "rx_services": [],
       "note": "Native host display preview; synthetic panels are not radio firmware targets."
+    },
+    {
+      "id": "uv21-at32f421-reference",
+      "status": "reference-only",
+      "mcu": "AT32F421",
+      "cpu": "cortex-m4",
+      "compiler_target": "thumbv7em-none-eabi",
+      "rf": "FD6818/BK4819-family (upstream reference)",
+      "display_profile": "uv21-at32f421-reference",
+      "builder": "uv21-pinned-reference",
+      "pack_target": null,
+      "flash_limit_bytes": 61440,
+      "ram_limit_bytes": 16384,
+      "module_abi": "upstream-uv21 (not K6-compatible)",
+      "rx_services": [],
+      "flash_allowed": false,
+      "upstream_revision": "e8de83fa0574040a6309ad1a6a295b3977690027",
+      "note": "Upstream V0.07 reference only; our V0.06 board is not established. Native base build and emulator, never a physical flash target."
     }
   ]
 }

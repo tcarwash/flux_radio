@@ -496,3 +496,40 @@ The existing K6 firmware does not link this implementation.
 
 The combined 70-test regression suite and native ASan/UBSan checks passed;
 SURF, SURFAUTO and SURFKEYS SHA-256 hashes are unchanged.
+
+### Pinned UV-21 reference build (no digital voice by default)
+
+The physical V0.06 UV-21 Pro V4 remains unidentified; its CPS and KDH replies
+match the upstream V0.07 board, not a proof of identical hardware. No
+physical flash target is enabled. The new `uv21-at32f421-reference` target
+builds a pinned Blowfang snapshot (e8de83fa0574040a6309ad1a6a295b3977690027)
+without merging divergent upstream common files into the K6 tree.
+
+Use a separate clean upstream checkout at that revision:
+
+    python tools/flux.py plan --target uv21-at32f421-reference base
+    python tools/flux.py build --target uv21-at32f421-reference --source /path/to/reference base
+    python tools/flux.py emulate --target uv21-at32f421-reference --source /path/to/reference
+
+The reference emulator defaults to loopback port 5057. It uses the upstream
+board model and synthetic signals. The portable Display Lab has a matching
+128x160 RGB565 reference profile, not a physical LCD test.
+
+The default build extracts the relevant upstream files to a temporary tree
+and applies the checked-in lean overlay; it never changes the pinned source
+or links Sotto. The signed serial module loader and its 12 KiB shared arena,
+SURF and board drivers remain. The Sotto console command explicitly refuses
+the request; no DV receive or DV-mediated over-air module delivery. Optional
+`--sotto` on build/emulate selects the unchanged upstream full base and
+requires the pinned Sotto submodule. The lean output goes to the separate
+ignored build/flux-lean directory in the reference checkout. Neither path
+offers flashing. The underlying upstream tools are not a recovery guarantee.
+
+Measured using the same toolchain: full 43,372 B flash / 13,260 B static
+RAM, lean 24,456 B flash / 12,864 B static RAM; 36,984 B flash and 3,520 B
+RAM remaining in the lean linker budget (not measured runtime stack margin).
+The lean emulator boots SURF, refuses Sotto, and runs a signed cable hello
+module with the emulated chip ID 4829 and receive-state register check.
+The optional regression test requires FLUX_UV21_REFERENCE pointing to the
+pinned checkout. Physical compatibility and original V0.06 startup-page
+reconstruction remain outstanding.

@@ -84,3 +84,34 @@ def test_bad_reports(tmp_path):
         f.write(".text 1 0\n")
     with pytest.raises(ValueError):
         flux.linked_sizes(path)
+
+
+def test_uv21_reference_dispatch(monkeypatch, capsys):
+    from flux_uv21_reference import TARGET
+    calls = []
+    monkeypatch.setattr(flux.uv21, "build", lambda source, sotto: calls.append((source, sotto)) or {"flash_allowed": False})
+    assert flux.main(["build", "--target", TARGET, "--source", "/tmp/reference", "base"]) == 0
+    assert calls[-1] == (Path("/tmp/reference"), False)
+    assert flux.main(["build", "--target", TARGET, "--source", "/tmp/reference", "base", "--sotto"]) == 0
+    assert calls[-1][1] is True
+    assert flux.main(["plan", "--target", TARGET, "base"]) == 0
+    for args in (["build", "--target", TARGET, "scan"],
+                 ["build", "--target", TARGET, "base", "--iq"],
+                 ["build", "--target", "k6-fd6818b", "base", "--sotto"]):
+        with pytest.raises(SystemExit):
+            flux.main(args)
+    assert len(calls) == 2
+
+
+def test_uv21_reference_budget():
+    import struct
+    from flux_uv21_reference import inspect_image
+    image = struct.pack("<II", 0x20004000, 0x08001009) + bytes(8)
+    report = ".text 12 134221824\n.data 4 536870912\n.bss 12 536870916\n"
+    r = inspect_image(image, report)
+    assert r["flash_bytes"] == 16 and r["static_ram_bytes"] == 16
+    assert r["flash_allowed"] is False
+    with pytest.raises(ValueError):
+        inspect_image(bytes(16), report)
+    with pytest.raises(ValueError):
+        inspect_image(image, report.replace(".bss 12", ".bss 16384"))
