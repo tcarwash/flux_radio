@@ -193,3 +193,26 @@ this to inspect `build/aura-fd6818b-port` after another variant's
 build; the latter may contain B-chip API/guards, which is NOT the
 original build's source. Preserve separate original-chip KUL2/PA
 safety checks. See `docs/flux-k6-first-restoration.md`.
+
+### FD6818B hardware SURF FIX trial and live UI restoration
+
+The FD6818B on stable AIOC `e6af84bd` has an extra RX-only `SURF FIX`
+API16 module in **KUL2 slot 27**, installed with `tools/k6_surf_trial.py`
+after verified full 2-MiB SPI backup. Original SURF slot 0 and all other
+28 pre-existing objects remain unchanged; private backup and install
+receipt live under `~/radio-backups/k6-fd6818b-pre-surf-fix-20261209/`.
+The original orange FD6818 AIOC `2bbaa2ec` was not contacted.
+The restored live-serial CLI and `tools/k6_module_ui_lab.py` can
+screenshot, queue keys and confirm TX-off standby. **This does NOT
+prove a module actually executed.** A direct physical RUN of the
+9,620-byte SURF FIX in slot 27 returned **-4**: 11,776-B arena minus
+1,040-B live LCD reserve minus 9,644-B image leaves only 1,092-B
+scratch, less than the 1,500-B SURF state. Current trial CLI refuses
+reinstallation of an image that cannot meet the scratch budget.
+Do not promote the current 119,584-byte four-pack as a replacement for
+firmware `773cac6cbea9e419`: it lacks the verified live serial,
+LCD and native module UI path. The existing running 122,840-byte
+firmware also has only 40 bytes flash headroom, below the production
+512-byte limit. The strict xfailed integration tests intentionally
+track the missing installer, C envelope and firmware UI paths.
+See `docs/flux-k6-first-restoration.md` for measurements and gating.

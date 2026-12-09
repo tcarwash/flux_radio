@@ -187,11 +187,14 @@ def check_surf_report(report_path: Path, spec: dict) -> dict:
             "new_failures": [], "all_surf_regressions_resolved": failed == 0}
 
 
-def check_live_reference(spec: dict, host_cli: Path = ROOT / "tools/k6_live.py") -> dict:
-    """Inventory host commands without executing or contacting a radio.
+def check_live_reference(spec: dict, host_cli: Path = ROOT / "tools/k6_live.py",
+                         candidate_image: Path | None = None) -> dict:
+    """Inventory host commands and candidate image signatures without radio I/O.
 
-    Host command presence is not linked firmware capability evidence. The
-    observed feature list is from the physical reference, not the candidate.
+    The observed feature list is from the physical B-chip reference.
+    Binary signatures are only negative feature evidence: their *absence*
+    proves this linked image cannot implement the observed command
+    framing; their presence NEVER certifies a functioning service.
     """
     reference = spec["live_reference"]
     tree = ast.parse(host_cli.read_text())
@@ -200,9 +203,39 @@ def check_live_reference(spec: dict, host_cli: Path = ROOT / "tools/k6_live.py")
                 and node.func.attr == "add_parser" and node.args
                 and isinstance(node.args[0], ast.Constant)
                 and isinstance(node.args[0].value, str)}
+    # The current CLI generates two explicit action parsers in one for-loop:
+    # for name in ("install-module", "remove-module"): sub.add_parser(name)
+    # A literal-call-only scanner misses both despite their real presence.
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.For)
+                and isinstance(node.target, ast.Name)
+                and isinstance(node.iter, (ast.Tuple, ast.List))
+                and all(isinstance(el, ast.Constant) and isinstance(el.value, str)
+                        for el in node.iter.elts)):
+            continue
+        if any(isinstance(call, ast.Call)
+               and isinstance(call.func, ast.Attribute)
+               and call.func.attr == "add_parser"
+               and call.args
+               and isinstance(call.args[0], ast.Name)
+               and call.args[0].id == node.target.id
+               for statement in node.body for call in ast.walk(statement)):
+            commands.update(el.value for el in node.iter.elts)
     missing = sorted(set(reference["required_host_commands"]) - commands)
+    signatures = {"live_v1_framing": b"FLXLV1",
+                  "capability_record": b"FLCP",
+                  "lcd_snapshot_record": b"FLSC"}
+    evidence = None
+    if candidate_image is not None:
+        linked = candidate_image.read_bytes()
+        evidence = {name: marker in linked for name, marker in signatures.items()}
     return {"reference_build_id": reference["observed_build_id"],
             "required_firmware_features": reference["required_features"],
+            "candidate_binary_signatures": evidence,
+            "candidate_missing_binary_signatures": (
+                sorted(name for name, present in evidence.items() if not present)
+                if evidence is not None else None),
+            "core_flash_promotion_allowed": False,
             "missing_host_commands": missing,
             "host_command_inventory_complete": not missing,
             "candidate_firmware_capabilities_verified": False,
@@ -219,7 +252,7 @@ def audit(pack: Path, catalog: Path, original_image: Path,
     c = check_catalog(catalog, pack, spec)
     o = check_original(original_image, original_receipt, spec)
     surf = check_surf_report(surf_results,spec) if surf_results else None
-    live = check_live_reference(spec)
+    live = check_live_reference(spec, candidate_image=pack / "firmware.bin")
     return {
         "schema": 1,
         "project": spec["project"],

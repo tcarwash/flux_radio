@@ -233,6 +233,41 @@ def test_surf_report_disallows_silent_regressions(tmp_path):
         gate.check_surf_report(log,spec)
 
 
+def test_dynamic_live_cli_registration_counts_as_commands(tmp_path):
+    spec=json.loads(gate.SPEC.read_text())
+    script=tmp_path/"k6_dynamic.py"
+    commands=list(spec["live_reference"]["required_host_commands"])
+    static=[name for name in commands if name not in ("install-module","remove-module")]
+    script.write_text("import argparse\np=argparse.ArgumentParser()\n" +
+                      "".join(f"p.add_parser({name!r})\n" for name in static) +
+                      "for name in ('install-module','remove-module'):\n"
+                      "    p.add_parser(name)\n")
+    result=gate.check_live_reference(spec,host_cli=script)
+    assert result["host_command_inventory_complete"]
+    assert result["missing_host_commands"]==[]
+
+
+def test_live_firmware_signatures_are_negative_guards_not_attestation(fixtures, tmp_path):
+    spec=json.loads(gate.SPEC.read_text())
+    pack,catalog,original,receipt=fixtures
+    candidate=pack/"firmware.bin"
+    result=gate.check_live_reference(spec,candidate_image=candidate)
+    assert result["candidate_missing_binary_signatures"]==[
+        "capability_record", "lcd_snapshot_record", "live_v1_framing"]
+    assert not result["core_flash_promotion_allowed"]
+    assert not result["candidate_firmware_capabilities_verified"]
+
+    # All three markers present would still NOT imply real hardware
+    # functionality, module UI behavior or permission to flash.
+    mock=tmp_path/"mock.bin"
+    mock.write_bytes(b"FLXLV1FLCPFLSC")
+    result=gate.check_live_reference(spec,candidate_image=mock)
+    assert result["candidate_missing_binary_signatures"]==[]
+    assert all(result["candidate_binary_signatures"].values())
+    assert result["core_flash_promotion_allowed"] is False
+    assert result["candidate_firmware_capabilities_verified"] is False
+
+
 def test_live_reference_reveals_missing_commands_without_claiming_firmware_parity(tmp_path):
     spec=json.loads(gate.SPEC.read_text())
     path=tmp_path/'live.py'

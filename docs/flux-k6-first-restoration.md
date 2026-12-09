@@ -307,3 +307,94 @@ safety gates intact. Reconcile the normal Base defaults (`e2e376c2`),
 remote module UI (`0d96a046`), catalog and rigctl, then rebuild at the
 512-byte headroom floor and verify exact candidate capability evidence.
 Do not flash the older four-pack as a supposedly restored reference.
+
+## December 9 afternoon: hardware SURF FIX installed, core deliberately unchanged
+
+Following the verified 2 MiB SPI backup of the FD6818B on AIOC
+`e6af84bd`, the complete original KUL2 bank (512 KiB) and calibration
+sector were reread and compared byte-for-byte. Private backup:
+`~/radio-backups/k6-fd6818b-pre-surf-fix-20261209/full-spi-before-surf-restoration.bin`,
+SHA-256 `d6699a6e867e83a6b3699fc6f757b8e2177f73cd853de22723cf15e28ba5f957`.
+The old slot-0 SURF module is separately backed up. All 28 existing
+KUL2 records are preserved.
+
+`tools/k6_surf_trial.py` was created for a **backed-up, opt-in,
+non-replacing** installation of the exact corrected SURF source with
+launcher name `SURF FIX`. The installed K6M1/API16 module has 9,620 B
+of native code and occupies **slot 27** (9,644 B serialized envelope).
+The radio reported `K6 LIB put slot=27 r=9644`; direct readback matched
+the installed image exactly. All 28 prior KUL2 objects and calibration
+were still byte-identical afterward. A subsequent cable handshake
+showed 29 records, the original SURF still in slot 0, SURF FIX still
+in slot 27, and firmware build ID unchanged. See private
+`surf-fix-slot27-trial.json` next to the SPI backup for receipt.
+
+The running firmware has advanced live serial with module-native
+LCD screenshots, virtual keys and native run/cancel. The first remote
+trial of slot 27 captured three LCD frames (lit pixels 1187, 955, 989),
+accepted virtual keys `1` and `2`, and returned to
+`standby_idle=true`, `transmitting=false` after `EXIT`. **That did
+NOT establish successful SURF execution.** A direct, independently
+collected `RUN 27` completion subsequently returned **-4**, with
+`load=9620`, `returned=true`, no module reports. The earlier
+screenshots and keys therefore exercised the host UI transport, not a
+running SURF scanner. The radio remained safe, and both VFOs were
+unchanged. Repeated native-module tests must capture an explicit
+return code, not infer success from screenshots or standby alone.
+
+The cause is a confirmed **runtime scratch deficit** on the existing
+live-UI firmware `773cac6cbea9e419`: module arena 11,776 B, reserved
+LCD callback/host stack area 1,040 B, aligned SURF FIX image 9,644 B,
+leaving **1,092 B scratch**. The required `sf_t` alone is **1,500 B**,
+before allocating any remembered peaks (8 B each). Reproduction in
+the Cortex-M0 emulator with that exact scratch limit also returns
+**-4** before generating module reports. The current 9,620-B code
+therefore cannot run usefully in that build, even though the KUL2
+installer accepts its image. See the now fail-closed runtime budget
+gate in `tools/k6_surf_trial.py`. The trial remains isolated in
+slot 27; original SURF slot 0 and calibration are preserved.
+**Do not count the four historical SURF fixes as physically
+qualified until a size/scratch-safe variant runs, exits with an
+explicit success code, and passes actual RF tests.**
+
+The same live control and bounded module UI code are now restored in
+the integration checkout:
+
+- `tools/k6_live.py`, `tools/k6_live_v2.py`, `tools/k6_mic_result.py`;
+  existing `cw-watchdog` host command preserved.
+- `tools/k6_module_ui_lab.py` runs receive-only SURF slots 0/27 by
+  default, requires an **explicit port** and an opt-in for other slots,
+  validates logical keys **before** opening any cable (rejects PTT),
+  checks no transmitting/sleeping and idle state before launching,
+  and requires a module completion event **or** separate TX-off idle
+  status after EXIT. Output is a real screenshot, not an emulated one.
+- The live transport and safety tests cover v2 binary-safe framing,
+  CRC/sequence/partial screenshot rejection, virtual-key policy,
+  UART read bounds, module-UI completion and the conservative CLI.
+
+**Six parity tests are explicitly marked strict expected failures**,
+not silently skipped or deleted. Four cover missing native live
+installer/reporting routes (`k6_install.live_ready`, `live_load`,
+`report_library`); one covers the missing K6 C `km_live_verify` RAM
+module envelope verifier; one covers opt-in native-module remote UI
+**firmware** overlay wiring. The high-level host CLI can expose a
+command while the underlying integration firmware lacks it, so these
+remain acceptance blockers. The old live hardware candidate image
+at 122,840 B had only **40 B** flash headroom; it is not releasable
+under the usual 512-B rule, but its presence proves the earlier K6
+experience must be preserved. It has build ID `773cac6cbea9e419` and
+SHA-256 `324e153d451d5a39111e36de6af04492ae57e20f2b1505e1a0b3b6fb356c8450`;
+a provenance-marked rollback *candidate*, not MCU readback, is saved
+at `~/radio-backups/k6-fd6818b-pre-surf-fix-20261209/`.
+
+The new 119,584-B Base/Scan/Designer/Data four-pack has 3,296 B of
+headroom, but its binary **does not contain** the previous firmware's
+`FLXLV1`, `FLCP` or `FLSC` command/screenshot signatures. The source
+restoration gate records these negative observations and **refuses
+core promotion** until linked firmware, host flows, device capability
+records and real RF/UI behavior have been independently verified. The
+absence of a binary signature proves a needed framing path is missing;
+its presence alone would NOT establish functional parity. The original
+FD6818 orange K6 was **powered off and never accessed** during this
+hardware pass. No new K6 core firmware was flashed, and no radio TX
+was performed.
