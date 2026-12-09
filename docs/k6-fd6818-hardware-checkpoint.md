@@ -34,6 +34,14 @@ from the first FD6818B Flux K6. No opening of either radio.
   These are direct physical readings; the screen controller itself
   has not been independently identified. The SC5260 profile remains
   a conservative preview assumption.
+* The first full SPI image is populated with stock fonts in
+  0x010000-0x08FFFF, a 1024-byte boot image at 0x0C0000, and
+  nonblank factory content/voice prompts through 0x14FFFF.
+  Sectors 0x150000-0x1FFFFF are blank. Do **not** assume the
+  Flux module-store area starting at 0x0F0000 is expendable:
+  on this original stock image it overlaps populated vendor
+  resources. A future conversion needs an explicit migration
+  and retention plan, not a silent first-boot format.
 * The 128 KiB MCU flash's first read contains the original 8 KiB
   bootloader; page 0 of the application reads back as the 911-byte
   diagnostic plus padding. Stock code remains in subsequent pages
