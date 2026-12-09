@@ -17,6 +17,26 @@
   Designer and build/install tooling target-aware and consistent with the
   same feature model.
 
+## K6-first restoration gate (current priority)
+
+- **Restore and physically qualify the K6 reference experience before
+  new UV-21 userland features.** See `docs/flux-k6-first-restoration.md`
+  and `config/flux-k6-restoration-baseline.json`. The canonical
+  checkout runs `tools/flux_k6_restoration.py --pack <staged-fourpack>`
+  to check the FD6818B four-pack, 12 visible K6 catalog bundles,
+  original FD6818 RX-only image boundaries and artifact hashes.
+- The source restoration checkpoint **does not certify actual radio
+  behavior or unlock UV-21**. The four K6 SURF regressions (refresh
+  key latency, pulsed caret, HOLD and MONITOR caret height) remain
+  explicit physical/userland restoration blockers. Protect
+  signed module storage, the VFO/settings experience, navigation,
+  Designer, Data RX and optional Sotto/PWM behavior.
+- New portable abstractions must preserve K6M and K6 firmware linked
+  resources and real module behavior first; continue UV-21 emulator
+  infrastructure only where it cannot weaken the reference baseline.
+  UV-21 must join the existing Flux app/pack/catalog, not implement
+  another independent shell.
+
 ## Unified portability integration
 
 - Current coordination point: `integration/flux-portability-20261208`

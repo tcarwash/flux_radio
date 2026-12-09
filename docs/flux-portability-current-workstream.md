@@ -1,5 +1,14 @@
 # Flux portability — unified working checkpoint
 
+> **Latest work priority (December 9, 2026):** K6-first reference
+> restoration before more UV-21 application work. See
+> `docs/flux-k6-first-restoration.md`; its validated FD6818B
+> Base+Scan+Designer+Data package, restored native K6 catalog and
+> original FD6818 RX-only safety checks are the active source gate.
+> Physical K6 acceptance and four historical SURF regressions remain
+> open. This takes precedence over earlier "next UV-21 SURF" notes
+> below; preserve them as research history, not current instructions.
+
 **Active coordination:** this Flux portability conversation and
 `integration/flux-portability-20261208`, at
 `/storage5/dev/flux-portability-integration-20261208`.

@@ -111,6 +111,15 @@ they do not select or load another board's drivers.
 
 ## Migration and priorities
 
+**Current user-selected sequencing (December 9, 2026):** first finish
+the reusable multi-radio architecture, restore the K6 FD6818B and
+original FD6818 to the intended working Flux baseline, and verify the
+complete K6 catalog/installer and on-device behavior. **Only then**
+resume feature-level UV-21 porting using the very same Flux userland.
+See [K6-first restoration gate](flux-k6-first-restoration.md) for the
+versioned build/catalog contract, historical SURF failures, physical
+acceptance and explicit UV-21 rollout boundary.
+
 Keep the existing K6 working while porting the original Flux userland
 incrementally. The UV-21 Pro V4 and additional K6 revisions are hardware
 backends for the same platform, not separate applications. Future radios

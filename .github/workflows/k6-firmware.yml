@@ -35,6 +35,13 @@ jobs:
           python -m pip install -r requirements.txt pytest unicorn
       - name: Verify generated capability command definitions
         run: python -m pytest -q tests/test_k6_capability_query.py
+      - name: Protect K6 reference catalog, chip policy and restore gate
+        run: >-
+          python -m pytest -q
+          tests/test_flux_k6_restoration.py
+          tests/test_k6_catalog_compatibility.py
+          tests/test_k6_local_catalog.py
+          tests/test_k6_target_packs.py
       - name: Build and verify cable-only starter
         run: |
           python tools/flux.py build --target k6-fd6818b ${{ matrix.packs }} --tx-profile ${{ matrix.tx }} --output firmware/k6-aura/out-fd6818b/starter
