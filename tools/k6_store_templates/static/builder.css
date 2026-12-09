@@ -122,3 +122,39 @@
 .tx-profile-card input{margin-top:3px;accent-color:var(--acid)}
 .tx-profile-card strong,.tx-profile-card small{display:block}
 .tx-profile-card strong{font-size:12px}.tx-profile-card small{margin-top:4px;color:var(--muted);font-size:10px}
+
+/* Target-aware Designer. Native K6T editor stays fixed at 128x64;
+   the second pane is a separate responsive target preview (no fake
+   UV-21 theme-install support or 90-degree rotation). */
+.studio-target-selector{display:flex;flex-wrap:wrap;align-items:end;gap:12px;
+  border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0}
+.studio-target-selector label{display:flex;flex-direction:column;gap:5px;
+  color:var(--muted);font-size:11px;min-width:150px}
+.studio-target-selector select{background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:6px;padding:7px;max-width:100%}
+.studio-target-caption{font-size:11px;color:var(--muted);margin-left:auto}
+.studio-target-panel{margin:16px 0 10px;padding:12px;border:1px solid var(--line);
+  border-radius:9px;background:var(--surface)}
+.studio-target-panel .section-heading{align-items:center;margin-bottom:10px}
+.studio-target-panel h3{font-size:14px;margin:0}
+.studio-target-frame{display:flex;align-items:flex-start;justify-content:center;
+  background:#17201d;padding:16px;border:2px solid #3e5247;border-radius:10px;
+  min-height:160px;overflow:auto;max-height:60vh}
+.studio-target-frame svg{width:min(100%, 360px);max-width:100%;height:auto;min-width:128px;
+  max-height:50vh;image-rendering:pixelated;shape-rendering:crispEdges;
+  background:#0c1317;box-shadow:0 0 0 2px #060a0b}
+.studio-target-panel [data-target-preview-badge]{white-space:nowrap}
+.studio-target-palettes{margin-top:12px;padding:12px;border:1px solid var(--line);
+  border-radius:8px}
+.studio-target-palettes h3{margin:0 0 12px;font-size:14px}
+.studio-palette-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));
+  gap:10px;margin-bottom:10px}
+.studio-palette-fields label{display:flex;align-items:center;justify-content:space-between;
+  gap:8px;font-size:11px;text-transform:capitalize}
+.studio-palette-fields input[type=color]{width:50px;height:32px;cursor:pointer;
+  background:transparent;border:1px solid var(--line);border-radius:6px}
+@media(max-width:500px){
+  .studio-target-selector{display:grid;grid-template-columns:1fr}
+  .studio-target-caption{margin-left:0}
+  .studio-target-frame{padding:8px}
+}

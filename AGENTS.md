@@ -66,3 +66,14 @@
   Never present the staged `.code.bin` files as installable or signed:
   CPU/ABI, RX capabilities, module-arena budget and physical acceptance
   are separate gates. Preserve the existing native UV-21 catalog path.
+
+## Portable Designer preview and package safety
+
+- `/themes` edits the original 128x64 native K6T design, then previews
+  semantic VFO/SURF roles through `theme-target-preview.js` on the real
+  K6 and UV-21 device profiles. Do not present the browser UV-21 view as
+  physical RF/screen evidence or interpret K6 mono pixels as UV-21 color.
+- Portable `.fluxdesign.json` is versioned **design source only**. Keep
+  native `.fluxtheme` K6T routes and K6 signed-theme storage unchanged.
+  UV-21 native Designer install/runtime is not yet implemented or signed.
+  See `docs/flux-designer-portable.md` for validation gates.

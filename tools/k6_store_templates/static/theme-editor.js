@@ -53,6 +53,9 @@
     }
   });
   const layers = window.FluxLayers.create(editor,q('[data-editor-screen]'),{active:setActive,update,legacy:()=>({border:border.checked,rail:rail.checked,rows})});
+  // The K6 128x64 canvas remains the only native K6T editor. The target
+  // preview consumes the *same* live layout and semantic color roles.
+  const targetPreview = window.FluxTargetPreview.create(editor,layout);
   function setActive(x){active=x;layout.setActiveSide(x);editor.querySelectorAll('[data-editor-vfo]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.editorVfo)===active)));}
   try { saved = JSON.parse(localStorage.getItem(key) || '[]').filter(x => x && typeof x.name === 'string' && valid(x.token)).map(x => ({...x,source:'browser'})); } catch (_) {}
   const buttons = [];
@@ -98,6 +101,7 @@
     focus.replaceChildren();
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!(rows[Math.floor(i/7)]&(128>>(i%7))))));
     widgets.render();layout.render();layers.render(active);
+    targetPreview.render();
     if(!select)return; // preview/draft state must never rewrite the exported token
     let token,error='';
     try{
@@ -253,6 +257,42 @@
       setTimeout(()=>URL.revokeObjectURL(url),1000);
       message.textContent='Theme package exported. It can be installed into an empty radio library slot with the theme installer.';
     }catch(err){message.textContent=err.message;}
+  });
+  // Cross-platform designs are SOURCE DOCUMENTS, not native K6T/U2M
+  // packages. The server validates tokens, palette and non-installable flags.
+  q('[data-editor-design-export]').addEventListener('click',async()=>{
+    try{
+      const token=actionToken();if(!token)return;
+      const data=new FormData();
+      data.append('theme',token);
+      data.append('name',name.value.trim());
+      data.append('palette',JSON.stringify(targetPreview.palette()));
+      const r=await fetch('/themes/design/export',{method:'POST',body:data});
+      if(!r.ok)throw Error((await r.json()).error||'Portable design export failed');
+      const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');
+      a.href=url;a.download=(name.value.trim()||'flux-theme')+'.fluxdesign.json';
+      a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      message.textContent='Portable design source exported; not an installable radio theme.';
+    }catch(err){message.textContent='Portable export failed: '+err.message;}
+  });
+  q('[data-editor-design-file]').addEventListener('change',async event=>{
+    const file=event.target.files[0];if(!file)return;
+    try{
+      if(file.size>65536)throw Error('Portable design exceeds 64 KiB.');
+      const data=new FormData();data.append('design',file);
+      const r=await fetch('/themes/design/import',{method:'POST',body:data});
+      const result=await r.json();
+      if(!r.ok)throw Error(result.error||'Design import rejected');
+      const design=result.design;
+      targetPreview.setPalette(design.palette);
+      // Rehydrate controls without rewriting the imported source token;
+      // K6T migration/normalization happens only on an actual edit.
+      load(design.source.k6_theme,false);
+      name.value=design.name||'';
+      library.value='';
+      message.textContent='Portable design source loaded. K6 native export remains separate.';
+    }catch(err){message.textContent='Portable import failed: '+err.message;}
+    finally{event.target.value='';}
   });
   const base = q('[data-editor-base]');
   function loadBase(token, select) {

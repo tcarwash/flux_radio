@@ -269,3 +269,29 @@ admission and unsigned target-native staging. It retains the existing
 `flux.py catalog --target uv21` U2M-only commands unchanged. The
 portable staging path publishes atomically and refuses occupied output
 folders, with negative tests for simulated late compiler failure.
+
+## December 9 checkpoint: target-aware Designer web UI
+
+- Existing K6T token, native `.fluxtheme` data format, 128x64 mono editor,
+  custom glyph/layer authoring, named library and K6 builder are preserved.
+  The editor now reads the real K6 B, original K6 and UV-21 display profiles
+  and offers a separate **responsive preview** for each target.
+- The UV-21 preview reflows shared VFO/status widgets at its observed
+  128x160 RGB565 portrait geometry; its synthetic SURF view has a
+  horizontal frequency axis with a waterfall beneath, not a rotated
+  K6 screen or an image of the physical radio.
+- Seven semantic RGB roles are user-editable and browser-persisted.
+  `tools/flux_theme_design.py` validates/version-controls a portable
+  `.fluxdesign.json` **source** file with the original K6 token and
+  explicit `native_installable=false`, `signed=false`, and
+  `physical_tested=false`. The old K6 native package endpoints are
+  unchanged. The UV-21 has no theme installation/runtime adapter.
+- Flask/Designer/K6 package tests: **26 passed**. A real headless Chrome
+  browser test covers both K6 preview targets, the UV-21 VFO/SURF geometry,
+  palette changes, source file export/import and retention of the exact
+  original K6 token after import. See `docs/flux-designer-portable.md`.
+- No firmware, module, theme or radio was flashed/installed in this slice.
+
+Next: a shared target-neutral module view/action service with a safe
+serial-only fallback on the UV-21 U2M ABI, then implement an actual
+UV-21 runtime Designer palette/theme renderer behind a versioned service.

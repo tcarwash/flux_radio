@@ -654,9 +654,42 @@ def create_app(store: ModuleStore | None = None):
     @app.get("/themes")
     def themes_page():
         from k6_feature_packs import THEMES, THEME_EDITOR_PRESETS
+        from flux_theme_design import TARGETS, DEFAULT_PALETTE
+        all_profiles = json.loads((ROOT / "radios/profiles/devices.json").read_text())
+        devices = [d for d in all_profiles["devices"] if d["id"] in TARGETS]
+        if [d["id"] for d in devices] != list(TARGETS):
+            raise ValueError("Designer device profiles missing or out of order")
         return render_template('themes.html', themes=THEMES, theme_editor_presets=THEME_EDITOR_PRESETS,
                                theme_splash_logos=theme_splash_preview_logos(),
-                               theme_boot_splash=theme_boot_splash_bytes())
+                               theme_boot_splash=theme_boot_splash_bytes(),
+                               theme_target_profiles=devices, theme_palette=DEFAULT_PALETTE)
+
+    @app.post("/themes/design/export")
+    def export_portable_theme_design():
+        """Portable source JSON, never K6T/U2M native installer."""
+        from flask import Response
+        from flux_theme_design import build_design
+        try:
+            palette = json.loads(request.form.get("palette", ""))
+            design = build_design(request.form.get("theme", ""),
+                                  palette, request.form.get("name", ""))
+            body = json.dumps(design, indent=2, ensure_ascii=True) + "\n"
+            return Response(body, mimetype="application/json",
+                            headers={"Content-Disposition":
+                                     "attachment; filename=flux-theme-design.fluxdesign.json"})
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            return jsonify(error=str(exc)), 400
+
+    @app.post("/themes/design/import")
+    def import_portable_theme_design():
+        from flux_theme_design import parse_design, MAX_BYTES
+        try:
+            f = request.files.get("design")
+            if f is None: raise ValueError("choose a portable design file")
+            raw = f.stream.read(MAX_BYTES + 1)
+            return jsonify(design=parse_design(raw))
+        except (ValueError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
+            return jsonify(error=str(exc)), 400
 
     # Preserve the existing form endpoint name for templates and callers.
     app.add_url_rule('/profiles', endpoint='plan_profile', view_func=profiles, methods=['POST'])

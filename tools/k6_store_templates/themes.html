@@ -1,9 +1,26 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Theme editor · Flux</title><link rel="stylesheet" href="{{ url_for('static', filename='store.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='builder.css') }}"></head>
 <body>{% with nav_section = 'themes' %}{% include '_navbar.html' %}{% endwith %}
-<main class="layout detail-layout profile-workspace"><p class="eyebrow">RADIO APPEARANCE</p><div class="detail-title"><div><h1>Design your theme</h1><p class="summary">Create, edit, preview and save themes for your radio. Saved themes are available in the <a href="{{ url_for('profiles') }}">firmware builder</a>.</p></div></div>
+<main class="layout detail-layout profile-workspace"><p class="eyebrow">RADIO APPEARANCE</p><div class="detail-title"><div><h1>Design your theme</h1><p class="summary">Edit the native K6 theme and preview shared Flux layouts and color roles on UV-21. K6 themes remain available in the <a href="{{ url_for('profiles') }}">firmware builder</a>; cross-platform designs are source files until a target-specific Designer adapter is validated.</p></div></div>
 <section class="theme-editor" data-theme-editor>
-  <div class="section-heading"><div><p class="eyebrow">DESIGN STUDIO</p><h2>Theme editor</h2></div><span class="badge">128 × 64 LCD</span></div>
+  <div class="section-heading"><div><p class="eyebrow">DESIGN STUDIO</p><h2>Theme editor</h2></div><span class="badge">K6 native · 128 × 64 mono</span></div>
+  <div class="studio-target-selector" role="group" aria-label="Cross-platform Designer preview">
+    <label>Preview radio
+      <select data-target-preview-select aria-label="Preview radio">
+        {% for device in theme_target_profiles %}
+        <option value="{{ device.id }}" data-theme-target="{{ device.id }}" {% if device.id == 'uv21' %}selected{% endif %}>{{ device.label }} · {{ device.display.width }} × {{ device.display.height }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Radio screen
+      <select data-target-preview-view aria-label="Preview radio screen">
+        <option value="vfo">VFO</option>
+        <option value="surf">SURF (horizontal)</option>
+      </select>
+    </label>
+    <span class="studio-target-caption" data-target-preview-evidence></span>
+  </div>
+  <p class="radio-note">The editor canvas remains the native 128 × 64 K6 design. Other radios show a responsive, color-capable <strong>design preview</strong>, not a pixel-stretched K6 screenshot or an installable radio theme.</p>
   <div class="studio-toolbar editor-tabs" role="group" aria-label="Designer mode">
     <button type="button" data-studio-mode="layout" aria-pressed="true">Layout</button>
     <button type="button" data-studio-mode="graphics" aria-pressed="false">Graphics</button>
@@ -33,6 +50,22 @@
           <g data-editor-ghost shape-rendering="crispEdges"></g><g data-editor-draft></g><g data-editor-guide stroke="#597fa3" stroke-width=".25" opacity=".6" style="display:none">{% for x in range(8,128,8) %}<path d="M{{x}} 0V64"/>{% endfor %}{% for y in range(8,64,8) %}<path d="M0 {{y}}H128"/>{% endfor %}</g>
         </g>
       </svg></div></div>
+      <section class="studio-target-panel" data-target-preview-panel aria-label="Cross-device theme preview">
+        <div class="section-heading"><div><p class="eyebrow">SHARED FLUX APPEARANCE</p><h3 data-target-preview-heading>UV-21 · 128 × 160</h3></div><span class="badge" data-target-preview-badge>Preview only</span></div>
+        <div class="studio-target-frame"><svg data-target-preview-screen role="img" aria-label="Responsive Flux theme preview for selected radio" viewBox="0 0 128 160"></svg></div>
+        <p class="radio-note" data-target-preview-status role="status">Preview generated from shared widget roles and the selected device geometry. Not physical firmware rendering.</p>
+      </section>
+      <div class="studio-target-palettes">
+        <h3>Shared color roles · UV-21 RGB565 preview</h3>
+        <div class="studio-palette-fields">{% for role, color in theme_palette.items() %}
+          <label>{{ role|replace('_',' ')|title }} <input type="color" data-theme-color-role="{{ role }}" value="{{ color }}"></label>
+        {% endfor %}</div>
+        <p class="radio-note">Palette values are source-design data. The K6 mono theme uses ink/paper and remains byte-compatible. The UV-21 firmware has no Designer theme installer yet.</p>
+        <div class="editor-library">
+          <button type="button" data-editor-design-export>Export cross-platform .fluxdesign.json</button>
+          <label>Import design <input type="file" data-editor-design-file accept=".fluxdesign.json,.json,application/json"></label>
+        </div>
+      </div>
       <div class="editor-tabs" role="group" aria-label="Preview active VFO"><button type="button" data-editor-vfo="0" aria-pressed="true">VFO A</button><button type="button" data-editor-vfo="1" aria-pressed="false">VFO B</button></div>
       <div class="editor-layout-controls"><label>Preview A <select data-preview-side-mode="a"><option value="vfo">VFO</option><option value="memory">Memory</option></select></label><label>Preview B <select data-preview-side-mode="b"><option value="vfo">VFO</option><option value="memory">Memory</option></select></label><label>Memory display <select data-preview-memory-display><option value="frequency">Frequency</option><option value="name">Name</option><option value="namefreq" selected>Name + frequency</option></select></label></div>
       <p class="radio-note" data-studio-help>Drag widgets. Pink guides indicate aligned edges or centers. Shift-drag moves their parent; Alt bypasses snapping.</p>
@@ -121,7 +154,7 @@
   <details class="editor-layer-controls studio-library" open><summary>Theme library &amp; export</summary>
       <div class="editor-library"><label>Start from a built-in theme <select data-editor-base><option value="">Choose preset</option>{% for key, token in theme_editor_presets.items() %}<option value="{{ token }}" data-theme-id="{{ key }}">{{ "Flux — factory default" if key == "flux" else themes[key].name }}</option>{% endfor %}</select></label><button type="button" data-editor-load-base>Load into editor</button></div>
       <div class="editor-library"><label>Theme name <input data-editor-name maxlength="40" placeholder="My custom theme"></label><button type="button" data-editor-save>Save theme</button><label>Saved themes <select data-editor-library><option value="">Choose saved theme</option></select></label><button type="button" data-editor-delete>Delete saved theme</button></div>
-      <div class="editor-library"><label>Import theme package <input type="file" data-editor-file accept=".fluxtheme,.k6t"></label><button type="button" data-editor-export>Export .fluxtheme</button></div>
+      <div class="editor-library"><label>Import theme package <input type="file" data-editor-file accept=".fluxtheme,.k6t"></label><button type="button" data-editor-export>Export .fluxtheme (K6 native)</button></div>
 <p class="radio-note">Theme data is separate from firmware. Artwork is composed below ordered live widgets. Preview values are not exported.</p>
 <input type="hidden" data-editor-custom value="{{ theme_editor_presets['flux'] }}">
       <p class="radio-note" data-editor-message role="status">Save theme stores a named design on this computer and makes it available in the firmware builder.</p>
@@ -129,4 +162,5 @@
       <div class="editor-library"><label>Share or import theme code <input data-editor-code spellcheck="false" autocomplete="off" aria-label="Theme code"></label><button type="button" data-editor-import>Load code</button></div>
   </details>
 </section>
-</main><script>window.FluxSplashLogos={{ theme_splash_logos|tojson }};window.FluxBootSplash={{ theme_boot_splash|tojson }};</script><script src="{{ url_for('static', filename='layer-editor.js') }}" defer></script><script src="{{ url_for('static', filename='theme-widgets.js') }}" defer></script><script src="{{ url_for('static', filename='lcd-fonts.js') }}" defer></script><script src="{{ url_for('static', filename='layout-editor.js') }}" defer></script><script src="{{ url_for('static', filename='theme-editor.js') }}" defer></script></body></html>
+</main><script>window.FluxSplashLogos={{ theme_splash_logos|tojson }};window.FluxBootSplash={{ theme_boot_splash|tojson }};window.FluxThemeProfiles={{ theme_target_profiles|tojson }};window.FluxThemeDefaultPalette={{ theme_palette|tojson }};</script><script src="{{ url_for('static', filename='layer-editor.js') }}" defer></script><script src="{{ url_for('static', filename='theme-widgets.js') }}" defer></script><script src="{{ url_for('static', filename='lcd-fonts.js') }}" defer></script><script src="{{ url_for('static', filename='layout-editor.js') }}" defer></script><script src="{{ url_for('static', filename='theme-target-preview.js') }}" defer></script>
+<script src="{{ url_for('static', filename='theme-editor.js') }}" defer></script></body></html>
