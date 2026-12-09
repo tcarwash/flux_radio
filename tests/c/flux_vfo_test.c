@@ -49,10 +49,10 @@ int main(void) {
     assert(!flux_vfo_valid(UINT32_MAX,bands,3));
     assert(!flux_vfo_valid(100000000,bands,3));
     assert(!flux_vfo_valid(145000000,0,0));
-    flux_vfo_init(&v,519995000u,146520000u);
+    flux_vfo_init(&v,520000000u,146520000u);
     press(&v,'V');
     assert(press(&v,'U')&FLUX_VFO_REJECTED);
-    assert(flux_vfo_current(&v)==519995000u);
+    assert(flux_vfo_current(&v)==520000000u);
     flux_vfo_init(&v,108000000u,146520000u);
     press(&v,'V');
     assert(press(&v,'D')&FLUX_VFO_REJECTED);
