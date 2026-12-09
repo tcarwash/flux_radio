@@ -28,6 +28,35 @@ BANK_END = 0x190000
 CHIP_BYTES = 0x200000
 ALLOWED_TRIAL_SLOTS = (27, 28, 29, 30)
 IMAGE_NAME = "SURF FIX"
+# The live reference build reserves a separate LCD callback stack. The
+# physical module arena is not all available for image + scratch.
+LIVE_REFERENCE_BUILD = "773cac6cbea9e419"
+LIVE_ARENA_BYTES = 11776
+LIVE_LCD_RESERVE_BYTES = 1040
+SURF_STATE_BYTES = 1500
+SURF_PEAK_BYTES = 8
+
+
+def runtime_budget(code_bytes: int) -> dict:
+    """Conservative resource model for the observed live B-chip firmware."""
+    if type(code_bytes) is not int or code_bytes <= 0:
+        raise ValueError("invalid SURF code size")
+    image_aligned = (code_bytes + 24 + 3) & ~3
+    scratch = max(0, LIVE_ARENA_BYTES - LIVE_LCD_RESERVE_BYTES - image_aligned)
+    peaks = min(128, max(0, scratch - SURF_STATE_BYTES) // SURF_PEAK_BYTES)
+    return dict(arena_bytes=LIVE_ARENA_BYTES, image_aligned_bytes=image_aligned,
+                reserved_bytes=LIVE_LCD_RESERVE_BYTES, scratch_bytes=scratch,
+                state_bytes=SURF_STATE_BYTES, peak_capacity=peaks,
+                state_fits=scratch >= SURF_STATE_BYTES,
+                functional_budget_ok=peaks > 0)
+
+
+def require_runtime_budget(code_bytes: int) -> dict:
+    budget = runtime_budget(code_bytes)
+    if not budget["functional_budget_ok"]:
+        raise ValueError(f"SURF runtime scratch budget insufficient: {budget}; "
+                         "do not install a module that cannot retain peaks")
+    return budget
 
 
 def sha(data: bytes) -> str:
@@ -44,7 +73,9 @@ def build_trial() -> tuple[bytes, int]:
     text = ("#define K6_MODULE_LEVEL 16\n"
             "#define K6_MODULE_OPT z\n"
             '#define K6_NAME "SURF FIX"\n'
-            f'#include "{source}"\n')
+            f'#include "{source}"\n'
+            f'_Static_assert(sizeof(sf_t) == {SURF_STATE_BYTES}, "update scratch model");\n'
+            f'_Static_assert(sizeof(pm_t) == {SURF_PEAK_BYTES}, "update peak model");\n')
     with tempfile.TemporaryDirectory(prefix="flux-surf-trial-") as tmp:
         wrapper = Path(tmp) / "surf_fix_trial.c"
         wrapper.write_text(text)
@@ -108,6 +139,9 @@ def live_trial(port: str, expected_build: str, backup: Path,
     if b"SURF" not in previous[0]:
         raise ValueError("original slot 0 does not look like SURF")
     code, entry = build_trial()
+    if expected_build != LIVE_REFERENCE_BUILD:
+        raise ValueError("no verified runtime scratch model for this firmware build")
+    require_runtime_budget(len(code))
     serial = serial.Serial(port=None, baudrate=115200, timeout=.01,
                            write_timeout=2)
     serial.port = port
@@ -216,6 +250,10 @@ def main(argv=None):
         code, entry = build_trial()
         print(f"Dry-run candidate: SURF FIX {len(code)} bytes, API16, "
               f"entry {entry}, SHA-256 {sha(code)}")
+        budget = runtime_budget(len(code))
+        print("Live-reference runtime budget:", json.dumps(budget, sort_keys=True))
+        if not budget["functional_budget_ok"]:
+            print("BLOCKED: image fits the loader, but its runtime scratch budget does not.")
         if not args.apply:
             print("NO radio opened or written; --apply and explicit verified "
                   "radio fields required for physical trial.")

@@ -17,6 +17,7 @@ def test_cli_without_apply_never_opens_a_radio():
     assert r.returncode == 0, r.stderr
     assert "NO radio opened or written" in r.stdout
     assert "SURF FIX" in r.stdout
+    assert "BLOCKED: image fits the loader" in r.stdout
 
 
 def test_native_trial_code_same_surf_source_with_distinct_launcher_name():
@@ -79,3 +80,31 @@ def test_read_only_bank_parse_original_location_receipts():
         trial.original_objects(bytes(512*1024))
     with pytest.raises(ValueError):
         trial.original_objects(bytes(100))
+
+
+def test_live_reference_budget_reserves_callback_stack_and_alignment():
+    budget=trial.runtime_budget(9620)
+    assert budget['image_aligned_bytes']==9644
+    assert budget['scratch_bytes']==1092
+    assert budget['state_bytes']==1500
+    assert budget['peak_capacity']==0
+    assert not budget['state_fits']
+    with pytest.raises(ValueError,match='runtime scratch budget insufficient'):
+        trial.require_runtime_budget(9620)
+    # Exact state fit is not sufficient for a useful peak tracker.
+    assert trial.runtime_budget(9212)['state_fits']
+    assert not trial.runtime_budget(9212)['functional_budget_ok']
+    assert trial.require_runtime_budget(9204)['peak_capacity']==1
+    assert trial.runtime_budget(8188)['peak_capacity']==128
+    assert trial.runtime_budget(8189)['peak_capacity']==127
+
+
+def test_exact_trial_binary_reproduces_physical_scratch_failure():
+    from test_k6_i2s import run, START
+    code, entry=trial.build_trial()
+    lcd={}
+    ret, said, _, writes=run(START,code=(code,entry),level=16,lcd=lcd,
+                             spare=trial.runtime_budget(len(code))['scratch_bytes'])
+    assert ret==-4
+    assert not lcd.get('frames')
+    assert not said and not writes
