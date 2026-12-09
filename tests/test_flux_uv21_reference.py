@@ -220,41 +220,45 @@ b=board.UV21Board(p.read_bytes(),syms,
     band=[board.Station('wx',162550000,-72)],noise_db=0)
 assert 'boot done' in b.run(until='boot done',limit=300000000)
 assert until(b,'flux home',5)[0]
+def action(key,expected):
+    log=tap(b,key,.2)
+    if expected not in log:
+        m,rest=until(b,re.escape(expected),4)
+        assert m,(log+rest)[-450:]
+    return b.tuned_hz()
+def toggle_vfo_mode():
+    # The upstream keypad produces the VFO/MR action on KEV_SINGLE
+    # after release, not on the 'key id' log generated at keydown.
+    addr=syms['station_vfo']+10
+    was=b.mu.mem_read(addr,1)
+    tap(b,'VM',.25)
+    for _ in range(20):
+        if b.mu.mem_read(addr,1)!=was:return
+        wait(b,.15)
+    raise AssertionError('VFO/MR release event was never delivered')
 # A/B selection and real tuning both operate through the physical RF adapter.
-log=tap(b,'AB',.2)
-assert 'flux vfo slot=1 hz=08bbb7c0' in log,log
-assert b.tuned_hz()==146520000
-tap(b,'VM',.2)
-log=tap(b,'UP',.2)
-assert 'flux vfo slot=1 hz=08bbcb48' in log,log
-assert b.tuned_hz()==146525000
-tap(b,'VM',.2)
+assert action('AB','flux vfo slot=1 hz=08bbb7c0')==146520000
+toggle_vfo_mode()
+assert action('UP','flux vfo slot=1 hz=08bbcb48')==146525000
+toggle_vfo_mode()
 # Six out-of-band digits cannot change the radio.
 for digit in '799999':
     tap(b,digit,.1)
-log=tap(b,'MENU',.2)
-assert 'flux vfo rejected' in log,log
+action('MENU','flux vfo rejected')
 assert b.tuned_hz()==146525000
 tap(b,'EXIT',.2)  # cancel invalid entry
 # Valid keypad programming commits atomically on MENU.
 for digit in '162550':
     tap(b,digit,.1)
 assert b.tuned_hz()==146525000
-log=tap(b,'MENU',.2)
-assert 'flux vfo slot=1 hz=09b050f0' in log,log
-assert b.tuned_hz()==162550000
-log=tap(b,'EXIT',.2)
-assert 'surf MAR/WX 162.550 25k' in log,log
+assert action('MENU','flux vfo slot=1 hz=09b050f0')==162550000
+action('EXIT','surf MAR/WX 162.550 25k')
 b.tap('0',1.3)
 assert until(b,'flux home',5)[0]
 assert b.tuned_hz()==162550000
 # Both VFOs survive returning from SURF.
-log=tap(b,'AB',.2)
-assert 'flux vfo slot=0 hz=1a323ce0' in log,(log,b.tuned_hz())
-assert b.tuned_hz()==439500000
-log=tap(b,'AB',.2)
-assert 'flux vfo slot=1 hz=09b050f0' in log,log
-assert b.tuned_hz()==162550000
+assert action('AB','flux vfo slot=0 hz=1a323ce0')==439500000
+assert action('AB','flux vfo slot=1 hz=09b050f0')==162550000
 assert all(v==0x22 for reg,v in b.tx_watch if reg==0x36)
 """
     subprocess.run([sys.executable, "-c", script, image],

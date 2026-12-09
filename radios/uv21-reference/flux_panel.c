@@ -120,29 +120,14 @@ static void home_signal(int dbm) {
                             (flux_rect_t){7,71,LCD_W-14,5},level);
 }
 
-static void home_draw(const flux_vfo_t *vfo,int dbm,unsigned selected) {
-    static const char *const names[]={
-        "RX STATUS","WATERFALL","DEVICE INFO","ENTER SURF",0,0,0
-    };
-    char theme_label[21]="THEME: ";
-    const char *theme=flux_theme_name(flux_theme_current());
-    unsigned k=7;
-    while(theme && *theme && k<sizeof(theme_label)-1u)theme_label[k++]=*theme++;
-    theme_label[k]=0;
+/* Frequency edits and VFO switching must not repaint a 128x160 LCD:
+ * keep GPIO/keypad release latency short, independent of menu redraw. */
+static void home_vfo_draw(const flux_vfo_t *vfo) {
     const uint16_t bg=flux_display_color(&flux_uv21_display,FLUX_UI_BG);
     const uint16_t fg=flux_display_color(&flux_uv21_display,FLUX_UI_TEXT);
     const uint16_t accent=flux_display_color(&flux_uv21_display,FLUX_UI_ACCENT);
-    const uint16_t bar=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_BG);
-    const uint16_t selected_fg=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_TEXT);
     const uint16_t dim=flux_display_color(&flux_uv21_display,FLUX_UI_MUTED);
-    fill(0,(flux_rect_t){0,0,LCD_W,LCD_H},bg);
-    fill(0,(flux_rect_t){0,0,LCD_W,18},bar);
-    text_draw(6,4,"FLUX",selected_fg,bar,1);
-    /* Three compact signal bars echo the Flux mark. */
-    fill(0,(flux_rect_t){39,11,3,4},selected_fg);
-    fill(0,(flux_rect_t){45,7,3,8},selected_fg);
-    fill(0,(flux_rect_t){51,3,3,12},selected_fg);
-    home_battery();
+    fill(0,(flux_rect_t){0,20,LCD_W,37},bg);
     const uint32_t hz=flux_vfo_current(vfo);
     char freq[]="000.000";
     dec3(freq,hz/1000000u);dec3(freq+4,hz/1000u%1000u);
@@ -161,6 +146,31 @@ static void home_draw(const flux_vfo_t *vfo,int dbm,unsigned selected) {
         label[12]='T';label[13]='U';label[14]='N';label[15]='E';
     }
     text_draw(8,48,label,dim,bg,0);
+}
+
+static void home_draw(const flux_vfo_t *vfo,int dbm,unsigned selected) {
+    static const char *const names[]={
+        "RX STATUS","WATERFALL","DEVICE INFO","ENTER SURF",0,0,0
+    };
+    char theme_label[21]="THEME: ";
+    const char *theme=flux_theme_name(flux_theme_current());
+    unsigned k=7;
+    while(theme && *theme && k<sizeof(theme_label)-1u)theme_label[k++]=*theme++;
+    theme_label[k]=0;
+    const uint16_t bg=flux_display_color(&flux_uv21_display,FLUX_UI_BG);
+    const uint16_t fg=flux_display_color(&flux_uv21_display,FLUX_UI_TEXT);
+    const uint16_t bar=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_BG);
+    const uint16_t selected_fg=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_TEXT);
+    const uint16_t dim=flux_display_color(&flux_uv21_display,FLUX_UI_MUTED);
+    fill(0,(flux_rect_t){0,0,LCD_W,LCD_H},bg);
+    fill(0,(flux_rect_t){0,0,LCD_W,18},bar);
+    text_draw(6,4,"FLUX",selected_fg,bar,1);
+    /* Three compact signal bars echo the Flux mark. */
+    fill(0,(flux_rect_t){39,11,3,4},selected_fg);
+    fill(0,(flux_rect_t){45,7,3,8},selected_fg);
+    fill(0,(flux_rect_t){51,3,3,12},selected_fg);
+    home_battery();
+    home_vfo_draw(vfo);
     home_signal(dbm);
     for(unsigned i=0;i<7;i++) {
         const int chosen=i==selected;
@@ -321,7 +331,10 @@ uint32_t flux_uv21_home(uint32_t hz) {
                     con_kv_hex("hz",hz,8);
                     con_nl();
                 }
-                if(a&FLUX_VFO_REDRAW)home_draw(&station_vfo,dbm,selected);
+                if(a&FLUX_VFO_REDRAW) {
+                    home_vfo_draw(&station_vfo);
+                    if(a&FLUX_VFO_RETUNE)home_signal(dbm);
+                }
                 if(a && !(a&FLUX_VFO_MENU))continue;
             }
             if(e.key==FLUX_KEY_EXIT) {
