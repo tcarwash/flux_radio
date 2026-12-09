@@ -26,11 +26,13 @@
   to check the FD6818B four-pack, 12 visible K6 catalog bundles,
   original FD6818 RX-only image boundaries and artifact hashes.
 - The source restoration checkpoint **does not certify actual radio
-  behavior or unlock UV-21**. The four K6 SURF regressions (refresh
-  key latency, pulsed caret, HOLD and MONITOR caret height) remain
-  explicit physical/userland restoration blockers. Protect
-  signed module storage, the VFO/settings experience, navigation,
-  Designer, Data RX and optional Sotto/PWM behavior.
+  behavior or unlock UV-21**. All four historical K6 SURF regressions
+  (refresh key latency, pulsed caret, HOLD and MONITOR caret height)
+  now pass in the native emulator. The K6 release gate accepts
+  **zero** new or reintroduced SURF failures. Physical K6 RF/key
+  qualification and module/catalog install remain outstanding.
+  Protect signed module storage, the VFO/settings experience,
+  navigation, Designer, Data RX and optional Sotto/PWM behavior.
 - New portable abstractions must preserve K6M and K6 firmware linked
   resources and real module behavior first; continue UV-21 emulator
   infrastructure only where it cannot weaken the reference baseline.
@@ -179,3 +181,15 @@ ADC, audio audible through PB2 or raw REG0B status. The host CLI
 must require a known radio, the exact stable cable path and explicit
 `--apply`. Never infer the UV-21 port from a ttyUSB number. Source,
 safety and evidence gate: `docs/flux-uv21-acquisition-evidence.md`.
+
+### K6 generated source evidence: do not inspect another chip's stage
+
+Original K6 FD6818 and B-chip use the same historic generated Aura
+patch worktree. The original builder now takes `exclusive_build()`
+and snapshots generated safety-critical sources under
+`out-fd6818/source-evidence`, with SHA manifest bound to image hash,
+source pin and target. Its `inspect()` uses the snapshot. DO NOT change
+this to inspect `build/aura-fd6818b-port` after another variant's
+build; the latter may contain B-chip API/guards, which is NOT the
+original build's source. Preserve separate original-chip KUL2/PA
+safety checks. See `docs/flux-k6-first-restoration.md`.

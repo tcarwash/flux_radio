@@ -49,21 +49,41 @@ web UI, automatic slot selection, descriptions, compatibility gates
 and explicit cable installation. Packaging the separate unsigned
 portable K6/UV-21 three-module catalog is a different workflow.
 
-**Regression status:** 36 catalog/installer/pack tests passed.
-The selected reference SURF, EXPLORE, VFO, feature-pack,
-theme and ABI suite yielded **130 pass / 4 fail**. All four
-are already documented K6 SURF regressions:
+**Regression restoration:** the prior reference run on December 9
+recorded **130 passed / 4 failed**. All four were real behavioral
+problems, and all now pass in the current source:
 
-1. Input during refresh misses the <100 ms latency target;
-   the measured first failure was **134.67 ms**.
-2. Pulsed signal's caret is absent after a sweep that actually
-   heard the burst.
-3. HOLD pause doesn't retain the intended caret height.
-4. MONITOR pause has the same caret-height defect.
+1. **A/B response during refresh:** SURF had withheld the fall-speed
+   key event until *release*, adding the 100-ms hold duration to its
+   latency. It now previews the new speed on the debounced press;
+   a successful 600-ms long tune reverts that temporary preview.
+   A held press without a valid tune advances the speed **only once**.
+2. **Pulsed-signal caret:** two wide-FM spectral lobes could resolve
+   to two distinct remembered peaks 19 kHz apart even though both
+   indicated the same 25-kHz channel. The shared source-level
+   policy now reconciles *confirmed* remembered peaks only when
+   both raster to that same channel; independently resolved
+   adjacent channels remain separate.
+3. **HOLD caret preservation:** the first confirmed RF candidate
+   has both a quick sweep observation and an independently settled
+   read, so it starts at 16 visual pixels instead of 8. This
+   preserves the visibility of a short over that is heard during
+   only one complete sweep; HOLD freezes its existing caret.
+4. **MONITOR caret preservation:** the same verified-once policy
+   applies while MONITOR is active; unconfirmed noise bumps remain
+   excluded from the caret/side-key list.
 
-These failures are **not** dismissed as expected. They must be
-fixed, or explicitly accepted by the owner after physical testing,
-before UV-21 application parity is treated as a new priority.
+The completed **SURF + EXPLORE + VFO + pack/theme/ABI + shared
+SURF policy** checkpoint now reports **168 passed / 0 failed**.
+Three linked UV-21 emulator tests verify no regression from the
+shared peak-policy adjustment; this is not new UV-21 functionality.
+
+The versioned source gate has been **tightened to zero allowed
+SURF failures**. The four historical test IDs remain in the
+contract only to catch and explain any recurrence: reintroducing
+one now fails the gate. Physical-radio RF/timing and input
+qualification **are still pending** and remain necessary before
+calling the K6 reference fully restored.
 
 ## Reproducible, read-only source checkpoint
 
@@ -73,7 +93,7 @@ From the integration checkout:
 # K6 FD6818B reference build
 python3 tools/flux.py build --target k6-fd6818b \
     base scan designer data \
-    --output /tmp/flux-k6-restoration-fourpack-20261209
+    --output /tmp/flux-k6-restoration-fixed-20261209
 
 # Separate original FD6818 RX-safe build (no --output)
 python3 tools/flux.py build --target k6-fd6818 \
@@ -88,10 +108,10 @@ python3 tools/k6_make_local_catalog.py \
     --verify-existing --output local-modules
 
 # Validate B-chip + original K6 artifacts, module hashes and the
-# historical SURF test failure budget (or 0 fails when fixed).
+# current SURF regression budget: ZERO failures.
 python3 tools/flux_k6_restoration.py \
-    --pack /tmp/flux-k6-restoration-fourpack-20261209 \
-    --surf-results /tmp/flux_k6_restore_regression.log
+    --pack /tmp/flux-k6-restoration-fixed-20261209 \
+    --surf-results /tmp/flux_k6_restoration_regression_fixed.log
 
 # Inspect the K6 catalog without contacting any radio.
 python3 tools/k6.py catalog list
@@ -161,3 +181,48 @@ checks should change a physical device.
 See `flux-portability-goal.md` for the authoritative architectural
 goal. This file sets implementation **sequence and acceptance gates**,
 not a competing definition of Flux.
+
+## December 9 follow-up: preserve original FD6818 build evidence
+
+The two K6 variants previously **shared one mutable Aura source staging
+checkout** (`firmware/k6-aura/build/aura-fd6818b-port`). Building the
+FD6818B four-pack after the original FD6818 overwrote the staged
+original-chip API-23 guard. A later source inspection then read the
+B-chip's generated `pager.rs`, even though the **actual original-chip
+firmware image and receipt were preserved**. This was a tooling
+cross-contamination bug, not evidence of a radio RF or NOR failure.
+
+The original-chip build now uses the **same exclusive build lock** as
+the FD6818B pack builder, and immediately after generating its RX-safe
+image it saves eight relevant source files (including `build.rs`,
+NOR/PA guards, pager ABI, FM launcher gates) into
+`firmware/k6-aura/out-fd6818/source-evidence/`. The snapshot
+includes a SHA-256 manifest bound to the **exact firmware image hash**,
+radio target and source revision, and is copied with the candidate
+profile. `tools/flux_k6_fd6818_full.py.inspect()` and the full
+original FD6818 safety suite now read this independent evidence,
+never the other chip's mutable generated source. Tampering with the
+source snapshot or swapping the image is detected before accepting
+inspection. The unified K6 restoration gate verifies the same
+image-bound source manifest. A subsequent B-chip build no longer
+invalidates the original inspection: **16 cross-variant emulation
+tests passed, 4 skipped** after rebuilding FD6818B. There is no
+change to radio firmware, NOR policy, TX policy, calibration or
+bootloader from this packaging fix.
+
+Two consecutive B-chip builds differed in **only eight bytes of
+embedded GNU build ID** at offset 0x1d2cc. Their linked application
+content and sizes matched, but the complete firmware binaries were
+not bit-identical. Each release must retain its own SHA-256; full
+reproducibility requires separately stabilizing the build ID.
+
+This is a deliberately limited evidence snapshot: older Aura overlay
+scripts still write to their established shared generated checkout.
+Do not compile the two variants concurrently outside the unified
+locked build entrypoints, and do not treat a source-only hash check as
+physical proof. Long-term separate compilation sandboxes remain a
+possible cleanup, but must not bypass the pinned Aura overlay scripts.
+
+The source-level K6 SURF regression gate now requires **zero failures**.
+The original FD6818 image is still RX-only; UV-21 remains locked
+pending physical K6 qualification.

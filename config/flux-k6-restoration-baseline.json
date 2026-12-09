@@ -15,6 +15,7 @@
   ],
   "minimum_flash_free_bytes": 512,
   "minimum_visible_local_catalog_entries": 12,
+  "max_allowed_surf_failures": 0,
   "required_catalog_modules": [
     "surf",
     "explore_scan",

@@ -5,8 +5,10 @@
 > `docs/flux-k6-first-restoration.md`; its validated FD6818B
 > Base+Scan+Designer+Data package, restored native K6 catalog and
 > original FD6818 RX-only safety checks are the active source gate.
-> Physical K6 acceptance and four historical SURF regressions remain
-> open. This takes precedence over earlier "next UV-21 SURF" notes
+> The four historical SURF regressions are now resolved in
+> source/emulator (168 current K6 + shared-policy tests pass).
+> Physical K6 acceptance remains open. This takes precedence
+> over earlier "next UV-21 SURF" notes
 > below; preserve them as research history, not current instructions.
 
 **Active coordination:** this Flux portability conversation and
@@ -479,3 +481,16 @@ RF/PA inactivity, ADC state restoration and refusal when GPIO
 preconditions are invalid. No physical radio was flashed, retuned
 or read. Evidence and next hardware qualification gates are in
 `docs/flux-uv21-acquisition-evidence.md`.
+
+## December 9 K6 source evidence and cross-variant isolation
+
+Original FD6818 and FD6818B historically reused the same patched Aura
+staging checkout, so building B after the original changed what the
+original inspector read (without changing its compiled image). The
+original-chip builder now serializes on the shared pack lock and
+archives eight safety-critical generated source files with the exact
+image SHA-256. Its `inspect()` and tests read only that image-bound
+snapshot, not the volatile B-chip stage. See
+`docs/flux-k6-first-restoration.md`. This makes the two K6 build
+checks independently reproducible while preserving the actual shared
+Flux host and CPU/ABI policy.

@@ -116,6 +116,7 @@ def check_catalog(directory: Path, pack: Path, spec: dict) -> dict:
 
 
 def check_original(image: Path, receipt_path: Path, spec: dict) -> dict:
+    import flux_k6_fd6818_full as original
     receipt = json.loads(receipt_path.read_text())
     if receipt.get("target") != spec["original_target"]:
         raise ValueError("original-K6 image has wrong chip target")
@@ -134,10 +135,23 @@ def check_original(image: Path, receipt_path: Path, spec: dict) -> dict:
         or receipt["image_sha256"] != digest(image)
         or receipt["flash_remaining_bytes"] < 512):
         raise ValueError("original K6 firmware hash/resource mismatch")
+    stage = receipt_path.parent / "source-evidence"
+    evidence = json.loads(bounded_file(stage, "evidence.json").read_text())
+    if (evidence.get("schema") != 1 or
+        evidence.get("target") != "k6-fd6818" or
+        evidence.get("source_pin") != original.AURA_PIN or
+        evidence.get("image_sha256") != digest(image) or
+        set(evidence.get("files", {})) != set(original.EVIDENCE_FILES)):
+        raise ValueError("original K6 source evidence/image identity mismatch")
+    for rel in original.EVIDENCE_FILES:
+        path = bounded_file(stage, rel)
+        if digest(path) != evidence["files"][rel]:
+            raise ValueError(f"altered original K6 source evidence: {rel}")
     return {"status": "source-valid", "target": "k6-fd6818",
             "bytes": image.stat().st_size,
             "free_flash_bytes": receipt["flash_remaining_bytes"],
             "module_abi": receipt["module_api_level"],
+            "source_evidence": "image-bound-verified",
             "tx_allowed": False, "hardware_flash_allowed": False}
 
 
@@ -160,6 +174,13 @@ def check_surf_report(report_path: Path, spec: dict) -> dict:
     failed, passed = int(nfailed or 0), int(npassed)
     if failed != len(failures) or passed + failed < 43:
         raise ValueError("incomplete or inconsistent K6 SURF regression report")
+    # Once historical failures have been corrected, DO NOT quietly
+    # whitelist their recurrence. The maintained reference is zero
+    # failing SURF tests from here forward, not the old 130/4 split.
+    max_fails = int(spec.get("max_allowed_surf_failures", 0))
+    if failed > max_fails:
+        raise ValueError(f"K6 SURF regression budget exceeded: {failed} "
+                         f"failures (allowed {max_fails}): {failures}")
     return {"passed": passed, "failed": failed,
             "known_surf_failures_still_failing": failures,
             "new_failures": [], "all_surf_regressions_resolved": failed == 0}

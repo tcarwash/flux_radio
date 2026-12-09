@@ -81,6 +81,17 @@ def fixtures(tmp_path):
             "library":[{"kind":"module","file":"module.bin","level":21}],
             "sha256":{"module.bin":sha(m)}}).encode())
     image=save(original,b"FD6818 test firmware"*100)
+    import flux_k6_fd6818_full as original_builder
+    evidence_dir=receipt.parent/"source-evidence"
+    hashes={}
+    for rel in original_builder.EVIDENCE_FILES:
+        path=save(evidence_dir/rel,("FD6818 bounded safety evidence "+rel).encode())
+        hashes[rel]=sha(path)
+    save(evidence_dir/"evidence.json",json.dumps({
+        "schema":1,"target":"k6-fd6818",
+        "source_pin":original_builder.AURA_PIN,
+        "image_sha256":sha(image),"files":hashes
+    }).encode())
     receipt.write_text(json.dumps({
         "target":spec["original_target"],"packs":spec["original_packs"],
         "image_bytes":image.stat().st_size,"image_sha256":sha(image),
@@ -172,17 +183,39 @@ def test_contract_uses_one_reference_pack_graph_and_documents_surf_issues():
         assert any(name in item for item in spec["physical_reference_acceptance"])
 
 
-def test_surf_report_accepts_only_historical_bugs(tmp_path):
+def test_original_source_snapshot_tampering_rejected_by_release_gate(fixtures):
+    pack,catalog,image,receipt=fixtures
+    src=receipt.parent/"source-evidence"/"src/app/pager.rs"
+    src.write_text("B-chip source was swapped in")
+    with pytest.raises(ValueError,match="altered original K6 source evidence"):
+        gate.audit(pack,catalog,image,receipt)
+
+
+def test_original_source_manifest_bound_to_image(fixtures):
+    pack,catalog,image,receipt=fixtures
+    evidence=receipt.parent/"source-evidence"/"evidence.json"
+    entry=json.loads(evidence.read_text())
+    entry["image_sha256"]="0"*64
+    evidence.write_text(json.dumps(entry))
+    with pytest.raises(ValueError,match="source evidence/image identity mismatch"):
+        gate.audit(pack,catalog,image,receipt)
+
+
+def test_surf_report_zero_failure_baseline_rejects_historical_regressions(tmp_path):
     spec=json.loads(gate.SPEC.read_text())
+    assert spec['max_allowed_surf_failures']==0
     log=tmp_path/'pytest.log'
     log.write_text(''.join('FAILED '+name+' - AssertionError\n' for name in spec['known_surf_failures'])
                   +'4 failed, 130 passed in 135.63s (0:02:15)\n')
+    # Those four failures used to be recorded as known, but now that
+    # they are fixed their recurrence must fail the release gate.
+    with pytest.raises(ValueError,match='SURF regression budget exceeded'):
+        gate.check_surf_report(log,spec)
+    log.write_text('168 passed in 137.87s (0:02:17)\n')
     result=gate.check_surf_report(log,spec)
-    assert result['passed']==130 and result['failed']==4
+    assert result['passed']==168 and result['failed']==0
     assert not result['new_failures']
-    assert not result['all_surf_regressions_resolved']
-    log.write_text('134 passed in 130.00s\n')
-    assert gate.check_surf_report(log,spec)['all_surf_regressions_resolved']
+    assert result['all_surf_regressions_resolved']
 
 
 def test_surf_report_disallows_silent_regressions(tmp_path):
