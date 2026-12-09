@@ -47,6 +47,32 @@
       "min_arena_spare_bytes": 2048,
       "tx_required": false,
       "physical_tested": false
+    },
+    {
+      "id": "rflimits",
+      "source": "rflimits.c",
+      "summary": "K6 RF LIMITS measurement kernel across 3 in-range UV-21 receive bands (bounded subset)",
+      "required_api": [
+        "say",
+        "rx_hz",
+        "fd_read",
+        "tune",
+        "delay_us"
+      ],
+      "required_rx_services": [
+        "tune",
+        "rssi-estimate",
+        "relative-bandwidth"
+      ],
+      "allowed_targets": [
+        "k6-fd6818b",
+        "k6-fd6818",
+        "uv21-v006"
+      ],
+      "max_code_bytes": 3072,
+      "min_arena_spare_bytes": 2048,
+      "tx_required": false,
+      "physical_tested": false
     }
   ]
 }

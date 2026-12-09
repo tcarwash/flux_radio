@@ -114,7 +114,7 @@ assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
 
 
 def test_rx_survey_compiles_and_obeys_target_capability_budget(tmp_path):
-    assert set(portable.MODULES) == {"rx_status", "rx_survey"}
+    assert set(portable.MODULES) == {"rx_status", "rx_survey", "rflimits"}
     assert portable.CATALOG["rx_survey"]["required_rx_services"] == [
         "tune", "rssi-estimate"]
     for target in ("k6-fd6818b", "k6-fd6818"):
@@ -328,14 +328,101 @@ def test_rx_survey_k6_native_module_screen_and_key_cancel():
     assert writes==[]
 
 
-def test_portable_view_never_assumes_uv21_has_k6_lcd_api():
+def test_portable_view_checks_api_level_for_both_native_display_adapters():
     header=(portable.ROOT/"c/common/flux_module_view.h").read_text()
     assert "#if defined(FLUX_MODULE_TARGET_K6)" in header
     assert "api->level < 6" in header
     assert "k6->lcd_text" in header
     assert "const k6_api_t" in header
     assert "flux_module_action_cancel" in header
+    assert "flux_u2m_ui2_t" in header
+    assert "api->level<2" in header
     assert "return 0;" in header
     source=portable.MODULES["rx_survey"].read_text()
     assert "flux_module_view_progress" in source
     assert "flux_module_action_cancel" in source
+
+
+def test_rf_limits_shared_original_kernel_on_k6_with_bounded_tunes_and_lcd():
+    """The old RF LIMITS read_at kernel is now called by both target builds."""
+    import sys
+    sys.path.insert(0,str(portable.ROOT/"tests"))
+    from test_k6_i2s import START,run
+    from test_k6_rxmap import Receiver
+    from modem import k6mod
+    src=str(portable.MODULES["rflimits"])
+    code,entry=k6mod.build(src,
+        cflags=k6mod.CFLAGS+["-DFLUX_MODULE_TARGET_K6=1"])
+    assert len(code)<2000
+    signal=Receiver([(439_500_000,-70,0,10**12),
+                     (433_500_000,-78,0,10**12)])
+    lcd={}
+    tuned=[]
+    def tune(hz,wide,now):
+        tuned.append(hz)
+        return signal.tune(hz,wide,now)
+    got,said,_,writes=run({**START,0:0x4829,0x67:signal.rssi},
+        code=(code,entry),level=9,rx_hz=439_500_000,
+        lcd=lcd,tune=tune,count=90_000_000)
+    assert got==0,(got,said)
+    assert said[0]=="rf chip=4829"
+    assert sum(x.startswith("rf hz=") for x in said)==4,said
+    assert said[-1]=="rf limits complete"
+    assert set(tuned)<={439_500_000,439_530_000,145_000_000,145_030_000,
+                       223_500_000,223_530_000,433_500_000,433_530_000}
+    assert tuned[-1]==439_500_000
+    assert lcd["frames"]
+    assert lcd["frames"][-1]["text"][1]=="DONE"
+    assert not writes
+    other_tuned=[]
+    bad,lines,_,writes=run({**START,0:0xbad},
+        code=(code,entry),level=9,rx_hz=439_500_000,
+        tune=lambda hz,w,us:other_tuned.append(hz),count=20_000_000)
+    assert bad==-4 and lines==["rf limits: unknown chip"]
+    assert not other_tuned and not writes
+    bad,lines,_,writes=run({**START,0:0x4829},
+        code=(code,entry),level=9,rx_hz=915_000_000,
+        tune=lambda hz,w,us:other_tuned.append(hz),count=20_000_000)
+    assert bad==-4 and lines==["rf limits: unsupported VFO"]
+    assert not other_tuned and not writes
+
+
+def test_rf_limits_uv21_real_linked_signed_test_key_module_without_tx():
+    import os,subprocess,sys
+    source=os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE to pinned UV-21 emulator checkout")
+    sys.path.insert(0,str(portable.ROOT/"tools"))
+    import flux_uv21_reference as reference
+    binary=reference.build(source)["image"]
+    script=r"""
+import pathlib,subprocess,sys
+from modem import uv21mod,picmod
+from sim.uv21 import board
+from test_uv21_mod import upload
+from test_uv21_surf import until
+p=pathlib.Path(sys.argv[1]);src=sys.argv[2]
+syms={a[2]:int(a[0],16) for line in subprocess.check_output(
+    ['llvm-nm',str(p.with_suffix('.elf'))],text=True).splitlines()
+    if len(a:=line.split())==3}
+fw=picmod.key_image(p.read_bytes(),board.KEY)
+b=board.UV21Board(fw,syms,band=[
+    board.Station('home',439500000,-72),
+    board.Station('uhf',433500000,-83)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+code=uv21mod.build(src,defines=['FLUX_MODULE_TARGET_UV21=1'])
+ret,out=upload(b,board.signed(code))
+assert ret==0,(ret,out[-1000:])
+assert 'rf chip=4829' in out,out[-1000:]
+assert 'rf hz=145000000' in out,out[-1000:]
+assert 'rf hz=223500000' in out,out[-1000:]
+assert 'rf hz=433500000' in out,out[-1000:]
+assert 'rf limits complete' in out
+assert not any('rf hz=16000000' in x for x in out.splitlines())
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
+assert not b.pins.out(board.B,2)
+"""
+    subprocess.run([sys.executable,"-c",script,binary,
+                    str(portable.MODULES["rflimits"])],
+                   cwd=source,check=True,timeout=125)

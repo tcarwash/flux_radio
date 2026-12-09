@@ -53,7 +53,7 @@ def catalog(path=CATALOG_PATH):
             raise ValueError("portable catalog requires bounded RX-only modules")
         if (not set(item.get("required_api", [])) <= set(CAPS)
                 or not set(item.get("required_rx_services", []))
-                    <= {"tune", "rssi-estimate"}
+                    <= {"tune", "rssi-estimate", "relative-bandwidth"}
                 or not set(item.get("allowed_targets", [])) <= set(TARGETS)
                 or not item.get("allowed_targets")):
             raise ValueError("unsupported portable module capability/target")
@@ -99,6 +99,12 @@ def admission(name: str, target: str):
         "arch": arch, "target_status": hardware["status"],
         "required_api": list(spec["required_api"]),
         "required_rx_services": list(spec["required_rx_services"]),
+        # Optional host UI is not a hard dependency. A U2M level-1 radio
+        # still runs the same module with serial-only reporting, but the
+        # build receipt makes the emulator-tested UI2 capability visible.
+        "optional_host_services": list(hardware.get("module_optional_services", [])),
+        "host_api_level_observed": hardware.get("module_host_api_level"),
+        "host_api_validation": hardware.get("module_host_validation", "not separately qualified"),
         "module_arena_bytes": ARENA[family],
         "max_code_bytes": spec["max_code_bytes"],
         "min_arena_spare_bytes": spec["min_arena_spare_bytes"],

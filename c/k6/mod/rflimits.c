@@ -4,6 +4,7 @@
 #define K6_MODULE_LEVEL 4
 #define K6_MODULE_OPT z
 #include "k6ui.h"
+#include "../../common/flux_rf_limits_core.h"
 K6_MODULE_NAME("RF LIMITS");
 
 static const uint32_t frequencies[] = {
@@ -17,12 +18,7 @@ static char *hex4(char *p,uint16_t v){
   *p=0;return p;
 }
 static int read_at(const k6_api_t *a,uint32_t hz,uint16_t *status){
-  int i,s=0;
-  a->tune(hz,0);
-  a->delay_us(40000);
-  *status=a->fd_read(0x0c);
-  for(i=0;i<4;i++){s+=KM_RSSI_DBM(a->fd_read(0x67));a->delay_us(1000);}
-  return s/4;
+  return flux_rf_limits_read_at((const radio_api_t *)a,hz,status);
 }
 int k6_main(const k6_api_t *a){
   ui_t u; char line[60],*p;uint32_t old,hz,i;
