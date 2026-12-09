@@ -54,6 +54,12 @@ from the first FD6818B Flux K6. No opening of either radio.
   only T/I/F/S, validates every CRC and monotonically increasing
   address, writes backups to private files, and compares two complete
   passes. No RF register writes, RF TX, NOR writes or MCU writes.
+  **Completed:** two independent 128 KiB MCU reads and two independent
+  2 MiB SPI reads are byte-for-byte identical with all frame CRCs and
+  sequence addresses checked. MCU SHA-256:
+  `e1ba842d5a0ef53018651821dee01ffd656827518e91905742fc63d5c39c02fe`.
+  SPI SHA-256:
+  `6ee83d2152ba028a646d2dc9e1837476447217b4d978b2d31aeffeeea89639de`.
   See private `~/radio-backups/k6-orange-v022/firmware-full-20261208-1852`.
 
 ## Candidate original-chip firmware baseline (no physical flash)

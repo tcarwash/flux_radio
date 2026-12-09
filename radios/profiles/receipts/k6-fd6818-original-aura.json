@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "target_id": "k6-fd6818",
+  "kind": "upstream-aura-reference-no-physical-flash",
+  "repository": "sophiel-meow/bf-k61-firmware-aura",
+  "source_commit": "edf3b98c3528f909b0e0f4dda80142a70c194ff0",
+  "build_command": "cargo +stable build --release --target thumbv6m-none-eabi --offline",
+  "rustc": "1.100.0 (0ef1bc386 2026-11-09)",
+  "image_bytes": 115236,
+  "image_sha256": "fa206cdb83458222d43a006d14da0303fe7b1ed0dc99fc58e1d07ff49a1a8c0c",
+  "application_limit_bytes": 122880,
+  "flash_headroom_bytes": 7644,
+  "physical_flash_allowed": false,
+  "emulator": {
+    "modeled_chip_id": "0x4819",
+    "instructions": 900000,
+    "fault": false,
+    "lcd_spi_operations": 1060,
+    "rf_register_writes_in_simulation": 41
+  },
+  "notes": "Unmodified FD6818 upstream baseline; reference only. Does not certify a Flux image or physical RF/audio behavior."
+}

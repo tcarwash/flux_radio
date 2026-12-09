@@ -584,7 +584,8 @@ banner appeared. Do not assign E1 to an incompatible MCU/RF chip or
 assume it means flash was modified. The one-package experiment **did
 overwrite factory application page zero**; normal stock boot is no
 longer available without reconstructing/restoring that page. Two-pass
-read-only MCU/NOR recovery is being validated with
+read-only MCU/NOR recovery completed with identical SHA-256 for both
+128 KiB MCU reads and both 2 MiB SPI reads using
 `tools/k6_orange_dump.py`. The FD6818 hardware target is registered
 but **firmware building, deployment and TX remain disabled** until
 board and driver validation. The original K6 and separate UV-21 are

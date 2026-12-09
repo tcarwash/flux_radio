@@ -43,7 +43,8 @@ per chunk: the identical image was ACKed and executed. See the
 SHA/port-guarded `tools/k6_boot_paced.py` (dry-run by default) and
 `tests/test_k6_boot_paced.py`. Keep future AIOC flashing paced.
 
-Factory firmware + SPI NOR capture is private under
+Two 128 KiB MCU reads and two 2 MiB SPI reads completed and agreed
+byte-for-byte with verified CRCs. Factory firmware + SPI NOR capture is private under
 `~/radio-backups/k6-orange-v022/firmware-full-20261208-1852`;
 `tools/k6_orange_dump.py` provides CRC and address-validated two-pass
 read-only recovery. The separate UV-21 and original K6 are
