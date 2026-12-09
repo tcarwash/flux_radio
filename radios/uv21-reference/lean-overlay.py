@@ -11,7 +11,21 @@ def apply(root):
     root = Path(root)
     base = root / "radios/uv21/base"
     surf = base / "surf.c"
-    replace(surf, '#include "hw.h"', '#include "hw.h"\n#include "rf_rx.h"\n#include "flux_panel.h"\nstatic uint8_t status_requested;')
+    replace(surf, '#include "hw.h"', '#include "hw.h"\n#include "rf_rx.h"\n#include "flux_panel.h"\n#include "flux_module_ui2.h"\nstatic uint8_t status_requested;')
+    # U2M level 2 appends four screen/key callbacks only; keep every
+    # old API-1 byte offset and the ABI/signing format unchanged.
+    mod_api = root / "radios/uv21/mod/uv21_mod.h"
+    replace(mod_api, '#define UM_LEVEL 1', '#define UM_LEVEL 2')
+    replace(mod_api, '  int (*front_end)(int step);                   /* the receive band switch\'s mode (0 asks) */',
+            '  int (*front_end)(int step);                   /* the receive band switch\'s mode (0 asks) */\n'
+            '  void (*lcd_text)(unsigned line,const char *value); /* API 2 */\n'
+            '  void (*lcd_bar)(unsigned line,uint32_t done,uint32_t total);\n'
+            '  int (*lcd_flush)(void);\n'
+            '  int (*key_poll)(void);')
+    replace(surf, '                                tune, rx_hz, ms, front_end};',
+            '                                tune, rx_hz, ms, front_end,\n'
+            '                                flux_uv21_mod_ui_text,flux_uv21_mod_ui_bar,\n'
+            '                                flux_uv21_mod_ui_flush,flux_uv21_mod_key_poll};')
     replace(surf,
             '  uint32_t v = (raw >> 4) & 0xFFu;',
             '  /* Flux owns the factory threshold interpretation. */')
@@ -91,11 +105,16 @@ void uv21_rx_monitor_set(int on) {
 
 void bk_tune(uint32_t hz, int wide) {''')
     umod = base / "umod.c"
+    replace(umod, '#include "base.h"',
+            '#include "base.h"\n#include "flux_module_ui2.h"')
+    replace(umod, 'static void run_image(const um_api_t *api, uint32_t off, uint32_t len, uint32_t entry) {',
+            'static void run_image(const um_api_t *api, uint32_t off, uint32_t len, uint32_t entry) {\n'
+            '  flux_uv21_mod_ui_reset();')
     # The existing, bounded serial line parser owns all palette commands
     # in either home or SURF mode. No new ISR, no extra UART consumer, and
     # no changes to the signed U2M command/loader flow.
-    replace(umod, '#include "base.h"',
-            '#include "base.h"\n'
+    replace(umod, '#include "flux_module_ui2.h"',
+            '#include "flux_module_ui2.h"\n'
             '#include "../../../c/common/flux_theme.h"\n'
             '#include "flux_theme_uart.h"')
     replace(umod,
@@ -136,6 +155,8 @@ build/base.elf: $(BASE_OBJ) base/base.ld $(LEAN_OBJ)
     source = source[:begin] + '#include "uv21_horizontal.inc"\n' + source[end:]
     screen.write_text(source)
     from shutil import copyfile
+    for name in ("flux_module_ui2.h", "flux_module_ui2.c"):
+        copyfile(Path(__file__).with_name(name), base / name)
     copyfile(Path(__file__).with_name("flux_theme_uart.h"),
              base / "flux_theme_uart.h")
     copyfile(Path(__file__).with_name("uv21_horizontal.inc"),

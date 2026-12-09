@@ -84,6 +84,8 @@ def lean_build_id():
         "radios/uv21-reference/flux_panel.c",
         "radios/uv21-reference/flux_panel.h",
         "radios/uv21-reference/flux_theme_uart.h",
+        "radios/uv21-reference/flux_module_ui2.h",
+        "radios/uv21-reference/flux_module_ui2.c",
         "radios/uv21-reference/rf_rx.h",
         "c/common/flux_vfo.h",
         "c/common/flux_vfo.c",

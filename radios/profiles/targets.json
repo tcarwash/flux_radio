@@ -196,7 +196,14 @@
         "voltage_calibrated": false,
         "factory_flash_writes": false,
         "physical_tested": false
-      }
+      },
+      "module_host_api_level": 2,
+      "module_optional_services": [
+        "lcd-text",
+        "lcd-progress",
+        "key-cancel"
+      ],
+      "module_host_validation": "linked-Cortex-M4-emulator-only; physical firmware update pending"
     },
     {
       "id": "display-lab",
