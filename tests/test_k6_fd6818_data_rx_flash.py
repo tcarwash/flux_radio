@@ -27,3 +27,25 @@ def test_changed_sha_fail_closed(monkeypatch):
     monkeypatch.setattr(tool,'EXPECTED_SHA','0'*64)
     with pytest.raises(ValueError,match='checksum'):
         tool.prepare()
+
+
+def test_serial_updater_only_boots_after_positive_cable_identity():
+    from pathlib import Path
+    script=(ROOT/'tools/k6_fd6818_data_rx_flash.py').read_text()
+    assert 'cable.handshake(CABLE_HANDSHAKE' in script
+    assert "ident.get('protocol')!=5" in script
+    assert "cap.get('module_api_max')!=23" in script
+    assert script.index('cable.call(CMD_END)')<script.index('catch_window(s,2.0')
+    assert script.index('catch_window(s,2.0')<script.index('output=transfer(s,pages')
+    assert 'if not catch_window' in script and 'no firmware pages sent' in script
+
+
+def test_legacy_radio_guard_not_disabled_by_default():
+    import inspect
+    from k6_fd6818_full_flash import transfer
+    assert inspect.signature(transfer).parameters['bootloader_authenticated'].default is False
+    txt=inspect.getsource(transfer)
+    assert 'if not bootloader_authenticated:' in txt
+    assert 'passive=port.read(512)' in txt
+    updater=(ROOT/'tools/k6_fd6818_data_rx_flash.py').read_text()
+    assert 'bootloader_authenticated=args.serial_update' in updater

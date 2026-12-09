@@ -13,6 +13,9 @@ import serial
 from k6_boot_paced import PORT, DEVICE, APP_BASE, frame
 from k6_fd6818_bench_flash import check_backups
 from k6_fd6818_full_flash import transfer
+from k6_install import Cable, CABLE_HANDSHAKE, CMD_END
+from k6_update import catch_window
+import time
 from flux_k6_fd6818_full import OUT, LIMIT
 from k6_flash_policy import flash_bytes
 
@@ -64,6 +67,7 @@ def main():
     a=argparse.ArgumentParser(description=__doc__)
     a.add_argument('--flash',action='store_true')
     a.add_argument('--accept-fd6818-rx-only-data',action='store_true')
+    a.add_argument('--serial-update',action='store_true',help='use active Flux cable session to reboot and capture bootloader UPDATE handshake')
     a.add_argument('--port',default=PORT)
     args=a.parse_args()
     image,pages,receipt=prepare()
@@ -82,8 +86,27 @@ def main():
                     exclusive=True,rtscts=False,dsrdtr=False)
     s.dtr=False;s.rts=False;s.port=args.port
     with s:
-        # The transfer function refuses a running application before any write.
-        output=transfer(s,pages,after_seconds=6)
+        if args.serial_update:
+            # Active Flux must positively identify the connected original K6
+            # before this script issues ANY reboot or bootloader frame.
+            cable=Cable(s,log=lambda *_args,**_kwargs:None)
+            if not cable.handshake(CABLE_HANDSHAKE,wait=4):
+                raise RuntimeError('no running Flux cable session; serial UPDATE refused')
+            ident=cable.info()
+            cap=cable.capabilities()
+            if ident.get('protocol')!=5 or ident.get('slots')!=32:
+                raise RuntimeError('unexpected original K6 serial identity; no reboot sent')
+            if cap.get('module_api_max')!=23 or cap.get('fsk_rx') or not cap.get('scanner') or not cap.get('designer'):
+                raise RuntimeError('unexpected current radio capabilities; no reboot sent')
+            print('RUNNING Flux protocol/API23/Scanner/Designer confirmed; sending cable END reboot, catching bootloader window',flush=True)
+            cable.call(CMD_END)
+            time.sleep(.03)
+            if not catch_window(s,2.0,trace=lambda msg: print(msg,flush=True)):
+                raise RuntimeError('UPDATE window missed; no firmware pages sent; retry serial-update')
+            print('STOCK BOOTLOADER UPDATE caught over serial',flush=True)
+        # The transfer function refuses unexpected running-firmware telemetry
+        # even when the bootloader has been caught via the 0x42 handshake.
+        output=transfer(s,pages,after_seconds=6,bootloader_authenticated=args.serial_update)
     LOG_DIR.mkdir(mode=0o700,exist_ok=True)
     os.chmod(LOG_DIR,0o700)
     (LOG_DIR/'post-end.bin').write_bytes(output)

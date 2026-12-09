@@ -44,16 +44,16 @@
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Physical full Flux Base+Scan+Designer, SURF and Explore receivers confirmed by user. New RX-only Data research firmware built/emulated, not flashed; TX remains hard disabled; Card Link API24 not enabled. Firmware flash KUL2 region protected outside 0x110000..0x190000.",
+      "note": "Original FD6818 radio boots updated 114340-byte Base+Scan+Designer+Data RX-only firmware via serial reboot and bootloader UPDATE capture. 112/112 page ACK, post-boot existing KUL2 open=0. FSK RX diagnostic slot 2 verified; RF packet decode pending. TX hard disabled; factory NOR regions outside KUL2 protected. SURF/EXPLORE physical run confirmed on prior build.",
       "rx_services_evidence": "RF-ID-physical; RSSI-physical; full-Flux-UI-visible-user-confirmed; reception-owner-confirmed",
-      "software_status": "physical-full-flux-base-scan-designer-booted-KUL2-created; display-and-module-install-pending-physical-check",
+      "software_status": "physical-base-scan-designer-data-rx-booted-KUL2-preserved; real-FSK-frame-awaits-test",
       "pack_spec": "config/k6-feature-packs.json",
       "hardware_pack_capabilities": "config/k6-hardware-pack-support.json",
       "pack_status": {
         "base": "physical-UI-and-reception-confirmed",
         "scan": "physical-SURF-and-EXPLORE-running-receivers-confirmed; list-scroll-keypad-exists",
         "designer": "physical-service-and-named-theme-install-persist-verified; display-render-not-yet-tested",
-        "data": "RX-only-Data-compiled-and-emulated-not-flashed-FSK-RX-awaits-air-test",
+        "data": "RX-only Data physically flashed; cable fsk_rx capability TRUE; RX diagnostic installed/verified; OTA packet decode untested",
         "sotto": "deprioritized-untested",
         "ota": "deprioritized-untested"
       },

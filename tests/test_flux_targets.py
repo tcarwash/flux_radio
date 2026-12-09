@@ -38,7 +38,7 @@ def test_registry_matches_k6_and_display_profiles():
     assert original["builder"] == "k6-original-full-preserve" and original["pack_target"] is None
     assert original["pack_spec"] == "config/k6-feature-packs.json"
     assert original["rx_services_evidence"].startswith("RF-ID-physical; RSSI-physical;")
-    assert original["software_status"].startswith("physical-full-flux-base-scan-designer-booted-KUL2-created")
+    assert original["software_status"].startswith("physical-base-scan-designer-data-rx-booted-KUL2-preserved")
     receipt = json.loads((ROOT / "radios/profiles/receipts/k6-fd6818-original-aura.json").read_text())
     assert receipt["target_id"] == "k6-fd6818" and receipt["physical_flash_allowed"] is False
     assert receipt["application_limit_bytes"] - receipt["image_bytes"] == receipt["flash_headroom_bytes"]

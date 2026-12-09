@@ -123,3 +123,55 @@ flasher `tools/k6_fd6818_data_rx_flash.py` requires
 `--flash --accept-fd6818-rx-only-data` and refuses an active radio.
 The orange K6 still runs the earlier physically validated firmware,
 and its installed KUL2 modules have not been touched.
+
+### Automated serial UPDATE for original K6
+
+The stock K6 bootloader listens for a short UART handshake immediately
+following software reset. Standard Flux `tools/k6_install.py` already
+uses `CMD_END` to reset a running application and
+`tools/k6_update.py::catch_window` to capture the bootloader, avoiding
+manual power-off/side-keys. The new pinned original-FD6818 RX Data
+flasher supports `--serial-update` to use this same path, but first
+requires a live cable session with protocol 5, 32 slots and API 23,
+Scan/Designer capabilities. Installed slots 0, 1, 16 were independently
+read back in the prior physical qualification. The updater deliberately
+avoids a redundant library read at the last moment, since it can trigger
+an AIOC fast-baud termios error on this host. Missing/mismatched host capabilities stop the update before reset;
+a missed UPDATE window refuses all firmware pages. The underlying
+112-page flasher retains exact SHA256, chip AIOC identity, factory
+backups, flash/NOR limits and TX-disabled image checks.
+
+### Physical serial UPDATE and Data RX installation result
+
+**This supersedes the earlier Data "not physically flashed" checkpoint.**
+On the original orange K6 AIOC `2bbaa2ec`, the active Flux cable
+session accepted `CMD_END` and the stock bootloader returned its CRC-valid
+0x42 UPDATE handshake **without manual power-cycling**.
+The original research flasher inadvertently delayed after that handshake;
+its next control request received no response and **no pages were sent**.
+The corrected updater can skip this unnecessary idle delay only after
+positive bootloader handshake. The bootloader remained in UPDATE; the
+pinned flasher then sent and received ACKs for **all 112/112 1 KiB
+application pages** plus HELLO, COUNT and END.
+The hardware's post-END UART printed:
+
+```text
+K6 LCD hook registered
+K6 FD6818 FLUX KUL2 open=0 (zero means existing)
+```
+
+The new **114,340-byte** Base+Scan+Designer+RX-Data image is now on the
+physical radio. No NOR formatting was repeated. Fresh cable capability
+query: `module_loader=true`, `scanner=true`, `designer=true`,
+`fsk_rx=true`, `sotto=false`, `ota=false`, module API 23; TX remains
+locked off in firmware. The shared API-10 `RF FSK RX` diagnostic module
+was compiled for both chip IDs, installed into **slot 2** with verified
+payload of **1,520 bytes** and no TX operations.
+
+**This is not yet a successfully received FSK packet.** The next RF
+validation needs a known FSK test signal while the orange FD6818 runs
+`RF FSK RX`. Its receipt and original UART are kept privately under
+`~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/`.
+Physical screen and FM RX following this *specific* firmware revision
+are still to be checked, as is repeat-launch execution of the FSK
+module. The other K6 and UV21 were not flashed.

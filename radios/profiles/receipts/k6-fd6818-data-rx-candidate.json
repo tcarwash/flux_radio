@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "target": "k6-fd6818",
-  "status": "RX-only Data build compiled, emulated, not physically flashed",
-  "physical_flash_performed": false,
+  "status": "Physical RX-only Data firmware booted and FSK RX capability reported; RF packet decode pending",
+  "physical_flash_performed": true,
   "module_api_level": 23,
   "features": "Base+Scan+Designer+Data (raw FSK RX only)",
   "full_data_pack_supported": false,
@@ -61,8 +61,24 @@
     "emulator_preserves_installed_KUL2": true,
     "emulator_no_tx_writes": true,
     "emulator_wrong_chip_rejects_RF": true,
-    "physical_RF_decode": false
+    "physical_RF_decode": false,
+    "physical_cable_fsk_rx_advertised": true,
+    "physical_cable_scan_designer_unchanged": true,
+    "full_image_pages_acked": 112,
+    "existing_KUL2_opened_without_reformat": true,
+    "fsk_rx_diagnostic_module_installed_and_verified": true
   },
   "diagnostic_module_source": "c/k6/mod/rffskrx.c",
-  "current_physical_firmware_sha256": "8ad75ed37da6cbe96cb33bacad4c3ee0c347ba580bd8e15338d8da993591b020"
+  "current_physical_firmware_sha256": "8ad75ed37da6cbe96cb33bacad4c3ee0c347ba580bd8e15338d8da993591b020",
+  "hardware": {
+    "port": "orange K6 AIOC 2bbaa2ec",
+    "bootloader_entry": "serial CMD_END + 0x42 UPDATE-window handshake, then verified app update",
+    "firmware_sha256": "1645556fb2a7134fedd06bcab22fe7ec7e91e2fdd59881ef452d5da9cff4d9af",
+    "RF_FSK_RX_module_slot": 2,
+    "RF_FSK_RX_module_bytes": 1520,
+    "RF_FSK_RX_module_sha256": "267c578e26abb16c70331ae764a2d10a4d5a5ae860994994d93cb5d2ffbf2fe6",
+    "transmit_not_performed": true,
+    "analog_FM_retention_after_reflash_not_yet_user_verified": true,
+    "private_receipt": "~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/fd6818-rx-only-data-flash/receipt.json"
+  }
 }

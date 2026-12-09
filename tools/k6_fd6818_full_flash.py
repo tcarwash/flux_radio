@@ -72,12 +72,16 @@ def prepare():
     return image,frames,receipt
 
 
-def transfer(port, pages, after_seconds=5):
-    # Abort on running firmware telemetry; no handshake or writes attempted.
-    time.sleep(.25)
-    passive=port.read(512)
-    if passive:
-        raise RuntimeError("orange K6 still running (not in UPDATE mode); no flash commands sent: " + repr(passive[:90]))
+def transfer(port, pages, after_seconds=5, *, bootloader_authenticated=False):
+    # If using the actual running-radio-to-bootloader 0x42 handshake, do NOT
+    # wait here; the bootloader transition is time-sensitive. The caller must
+    # pass True only immediately after a CRC-valid 0x42 bootloader response.
+    # Otherwise keep the conservative passive running-radio guard unchanged.
+    if not bootloader_authenticated:
+        time.sleep(.25)
+        passive=port.read(512)
+        if passive:
+            raise RuntimeError("orange K6 still running (not in UPDATE mode); no flash commands sent: " + repr(passive[:90]))
     for cmd,data in ((1,b"BOOTLOADER"),(4,bytes([len(pages)]))):
         request=frame(cmd,0,data)
         if port.write(request)!=len(request):
