@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include "flux_widgets.h"
+#ifdef FLUX_ENABLE_RGB565_THEMES
+#include "flux_theme.h"
+#endif
 
 static int ready(const flux_display_caps_t *c, const flux_display_ops_t *o, flux_rect_t *r) {
     return o && o->fill && flux_display_clip(c,r);
@@ -30,14 +33,20 @@ static uint8_t peak(const uint8_t *bins, uint16_t count, unsigned x, unsigned wi
 
 uint16_t flux_waterfall_color(const flux_display_caps_t *c, uint8_t v) {
     /* A low-to-high intensity palette, not a calibrated power scale. */
+#ifndef FLUX_ENABLE_RGB565_THEMES
     static const uint16_t colors[16] = {
         0x08c4,0x10e7,0x192c,0x1951,0x2175,0x2297,0x2397,0x2c76,
         0x35b4,0x46b0,0x67a8,0x9fa5,0xcfa4,0xfec4,0xfdc6,0xffff
     };
+#endif
     if (!flux_display_valid(c)) return 0;
     if (c->format==FLUX_PIXEL_MONO1) return v>=128;
     if (c->format==FLUX_PIXEL_GRAY4) return v>>4;
+#ifdef FLUX_ENABLE_RGB565_THEMES
+    return flux_theme_waterfall(v);
+#else
     return colors[v>>4];
+#endif
 }
 
 int flux_widget_meter(const flux_display_caps_t *c, const flux_display_ops_t *o,

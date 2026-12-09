@@ -295,3 +295,27 @@ def test_session_lab_route_is_independent():
     assert result.json["events"][-1]["held"] == []
     for q in ("fault=2","fault=bad"):
         assert client.get("/api/session-lab?"+q).status_code == 400
+
+def test_portable_rgb565_color_themes_affect_ui_and_waterfall():
+    palettes = {}
+    for name in ("flux-dark","amber","arctic","contrast"):
+        obj = render("uv21", dashboard=True, theme=name, frame=4)
+        assert obj["theme"] == name
+        palettes[name] = obj["svg"]
+    assert len(set(palettes.values())) == 4
+    mono1 = render("k6-fd6818b", theme="flux-dark")
+    mono2 = render("k6-fd6818b", theme="contrast")
+    assert mono1["svg"] == mono2["svg"]
+    assert mono2["theme"] == "monochrome-unchanged"
+    with pytest.raises(ValueError,match="theme"):
+        render("uv21",theme="../../../../invalid")
+
+def test_threaded_preview_requests_never_mix_rgb_palettes():
+    from concurrent.futures import ThreadPoolExecutor
+    themes=("flux-dark","amber","arctic","contrast")
+    expected={name:render("uv21",theme=name,dashboard=True,frame=3)["svg"]
+              for name in themes}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        actual=list(pool.map(lambda name:render("uv21",theme=name,dashboard=True,frame=3)["svg"],
+                             themes*8))
+    assert actual==[expected[name] for name in themes*8]

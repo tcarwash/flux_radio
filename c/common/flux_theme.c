@@ -1,0 +1,54 @@
+/* Small built-in palettes for embedded RGB565 displays; no dynamic memory.
+ * Include status colors in each theme so TX/warning remain distinguishable,
+ * with literal text labels always required by the UI.
+ * SPDX-License-Identifier: MIT */
+#include "flux_theme.h"
+
+typedef struct {
+    const char *name;
+    uint16_t roles[FLUX_UI_ROLE_COUNT];
+    uint16_t waterfall[16];
+} flux_palette_t;
+
+static const flux_palette_t palettes[FLUX_THEME_COUNT] = {
+    /* Existing Flux colors and spectrum palette are byte-for-byte preserved. */
+    {"FLUX DARK",
+     {0x08c4,0xf7bf,0x9d35,0x4e7b,0x24af,0xffff,0x5ee8,0xfa49,0xfde0},
+     {0x08c4,0x10e7,0x192c,0x1951,0x2175,0x2297,0x2397,0x2c76,
+      0x35b4,0x46b0,0x67a8,0x9fa5,0xcfa4,0xfec4,0xfdc6,0xffff}},
+    {"AMBER",
+     {0x1000,0xffb0,0xad68,0xfd00,0x8200,0xffff,0xff80,0x07ff,0xffe0},
+     {0x1000,0x1800,0x2800,0x4000,0x5800,0x7800,0x9800,0xb000,
+      0xc880,0xe100,0xfb00,0xfc60,0xfde0,0xfed0,0xffb0,0xffff}},
+    {"ARCTIC",
+     {0x0029,0xefff,0x9517,0x77ff,0x1cb8,0xffff,0x07ff,0xfd96,0xffc0},
+     {0x0029,0x004d,0x0870,0x10d4,0x1137,0x11bb,0x125f,0x12ff,
+      0x2bff,0x64ff,0x8d7f,0xb5ff,0xd6ff,0xefff,0xf7ff,0xffff}},
+    {"CONTRAST",
+     {0x0000,0xffff,0xbdf7,0xffff,0xffff,0x0000,0x07e0,0xf800,0xffe0},
+     {0x0000,0x0000,0x0000,0x0841,0x18c3,0x2945,0x39c7,0x528a,
+      0x6b4d,0x8410,0xa514,0xbdf7,0xce79,0xe71c,0xffff,0xffff}},
+};
+
+static uint8_t active; /* BSS default is FLUX DARK */
+
+unsigned flux_theme_current(void) { return active; }
+
+int flux_theme_select(unsigned id) {
+    if (id >= FLUX_THEME_COUNT) return 0;
+    active = (uint8_t)id;
+    return 1;
+}
+
+const char *flux_theme_name(unsigned id) {
+    return id < FLUX_THEME_COUNT ? palettes[id].name : 0;
+}
+
+uint16_t flux_theme_color(flux_color_role_t role) {
+    if ((unsigned)role >= FLUX_UI_ROLE_COUNT) return 0;
+    return palettes[active].roles[role];
+}
+
+uint16_t flux_theme_waterfall(uint8_t intensity) {
+    return palettes[active].waterfall[intensity >> 4];
+}

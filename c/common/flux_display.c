@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include "flux_display.h"
+#ifdef FLUX_ENABLE_RGB565_THEMES
+#include "flux_theme.h"
+#endif
 
 int flux_display_valid(const flux_display_caps_t *c) {
     return c && c->width && c->height && c->cell_w && c->cell_h &&
@@ -41,11 +44,17 @@ uint16_t flux_display_color(const flux_display_caps_t *c, flux_color_role_t role
      * Never use color as the sole indication of RX, TX, warning or selection. */
     static const uint8_t mono[] = {0,1,1,1,1,0,1,1,1};
     static const uint8_t gray[] = {0,15,9,13,15,0,15,15,15};
+#ifndef FLUX_ENABLE_RGB565_THEMES
     static const uint16_t rgb[] = {0x08c4,0xf7bf,0x9d35,0x4e7b,0x24af,0xffff,0x5ee8,0xfa49,0xfde0};
+#endif
     if (!flux_display_valid(c) || (unsigned)role >= FLUX_UI_ROLE_COUNT) return 0;
     if (c->format == FLUX_PIXEL_MONO1) return mono[role];
     if (c->format == FLUX_PIXEL_GRAY4) return gray[role];
+#ifdef FLUX_ENABLE_RGB565_THEMES
+    return flux_theme_color(role);
+#else
     return rgb[role];
+#endif
 }
 
 int flux_display_legacy_line(const flux_display_caps_t *c, unsigned line, flux_rect_t *out) {

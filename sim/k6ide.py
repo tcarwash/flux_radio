@@ -474,6 +474,7 @@ def create_app(workbench: RadioAdapter):
                 request.args.get("profile", "k6-fd6818b"),
                 active=request.args.get("active", "a"),
                 status=request.args.get("status", "rx"),
+                theme=request.args.get("theme","flux-dark"),
                 frequency=request.args.get("frequency", "146.520"),
                 secondary=request.args.get("secondary", "443.500"),
                 dashboard=request.args.get("view","legacy") == "dashboard",

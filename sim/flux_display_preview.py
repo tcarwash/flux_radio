@@ -6,6 +6,7 @@ The host SVG adapter approximates fonts; it does not emulate a physical LCD.
 from __future__ import annotations
 import ctypes as C
 from functools import lru_cache
+from threading import RLock
 from html import escape
 import json
 from pathlib import Path
@@ -17,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "radios/profiles/devices.json"
 FORMATS = {"mono1": 1, "gray4": 2, "rgb565": 3}
 BITS = {"mono1": 1, "gray4": 4, "rgb565": 16}
+RGB_THEMES = {"flux-dark":0,"amber":1,"arctic":2,"contrast":3}
+_THEME_RENDER_LOCK = RLock()  # C runtime's selected theme is process-local
 SERVICES = {"display", "input", "rf", "audio", "storage"}
 STATUS = {"idle": ("IDLE FM", 1), "rx": ("RX FM", 6),
           "tx-preview": ("TX PREVIEW", 7), "warning": ("WARNING", 8)}
@@ -140,6 +143,8 @@ def renderer():
     with tempfile.TemporaryDirectory(prefix="flux-preview-") as directory:
         lib = Path(directory) / "display.so"
         subprocess.run(["cc","-std=c99","-O2","-fPIC","-shared","-Wall","-Wextra","-Werror",
+                        "-DFLUX_ENABLE_RGB565_THEMES",
+                        str(ROOT/"c/common/flux_theme.c"),
                         str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),str(ROOT/"c/common/flux_resources.c"),str(ROOT/"c/common/flux_scheduler.c"),str(ROOT/"radios/virtual/schedule_lab.c"),str(ROOT/"radios/virtual/session_lab.c"),"-o",str(lib)],
                        check=True, capture_output=True, timeout=20)
         dll = C.CDLL(str(lib))
@@ -151,6 +156,9 @@ def renderer():
     dll.flux_resource_plan.restype = C.c_int
     dll.flux_virtual_preview_row.argtypes = [C.c_uint32,C.c_uint,C.POINTER(C.c_uint8),C.c_uint16,C.c_uint32,C.c_uint32,C.c_uint32,C.c_uint]
     dll.flux_virtual_preview_row.restype = C.c_int
+    dll.flux_theme_select.argtypes = [C.c_uint]
+    dll.flux_theme_select.restype = C.c_int
+    dll.flux_theme_current.restype = C.c_uint
     dll.flux_display_status.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(View)]
     dll.flux_display_status.restype = C.c_int
     dll.flux_display_layout.argtypes = [C.POINTER(Caps),C.POINTER(Layout)]
@@ -230,10 +238,18 @@ def resource_plan(caps, total=65536, reserve=8192, tile_rows=8, rows=48, feature
     return result
 
 
-def render(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500", dashboard=False, level=170, frame=0, scan=False, settle=3000, dwell=3000, half=5000, scene="mixed", rows=48, total=65536, reserve=8192, tile_rows=8, features="full"):
+def render(*args, **kwargs):
+    """Serialize theme selection and draw so simultaneous HTTP requests do not mix palettes."""
+    with _THEME_RENDER_LOCK:
+        return _render_unlocked(*args, **kwargs)
+
+
+def _render_unlocked(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500", dashboard=False, level=170, frame=0, scan=False, settle=3000, dwell=3000, half=5000, scene="mixed", rows=48, total=65536, reserve=8192, tile_rows=8, features="full", theme="flux-dark"):
     profiles = load_profiles()
     if profile_id not in profiles or active not in ("a","b") or status not in STATUS:
         raise ValueError("unknown profile, VFO or preview status")
+    if theme not in RGB_THEMES:
+        raise ValueError("unknown portable RGB565 color theme")
     if any(not re.fullmatch(r"[0-9]{1,4}\.[0-9]{3,5}", f) for f in (frequency,secondary)):
         raise ValueError("frequency must be in MHz with 3–5 decimals")
     if type(level) is not int or not 0 <= level <= 255 or type(frame) is not int or not 0 <= frame <= 1_000_000:
@@ -244,6 +260,8 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
     caps = Caps(d["width"],d["height"],FORMATS[d["format"]],d["cell_w"],d["cell_h"])
     layout = Layout()
     dll = renderer()
+    if not dll.flux_theme_select(RGB_THEMES[theme]):
+        raise ValueError("portable color theme unavailable")
     if not dll.flux_display_layout(C.byref(caps),C.byref(layout)):
         raise ValueError("portable renderer refused this geometry")
     if features not in RESOURCE_FEATURES:
@@ -326,7 +344,8 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
             parts.append(f'<text x="{x}" y="{y+(h-ch)//2+ch-2*scale}" font-family="monospace" font-size="{fs}" textLength="{len(s)*cw}" lengthAdjust="spacingAndGlyphs" fill="{rgb(fg,d["format"])}" clip-path="url(#r{i})">{escape(s)}</text>')
     parts.append("</svg>")
     bits = BITS[d["format"]]
-    return {"profile":p,"receiver":rf_config,"resources":resources,"svg":"".join(parts),"frame_bytes":(caps.width*caps.height*bits+7)//8,
+    return {"profile":p,"theme":theme if d["format"]=="rgb565" else "monochrome-unchanged",
+            "receiver":rf_config,"resources":resources,"svg":"".join(parts),"frame_bytes":(caps.width*caps.height*bits+7)//8,
             "scanline_bytes":(caps.width*bits+7)//8, "commands":len(commands)-1,
             "layout":"expanded" if layout.kind == 1 else "compact",
             "dashboard":dashboard or scan or requested_scan, "view":"unavailable" if not resources["display_ok"] else "scan" if scan else "dashboard" if dashboard or requested_scan else "legacy",

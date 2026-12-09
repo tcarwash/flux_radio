@@ -18,6 +18,8 @@
 <label>Display target<select id="profile">{% for p in profiles %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select></label>
 <p id="note" class="note"></p>
 <label>View<select id="view"><option value="dashboard">Adaptive dashboard</option><option value="scan">Dedicated spectrum / waterfall</option><option value="legacy">Basic status view</option></select></label>
+<label>Color theme<select id="theme"><option value="flux-dark">Flux Dark</option><option value="amber">Amber</option><option value="arctic">Arctic</option><option value="contrast">High Contrast</option></select></label>
+<p class="note">Themes apply to the RGB565 display renderer and waterfall. K6 mono/gray output is unchanged; this preview does not change radio settings.</p>
 <label>Simulated signal intensity<input type="range" id="level" min="0" max="255" value="170"></label>
 <div class="buttons"><button id="advance" type="button">Advance signal</button></div>
 <div class="label" style="margin-top:20px">Synthetic receiver</div>
@@ -56,12 +58,12 @@
 <label>Receiver restore scenario<select id="restore-fault"><option value="0">Normal handoff</option><option value="1">One failed restoration</option></select></label>
 <div id="session-trace" class="note"></div>
 <p class="note">Virtual operator takeover only; no PTT or physical radio control. A failed restore must recover before foreground access is granted.</p>
-<p id="error" role="alert"></p><p class="note">All non-K6 profiles are synthetic. UV-21 specifications are intentionally not assumed.</p>
+<p id="error" role="alert"></p><p class="note">All display previews are simulated. UV-21 geometry is hardware-validated; colors are previewed using the shared C renderer.</p>
 </section></div></main>
 <script>
 const el=id=>document.getElementById(id);let active='a',generation=0,currentURL=null,timer,frame=0;
 async function refresh(){
- const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value,view:el('view').value,level:el('level').value,frame,scene:el('scene').value,settle:el('settle').value,dwell:el('dwell').value,half:el('half').value,history:el('history').value,ram:el('ram').value,reserve:el('reserve').value,features:el('features').value,tile_rows:el('tile-rows').value});
+ const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value,view:el('view').value,theme:el('theme').value,level:el('level').value,frame,scene:el('scene').value,settle:el('settle').value,dwell:el('dwell').value,half:el('half').value,history:el('history').value,ram:el('ram').value,reserve:el('reserve').value,features:el('features').value,tile_rows:el('tile-rows').value});
  try{
  const response=await fetch('/api/display-preview?'+q,{cache:'no-store'}),r=await response.json();
  if(n!==generation)return;
@@ -69,6 +71,7 @@ async function refresh(){
  const p=r.profile,d=p.display,img=el('preview'),url=URL.createObjectURL(new Blob([r.svg],{type:'image/svg+xml'}));
  img.style.width=Math.min(d.width*Math.max(1,Math.floor(Math.min(520/d.width,440/d.height))),520)+'px';
  img.src=url;if(currentURL)URL.revokeObjectURL(currentURL);currentURL=url;
+ el('theme').disabled=d.format!=='rgb565';
  el('title').textContent=p.label;el('geometry').textContent=d.width+' × '+d.height+' · '+d.format;
  el('layout').textContent=r.layout;el('frame').textContent=r.frame_bytes.toLocaleString()+' B';el('line').textContent=r.scanline_bytes.toLocaleString()+' B';
  el('note').textContent=p.notes;el('widgets').textContent=r.dashboard?'Visible regions: '+(Object.entries(r.widgets).filter(([k,v])=>v).map(([k])=>k).join(', ')||'essential radio status only'):'Basic status view';el('services').replaceChildren();
@@ -80,7 +83,7 @@ async function refresh(){
  el('error').textContent='';
  }catch(e){if(n===generation)el('error').textContent=e.message}
 }
-for(const id of ['profile','status','view','scene','settle','dwell','half','history','ram','reserve','features','tile-rows'])el(id).addEventListener('change',refresh);
+for(const id of ['profile','status','view','theme','scene','settle','dwell','half','history','ram','reserve','features','tile-rows'])el(id).addEventListener('change',refresh);
 for(const id of ['frequency','secondary','level'])el(id).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,180)});
 document.querySelectorAll('[data-vfo]').forEach(b=>b.onclick=()=>{active=b.dataset.vfo;document.querySelectorAll('[data-vfo]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refresh()});
 document.querySelectorAll('[data-budget]').forEach(b=>b.onclick=()=>{const small=b.dataset.budget==='small',none=b.dataset.budget==='none';el('ram').value=small?1024:65536;el('reserve').value=small?512:8192;el('features').value=none?'none':'full';refresh()});
