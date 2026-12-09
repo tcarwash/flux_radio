@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "checkpoint": "shared Flux SURF candidate matching/rising/peak selection 2026-12-09",
+  "status": "shared-policy source physically unflashed; linked K6 ARMv6-M and UV21 Cortex-M4 emulated",
+  "source": [
+    "c/common/flux_surf_peaks.h",
+    "c/k6/mod/surf.c",
+    "radios/uv21-reference/flux_panel.c"
+  ],
+  "k6": {
+    "module_abi_unchanged": true,
+    "modules": {
+      "surf": {
+        "image_bytes": 9288,
+        "entry_offset": 24,
+        "sha256": "03b97d26d3410aba1b5db23d35fa0b51adda619156bccee6ffe94ad99be4e26b",
+        "module_abi": "K6 ARMv6-M"
+      },
+      "surfauto": {
+        "image_bytes": 9620,
+        "entry_offset": 16,
+        "sha256": "a63e53aa68fd5cdd8c30012736f997b4e0dd6b13f4f2e9bfbf3b5d50995de021",
+        "module_abi": "K6 ARMv6-M"
+      },
+      "surfkeys": {
+        "image_bytes": 9508,
+        "entry_offset": 16,
+        "sha256": "3d8479966c36d228945e3e3dc348cb4ddd38689aafc06ddf0ef9d02e3360a320",
+        "module_abi": "K6 ARMv6-M"
+      }
+    },
+    "known_full_surf_test_results": {
+      "passed": 39,
+      "failed_known_baseline": 4,
+      "new_failures": 0
+    },
+    "real_radio_executed_this_candidate": false
+  },
+  "uv21": {
+    "application_image_bytes": 35680,
+    "application_sha256": "22a8666bc23c63f5dbfe9fea8de3dc1ce14e6199b4e0742cfae8d382c59a5605",
+    "static_ram_bytes": 13880,
+    "ram_remaining_before_stack_or_isr": 2504,
+    "simulated_receiver_tests": [
+      "linked carrier/no-carrier settled confirmation",
+      "quiet-to-keyed carrier immediate confirmation; memorized after key off"
+    ],
+    "linked_arm_tests_passed": 2,
+    "physical_radio_flashed": false,
+    "tx_enabled": false
+  },
+  "shared_regressions": {
+    "passed": 122,
+    "skipped": 15,
+    "extra_uv21_linked_tests_passed": 2
+  },
+  "partial_userland_surfs_only": true,
+  "remaining": [
+    "K6 pm_push wide-bin acquisition sub-read scheduling",
+    "refine_lens policy and peak-jump navigation on UV21",
+    "nonblocking radio acquisition and ownership",
+    "physical stack and ISR budget on UV21",
+    "SURF-IQ acquisition and runtime",
+    "Flux VFO/menu/Designer/module lifecycle convergence"
+  ]
+}

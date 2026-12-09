@@ -318,3 +318,27 @@ Validation: native lens/peak tests 15 passed; K6 full SURF 39 passed +
 4 known baseline failures; UV-21 actual linked-image integration tests
 passed, including the no-signal case. Flash remains separately gated on
 stack/ISR headroom and receiver audio/UX verification.
+
+### Shared SURF `pm_push` action policy and immediate-confirmation checkpoint
+
+The unified integration branch extracted K6's peak record match/retry,
+confirmation budget decision and directional peak selection into
+`c/common/flux_surf_peaks.h`. The temporary UV-21 diagnostic now
+checks rising samples *inside* each sweep (up to four additional settled
+probes per sweep), stores prior-sweep RSSI separately from display ink,
+and remembers a confirmed pulse after unkey. This uses the same shared
+policy as K6; RF tuning and waiting remain in each chip adapter.
+
+Linked emulator results with synthetic -70 dBm 439.500-MHz receiver
+input: carrier/no-carrier tests passed; controlled quiet -> carrier on
+-> off verified `immediate>0` and remembered peaks. PA and speaker
+amplifier stayed off. K6's full SURF test results did not regress:
+39 passed, four known failures. **This is not a full SURF or SURF-IQ
+port**, and short on-air pulsed-signal, real audio and packet tests
+remain open. The additional source adds no K6 host driver and does not
+change the UV-21's physical flashed firmware.
+
+New UV-21 linked test candidate: 35,680 bytes flash, 13,880 bytes static
+RAM; only 2,504 bytes SRAM remain *before* stack/interrupt use.
+Respect that headroom and the firmware's RX-only constraints; do not
+flash solely on the basis of these emulator tests.

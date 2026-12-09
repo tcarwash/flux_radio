@@ -164,3 +164,73 @@ existing four baseline simulator issues independently.
 - The UV-21 scanner's new candidate has **not** been flashed or tested on
   physical hardware. Its flash and static-RAM margins do not constitute
   safe ISR/stack or audio-timing qualification.
+
+## Third convergence slice: shared `pm_push` state, rising-bin confirmation and directional selection
+
+The original K6 **record matching, lowest-caret replacement, bad-record
+countdown/retry, settled confirmation, caret lifting and selection** have
+been extracted from `pm_push()` / `jump()` into the same
+`c/common/flux_surf_peaks.h` used by the UV-21 diagnostic.
+The shared `flux_surf_peak_offer()` returns a **read-needed action**
+instead of tuning or blocking inside common policy. The target owns
+its receiver lease and can complete it with `flux_surf_peak_finish()`
+when a settled result is available. K6 executes the read synchronously
+for now, exactly as before; a future nonblocking acquisition service can
+honor the same action in phases. `flux_surf_peak_confirm_rise()` is
+shared and used **during the sweep** by both targets. The directional
+`flux_surf_peak_select()` accepts a raster callback so K6 can retain
+its compact existing `udiv()` routine instead of accidentally linking
+`__aeabi_uidivmod` into the constrained module.
+
+The UV-21 foreground **receive-only** diagnostic now retains one prior
+sweep of unscaled RSSI (63 B), shares the K6 four-per-sweep settled
+confirmation budget between immediate and after-sweep requests, and
+tries to confirm a rising bin with an additional **9 ms** settle after
+its existing **3 ms** read. Candidate records use a **provisional**
+30-kHz uncertainty when immediately heard through the BK chip's wide
+filter, to limit nearby duplicate candidates; the ordinary plateau
+probe can refine it later. `immediate=N` appears in the diagnostic
+serial receipt. The remaining UV-21 display, VFO, module handoff,
+nonblocking scheduler and RF-ownership integration are *not* yet the
+full K6 Flux SURF application.
+
+### Tested evidence
+
+- Native C policy tests exercise the real shared header: **8 passed**,
+  including staged two-phase settled reads, noise rejection, bad-record
+  retry scheduling, matching/replacement, directional selection, no ABI
+  growth and immediate/rising conditions. Peak records remain **8 B**.
+- K6 SURF, SURFAUTO and SURFKEYS Cortex-M0 module images still link,
+  with the old ABI and resource bounds: **9,288 / 9,620 / 9,508 bytes**.
+  This is a **+256 / +252 / +256-byte** payload cost compared with the
+  previous shared-peak implementation (9,032 / 9,368 / 9,252 B).
+  K6 module arena is 11,776 B; these remain within the project's
+  module-store constraints, but physical stack headroom should be
+  checked before distributing new modules broadly.
+- K6's *full* SURF emulator suite remains **39 passed, four historical
+  failures**, exactly the previous known input-refresh/pulsed-caret/
+  paused-caret cases; no new failures. Those four are **not fixed**.
+- The newly linked UV-21 Cortex-M4 candidate passed carrier/no-carrier
+  actual-image tests and a **controlled signal-onset** test: starting
+  from one completely quiet sweep, a strong 439.500 MHz simulated
+  carrier was turned on, `immediate>0` was observed before the end of
+  the next sweeping cycle, and a remembered confirmed peak remained
+  after unkeying. Audio amplifier and PA remained off. This is not
+  physical RF evidence and does not establish true 250-ms packet
+  reception or calibrated noise handling on the real board.
+- Latest UV-21 linked diagnostic image: **35,680 bytes flash**,
+  **13,880 bytes static RAM**, leaving **2,504 bytes SRAM before stack
+  and ISR allocation**. Compared with the earlier 35,144-byte,
+  13,816-byte second-slice image, growth is **536 B flash and 64 B RAM**.
+  No physical flash was attempted; **physical deployment is not
+  approved on static-memory margin alone**.
+
+### Remaining SURF convergence
+
+K6's **wide-bin sub-reads** (20-kHz spacing), post-jump
+`refine_lens()`, settled-floor calibration, selectable gain/demod/audio,
+frequency-raster navigation and saved repeater overlays are still
+K6-specific. UV-21 uses the common source for peak/caret decisions but
+retains a temporary waterfall diagnostic. Continue extracting real K6
+behavior behind the existing resource scheduler and receiver-session
+ownership; do not build a second permanent SURF state machine on UV-21.

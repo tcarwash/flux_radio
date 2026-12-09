@@ -665,62 +665,29 @@ static uint32_t raster(sf_t *s, uint32_t f) {
 static void pm_push(sf_t *s) {
   int i, k, c, conf = NCONF;
   for (i = 0; i < NV; i++) {
-    uint32_t f, w, t, d, bd = ~0u;
-    pm_t *e, *b = 0, *lo = s->pm;
+    uint32_t f, w;
     unsigned a, z;
-    if (!is_peak(s, i) || !(s->heard[i >> 5] & (1u << (i & 31)))) continue;   /* (heard now) */
-    /* Passband-aware plateau grouping is shared with other Flux backends. */
+    if (!is_peak(s, i) || !(s->heard[i >> 5] & (1u << (i & 31)))) continue;
     flux_surf_peak_plateau(s->lvl,NV,(unsigned)i,C,KI,&a,&z);
     f = (s->pk[a] + s->pk[z]) >> 1;
-    for (c = 0, k = a; k <= z; k++)
+    for (c = 0, k = (int)a; k <= (int)z; k++)
       if (s->cf[k] > c) c = s->cf[k];
-    /* how well it knows where: a bin's width, but a wide bin's loudest read is one of reads
-       SUB_HZ apart across it, so never coarser than that (matching on a wide bin's whole width,
-       hundreds of kHz at +-2.5 MHz, gave 463.950 to the caret of 463.6375 next to it: the side
-       keys passed it, Jeff 2026-11-11) */
+    /* A coarse bin's true strongest read is no more precise than the
+       20-kHz sub-sampling distance. K6's channel may be narrower. */
     w = spu(s, i);
     if (w > SUB_HZ / L_HZ) w = SUB_HZ / L_HZ;
-    for (k = 0; k < s->npm; k++) {
-      e = &s->pm[k];
-      if (e->h < lo->h) lo = e;
-      if (!e->h) continue;
-      d = e->f > f ? e->f - f : f - e->f;
-      t = L_HZ * (e->w > w ? e->w : w);
-      if (t < s->ch) t = s->ch;
-      if (2 * d <= t && d < bd) bd = d, b = e;
-    }
-    if (b) {
-      if (!b->bad) {
-        if (w <= b->w) b->f = f, b->w = (uint16_t)w;   /* a finer bin says better where */
-        b->h = (uint8_t)(b->h + PUSH > HMAX ? HMAX : b->h + PUSH);
-        continue;
-      }
-      /* unconfirmed: a bump, or a station that had just unkeyed at its read (Jeff, 2026-11-11:
-         a -75 dBm one got no caret); read again once NBAD sweeps have heard it */
-      if (c - 174 >= s->sfl + SQ_DB) {  /* the sweep's own settled read caught it on */
-        b->bad = 0;
-        if (w <= b->w) b->f = f, b->w = (uint16_t)w;
-        continue;
-      }
-      if (--b->bad) continue;
-      b->bad = 1;                      /* (due: if no read is left this sweep, the next one) */
-      lo = b;
-    }
-    if (!s->npm) continue;
-    if (c) {
-      d = (uint32_t)(c - 174);          /* read in the sweep, while it was on */
-    } else {
-      if (!conf || s->qk) continue;
+    flux_surf_offer_t p = flux_surf_peak_offer(s->pm, (unsigned)s->npm,
+        f, (uint16_t)w, s->ch, (uint8_t)c, s->sfl, NBAD,
+        conf && !s->qk);
+    if (p.needs_read) {
       conf--;
-      /* (at its loudest read, not its channel: a wide bin's reads are SUB_HZ apart, and its
-         channel can be 12.5 kHz from the station, off the wide filter's edge) */
-      d = (uint32_t)read_hz(s, f, CHECK_US);
+      /* Physical receive/settle stays here, outside the shared policy.
+         A later async adapter can honor this request nonblockingly. */
+      int d = read_hz(s, f, CHECK_US);
       s->tuned = 0;
+      flux_surf_peak_finish(s->pm, (unsigned)s->npm, p.slot,
+                            f, (uint16_t)w, d, s->sfl, NBAD);
     }
-    lo->f = f;
-    lo->w = (uint16_t)w;
-    lo->h = PUSH;
-    lo->bad = (int)d < s->sfl + SQ_DB ? NBAD : 0;
   }
 }
 
@@ -753,34 +720,31 @@ static void pm_fall(sf_t *s) {
 /* a side key: the middle to the nearest remembered peak (caret still up, confirmed, on another
    channel) going d, whether or not it is on the air now: no search, the sweeps go on as they
    were; a caret only a coarse bin heard is refined after the next read of the lens (refine_lens). None that way: "no peak" and the middle stays (the bench build wraps) */
+static uint32_t peak_raster(void *ctx, uint32_t hz) {
+  return raster((sf_t *)ctx, hz);
+}
+
 static void jump(sf_t *s, int d) {
-  pm_t *e, *b = 0;
-  uint32_t c, bc = 0;
-  int k;
-  for (k = 0; k < s->npm; k++) {
-    e = &s->pm[k];
-    if (!e->h || e->bad || e->f < s->bd->lo || e->f > s->bd->hi) continue;
-    c = raster(s, e->f);
-    if (d > 0 ? c > s->cen && (!b || c < bc) : c < s->cen && (!b || c > bc)) b = e, bc = c;
-  }
-  if (!b) {
+  unsigned slot;
+  uint32_t selected;
+  if (!flux_surf_peak_select(s->pm, (unsigned)s->npm, s->cen,
+                              s->bd->lo, s->bd->hi, peak_raster, s,
+                              d, &slot, &selected)) {
     note(s, "no peak");
 #ifdef SURF_AUTO_S
     window(s, s->bd->lo);
 #endif
     return;
   }
+  pm_t *b = &s->pm[slot];
   recentre(s, b->f);
-  b->f = s->cen;                        /* (it is that channel now: its caret over the middle) */
-  /* a caret only a coarse bin heard says roughly where: refine within that bin's width. One a
-     fine bin heard is its channel: no refine (it pulled a jump to the weaker of two stations
-     20 kHz apart straight back to the louder: Jeff, 2026-11-11) */
+  b->f = s->cen;
   s->refine = L_HZ * b->w > s->ch;
-  s->rw = L_HZ * b->w / 2 > s->ch ? L_HZ * b->w / 2 : s->ch;   /* (the refine's reach) */
+  s->rw = L_HZ * b->w / 2 > s->ch ? L_HZ * b->w / 2 : s->ch;
   if (s->refine) b->w = (uint16_t)udiv(s->ch, L_HZ);
   moved(s);
 #ifdef SURF_AUTO_S
-  s->sel_dbm = read_at(s, C, CHECK_US);   /* the bench: its level as the jump lands */
+  s->sel_dbm = read_at(s, C, CHECK_US);
   s->tuned = 0;
   say_sel(s);
 #endif
@@ -879,9 +843,9 @@ static void on_key(sf_t *s, int k) {
    (0.1-2.5 s later) missed a station that pulses, and its caret never came (Jeff, 2026-11-12:
    a peak at +20 kHz). After a move a bin's level is lent from the old scale: any rise counts */
 static int conf_now(sf_t *s, int r, int o, uint32_t f) {
-  r += 174;
-  if (!s->full || !s->ncf || r < s->qfl + PEAK_DB || (r + DECAY_DB <= o && !s->stale) || pm_good(s, f))
-    return 0;
+  if (!flux_surf_peak_confirm_rise(r, o, s->qfl,
+                                   s->full, s->ncf, s->stale,
+                                   pm_good(s, f))) return 0;
   s->ncf--;
   flux_rf_wait_us(s->api, CHECK_US - SETTLE_US);
   return 1;

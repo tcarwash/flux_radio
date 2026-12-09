@@ -475,3 +475,53 @@ assert all(v==0x22 for r,v in quiet.tx_watch if r==0x36)
 """
     subprocess.run([sys.executable, "-c", script, image],
                    cwd=source, check=True, timeout=95)
+
+
+def test_uv21_shared_surf_immediate_pulse_confirmation_on_linked_arm():
+    """Carrier keys after quiet sweep; the SAME shared K6 rise/push policy
+    catches it during sweep, and remembered caret survives an unkey.
+
+    Physical transmitter and speaker amplifier remain disabled. This is
+    synthetic signal input into compiled Cortex-M4 firmware, not RF proof.
+    """
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE for real linked-image test")
+    image = uv21.build(source)["image"]
+    script = r"""
+import pathlib,sys,subprocess
+from sim.uv21 import board
+from test_uv21_surf import until,wait
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={w[2]:int(w[0],16) for line in nm.splitlines() if len(w:=line.split())==3}
+carrier=board.Station('onset',439500000,-70,kind='carrier',enabled=False)
+b=board.UV21Board(p.read_bytes(),syms,band=[carrier],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+b.tap('DOWN',.15)
+wait(b,.15)
+b.tap('MENU',.15)
+assert until(b,'flux scan start',5)[0]
+pat=r'flux scan peaks floor_absdbm=(\d+) confirmed=(\d+) remembered=(\d+) immediate=(\d+)'
+def frame():
+    m,out=until(b,pat,8)
+    assert m,out[-300:]
+    return tuple(int(m.group(i)) for i in range(1,5))
+assert frame()[2:]==(0,0) # at least one complete quiet sweep
+carrier.enabled=True
+rising=[]
+for _ in range(4):
+    rising.append(frame())
+    if rising[-1][3]:break
+assert any(v[3]>0 for v in rising),rising # a settled hit *during* sweep
+assert max(v[3] for v in rising)<=4 # shared K6 settle budget
+carrier.enabled=False
+memory=[frame() for _ in range(4)]
+assert any(v[2]>0 for v in memory),memory
+assert not b.pins.out(board.B,2)
+assert b.regs.get(0x47)==0x6040
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
+"""
+    subprocess.run([sys.executable, "-c", script, image], cwd=source,
+                   check=True, timeout=95)

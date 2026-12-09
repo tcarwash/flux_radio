@@ -144,4 +144,143 @@ static inline void flux_surf_peak_decay(
         pm[k].h = (uint8_t)(pm[k].h > elapsed_units ? pm[k].h - elapsed_units : 0);
 }
 
+
+/* K6's original pm_push record machine.  This is a *split operation*:
+ *   offer() changes the pure peak state and MAY request a settled read;
+ *   finish() consumes that reading later. The receiver lease, tuning,
+ *   settling and interruption policy belong to the board's caller.
+ *
+ * This preserves the exact 8-byte record layout, no extra module buffers,
+ * matching ties, bad-record retry delay and the four-probe K6 budget.
+ * An encoded settled value of zero means no reading was available, not 0dBm.
+ * Width is in 500-Hz units, including the caller's cap for wide-bin
+ * sub-sampling.  The candidate frequency is the strongest *actual read*,
+ * not necessarily the channel raster frequency. */
+typedef struct {
+    uint16_t slot;
+    uint8_t needs_read;     /* 1: schedule settled sample before finish() */
+    uint8_t committed;      /* 1: record changed without another reading */
+} flux_surf_offer_t;
+
+static inline void flux_surf_peak_finish(
+    flux_surf_peak_t *peaks, unsigned count, unsigned slot,
+    uint32_t hz, uint16_t width_units, int settled_dbm,
+    int floor_dbm, unsigned bad_retries)
+{
+    if (!peaks || slot >= count) return;
+    flux_surf_peak_t *p = &peaks[slot];
+    p->f = hz;
+    p->w = width_units;
+    p->h = FLUX_SURF_PEAK_PUSH;
+    p->bad = (uint8_t)(settled_dbm < floor_dbm +
+                      (int)FLUX_SURF_PEAK_SETTLED_DB ? bad_retries : 0u);
+}
+
+static inline flux_surf_offer_t flux_surf_peak_offer(
+    flux_surf_peak_t *peaks, unsigned count, uint32_t hz,
+    uint16_t width_units, uint32_t channel_hz, uint8_t settled_encoded,
+    int floor_dbm, unsigned bad_retries, int can_read)
+{
+    flux_surf_offer_t answer = {0, 0, 0};
+    if (!peaks || !count || !hz || !width_units) return answer;
+    unsigned low = 0, match = count;
+    uint32_t best_delta = UINT32_MAX;
+    for (unsigned k = 0; k < count; k++) {
+        flux_surf_peak_t *p = &peaks[k];
+        if (p->h < peaks[low].h) low = k;
+        if (!p->h) continue;
+        uint32_t delta = p->f > hz ? p->f - hz : hz - p->f;
+        uint32_t span = FLUX_SURF_PEAK_UNIT_HZ *
+            (p->w > width_units ? p->w : width_units);
+        if (span < channel_hz) span = channel_hz;
+        if (delta <= span / 2u && delta < best_delta) {
+            best_delta = delta;
+            match = k;
+        }
+    }
+    int confirmed_now = settled_encoded &&
+        ((int)settled_encoded - 174 >= floor_dbm +
+            (int)FLUX_SURF_PEAK_SETTLED_DB);
+    if (match < count) {
+        flux_surf_peak_t *p = &peaks[match];
+        if (!p->bad) {
+            if (width_units <= p->w) p->f = hz, p->w = width_units;
+            unsigned h = (unsigned)p->h + FLUX_SURF_PEAK_PUSH;
+            p->h = (uint8_t)(h > FLUX_SURF_PEAK_MAX_HEIGHT ?
+                             FLUX_SURF_PEAK_MAX_HEIGHT : h);
+            answer.committed = 1;
+            return answer;
+        }
+        if (confirmed_now) {
+            p->bad = 0;
+            if (width_units <= p->w) p->f = hz, p->w = width_units;
+            answer.committed = 1;
+            return answer;
+        }
+        /* K6 retries a previously bad signal after bad_retries sweeps.
+         * A failed retry remains due when the RF read budget runs out. */
+        if (--p->bad) return answer;
+        p->bad = 1;
+        low = match;
+    }
+    answer.slot = (uint16_t)low;
+    if (settled_encoded) {
+        flux_surf_peak_finish(peaks, count, low, hz, width_units,
+                              (int)settled_encoded - 174,
+                              floor_dbm, bad_retries);
+        answer.committed = 1;
+    } else if (can_read) {
+        answer.needs_read = 1;
+    }
+    return answer;
+}
+
+/* Immediate confirmation while a sweep is still on the rising bin (not
+ * a delayed after-sweep probe). Caller decrements its own bounded budget
+ * and schedules the remainder of the hardware settle time. 'old_encoded'
+ * is the bin's previous quick level; a moved lens may have borrowed it. */
+static inline int flux_surf_peak_confirm_rise(
+    int quick_dbm, int old_encoded, int floor_encoded, int full_sweep,
+    int remaining_budget, int stale_lens, int already_confirmed)
+{
+    int quick = quick_dbm + 174;
+    return full_sweep && remaining_budget &&
+        quick >= floor_encoded + (int)FLUX_SURF_PEAK_MARGIN_DB &&
+        (quick + 3 > old_encoded || stale_lens) && !already_confirmed;
+}
+
+/* The directional SIDE1/SIDE2 selection from K6's original SURF. The
+ * caller supplies its existing raster policy; no RF tuning happens here.
+ * Ties retain the first observed record, matching original K6 behavior. */
+typedef uint32_t (*flux_surf_raster_fn)(void *ctx, uint32_t hz);
+
+static inline int flux_surf_peak_select(
+    const flux_surf_peak_t *peaks, unsigned count, uint32_t center_hz,
+    uint32_t band_lo, uint32_t band_hi,
+    flux_surf_raster_fn raster, void *raster_ctx,
+    int direction, unsigned *slot, uint32_t *selected_hz)
+{
+    if (!peaks || !raster || !direction || !slot || !selected_hz)
+        return 0;
+    unsigned chosen = count;
+    uint32_t best = 0;
+    for (unsigned k = 0; k < count; k++) {
+        const flux_surf_peak_t *p = &peaks[k];
+        if (!p->h || p->bad || p->f < band_lo || p->f > band_hi) continue;
+        /* The K6's custom udiv() must remain available without pulling
+         * in __aeabi_uidivmod; different MCUs may supply native division. */
+        uint32_t hz = raster(raster_ctx, p->f);
+        if (direction > 0 ? (hz > center_hz &&
+            (chosen == count || hz < best)) :
+            (hz < center_hz && (chosen == count || hz > best))) {
+            chosen = k;
+            best = hz;
+        }
+    }
+    if (chosen == count) return 0;
+    *slot = chosen;
+    *selected_hz = best;
+    return 1;
+}
+
 #endif

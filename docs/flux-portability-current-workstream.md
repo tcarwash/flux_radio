@@ -108,3 +108,29 @@ Before building or flashing, check the selected **physical radio ID**,
 firmware target, source revision, flash/NOR policy, signed-module ABI,
 existing owners of the port and test evidence. Physical writes are
 separate actions requiring exact-image and board verification.
+
+## New checkpoint: one shared SURF peak-state machine (next slice)
+
+Both K6 and UV-21 now call the same
+`flux_surf_peak_offer/finish/confirm_rise` policy. The shared return
+value can request a settled RF read without embedding any chip-specific
+code or blocking delay in common userland. K6 retains the original
+raster and RF services; UV-21's receive-only diagnostic can request
+immediate settled confirmation during a rising bin. K6 peak jumping
+uses the shared target-raster-based selection function.
+
+K6 SURF full regression: **39 pass, four previously known failures**
+(no new cases). K6 module images now measure 9,288 / 9,620 / 9,508 B
+(SURF / SURFAUTO / SURFKEYS) with the unchanged K6 ABI.
+UV-21 *linked-emulator* validated carrier/no-carrier and synthetic
+rising-signal-onset followed by unkey, with remembered peak still
+present and no PA/speaker activation. UV-21 resource receipt:
+**35,680 B flash, 13,880 B static RAM, 2,504 B remaining before stack**.
+No radios flashed. Source and detailed evidence live in
+[`userland convergence audit`](flux-userland-convergence-audit-20261208.md).
+
+**Next:** adapt wide-bin sub-sampling and peak-refinement in common
+policy via bounded asynchronous receiver requests, then app-level
+navigation and repeater overlays. Retain the temporary UV-21 panel
+until the actual shared Flux SURF application is usable. Do not label
+this as full SURF parity.

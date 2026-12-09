@@ -248,14 +248,18 @@ static void info_draw(void) {
 }
 
 
-/* Temporary receive-only diagnostic view using the *same logarithmic lens*
- * as K6 SURF. The shared lens is not full K6 SURF: no peak tracking,
- * nonlinear interaction, repeater overlay or SURF-IQ is implemented here.
- * Use 12 history rows to keep SRAM roughly unchanged at 63 bins. */
+/* Temporary receive-only diagnostic: K6 lens and shared peak-policy state.
+ * This still lacks the complete K6 SURF application, interactive peak jump,
+ * repeater overlays and SURF-IQ. The RF service is owned by this one
+ * foreground session and must never transmit. */
 #define SCAN_BINS FLUX_SURF_LENS_BINS
 #define SCAN_ROWS 12u
 static uint8_t scan_history[SCAN_BINS*SCAN_ROWS];
 static uint8_t scan_bins[SCAN_BINS];
+/* Raw, encoded previous-sweep RSSI is separate from the display-scaled
+ * spectrum. Needed for K6's immediate rising-bin confirmation policy. */
+static uint8_t scan_prior[SCAN_BINS];
+#define SCAN_QUICK_MATCH_HZ 30000u  /* uncertain center in a 24-kHz-wide RF passband */
 #define SCAN_PEAK_SLOTS 8u
 static flux_surf_peak_t scan_peaks[SCAN_PEAK_SLOTS];
 
@@ -294,11 +298,11 @@ static void flux_uv21_spectrum(uint32_t hz) {
         return;
     }
     const flux_rf_t rf={0};
-    /* Shared K6-style candidate/floor and settled-caret records. This
-     * temporary view still lacks K6's within-bin multi-read, immediate
-     * pulse confirmation and interactive peak-selection policy. */
+    /* Shared candidate/floor/caret policy with bounded immediate probes.
+     * Fine-bin sub-sampling and peak-jump selection are still pending. */
     uint8_t scratch[SCAN_BINS];
     for(unsigned i=0;i<SCAN_PEAK_SLOTS;i++)scan_peaks[i].h=0;
+    for(unsigned i=0;i<SCAN_BINS;i++)scan_prior[i]=0;
     char label[]="LENS 000.000";
     dec3(label+5,hz/1000000u);dec3(label+9,hz/1000u%1000u);
     const flux_rect_t sp={0,18,LCD_W,57},wf={0,79,LCD_W,SCAN_ROWS};
@@ -312,10 +316,11 @@ static void flux_uv21_spectrum(uint32_t hz) {
     (void)flux_display_text(&flux_uv21_display,&flux_uv21_panel,(flux_rect_t){0,137,LCD_W,12},
         "K6 LENS / EXIT",FLUX_UI_TEXT,FLUX_UI_BG);
     con_puts("flux scan start");con_kv_hex("hz",hz,8);con_nl();
-    unsigned head=0,frames=0;
+    unsigned head=0,frames=0,prior_floor=0;
     uint32_t t0=uptime_ticks(),last_decay=t0;
     while((uint32_t)(uptime_ticks()-t0)<200000u) { /* max 20 s */
         if(scan_key_exit())break;
+        unsigned quick_budget=FLUX_SURF_PEAK_CONFIRM_LIMIT,immediate=0;
         for(unsigned i=0;i<SCAN_BINS;i++) {
             surf_check_power_off();
             if(scan_key_exit())goto finished;
@@ -326,11 +331,38 @@ static void flux_uv21_spectrum(uint32_t hz) {
             int dbm=flux_rf_rssi_dbm(&rf);
             int level=dbm+174;  /* same 0=unknown encoding as K6 SURF */
             scan_bins[i]=(uint8_t)(level<1?1:level>255?255:level);
+            /* Unlike post-sweep confirmation, this can hear a 300-ms
+             * burst before it unkeys. The same 4-probe limit as K6 is
+             * shared across immediate and delayed confirmation. Keep the
+             * extra 9 ms here (3+9=12 ms total) bounded. Future async
+             * acquisition can fulfill the same offer without blocking. */
+            if(frames && prior_floor && quick_budget &&
+               flux_surf_peak_confirm_rise(dbm,scan_prior[i],
+                   (int)prior_floor,1,(int)quick_budget,0,
+                   flux_surf_peak_good(scan_peaks,SCAN_PEAK_SLOTS,
+                                       sample_hz,SCAN_QUICK_MATCH_HZ))) {
+                quick_budget--;
+                flux_rf_wait_us(&rf,9000u);
+                int settled=flux_rf_rssi_dbm(&rf);
+                int encoded=settled+174;
+                if(encoded<1)encoded=1;
+                if(encoded>255)encoded=255;
+                /* One wide-filter station spans several 2.5-kHz bins.
+                 * Use provisional 30-kHz uncertainty for an early hit;
+                 * post-sweep plateau confirmation may narrow its center. */
+                flux_surf_offer_t fast=flux_surf_peak_offer(
+                    scan_peaks,SCAN_PEAK_SLOTS,sample_hz,60u,SCAN_QUICK_MATCH_HZ,
+                    (uint8_t)encoded,(int)prior_floor-174,6u,0);
+                if(fast.committed && flux_surf_peak_good(scan_peaks,
+                        SCAN_PEAK_SLOTS,sample_hz,SCAN_QUICK_MATCH_HZ)) immediate++;
+            }
         }
         unsigned floor=flux_surf_floor_quartile(scan_bins,scratch,SCAN_BINS,0u);
+        for(unsigned i=0;i<SCAN_BINS;i++)scan_prior[i]=scan_bins[i];
+        prior_floor=floor;
         int floor_dbm=(int)floor-174;
         unsigned probes=0,confirmed=0;
-        for(unsigned i=0;i<SCAN_BINS && probes<FLUX_SURF_PEAK_CONFIRM_LIMIT;i++) {
+        for(unsigned i=0;i<SCAN_BINS && probes<quick_budget;i++) {
             if(!flux_surf_is_peak(scan_bins,SCAN_BINS,i,floor))continue;
             unsigned a,z;
             flux_surf_peak_plateau(scan_bins,SCAN_BINS,i,
@@ -339,16 +371,22 @@ static void flux_uv21_spectrum(uint32_t hz) {
             uint32_t right=flux_surf_lens_frequency(hz,offsets,z,lo,hi);
             if(!left || !right)continue;
             uint32_t center=(left+right)>>1;
-            /* K6 confirms candidates with a settled RF read. This first
-             * UV-21 implementation checks after the sweep; short bursts
-             * can still be missed, and the noise floor is not calibrated. */
+            if(flux_surf_peak_good(scan_peaks,SCAN_PEAK_SLOTS,
+                                   center,5000u)) {confirmed++;continue;}
+            /* Only use unspent per-sweep probes for unconfirmed peaks. */
             probes++;
             flux_rf_tune_rx(&rf,center,FLUX_RF_WIDE);
             flux_rf_wait_us(&rf,12000u);
-            if(flux_rf_rssi_dbm(&rf)>=floor_dbm+(int)FLUX_SURF_PEAK_SETTLED_DB) {
-                flux_surf_peak_heard(scan_peaks,SCAN_PEAK_SLOTS,center,5000u,10u);
+            int settled=flux_rf_rssi_dbm(&rf);
+            int encoded=settled+174;
+            if(encoded<1)encoded=1;
+            if(encoded>255)encoded=255;
+            flux_surf_offer_t offered=flux_surf_peak_offer(
+                scan_peaks,SCAN_PEAK_SLOTS,center,10u,5000u,
+                (uint8_t)encoded,floor_dbm,6u,0);
+            if(offered.committed &&
+               flux_surf_peak_good(scan_peaks,SCAN_PEAK_SLOTS,center,5000u))
                 confirmed++;
-            }
         }
         const uint32_t now=uptime_ticks();
         uint32_t elapsed=(now-last_decay)/1000u; /* 100 ms/caret unit */
@@ -399,6 +437,7 @@ static void flux_uv21_spectrum(uint32_t hz) {
         con_kv_dec("floor_absdbm",(uint32_t)(-floor_dbm));
         con_kv_dec("confirmed",confirmed);
         con_kv_dec("remembered",remembered);
+        con_kv_dec("immediate",immediate);
         con_nl();
         frames++;
     }
