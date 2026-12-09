@@ -27,6 +27,13 @@
 <label>Filter half-width (Hz)<input id="half" type="number" min="500" max="25000" value="5000" step="500"></label>
 <label>Waterfall history rows<input id="history" type="number" min="1" max="48" value="48"></label>
 <dl id="rf-facts"></dl>
+<div class="label" style="margin-top:20px">Virtual resource budget</div>
+<div class="buttons"><button type="button" data-budget="small">Constrained</button><button type="button" data-budget="large">Generous</button><button type="button" data-budget="none">No receiver</button></div>
+<label>Modeled RAM (bytes)<input id="ram" type="number" min="0" max="1048576" value="65536"></label>
+<label>Reserved for system (bytes)<input id="reserve" type="number" min="0" max="1048576" value="8192"></label>
+<label>Optional receive features<select id="features"><option value="full">Spectrum and history</option><option value="sweep">Spectrum only</option><option value="none">No RF service</option></select></label>
+<dl id="resource-facts"></dl>
+<p class="note">Budget covers modeled tile, trace and waterfall buffers; system reserve is illustrative, not measured firmware RAM. Display transfer planner below is independent.</p>
 <p id="widgets" class="note"></p>
 <div class="label">Virtual VFO</div>
 <div class="buttons"><button type="button" data-vfo="a" aria-pressed="true">VFO A</button><button type="button" data-vfo="b" aria-pressed="false">VFO B</button></div>
@@ -44,7 +51,7 @@
 <script>
 const el=id=>document.getElementById(id);let active='a',generation=0,currentURL=null,timer,frame=0;
 async function refresh(){
- const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value,view:el('view').value,level:el('level').value,frame,scene:el('scene').value,settle:el('settle').value,dwell:el('dwell').value,half:el('half').value,history:el('history').value});
+ const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value,view:el('view').value,level:el('level').value,frame,scene:el('scene').value,settle:el('settle').value,dwell:el('dwell').value,half:el('half').value,history:el('history').value,ram:el('ram').value,reserve:el('reserve').value,features:el('features').value,tile_rows:el('tile-rows').value});
  try{
  const response=await fetch('/api/display-preview?'+q,{cache:'no-store'}),r=await response.json();
  if(n!==generation)return;
@@ -56,14 +63,17 @@ async function refresh(){
  el('layout').textContent=r.layout;el('frame').textContent=r.frame_bytes.toLocaleString()+' B';el('line').textContent=r.scanline_bytes.toLocaleString()+' B';
  el('note').textContent=p.notes;el('widgets').textContent=r.dashboard?'Visible regions: '+(Object.entries(r.widgets).filter(([k,v])=>v).map(([k])=>k).join(', ')||'essential radio status only'):'Basic status view';el('services').replaceChildren();
  for(const [k,v] of Object.entries(p.services)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;el('services').append(dt,dd)}
+ const mem=r.resources, memFacts=el('resource-facts');memFacts.replaceChildren();
+ for(const [k,v] of Object.entries({'Available RAM':mem.available_bytes+' B','Tile':mem.tile_rows+' rows / '+mem.tile_bytes+' B','Trace':mem.trace_bytes+' B','History':mem.history_rows+' rows / '+mem.history_bytes+' B','Remaining':mem.free_bytes+' B','Result':!mem.display_ok?'Display unavailable':!mem.sweep_ok?'Status only':!mem.history_rows?'Spectrum only':'Spectrum + history'})){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;memFacts.append(dt,dd)}
  const rf=r.receiver, rfFacts=el('rf-facts');rfFacts.replaceChildren();
- for(const [k,v] of Object.entries({'Sweep time':(rf.sweep_us/1000)+' ms','Frame interval':(rf.frame_us/1000)+' ms','History RAM':rf.history_bytes+' B','Receiver':rf.under_settled?'Under-settled':'Settled'})){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;rfFacts.append(dt,dd)}
+ for(const [k,v] of Object.entries({'Sweep time':(rf.sweep_us/1000)+' ms','Frame interval':(rf.frame_us/1000)+' ms','Requested history':rf.history_bytes+' B','Receiver':rf.under_settled?'Under-settled':'Settled'})){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;rfFacts.append(dt,dd)}
  el('error').textContent='';
  }catch(e){if(n===generation)el('error').textContent=e.message}
 }
-for(const id of ['profile','status','view','scene','settle','dwell','half','history'])el(id).addEventListener('change',refresh);
+for(const id of ['profile','status','view','scene','settle','dwell','half','history','ram','reserve','features','tile-rows'])el(id).addEventListener('change',refresh);
 for(const id of ['frequency','secondary','level'])el(id).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,180)});
 document.querySelectorAll('[data-vfo]').forEach(b=>b.onclick=()=>{active=b.dataset.vfo;document.querySelectorAll('[data-vfo]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refresh()});
+document.querySelectorAll('[data-budget]').forEach(b=>b.onclick=()=>{const small=b.dataset.budget==='small',none=b.dataset.budget==='none';el('ram').value=small?1024:65536;el('reserve').value=small?512:8192;el('features').value=none?'none':'full';refresh()});
 el('advance').onclick=()=>{frame=(frame+1)%1000001;refresh()};
 window.addEventListener('pagehide',()=>{if(currentURL)URL.revokeObjectURL(currentURL)});
 let planGeneration=0;

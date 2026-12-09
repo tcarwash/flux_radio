@@ -360,3 +360,27 @@ changing configuration does not preserve earlier settings' observations.
 The synthetic scene remains independent of the VFO labels.
 This does not yet simulate audio/demodulation, total device memory,
 actual LCD/RF contention, or a specific physical transceiver.
+
+### Adaptive resource and feature policy
+
+The host lab now calls a portable, allocation-free C resource planner
+(`c/common/flux_resources.c`). Independently of the display and RF
+settings, choose total modeled RAM, a system reserve, preferred tile
+height, and spectrum/history availability. This is a buffer budget,
+not an estimate of all linked firmware, stack, driver or codec RAM.
+The planner prioritizes one display line, a current spectrum trace,
+additional tile rows up to the requested height, and as many history
+rows as fit. No trace means status-only rendering; no history means
+spectrum-only rendering; insufficient memory for one display line
+means the host preview reports a display failure. Selecting no RF
+service suppresses live-looking receive information. The display
+transfer timing planner remains independent.
+
+For the 128x160 RGB565 virtual panel, 1,024 bytes total with 512
+reserved permits a 256-byte tile, 96-byte spectrum and one 96-byte
+history row, leaving 64 bytes. With 65,536 total and 8,192 reserved,
+eight tile rows and all 48 history rows fit, leaving 50,592 bytes.
+These configurations are illustrative, not claims about any physical
+radio. Host allocations are not capped by the simulated device budget;
+the renderer uses the selected effective widgets and history depth.
+The portable policy is not linked into the K6 firmware yet.

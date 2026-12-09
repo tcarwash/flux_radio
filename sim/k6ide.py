@@ -484,7 +484,11 @@ def create_app(workbench: RadioAdapter):
                 dwell=int(request.args.get("dwell","3000")),
                 half=int(request.args.get("half","5000")),
                 scene=request.args.get("scene","mixed"),
-                rows=int(request.args.get("history","48"))))
+                rows=int(request.args.get("history","48")),
+                total=int(request.args.get("ram","65536")),
+                reserve=int(request.args.get("reserve","8192")),
+                tile_rows=int(request.args.get("tile_rows","8")),
+                features=request.args.get("features","full")))
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         except (OSError, subprocess.SubprocessError):

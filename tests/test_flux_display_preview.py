@@ -191,3 +191,44 @@ def test_virtual_receiver_controls_route():
     assert r.json["receiver"]["history_bytes"] == 768
     for query in ("settle=bad","dwell=0","half=0","scene=nope","history=49"):
         assert client.get("/api/display-preview?"+query).status_code==400
+
+
+def test_budget_adapts_actual_rendering():
+    profile = "virtual-color-portrait"
+    large = render(profile,scan=True)
+    small = render(profile,scan=True,total=1024,reserve=512)
+    assert large["resources"]["history_rows"] == 48
+    assert small["resources"]["history_rows"] == 1
+    assert small["resources"]["tile_rows"] == 1
+    assert small["widgets"] == {"spectrum":True,"waterfall":True}
+    trace = render(profile,scan=True,total=352,reserve=0)
+    assert trace["widgets"] == {"spectrum":True,"waterfall":False}
+    assert trace["view"] == "scan"
+    assert trace["resources"]["free_bytes"] == 0
+    fallback = render(profile,scan=True,total=351,reserve=0)
+    assert fallback["view"] == "dashboard"
+    assert not any(fallback["widgets"].values())
+    assert "SCAN UNAVAILABLE" in fallback["svg"]
+    unavailable = render(profile,scan=True,total=255,reserve=0)
+    assert unavailable["view"] == "unavailable"
+    assert not unavailable["resources"]["display_ok"]
+    no_rf = render(profile,scan=True,features="none")
+    assert not any(no_rf["widgets"].values())
+    assert "NO RF" in no_rf["svg"]
+    assert no_rf["resources"]["trace_bytes"] == 0
+    assert not render(profile,scan=True,features="sweep")["widgets"]["waterfall"]
+    assert large["svg"] != trace["svg"]
+    for result in (large,small,trace,fallback,unavailable,no_rf):
+        mem = result["resources"]
+        assert sum(mem[k] for k in ("tile_bytes","trace_bytes","history_bytes","free_bytes")) == mem["available_bytes"]
+
+
+def test_budget_api():
+    pytest.importorskip("flask")
+    pytest.importorskip("unicorn")
+    from sim.k6ide import create_app
+    client=create_app(object()).test_client()
+    r=client.get("/api/display-preview?profile=virtual-color-portrait&view=scan&ram=1024&reserve=512")
+    assert r.status_code==200 and r.json["resources"]["history_rows"]==1
+    for query in ("ram=-1","ram=1024&reserve=2048","tile_rows=0","features=bogus","ram=1048577"):
+        assert client.get("/api/display-preview?"+query).status_code==400

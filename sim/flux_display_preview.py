@@ -94,6 +94,12 @@ RefreshClock = C.CFUNCTYPE(C.c_uint32,C.c_void_p)
 RefreshTile = C.CFUNCTYPE(C.c_int,C.c_void_p,Rect)
 
 
+class ResourcePlan(C.Structure):
+    _fields_ = [(k,C.c_uint32) for k in ("tile_bytes","trace_bytes","history_bytes","free_bytes")] + [
+        ("tile_rows",C.c_uint16),("history_rows",C.c_uint16),
+        ("display_ok",C.c_uint8),("sweep_ok",C.c_uint8)]
+
+
 class Spectrum(C.Structure):
     _fields_ = [("bins", C.POINTER(C.c_uint8)), ("count", C.c_uint16)]
 
@@ -118,9 +124,11 @@ def renderer():
     with tempfile.TemporaryDirectory(prefix="flux-preview-") as directory:
         lib = Path(directory) / "display.so"
         subprocess.run(["cc","-std=c99","-O2","-fPIC","-shared","-Wall","-Wextra","-Werror",
-                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),"-o",str(lib)],
+                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),str(ROOT/"c/common/flux_resources.c"),"-o",str(lib)],
                        check=True, capture_output=True, timeout=20)
         dll = C.CDLL(str(lib))
+    dll.flux_resource_plan.argtypes = [C.c_uint32,C.c_uint32,C.c_uint16,C.c_uint16,C.c_uint16,C.c_uint,C.POINTER(ResourcePlan)]
+    dll.flux_resource_plan.restype = C.c_int
     dll.flux_virtual_preview_row.argtypes = [C.c_uint32,C.c_uint,C.POINTER(C.c_uint8),C.c_uint16,C.c_uint32,C.c_uint32,C.c_uint32,C.c_uint]
     dll.flux_virtual_preview_row.restype = C.c_int
     dll.flux_display_status.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(View)]
@@ -182,7 +190,27 @@ def synthetic_signal(frame, level, settle=3000, dwell=3000, half=5000, scene="mi
     return history[0], [v for r in history for v in r], bins, rows
 
 
-def render(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500", dashboard=False, level=170, frame=0, scan=False, settle=3000, dwell=3000, half=5000, scene="mixed", rows=48):
+RESOURCE_FEATURES = {"full":3,"sweep":1,"none":0}
+
+
+def resource_plan(caps, total=65536, reserve=8192, tile_rows=8, rows=48, features="full"):
+    if (any(type(v) is not int for v in (total,reserve,tile_rows,rows)) or
+            not 0 <= reserve <= total <= 1048576 or not 1 <= tile_rows <= 64 or
+            not 1 <= rows <= 48 or features not in RESOURCE_FEATURES):
+        raise ValueError("invalid virtual resource budget")
+    dll = renderer()
+    plan = ResourcePlan()
+    stride = dll.flux_tile_stride(C.byref(caps))
+    if not dll.flux_resource_plan(total-reserve,stride,min(tile_rows,caps.height),96,rows,
+                                  RESOURCE_FEATURES[features],C.byref(plan)):
+        raise ValueError("resource planner refused configuration")
+    result = {name:getattr(plan,name) for name,_ in plan._fields_}
+    result.update(total_bytes=total,reserved_bytes=reserve,available_bytes=total-reserve,
+                  requested_history_rows=rows,requested_tile_rows=tile_rows,features=features)
+    return result
+
+
+def render(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500", dashboard=False, level=170, frame=0, scan=False, settle=3000, dwell=3000, half=5000, scene="mixed", rows=48, total=65536, reserve=8192, tile_rows=8, features="full"):
     profiles = load_profiles()
     if profile_id not in profiles or active not in ("a","b") or status not in STATUS:
         raise ValueError("unknown profile, VFO or preview status")
@@ -198,6 +226,14 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
     dll = renderer()
     if not dll.flux_display_layout(C.byref(caps),C.byref(layout)):
         raise ValueError("portable renderer refused this geometry")
+    if features not in RESOURCE_FEATURES:
+        raise ValueError("invalid virtual receiver capabilities")
+    resources = resource_plan(caps,total,reserve,tile_rows,rows,features if dashboard or scan else "none")
+    # With no room for even a line, report the failure instead of drawing a
+    # misleading usable virtual screen. The SVG itself is a host diagnostic.
+    requested_scan = scan
+    scan = scan and bool(resources["sweep_ok"])
+    visible = {}
     commands = []
     def fill(ctx, r, color):
         commands.append(("fill",(r.x,r.y,r.w,r.h),color))
@@ -214,21 +250,38 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
                 b"S5 | SIMULATED",b"MENU    SCAN",active=="b",role)
     sig = SignalLayout()
     dll.flux_signal_layout(C.byref(caps),C.byref(sig))
-    if dashboard or scan:
-        trace, history, bins, rows = synthetic_signal(frame,level,settle,dwell,half,scene,rows)
+    if features == "none":
+        view.detail = b"RF UNAVAILABLE"
+        if status == "rx":
+            view.header = b"NO RF"
+    if not resources["display_ok"]:
+        fill(None,Rect(0,0,caps.width,caps.height),0)
+        text(None,Rect(0,0,caps.width,caps.cell_h),b"NO DISPLAY RAM",{1:1,2:15,3:65535}[caps.format],0)
+        result = 0
+    elif (dashboard or scan) and resources["sweep_ok"]:
+        effective_rows = resources["history_rows"]
+        trace, history, bins, _ = synthetic_signal(frame,level,settle,dwell,half,scene,max(1,effective_rows))
         tracebuf = (C.c_uint8*bins)(*trace)
-        ringbuf = (C.c_uint8*len(history))(*history)
+        ringbuf = (C.c_uint8*len(history))(*history) if effective_rows else None
         spectrum = Spectrum(tracebuf,bins)
-        waterfall = Waterfall(ringbuf,bins,rows,bins,0,len(history))
-        dview = Dashboard(view,C.pointer(spectrum),C.pointer(waterfall),max(trace),1)
+        waterfall = Waterfall(ringbuf,bins,effective_rows,bins,0,len(history)) if effective_rows else None
+        dview = Dashboard(view,C.pointer(spectrum),C.pointer(waterfall) if effective_rows else None,max(trace),1)
         # A short label makes room for graphs; no suggestion of calibrated S units.
         dview.status.detail = b"SIMULATED RF"
         if scan:
             dview.status.header = b"SIM RF SCAN"
             dview.status.footer = (frequency if active=="a" else secondary).encode()
             result = dll.flux_scan_draw(C.byref(caps),C.byref(ops),C.byref(dview))
+            visible = {"spectrum":True,"waterfall":bool(effective_rows)}
         else:
             result = dll.flux_dashboard_draw(C.byref(caps),C.byref(ops),ScaledText(scaled_text),C.byref(dview))
+            visible = {"meter":bool(sig.meter.h),"spectrum":bool(sig.spectrum.h),
+                       "waterfall":bool(sig.waterfall.h and effective_rows)}
+    elif dashboard or requested_scan:
+        view.detail = b"SCAN UNAVAILABLE"
+        dview = Dashboard(view,None,None,0,0)
+        result = dll.flux_dashboard_draw(C.byref(caps),C.byref(ops),ScaledText(scaled_text),C.byref(dview))
+        visible = {"meter":False,"spectrum":False,"waterfall":False}
     else:
         result = dll.flux_display_status(C.byref(caps),C.byref(ops),C.byref(view))
     if result != 0:
@@ -253,11 +306,11 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
             parts.append(f'<text x="{x}" y="{y+(h-ch)//2+ch-2*scale}" font-family="monospace" font-size="{fs}" textLength="{len(s)*cw}" lengthAdjust="spacingAndGlyphs" fill="{rgb(fg,d["format"])}" clip-path="url(#r{i})">{escape(s)}</text>')
     parts.append("</svg>")
     bits = BITS[d["format"]]
-    return {"profile":p,"receiver":rf_config,"svg":"".join(parts),"frame_bytes":(caps.width*caps.height*bits+7)//8,
+    return {"profile":p,"receiver":rf_config,"resources":resources,"svg":"".join(parts),"frame_bytes":(caps.width*caps.height*bits+7)//8,
             "scanline_bytes":(caps.width*bits+7)//8, "commands":len(commands)-1,
             "layout":"expanded" if layout.kind == 1 else "compact",
-            "dashboard":dashboard or scan, "view":"scan" if scan else "dashboard" if dashboard else "legacy",
-            "widgets":{k:bool(getattr(sig,k).h) for k in ("meter","spectrum","waterfall")} if dashboard and not scan else {"spectrum":True,"waterfall":True} if scan else {}}
+            "dashboard":dashboard or scan or requested_scan, "view":"unavailable" if not resources["display_ok"] else "scan" if scan else "dashboard" if dashboard or requested_scan else "legacy",
+            "widgets":visible}
 
 
 def refresh_plan(profile_id, rows=8, budget_us=2000, spi_mhz=8):
