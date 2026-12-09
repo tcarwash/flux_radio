@@ -12,6 +12,12 @@ def apply(root):
     base = root / "radios/uv21/base"
     surf = base / "surf.c"
     replace(surf, '#include "hw.h"', '#include "hw.h"\n#include "rf_rx.h"\n#include "flux_panel.h"\nstatic uint8_t status_requested;')
+    replace(surf,
+            '  uint32_t v = (raw >> 4) & 0xFFu;',
+            '  /* Flux owns the factory threshold interpretation. */')
+    replace(surf,
+            '  return v > t[5] ? 4 : v > t[4] ? 3 : v > t[3] ? 2 : v > t[2] ? 1 : 0;',
+            '  return flux_rx_battery_bars(raw, t, 6);')
     replace(surf, 'static void tune(uint32_t hz, int wide) { bk_tune(hz, wide); }',
             'static void tune(uint32_t hz, int wide) { flux_rf_tune_rx(0,hz,wide ? FLUX_RF_WIDE : FLUX_RF_NARROW); }')
     replace(surf, 'static uint32_t wake_now(void) { return api_p ? api_p->wake_hz : wake_hz; }', '')
@@ -60,6 +66,30 @@ def apply(root):
     replace(main, '  for (;;) {\n    uint32_t cen = surf_run(start);',
             '  start = flux_uv21_home(start); /* Flux is the authoritative RX VFO */\n'
             '  for (;;) {\n    uint32_t cen = surf_run(start);')
+    # Board-owned AF/squelch path reuses upstream's shared BK receiver
+    # register routine; never duplicate chip transactions in Flux UI code.
+    bk = base / "bk.c"
+    replace(bk, 'void bk_tune(uint32_t hz, int wide) {',
+            '''static uint16_t uv21_mon_sq[4];
+static uint8_t uv21_mon_on;
+int uv21_rx_monitor_enabled(void) { return uv21_mon_on; }
+void uv21_rx_monitor_set(int on) {
+  on = !!on;
+  if (!on) {
+    gpio_set(SPEAKER_AMP, 0);
+    bk_write_reg(0x47, AF_MUTE);
+    if (uv21_mon_on) bk_rx_squelch(0, 0, 0, uv21_mon_sq);
+    uv21_mon_on = 0;
+    return;
+  }
+  if (uv21_mon_on) return;
+  bk_rx_squelch(0, 0, 1, uv21_mon_sq);
+  bk_write_reg(0x47, AF_FM);
+  gpio_set(SPEAKER_AMP, 1);
+  uv21_mon_on = 1;
+}
+
+void bk_tune(uint32_t hz, int wide) {''')
     umod = base / "umod.c"
     s = umod.read_text()
     a = s.index('  } else if (len[1] == 1 && cmd[0] == \'s\') {')

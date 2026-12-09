@@ -55,15 +55,47 @@ static flux_key_event_t portable_key(key_event_t e) {
                               (uint8_t)code};
 }
 
+static void battery_label(char *label) {
+    flux_rx_health_t h=flux_uv21_health();
+    label[4]=h.battery_valid ? (char)('0'+h.battery_bars):'-';
+}
+static void home_battery(void) {
+    char label[]="BAT 0/4";
+    battery_label(label);
+    const uint16_t fg=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_TEXT);
+    const uint16_t bg=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_BG);
+    text_draw(77,4,label,fg,bg,1);
+}
+static void health_log(void) {
+    flux_rx_health_t h=flux_uv21_health();
+    con_puts("flux health");
+    con_kv_dec("adc",h.battery_raw_adc);
+    con_kv_dec("bars",h.battery_bars);
+    con_kv_dec("valid",h.battery_valid);
+    con_kv_dec("mon",h.monitor_active);
+    con_nl();
+}
+
 static void rx_status_draw(uint32_t hz, int dbm) {
     char freq[]="000.000 MHz";
     dec3(freq,hz/1000000u);dec3(freq+4,hz/1000u%1000u);
     char level[]="RSSI -000 dBm";
     level[5]=dbm<0?'-':'+';
     dec3(level+6,(uint32_t)(dbm<0?-dbm:dbm));
-    const flux_status_view_t view={"FLUX RX STATUS",freq,level,"LIVE RSSI ESTIMATE",
+    flux_rx_health_t h=flux_uv21_health();
+    char health[]="BAT -/4 ADC 0000";
+    health[4]=h.battery_valid?(char)('0'+h.battery_bars):'-';
+    unsigned raw=h.battery_raw_adc;
+    for(unsigned i=0;i<4u;i++) {
+        health[15u-i]=(char)('0'+raw%10u);raw/=10u;
+    }
+    const flux_status_view_t view={"FLUX RX STATUS",freq,level,health,
                                     "EXIT: FLUX HOME",0,FLUX_UI_RX};
     (void)flux_display_status(&flux_uv21_display,&flux_uv21_panel,&view);
+}
+
+static const char *audio_label(void) {
+    return uv21_rx_monitor_enabled() ? "RX AUDIO: MON" : "RX AUDIO: OFF";
 }
 
 static const char *light_label(void) {
@@ -90,7 +122,7 @@ static void home_signal(int dbm) {
 
 static void home_draw(const flux_vfo_t *vfo,int dbm,unsigned selected) {
     static const char *const names[]={
-        "RX STATUS","WATERFALL","DEVICE INFO","ENTER SURF",0,0
+        "RX STATUS","WATERFALL","DEVICE INFO","ENTER SURF",0,0,0
     };
     char theme_label[21]="THEME: ";
     const char *theme=flux_theme_name(flux_theme_current());
@@ -110,7 +142,7 @@ static void home_draw(const flux_vfo_t *vfo,int dbm,unsigned selected) {
     fill(0,(flux_rect_t){39,11,3,4},selected_fg);
     fill(0,(flux_rect_t){45,7,3,8},selected_fg);
     fill(0,(flux_rect_t){51,3,3,12},selected_fg);
-    text_draw(75,4,"UV21 RX",selected_fg,bar,1);
+    home_battery();
     const uint32_t hz=flux_vfo_current(vfo);
     char freq[]="000.000";
     dec3(freq,hz/1000000u);dec3(freq+4,hz/1000u%1000u);
@@ -130,14 +162,15 @@ static void home_draw(const flux_vfo_t *vfo,int dbm,unsigned selected) {
     }
     text_draw(8,48,label,dim,bg,0);
     home_signal(dbm);
-    for(unsigned i=0;i<6;i++) {
+    for(unsigned i=0;i<7;i++) {
         const int chosen=i==selected;
         const uint16_t rowbg=chosen ? bar:bg;
         const uint16_t rowfg=chosen ? selected_fg:fg;
-        const unsigned y=79u+i*12u;
-        fill(0,(flux_rect_t){3,(uint16_t)y,LCD_W-6,12},rowbg);
-        const char *title=i==4 ? theme_label : i==5 ? light_label():names[i];
-        text_draw(9,y+1u,title,rowfg,rowbg,1);
+        const unsigned y=79u+i*10u;
+        fill(0,(flux_rect_t){3,(uint16_t)y,LCD_W-6,10},rowbg);
+        const char *title=i==4 ? audio_label() :
+                          i==5 ? theme_label : i==6 ? light_label():names[i];
+        text_draw(9,y,title,rowfg,rowbg,1);
     }
     text_draw(4,150,vfo->edit_len ? "MENU SAVE # DEL X CANCEL" :
               "V MODE * STEP W A/B",dim,bg,0);
@@ -245,19 +278,26 @@ uint32_t flux_uv21_home(uint32_t hz) {
     const flux_rf_t rf={0};
     unsigned selected=0,screen=0;
     uint32_t last_sample=uptime_ticks(),light_at=last_sample;
-    /* Home is an actual VFO readout: tune before opening the native page. */
+    /* The Flux home owns the receiver; upstream SURF no longer owns audio.
+     * Default mute is deliberately conservative until user selects monitor. */
+    uv21_rx_monitor_set(0);
     flux_rf_tune_rx(&rf,hz,FLUX_RF_WIDE);
     int dbm=flux_rf_rssi_dbm(&rf);
     gpio_set(LCD_BL,1);
     surf_note_activity();
     home_draw(&station_vfo,dbm,selected);
     con_puts("flux home");con_nl();
+    health_log();
+    uint32_t last_health=uptime_ticks();
     for(;;) { /* explicit EXIT/SURF; power switch still honored */
         surf_check_power_off();
         /* A serial U2M request needs the shared SURF module arena. Return
          * control to its existing upload/session dispatcher without losing
          * the request; the browser emulator and cable use the same path. */
-        if(umod_service())return hz;
+        if(umod_service()) {
+            uv21_rx_monitor_set(0);
+            return hz;
+        }
         keys_poll();
         key_event_t key;
         while(keys_pop(&key)) {
@@ -285,15 +325,29 @@ uint32_t flux_uv21_home(uint32_t hz) {
                 if(a && !(a&FLUX_VFO_MENU))continue;
             }
             if(e.key==FLUX_KEY_EXIT) {
-                if(screen==0) return hz;
+                if(screen==0) {
+                    uv21_rx_monitor_set(0);
+                    return hz;
+                }
                 screen=0;home_draw(&station_vfo,dbm,selected);
             } else if(screen==0 && (e.key==FLUX_KEY_UP || e.key==FLUX_KEY_DOWN)) {
                 if(station_vfo.tuning)continue;
-                selected=(selected+(e.key==FLUX_KEY_UP ? 5u : 1u))%6u;
+                selected=(selected+(e.key==FLUX_KEY_UP ? 6u : 1u))%7u;
                 home_draw(&station_vfo,dbm,selected);
             } else if(screen==0 && e.key==FLUX_KEY_MENU) {
-                if(selected==3)return hz;
+                if(selected==3) {
+                    uv21_rx_monitor_set(0);
+                    return hz;
+                }
                 if(selected==4) {
+                    uv21_rx_monitor_set(!uv21_rx_monitor_enabled());
+                    home_draw(&station_vfo,dbm,selected);
+                    con_puts("flux rx audio");
+                    con_kv_dec("monitor",(uint32_t)uv21_rx_monitor_enabled());
+                    con_nl();
+                    continue;
+                }
+                if(selected==5) {
                     (void)flux_theme_select((flux_theme_current()+1u)%FLUX_THEME_COUNT);
                     home_draw(&station_vfo,dbm,selected);
                     con_puts("flux theme");
@@ -301,7 +355,7 @@ uint32_t flux_uv21_home(uint32_t hz) {
                     con_nl();
                     continue;
                 }
-                if(selected==5) {
+                if(selected==6) {
                     surf_backlight_time=surf_backlight_time==12u?0u:
                         surf_backlight_time==0u?6u:
                         surf_backlight_time==6u?24u:12u;
@@ -327,7 +381,10 @@ uint32_t flux_uv21_home(uint32_t hz) {
                 } else if(screen==3) {
                     /* The scanner owns RF and LCD until it returns, then SURF
                      * or the home shell can safely retune/repaint. */
+                    const int was_monitor=uv21_rx_monitor_enabled();
+                    uv21_rx_monitor_set(0);
                     flux_uv21_spectrum(hz);
+                    if(was_monitor)uv21_rx_monitor_set(1);
                     screen=0;home_draw(&station_vfo,dbm,selected);
                 } else {
                     info_draw();con_puts("flux device");con_nl();
@@ -335,6 +392,11 @@ uint32_t flux_uv21_home(uint32_t hz) {
             }
         }
         const uint32_t now=uptime_ticks();
+        if((uint32_t)(now-last_health)>=30000u) {
+            last_health=now;
+            if(screen==0)home_battery();
+            health_log();
+        }
         if(screen==1 && (uint32_t)(now-last_sample)>=4000u) {
             last_sample=now;
             int next=flux_rf_rssi_dbm(&rf);

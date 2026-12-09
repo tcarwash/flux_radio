@@ -16,7 +16,7 @@ def test_lean_reference_boot_and_modules():
         pytest.skip("set FLUX_UV21_REFERENCE to the pinned upstream checkout")
     result = uv21.build(source)
     assert not result["sotto_enabled"] and not result["flash_allowed"]
-    assert result["flash_bytes"] < 33000
+    assert result["flash_bytes"] < 36000
     assert result["build_id"].startswith("flux-")
     assert result["build_id"].encode() in Path(result["image"]).read_bytes()
     script = r"""
@@ -259,3 +259,98 @@ assert all(v==0x22 for reg,v in b.tx_watch if reg==0x36)
 """
     subprocess.run([sys.executable, "-c", script, image],
                    cwd=source, check=True, timeout=115)
+
+
+def test_uv21_native_battery_telemetry_and_audio_monitor_are_rx_only():
+    """FM monitor uses upstream BK squelch save/restore; doesn't touch PA."""
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE")
+    image=uv21.build(source)["image"]
+    script = r"""
+import pathlib,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait,tap
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={c[2]:int(c[0],16) for line in nm.splitlines()
+      if len(c:=line.split())==3}
+b=board.UV21Board(p.read_bytes(),syms,
+    band=[board.Station('wx',162550000,-70)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+m,out=until(b,'flux home',5)
+assert m,out[-500:]
+m,out=until(b,r'flux health adc=(\d+) bars=(\d+) valid=(\d+) mon=0',5)
+assert m,out[-500:]
+raw,bars,valid=(int(x) for x in m.groups())
+assert raw>=0 and 0<=bars<=4
+assert b.regs.get(0x47)==0x6040 and b.pins.out(board.B,2)==0
+saved={reg:b.regs.get(reg,0) for reg in (0x4d,0x4e,0x4f,0x78)}
+# The first menu row is RX STATUS; fourth DOWN selects RX AUDIO.
+for _ in range(4):tap(b,'DOWN',.12)
+tap(b,'MENU',.3)
+wait(b,.3)
+assert b.regs.get(0x47)==0x6140 and b.pins.out(board.B,2)==1
+assert b.regs.get(0x4f)==0x7f7f
+assert b.regs.get(0x78)==0
+assert b.regs.get(0x36)==0x22
+tap(b,'MENU',.3)
+wait(b,.3)
+assert b.regs.get(0x47)==0x6040 and b.pins.out(board.B,2)==0
+assert all(b.regs.get(reg,0)==value for reg,value in saved.items())
+# Monitor ON + exit to SURF is fail-closed, not a stuck loudspeaker.
+tap(b,'MENU',.3)
+wait(b,.3)
+assert b.pins.out(board.B,2)==1
+log=tap(b,'EXIT',.3)
+assert 'surf 70cm 439.500' in log,log
+assert b.pins.out(board.B,2)==0
+assert all(b.regs.get(reg,0)==value for reg,value in saved.items())
+assert all(v==0x22 for reg,v in b.tx_watch if reg==0x36)
+"""
+    subprocess.run([sys.executable,"-c",script,image],
+                   cwd=source,check=True,timeout=95)
+
+
+def test_uv21_audio_monitor_suspends_during_waterfall_and_recovers():
+    source=os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE")
+    image=uv21.build(source)["image"]
+    script=r"""
+import pathlib,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait,tap
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={c[2]:int(c[0],16) for line in nm.splitlines() if len(c:=line.split())==3}
+b=board.UV21Board(p.read_bytes(),syms,
+    band=[board.Station('wx',439500000,-70)],noise_db=0)
+b.nor_mem[0xf200:0xf206]=bytes([125,132,138,146,160,185])
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+m,out=until(b,r'flux health adc=(\d+) bars=(\d+) valid=1 mon=0',5)
+assert m,out[-400:]
+for _ in range(4):tap(b,'DOWN',.24)
+tap(b,'MENU',.3) # RX AUDIO
+wait(b,.2)
+assert b.pins.out(board.B,2)==1 and b.regs.get(0x47)==0x6140
+for _ in range(3):tap(b,'UP',.24) # WATERFALL
+b.tap('MENU',.15)
+m,out=until(b,'flux scan start',6)
+assert m,out[-400:]
+assert b.pins.out(board.B,2)==0 and b.regs.get(0x47)==0x6040
+b.tap('EXIT',.15)
+m,out=until(b,'flux scan end',5)
+assert m,out[-500:]
+wait(b,.4)
+assert b.pins.out(board.B,2)==1 and b.regs.get(0x47)==0x6140
+tap(b,'EXIT',.3) # exit home to SURF
+m,out=until(b,r'surf 70cm 439\.500',6)
+assert m or b.tuned_hz()!=0,(m,out[-400:])
+# SURF may legitimately open its own speaker on a decoded signal. What
+# must be closed is the prior Flux monitor ownership flag.
+assert b.mu.mem_read(syms['uv21_mon_on'],1)==b'\x00'
+assert all(v==0x22 for reg,v in b.tx_watch if reg==0x36)
+"""
+    subprocess.run([sys.executable,"-c",script,image],cwd=source,check=True,timeout=95)
