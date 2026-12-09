@@ -108,3 +108,28 @@ tests remain partially red: 55 passed / 9 skipped / 6 failed,
 including four existing SURF timing/peak cases (one independently
 reproduced on pre-change baseline) and two parity import failures
 due to missing Python `soundfile`.
+
+
+## First physical Flux receiver boot
+
+The dedicated FD6818 RX-only image was physically flashed **after
+explicit owner authorization** to the orange K6 via the spare AIOC.
+The 6, numbered, 1KiB bootloader data packets were CRC-framed,
+32-byte paced and all acknowledged. Raw post-END console confirmed
+`FLUX K6 FD6818 RX ONLY`, `CHIP 4819`, and
+`RX START 162550000` followed by live RSSI (roughly -110dBm).
+A subsequent **read-only** serial observation captured 45 RSSI samples
+(range -115..-107, median -109) without reprogramming. The new image
+has no TX, NOR access, display, keypad or speaker functions.
+The live RSSI is a rough estimate and does not yet prove NOAA
+reception or actual receiver calibration.
+
+The private UART transcript and receipt are under
+`~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/rx-only-first-flash/`.
+Sanitized metadata in
+`radios/profiles/receipts/k6-fd6818-rx-first-hardware.json`.
+The first six original K6 application pages are now overwritten;
+stock restoration remains unverified. Physical NOR readback after
+flashing is unavailable, but neither compiled firmware nor emulator
+exercises an NOR writer. **No UV-21 or FD6818B K6 interaction
+occurred** in this thread.

@@ -86,3 +86,42 @@ The other two failures in the parity module are an **environment
 dependency** (`ModuleNotFoundError: soundfile`) and not RF or
 compiler regressions. The broad legacy suite is **not** marked green.
 The isolated baseline comparison worktree was deleted afterward.
+
+
+## First physical RX-only K6 flash (2026-12-08)
+
+The user's orange K6 was explicitly placed in UPDATE mode. The
+5,300-byte RX-only image above (SHA-256
+`67630cd626e7b4bf8b164544a5931e924f1a6e4bcc5a312b725c716ae6dcf128`)
+was transferred over the spare AIOC `/dev/ttyACM2`, using
+`tools/k6_fd6818_bench_flash.py --flash --accept-six-page-overwrite`.
+This is a separate, hash-locked bench flasher; **`tools/flux.py` still
+does not enable general hardware flashing for this target.**
+Both identity handshake commands and all six numbered 1KiB packages
+ACKed. The radio rebooted and printed:
+
+```text
+FLUX K6 FD6818 RX ONLY
+CHIP 4819
+RX START 162550000
+RX 162550000 -110
+RX 162550000 -112
+RX 162550000 -109
+```
+
+An independent, read-only serial follow-up yielded 45 estimated dBm
+measurements in 6.5s (range -115..-107, median -109). **These confirm
+the physical boot, original chip ID and sustained register telemetry,
+not verified audio/NOAA demodulation or calibrated sensitivity.**
+The screenshot, keypad, speaker, PLL lock and frequency calibration
+still require bench validation; no actual transmit or audio check was
+conducted. We cannot physically read back NOR from the new image;
+the code contains no NOR use and the emulator verified no SPI1 traffic,
+but post-flash NOR data integrity has not been directly measured.
+The first six application pages have now been overwritten; the
+factory first page was already lost during the dumper test.
+Original MCU/NOR backup is private and remains unchanged.
+
+Private UART evidence:
+`~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/rx-only-first-flash/`.
+The UV-21 and original FD6818B K6 were not opened, read, or flashed.

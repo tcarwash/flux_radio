@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "target_id": "k6-fd6818",
+  "board": "orange-backlit K6 factory V0.22 / FD6818 0x4819",
+  "firmware_role": "RX-only research",
+  "firmware_image_bytes": 5300,
+  "firmware_image_sha256": "67630cd626e7b4bf8b164544a5931e924f1a6e4bcc5a312b725c716ae6dcf128",
+  "image_flash_readback_sha256": null,
+  "bootloader_update": {
+    "interface": "spare AIOC /dev/ttyACM2",
+    "packages": 6,
+    "package_bytes": 1024,
+    "all_packages_acknowledged": true,
+    "frame_pacing": "32-byte UART writes, 0.5ms inter-write"
+  },
+  "physical_serial_boot": {
+    "banner": "FLUX K6 FD6818 RX ONLY",
+    "chip": "CHIP 4819",
+    "status": "RX START 162550000",
+    "radio_tx_requested": false,
+    "ssi_observation_samples": 45,
+    "rssi_min_dbm_estimate": -115,
+    "rssi_max_dbm_estimate": -107,
+    "rssi_median_dbm_estimate": -109,
+    "rssi_estimate_calibrated": false,
+    "verified_received_signal": false,
+    "audio_path_tested": false,
+    "screen_tested": false
+  },
+  "external_nor_after_flash_readback_confirmed": false,
+  "hardware_untouched": [
+    "UV-21",
+    "production FD6818B K6"
+  ],
+  "continued_deployment_status": "bench-only; normal catalog flash forbidden"
+}
