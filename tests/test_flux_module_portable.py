@@ -1,0 +1,112 @@
+"""One source, multiple Flux module ABIs; no signing or radio writes."""
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from tools import flux_module_portable as portable
+
+
+def test_portable_k6_both_backends_identical_without_secret_keys(tmp_path):
+    a = portable.compile_module("rx_status", "k6-fd6818b", tmp_path)
+    b = portable.compile_module("rx_status", "k6-fd6818", tmp_path)
+    for item in (a, b):
+        assert item["module_magic"] == "K6M"
+        assert item["loader_abi"] == 1 and item["minimum_api_level"] == 2
+        assert item["arch"] == "ARMv6-M"
+        assert item["signed"] is False and item["installable"] is False
+        code = tmp_path / f"rx_status.{item['target']}.code.bin"
+        assert code.is_file()
+        assert hashlib.sha256(code.read_bytes()).hexdigest() == item["compiler_result"]["sha256"]
+        assert 50 < code.stat().st_size < 1000
+    assert a["compiler_result"]["sha256"] == b["compiler_result"]["sha256"]
+
+
+def test_reject_unknown_target_module_and_missing_uv21_checkout(tmp_path):
+    for module, target in (("rx_status", "k6-stub"), ("k6_stuff", "k6-fd6818b")):
+        with pytest.raises(ValueError, match="unsupported"):
+            portable.compile_module(module, target, tmp_path)
+    with pytest.raises(ValueError, match="pinned upstream"):
+        portable.compile_module("rx_status", "uv21-v006", tmp_path)
+
+
+def test_uv21_uses_same_source_but_native_compiler_abi(tmp_path):
+    import os
+    reference = os.environ.get("FLUX_UV21_REFERENCE")
+    if not reference:
+        pytest.skip("set FLUX_UV21_REFERENCE to pinned checkout")
+    k6 = portable.compile_module("rx_status", "k6-fd6818b", tmp_path)
+    uv = portable.compile_module("rx_status", "uv21-v006", tmp_path, reference)
+    assert uv["source_sha256"] == k6["source_sha256"]
+    assert uv["portable_services"] == k6["portable_services"]
+    assert uv["module_magic"] == "U2M" and uv["loader_abi"] == 2
+    assert uv["arch"] == "ARMv7E-M" and uv["minimum_api_level"] == 1
+    assert uv["compiler_result"]["sha256"] != k6["compiler_result"]["sha256"]
+    assert not uv["signed"] and not uv["installable"]
+    saved = json.loads((tmp_path / "rx_status.uv21-v006.json").read_text())
+    assert saved == uv
+    assert (tmp_path / "rx_status.uv21-v006.code.bin").stat().st_size < 1000
+
+
+def test_common_service_prefix_is_compile_checked_and_never_exposes_tx():
+    source = portable.MODULES["rx_status"].read_text()
+    port = (portable.ROOT / "c/common/flux_module_port.h").read_text()
+    assert "_Static_assert(offsetof(FLUX_MODULE_NATIVE_API, say)" in port
+    assert "_Static_assert(offsetof(FLUX_MODULE_NATIVE_API, fd_read)" in port
+    assert "flux_module_port.h" in source
+    assert "radio_api_t" in source
+    assert "tx_on" not in source and "tx_pa" not in source
+    assert "FLUX_PORTABLE_MODULE(rx_status)" in source
+    assert "int k6_main(" in port and "int um_main(" in port
+
+
+def test_portable_k6_executable_runs_on_cortex_m0_without_tx():
+    """Execute the same module source on the real K6 emulator API table."""
+    import sys
+    sys.path.insert(0, str(portable.ROOT / "tests"))
+    from test_k6_i2s import START, run
+    from modem import k6mod
+    src = str(portable.MODULES["rx_status"])
+    code, entry = k6mod.build(src,
+                              cflags=k6mod.CFLAGS + ["-DFLUX_MODULE_TARGET_K6=1"])
+    result, said, registers, writes = run(
+        {**START, 0x00: 0x4829}, code=(code, entry), level=2,
+        rx_hz=440_850_000, count=50_000_000)
+    assert result == 0x4829, (result, said)
+    assert any(f"Flux RX {440_850_000:08x} chip 4829" in line for line in said), said
+    assert not any(reg in (0x30, 0x33, 0x36, 0x37) for reg, _ in writes)
+
+
+def test_portable_uv21_signed_image_runs_on_real_linked_emulator():
+    """Test a synthetic test-key package, never a user's private key."""
+    import os, subprocess, sys
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE to pinned upstream checkout")
+    sys.path.insert(0, str(portable.ROOT / "tools"))
+    import flux_uv21_reference as reference
+    binary = reference.build(source)["image"]
+    script = r"""
+import pathlib,subprocess,sys
+from modem import uv21mod,picmod
+from sim.uv21 import board
+from test_uv21_mod import upload
+from test_uv21_surf import until
+path=pathlib.Path(sys.argv[1]);src=sys.argv[2]
+syms={a[2]:int(a[0],16) for line in subprocess.check_output(
+  ['llvm-nm',str(path.with_suffix('.elf'))],text=True).splitlines()
+  if len(a:=line.split())==3}
+fw=picmod.key_image(path.read_bytes(),board.KEY)
+b=board.UV21Board(fw,syms,band=[],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+code=uv21mod.build(src,defines=['FLUX_MODULE_TARGET_UV21=1'])
+ret,out=upload(b,board.signed(code))
+assert ret==0x4829,(hex(ret),out[-350:])
+assert 'Flux RX ' in out and ' chip 4829' in out,out[-350:]
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
+"""
+    subprocess.run([sys.executable, "-c", script, binary,
+                    str(portable.MODULES["rx_status"])], cwd=source,
+                   check=True, timeout=120)
