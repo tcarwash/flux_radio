@@ -8,7 +8,7 @@
 </style></head>
 <body><main>
 <header><div class="brand">FLUX / DEVICE LAB</div><a href="/">← Live K6 workbench</a></header>
-<h1>One UI, different radios.</h1><p>Run the portable C renderer on interchangeable virtual panels. No firmware, RF or physical radio is controlled by this lab.</p>
+<h1>One UI, different radios.</h1><p>Run the portable C renderer on interchangeable virtual panels. Spectrum and waterfall use an independent synthetic receiver scene, not the editable VFO frequency or real RF. No physical radio or firmware emulator is controlled by this lab.</p>
 <div class="layout"><section class="panel">
 <div class="label">Portable display preview</div><h2 id="title">Loading preview</h2>
 <div class="stage"><img id="preview" alt="Portable Flux screen"></div>
@@ -31,7 +31,7 @@
 <label>Tile height (rows)<select id="tile-rows"><option>1</option><option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label>
 <label>Display work budget per cycle (µs)<input id="budget" type="number" min="100" max="20000" step="100" value="2000"></label>
 <label>Illustrative SPI speed (MHz)<input id="spi" type="number" min="1" max="40" value="8"></label>
-<dl id="refresh-plan"></dl><p class="note">Modeled packed pixel transfer plus 100 µs per tile. Not measured hardware timing; RF processing is not simulated here.</p>
+<dl id="refresh-plan"></dl><p class="note">Modeled packed pixel transfer plus 100 µs per tile. Not measured hardware timing; RF acquisition timing is not coupled to this transfer planner.</p>
 <p id="error" role="alert"></p><p class="note">All non-K6 profiles are synthetic. UV-21 specifications are intentionally not assumed.</p>
 </section></div></main>
 <script>

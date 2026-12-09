@@ -8,7 +8,6 @@ import ctypes as C
 from functools import lru_cache
 from html import escape
 import json
-import random
 from pathlib import Path
 import re
 import subprocess
@@ -119,9 +118,11 @@ def renderer():
     with tempfile.TemporaryDirectory(prefix="flux-preview-") as directory:
         lib = Path(directory) / "display.so"
         subprocess.run(["cc","-std=c99","-O2","-fPIC","-shared","-Wall","-Wextra","-Werror",
-                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),"-o",str(lib)],
+                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),"-o",str(lib)],
                        check=True, capture_output=True, timeout=20)
         dll = C.CDLL(str(lib))
+    dll.flux_virtual_preview_row.argtypes = [C.c_uint32,C.c_uint,C.POINTER(C.c_uint8),C.c_uint16]
+    dll.flux_virtual_preview_row.restype = C.c_int
     dll.flux_display_status.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(View)]
     dll.flux_display_status.restype = C.c_int
     dll.flux_display_layout.argtypes = [C.POINTER(Caps),C.POINTER(Layout)]
@@ -154,16 +155,15 @@ def rgb(value, fmt):
 
 
 def synthetic_signal(frame, level):
-    """Deterministic, normalized demo signal; not RF or calibrated power."""
+    """Host-only C receiver sweeps, normalized for the display widgets."""
     bins, rows = 96, 48
+    dll = renderer()
     def row(t):
-        rng = random.Random(t)
-        center = 44 + (t//4)%9
-        return [min(255, 18+rng.randrange(30)+
-                    max(0, level-30*abs(i-center))+
-                    max(0, level//2-18*abs(i-17)))
-                for i in range(bins)]
-    history = [row(frame-j) for j in range(rows)]
+        buf = (C.c_uint8*bins)()
+        if not dll.flux_virtual_preview_row(t,level,buf,bins):
+            raise ValueError("virtual receiver rejected sweep")
+        return list(buf)
+    history = [row(frame+rows-1-j) for j in range(rows)]
     return history[0], [v for r in history for v in r], bins, rows
 
 

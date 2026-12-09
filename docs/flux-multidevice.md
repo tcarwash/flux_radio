@@ -316,3 +316,28 @@ The check is a callable gate, not yet an automatic matched-build CI job.
 Historical matched default reports from the earlier K6 geometry checkpoint
 pass: 105,840 B flash, 17,216 B combined static RAM (including 12 B data),
 17,040 B free. No new full-feature host firmware rebuild was run here.
+
+## Virtual receive backend and shared sweep
+
+`radios/virtual/rf_rx.h` implements the same compile-time tuning, relative
+bandwidth, wait and RSSI vocabulary as the K6 adapter, with caller-owned
+state and a synthetic clock. It intentionally advertises only these three
+receive capabilities. It models continuous and periodic signals, ideal
+rectangular filters, a fixed noise floor and linear settling in dB. The
+strongest in-band signal wins; this is not power summation, IQ, calibrated
+RF, or a model of the UV-21. It has no audio, gain control, TX or physical
+device access.
+
+`c/common/flux_scan.h` implements a bounded one-bin-per-call linear sweep,
+compiled against either adapter. It checks arithmetic bounds, but the
+caller still validates the board's frequency range and chooses dwell time.
+SURF retains its existing nonlinear lens, peak memory, keyboard polling
+and audio parking; it has not been switched to this new linear sweep.
+
+The display lab now draws normalized rows acquired by the C virtual
+receiver (96 bins, 5 kHz steps, 3 ms dwell, 48 history rows, 500 ms
+simulated frame spacing). The synthetic scene is fixed around 100 MHz
+and is not tied to the editable VFO frequency labels. Time advance retains
+a continuous deterministic prehistory; no connection to the real K6
+emulator or physical radios. It remains a host-only preview, not a new
+firmware target. The K6 firmware and module build inputs are unchanged.

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include <assert.h>
 #include "../../radios/k6/rf_rx.h"
+#include "../../c/common/flux_scan.h"
 
 static unsigned calls;
 static uint32_t last_hz, last_us;
@@ -98,5 +99,12 @@ int main(void)
     raw = 0xffff;
     assert(flux_rf_rssi_dbm(&rx) == 81 && calls == 6);
     test_rx_controls();
+    flux_scan_t scan;
+    int dbm;
+    assert(flux_scan_init(&scan, 146520000, 5000, 2, 3000, FLUX_RF_WIDE));
+    assert(flux_scan_step(&scan, &rx, &dbm) && dbm == 81);
+    assert(calls == 9 && last_hz == 146520000 && last_us == 3000 && last_wide);
+    assert(flux_scan_step(&scan, &rx, &dbm) && calls == 12 && last_hz == 146525000);
+    assert(!flux_scan_step(&scan, &rx, &dbm) && calls == 12);
     return 0;
 }

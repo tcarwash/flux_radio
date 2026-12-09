@@ -146,3 +146,15 @@ def test_refresh_plan_route_is_independent():
     assert r.status_code==200 and r.json["cycles"]==40
     for query in ("rows=0","spi_mhz=0","budget_us=bad","profile=unknown"):
         assert client.get("/api/display-refresh-plan?"+query).status_code==400
+
+
+def test_virtual_receiver_history_is_continuous():
+    from sim.flux_display_preview import synthetic_signal
+    row, hist, bins, rows = synthetic_signal(0, 255)
+    nxt, nxt_hist, _, _ = synthetic_signal(1, 255)
+    assert bins == 96 and rows == 48 and len(hist) == bins*rows
+    assert row == hist[:bins] and nxt == nxt_hist[:bins]
+    assert nxt_hist[bins:] == hist[:-bins]
+    assert min(row) == 0 and max(row) == 255
+    assert all(v == 0 for v in synthetic_signal(0, 0)[1])
+    assert synthetic_signal(0, 255) == (row, hist, bins, rows)
