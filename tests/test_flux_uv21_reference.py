@@ -41,13 +41,41 @@ b=board.UV21Board(image,syms,band=[board.Station('test',439500000,-70)],noise_db
 assert 'boot done' in b.run(until='boot done',limit=300000000)
 wait(b,.5)
 b.tap('0',1.3)
-m,out=until(b,r'flux status hz=([0-9a-f]+) dbm=([0-9a-f]+)',5)
+m,out=until(b,r'flux home',5)
+assert m,out[-600:]
+wait(b,.5)
+assert b.lfb[35][120]==0x24af and b.lfb[5][120]==0x08c4
+b.tap('MENU',.15)
+m,out=until(b,r'flux status hz=([0-9a-f]+) dbm=([0-9a-f]+)',4)
 assert m,out[-600:]
 assert int(m.group(1),16)==439500000
 assert struct.unpack('>h',bytes.fromhex(m.group(2)))[0]==-70,m.group(0)
 assert b.lfb[20][120]==0x24af and b.lfb[5][120]==0x08c4
 b.tap('EXIT',.15)
-m,out=until(b,r'surf 70cm 439\.500',3)
+wait(b,.5)
+b.tap('DOWN',.15)
+wait(b,.5)
+b.tap('DOWN',.15)
+wait(b,.5)
+b.tap('MENU',.15)
+m,out=until(b,r'flux device',4)
+assert m,out[-400:]
+b.tap('EXIT',.15)
+wait(b,.5)
+b.tap('UP',.15)  # move from RADIO INFO to WATERFALL
+wait(b,.5)
+b.tap('MENU',.15)
+m,out=until(b,r'flux scan start hz=([0-9a-f]+)',5)
+assert m,out[-400:]
+assert int(m.group(1),16)==439500000
+wait(b,.6)  # real scan samples into the common C color waterfall
+colors={v for row in b.lfb[79:95] for v in row if v is not None}
+assert len(colors)>=3,colors
+b.tap('EXIT',.15)
+m,out=until(b,r'flux scan end frames=(\d+)',5)
+assert m and int(m.group(1))>0,out[-400:]
+b.tap('EXIT',.15)
+m,out=until(b,r'surf 70cm 439\.500',5)
 assert m,out[-600:]
 assert all(not(v&0x00f0 and v&0x000e) for r,v in b.tx_watch if r==0x30)
 """

@@ -56,15 +56,9 @@
       "rx_services": [
         "tune",
         "relative-bandwidth",
-        "rssi-estimate",
-        "fm",
-        "am",
-        "dsb",
-        "gain",
-        "monitor",
-        "speaker"
+        "rssi-estimate"
       ],
-      "note": "Physical V0.06 UV-21 Pro V4: custom bring-up booted, screen/backlight and RF ID observed; pinned base and emulator are experimental. No integrated safe flash command; stock page-0 recovery outstanding; board-specific performance and audio unmeasured.",
+      "note": "Physical V0.06 UV-21 Pro V4: custom bring-up booted, screen/backlight and RF ID observed; pinned base and emulator are experimental. No integrated safe flash command; stock page-0 recovery outstanding; board-specific performance and audio unmeasured. Native portable receive adapter currently exposes only tune/bandwidth/RSSI, while SURF implements further modes internally.",
       "ram_limit_bytes": 16384,
       "flash_allowed": false,
       "upstream_revision": "e8de83fa0574040a6309ad1a6a295b3977690027",

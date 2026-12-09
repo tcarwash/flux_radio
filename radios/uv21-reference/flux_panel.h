@@ -5,4 +5,5 @@
 extern const flux_display_caps_t flux_uv21_display;
 extern const flux_display_ops_t flux_uv21_panel;
 void flux_uv21_status(uint32_t hz);
+void flux_uv21_home(uint32_t hz);
 #endif

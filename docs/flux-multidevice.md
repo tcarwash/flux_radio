@@ -541,18 +541,23 @@ ST7735 panel driver, with immediate RGB565 rectangle fills and clipped native
 6x10 text. There is no full-screen framebuffer. SURF's tuning callback uses the
 portable RX adapter; its existing custom rendering, gain and demodulation logic
 are unchanged. The adapter implements tuning, relative bandwidth and RSSI only.
-Holding 0 requests a foreground status screen after SURF yields. The common
-one-bin scan samples the selected centre after 3 ms settling, then the shared
-status renderer shows the frequency and estimated RSSI. EXIT or six seconds
-returns to SURF; power-switch checks continue. A pending cable module takes
-precedence. This is a diagnostic snapshot, not a live VFO screen or concurrent
-scheduler; SURF reinitializes its scan state when it returns.
+Holding 0 requests the foreground Flux launcher after SURF yields. Menu offers
+RX STATUS (the common one-bin scan samples the selected centre after 3 ms,
+then the shared renderer presents live RSSI), WATERFALL (a compact 48-bin,
+16-row ring using actual BK4829 RSSI samples, guarded receive bands, the
+shared spectrum/waterfall widgets, and a retune to the original centre on exit),
+RADIO INFO, and RETURN TO SURF.
+EXIT from a child screen returns to the launcher; EXIT again returns to SURF.
+A 60-second failsafe leaves the launcher. Power-switch checks continue. A pending cable module takes
+precedence. This is a bounded native launcher, not a complete VFO/memory editor or a
+concurrent scheduler; SURF reinitializes its scan state when it returns.
 
-The linked lean image is 26,156 B (35,284 B application flash remaining), with
-12,868 B occupied static RAM including alignment (3,516 B remaining for stack
-and runtime). Compared with the prior lean image: +1,700 B flash, +4 B static
-RAM. The emulator boots, measures a synthetic -70 dBm carrier at 439.500 MHz,
-paints the expected RGB565 pixels and returns to the same SURF centre. Signed
+The first native status adapter linked at 26,156 B, and the launcher at
+26,908 B. With the shared receive waterfall the image is 29,724 B
+(31,716 B application flash remaining), with 13,684 B occupied static RAM
+including alignment (2,700 B remaining before stack/runtime). The emulator boots, opens the launcher via long 0, measures a synthetic -70
+dBm carrier at 439.500 MHz from RX STATUS, opens RADIO INFO, and returns to the
+same SURF centre. Signed
 cable modules still run and the RX-only register-state guard passes. 75 focused
 regressions passed; all three existing K6 SURF binaries are byte-identical.
 No physical radio was flashed; panel timing, hardware RF and recovery remain
