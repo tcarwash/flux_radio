@@ -133,3 +133,23 @@ stock restoration remains unverified. Physical NOR readback after
 flashing is unavailable, but neither compiled firmware nor emulator
 exercises an NOR writer. **No UV-21 or FD6818B K6 interaction
 occurred** in this thread.
+
+
+## Second physical boot: LCD + RX
+
+The first RX firmware intentionally left the screen blank. A
+screen-enabled 12,760-byte isolated build using original Aura's
+SC5260 driver and backlight control was then flashed to **only**
+the orange FD6818 via spare AIOC ttyACM2. Thirteen of thirteen
+1KiB data frames were CRC-ACKed using 32-byte paced writes;
+console printed `FLUX K6 FD6818 RX LCD`, `LCD INIT`,
+`LCD DRAW INITIAL`, `CHIP 4819` and continuous
+`RX START 162550000` RSSI values. Independent read-only UART
+capture produced 38 RSSI samples from -101 to -98 estimated dBm.
+Emulator decoded 908 visible pixels with backlight PF7 asserted,
+no external SPI NOR requests and no TX state writes; **the
+physical screen itself must still be visually checked** before
+declaring LCD hardware bring-up complete. Screen/keypad
+controller-specific differences remain a possibility.
+Evidence receipt:
+`radios/profiles/receipts/k6-fd6818-rx-lcd-first-hardware.json`.

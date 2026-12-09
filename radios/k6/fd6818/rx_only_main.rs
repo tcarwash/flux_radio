@@ -5,8 +5,8 @@
 //! NOT COMPILE Aura's application, TX/PTT, external NOR, first-boot format,
 //! flash-writer, keypad or FM/SSTV code. No RF TX commands are issued.
 //!
-//! Only normal console UART and receive operations are available. Static
-//! tuner choice is deliberate until physical board/panel/input validation.
+//! Serial telemetry, LCD status and receiver only; no input or storage.
+ //! Static tuner choice is deliberate until physical board validation.
 #![no_std]
 #![no_main]
 #![allow(dead_code)]
@@ -17,10 +17,19 @@ pub mod original_rf_pins;
 pub mod original_power_pins;
 #[path="board/serial.rs"]
 pub mod original_uart_pins;
+#[path="board/lcd.rs"]
+pub mod original_lcd_pins;
+#[path="hal/spi.rs"]
+pub mod original_spi;
+#[path="hal/hal_shim.rs"]
+pub mod original_hal_shim;
+#[path="drivers/display_spec.rs"]
+pub mod original_display_spec;
 mod board {
     pub use crate::original_rf_pins::*;
     pub use crate::original_power_pins::*;
     pub use crate::original_uart_pins::*;
+    pub use crate::original_lcd_pins::*;
 }
 #[path="hal/clock.rs"]
 pub mod original_clock;
@@ -29,9 +38,21 @@ pub mod original_delay;
 mod hal {
     pub use crate::original_clock as clock;
     pub use crate::original_delay as delay;
+    pub use crate::original_spi as spi;
+    pub use crate::original_hal_shim as hal_shim;
 }
 #[path="drivers/fd6818.rs"]
 mod fd6818;
+use embedded_graphics::{
+    mono_font::{ascii::{FONT_6X10, FONT_5X8}, MonoTextStyle},
+    pixelcolor::BinaryColor,
+    prelude::*,
+    primitives::{PrimitiveStyle, Rectangle},
+    text::Text,
+};
+use hal::hal_shim::{ClosurePin, SystDelay};
+use hal::spi::{SpiBus, ClockMode};
+use original_display_spec::Sc5260Spec;
 use core::ffi::c_void;
 use core::fmt::{self, Write};
 use cortex_m_rt::entry;
@@ -106,13 +127,24 @@ fn main() -> ! {
     let flash = unsafe { &*kd32f328_pac::Flash::ptr() };
     let gpioa = unsafe { &*kd32f328_pac::Gpioa::ptr() };
     let gpiob = unsafe { &*kd32f328_pac::Gpiob::ptr() };
+    let gpioc = unsafe { &*kd32f328_pac::Gpioc::ptr() };
+    let gpiof = unsafe { &*kd32f328_pac::Gpiof::ptr() };
+    let spi2 = unsafe { &*kd32f328_pac::Spi2::ptr() };
     let usart = unsafe { &*kd32f328_pac::Usart1::ptr() };
     hal::clock::setup_pll(rcc, flash);
     hal::clock::enable_peripheral_clocks(rcc);
     board::init_power_pins(gpioa);
     board::init_debug_uart_tx_pin(gpioa);
     let mut serial = Serial::new(usart);
-    writeln!(serial, "FLUX K6 FD6818 RX ONLY").ok();
+    writeln!(serial, "FLUX K6 FD6818 RX LCD").ok();
+
+    // The known original-FD6818 Aura screen path; leaves NOR SPI1
+    // uninitialized. Backlight is enabled independently of LCD controller.
+    board::init_lcd_control_pins(gpiob, gpioc);
+    board::init_lcd_spi_pins(gpiob);
+    board::init_lcd_backlight_pin(gpiof);
+    board::set_lcd_cs(gpiob, true);
+    board::set_lcd_backlight(gpiof, true);
 
     board::init_fd6818_pins(gpiob);
     // Establish an explicit bus idle state. Some bootloaders leave SCN low.
@@ -125,6 +157,34 @@ fn main() -> ! {
     board::set_rx_band_vhf(gpioa);
 
     let mut cp = cortex_m::Peripherals::take().unwrap();
+
+    let spi_bus = SpiBus::new(spi2, ClockMode::Mode3, 8);
+    let cs_pin = ClosurePin(|high| board::set_lcd_cs(gpiob, high));
+    let dc_pin = ClosurePin(|high| board::set_lcd_dc(gpioc, high));
+    let mut rst_pin = ClosurePin(|high| board::set_lcd_reset(gpiob, high));
+    let spi_dev = embedded_hal_bus::spi::ExclusiveDevice::new_no_delay(spi_bus, cs_pin)
+        .unwrap_or_else(|_| unreachable!());
+    let di = display_interface_spi::SPIInterface::new(spi_dev, dc_pin);
+    let mut page_buf: st7565::GraphicsPageBuffer<128, 8> =
+        st7565::GraphicsPageBuffer::new();
+    let mut lcd = st7565::ST7565::new(di, Sc5260Spec)
+        .into_graphics_mode(&mut page_buf);
+    { let mut reset_delay = SystDelay(&mut cp.SYST);
+      lcd.reset(&mut rst_pin, &mut reset_delay).ok();
+    }
+    lcd.flush().ok();
+    lcd.set_display_on(true).ok();
+    writeln!(serial, "LCD INIT").ok();
+    lcd.clear(BinaryColor::Off).ok();
+    let headline = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
+    let small = MonoTextStyle::new(&FONT_5X8, BinaryColor::On);
+    Text::new("FLUX RADIO", Point::new(3, 12), headline).draw(&mut lcd).ok();
+    Text::new("K6  FD6818 / RX", Point::new(3, 23), small).draw(&mut lcd).ok();
+    Text::new("162.550 MHz  FM", Point::new(3, 36), headline).draw(&mut lcd).ok();
+    Text::new("RX ONLY - NO TX", Point::new(3, 62), small).draw(&mut lcd).ok();
+    lcd.flush().ok();
+    writeln!(serial, "LCD DRAW INITIAL").ok();
+
     let mut radio = Fd6818::new(gpiob);
     hal::delay::us(&mut cp.SYST, 10);
     let id = radio.chip_id(&mut cp.SYST);
@@ -150,6 +210,15 @@ fn main() -> ! {
         };
         let dbm = unsafe { flux_fd6818_measure(&ops, CENTER_HZ, 3_000) };
         writeln!(serial, "RX {} {}", CENTER_HZ, dbm).ok();
+        // Only refresh the small meter area: avoid unnecessary SPI traffic.
+        Rectangle::new(Point::new(2, 39), Size::new(124, 13))
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
+            .draw(&mut lcd).ok();
+        Rectangle::new(Point::new(4, 42), Size::new(
+                ((dbm + 120).clamp(0, 75) as u32).max(1), 7))
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+            .draw(&mut lcd).ok();
+        lcd.flush().ok();
         // Preserve a bootloader-started independent watchdog without touching
         // its prescaler or turning it on. Same K6 base kick sequence.
         unsafe { core::ptr::write_volatile(0x40003000 as *mut u32, 0xAAAA); }

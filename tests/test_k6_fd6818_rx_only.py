@@ -31,11 +31,17 @@ def test_chip_guard_and_rx_path(image,chip,allowed):
     b.fd_regs[0]=chip
     b.fd_regs[0x67]=(104<<1)    # synthetic -70 dBm, matching K6 estimate.
     with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())):
-        b.run(700000)
+        b.run(1_800_000)
     uart=bytes(b.uart_tx).decode('ascii',errors='replace')
     assert f'CHIP {chip:04X}' in uart
+    assert "FLUX K6 FD6818 RX LCD" in uart
+    assert "LCD INIT" in uart and "LCD DRAW INITIAL" in uart
     assert b.fault is None and b.powered_off is False
     assert not b.flash_wel and b.flash_command is None
+    assert len(b.lcd_trace) > 1000
+    assert len(b.spi_tx[0x40013000]) == 0  # external NOR SPI1 never accessed
+    assert sum(x.bit_count() for row in b.screen.ram for x in row) > 200
+    assert b.gpio_odr["F"] & 0x80  # backlight PF7 high
     assert not any(addr == 0x30 and val & 0x000e for addr,val in b.fd_writes)
     assert not any(addr == 0x30 and val & 0x0002 for addr,val in b.fd_writes)
     if allowed:

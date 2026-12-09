@@ -125,3 +125,37 @@ Original MCU/NOR backup is private and remains unchanged.
 Private UART evidence:
 `~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/rx-only-first-flash/`.
 The UV-21 and original FD6818B K6 were not opened, read, or flashed.
+
+
+## First RX + LCD build and physical startup
+
+The first serial-only RX prototype worked, but had no display code;
+its blank screen was **expected**. The second research build adds
+the original Aura SC5260 SPI2 LCD driver, contrast/display
+initialization, PF7 backlight enabled, a 128x64 graphical status
+screen and a live RSSI bar. NOR SPI1 remains untouched; no
+keypad/audio/PTT/TX path is included.
+
+The verified second image is **12,760 bytes** at 0x08002000,
+SHA-256 `9d3cf628bf8b7f68720ba61f61ca09dfb3484f28781365551352a7ac7e473d7c`.
+The 13-page paced updater `tools/k6_fd6818_bench_flash.py`
+requires an exact binary/receipt match, verified private
+two-pass full backups, AIOC port match and both
+`--flash --accept-application-overwrite`; general Flux
+flashing is still disabled.
+
+Physical bench result: handshake ACK, package-count ACK,
+**all 13 numbered 1KiB packages ACK**, end and startup reported,
+serial `LCD INIT`, `LCD DRAW INITIAL`, `CHIP 4819`,
+`RX START 162550000` and live RSSI. Afterward 38 independent
+serial RSSI samples ranged from -101 to -98 estimated dBm
+(median -99). Emulator (separate evidence) generated
+1,945 LCD SPI operations and 908 illuminated framebuffer
+pixels with backlight PF7 high, no SPI1 accesses or TX.
+Actual **physical LCD visibility remains a human-observed
+question**; startup console is not a physical screenshot.
+No actual signal demodulation, audio or NOAA verification.
+Private receipts and captures are stored under
+`~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/rx-only-lcd-first-flash/`.
+The UV-21, production FD6818B K6 and original
+upstream checkout remain untouched.

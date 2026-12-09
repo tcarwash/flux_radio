@@ -1,4 +1,4 @@
-"""Bench flashing is locked to approved FD6818 artifact, six sequence frames."""
+"""Bench flashing is locked to approved FD6818 artifact, thirteen sequence frames."""
 import binascii
 import hashlib
 from pathlib import Path
@@ -9,11 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 import k6_fd6818_bench_flash as bf
 
-def test_six_paced_pages():
+def test_thirteen_paced_pages():
     image=bf.verified_image()
     assert bf.check_backups()
     frames=bf.pages(image)
-    assert len(frames)==6
+    assert len(frames)==13
     for seq,packet in frames:
         assert packet[:5] == bytes([0xaa,0x03,seq,0x04,0x00])
         assert len(packet)==1032 and packet[-1]==0xef
@@ -21,9 +21,9 @@ def test_six_paced_pages():
         assert packet[5:1029] == image[seq*1024:(seq+1)*1024].ljust(1024,b"\x00")
     assert b''.join(x[1][5:1029] for x in frames)[:len(image)] == image
 
-def test_malformed_seventh_page_refused():
-    with pytest.raises(ValueError,match="six"):
-        bf.pages(b"z"*7168)
+def test_malformed_fourteenth_page_refused():
+    with pytest.raises(ValueError,match="thirteen"):
+        bf.pages(b"z"*14336)
 
 def test_hash_and_vectors_stable():
     image=bf.verified_image()

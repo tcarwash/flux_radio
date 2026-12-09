@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "target_id": "k6-fd6818",
+  "board": "orange K6 FD6818 0x4819",
+  "firmware_image_bytes": 12760,
+  "firmware_image_sha256": "9d3cf628bf8b7f68720ba61f61ca09dfb3484f28781365551352a7ac7e473d7c",
+  "bootloader_packages": 13,
+  "all_acks_received": true,
+  "bootloader_end_ack_observed": true,
+  "physical_uart_boot": {
+    "banner": "FLUX K6 FD6818 RX LCD",
+    "lcd_init": "LCD INIT",
+    "lcd_draw": "LCD DRAW INITIAL",
+    "chip": "CHIP 4819",
+    "rx": "RX START 162550000"
+  },
+  "rssi_followup_count": 38,
+  "rssi_range_estimated_dbm": [
+    -101,
+    -98
+  ],
+  "rssi_median_estimated_dbm": -99,
+  "hardware_LCD_pixels_visible": "not_verified_by_serial",
+  "emulator_lcd_data_pixels": 908,
+  "emulator_backlight_pf7": true,
+  "emulator_spi1_nor_accesses": 0,
+  "physical_spi_nor_readback_verified_after_flash": false,
+  "physical_TX_tested": false,
+  "flash_allowed_by_target_catalog": false,
+  "other_radios_touched": false
+}

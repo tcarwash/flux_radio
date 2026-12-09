@@ -86,7 +86,7 @@ def build(source: Path = REF):
     report = {
         "target": "k6-fd6818",
         "source_commit": PIN,
-        "kind": "RX-only no-storage no-TX research",
+        "kind": "RX-only LCD no-storage no-TX research",
         "image_bytes": len(data),
         "flash_headroom_bytes": LIMIT - len(data),
         "image_sha256": hashlib.sha256(data).hexdigest(),

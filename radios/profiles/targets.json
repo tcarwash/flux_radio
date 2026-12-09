@@ -44,9 +44,9 @@
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Orange V0.22 FD6818 radio flashed with isolated 5300-byte RX-only Flux image; all six bootloader pages ACK, reboot banner CHIP 4819 and 162.550MHz RSSI telemetry on serial. No display/keypad/audio or verified demod. Full firmware and normal deployment remain disabled.",
-      "rx_services_evidence": "RF-ID-physical; RSSI-physical; tuning/demod-not-yet-verified",
-      "software_status": "physical-rx-telemetry-verified"
+      "note": "Orange V0.22 FD6818 K6, 12,760 byte RX-only with LCD initialization and refresh, 13/13 bootloader ACKs, CHIP 4819, LCD DRAW INITIAL and RSSI telemetry physically observed. Actual screen pixels, NOAA demodulation and audio not yet confirmed. No normal deployment, TX or NOR writes.",
+      "rx_services_evidence": "RF-ID-physical; RSSI-physical; LCD-init-serial-only; panel-visibility-unconfirmed",
+      "software_status": "physical-rx-plus-lcd-commands-verified"
     },
     {
       "id": "uv380",
