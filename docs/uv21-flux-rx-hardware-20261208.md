@@ -140,3 +140,30 @@ values from the physical BK4829 after the RF front-end test:
 
 This is a hardware register readback, not a radiated RF measurement.
 No software audio-gain adjustment or transmitted-signal test occurred.
+
+## Antenna-disconnected follow-up (20:48 PST)
+
+Operator confirmed antenna removed. Same signed rssimon module, mode 1,
+20 peak-of-10 RSSI samples per frequency over two seconds; no TX or flash.
+Comparison uses the earlier measurements (antenna state not explicitly
+recorded then); it is not a simultaneous or calibrated RF comparison.
+
+| MHz | Earlier median dBm | Disconnected median dBm | Reduction dB |
+| --- | ---: | ---: | ---: |
+| 146.520 | -81.75 | -126.0 | 44.25 |
+| 160.550 | -79.0 | -113.75 | 34.75 |
+| 162.550 | -72.5 | -114.5 | 42.0 |
+| 163.550 | -77.75 | -118.5 | 40.75 |
+| 439.500 | -119.0 | -142.0 | 23.0 |
+
+All five modules returned 20 samples and stack spare 0x0800. Final
+register probe confirmed RF=4829, PA=0022, AF=6040, gain=B3FF,
+mode=1, REG30=BFF1 and home 439.500 MHz. Raw logs are private at
+`~/radio-backups/uv21-pro-v4/antenna-off-vzXDaBLG`.
+
+The substantial reduction argues against a fixed RSSI offset or wholly
+internal noise as the sole explanation. Antenna-coupled interference,
+strong-signal overload, and direct RF remain candidates. Open antenna
+port is not a calibrated 50-ohm noise measurement. Repeat with antenna
+reattached under the same conditions and use a reference receiver if
+possible; do not change the front-end or squelch defaults yet.
