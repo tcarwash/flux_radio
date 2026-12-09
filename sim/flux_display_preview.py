@@ -121,7 +121,7 @@ def renderer():
                         str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),str(ROOT/"radios/virtual/preview_rf.c"),"-o",str(lib)],
                        check=True, capture_output=True, timeout=20)
         dll = C.CDLL(str(lib))
-    dll.flux_virtual_preview_row.argtypes = [C.c_uint32,C.c_uint,C.POINTER(C.c_uint8),C.c_uint16]
+    dll.flux_virtual_preview_row.argtypes = [C.c_uint32,C.c_uint,C.POINTER(C.c_uint8),C.c_uint16,C.c_uint32,C.c_uint32,C.c_uint32,C.c_uint]
     dll.flux_virtual_preview_row.restype = C.c_int
     dll.flux_display_status.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(View)]
     dll.flux_display_status.restype = C.c_int
@@ -154,20 +154,35 @@ def rgb(value, fmt):
     return f"#{r*255//31:02x}{g*255//63:02x}{b*255//31:02x}"
 
 
-def synthetic_signal(frame, level):
+SCENES = {"mixed": 0, "adjacent": 1, "bursts": 2}
+
+
+def receiver_config(settle=3000, dwell=3000, half=5000, scene="mixed", rows=48):
+    if (any(type(v) is not int for v in (settle,dwell,half,rows)) or
+            not 0 <= settle <= 20000 or not 100 <= dwell <= 20000 or
+            not 500 <= half <= 25000 or not 1 <= rows <= 48 or scene not in SCENES):
+        raise ValueError("invalid virtual receiver parameters")
+    return {"settle_us":settle,"dwell_us":dwell,"half_width_hz":half,"scene":scene,
+            "rows":rows,"bins":96,"sweep_us":96*dwell,
+            "frame_us":max(500000,96*dwell),"history_bytes":96*rows,
+            "under_settled":dwell<settle}
+
+
+def synthetic_signal(frame, level, settle=3000, dwell=3000, half=5000, scene="mixed", rows=48):
     """Host-only C receiver sweeps, normalized for the display widgets."""
-    bins, rows = 96, 48
+    receiver_config(settle,dwell,half,scene,rows)
+    bins = 96
     dll = renderer()
     def row(t):
         buf = (C.c_uint8*bins)()
-        if not dll.flux_virtual_preview_row(t,level,buf,bins):
+        if not dll.flux_virtual_preview_row(t,level,buf,bins,settle,dwell,half,SCENES[scene]):
             raise ValueError("virtual receiver rejected sweep")
         return list(buf)
-    history = [row(frame+rows-1-j) for j in range(rows)]
+    history = [row(frame+47-j) for j in range(rows)]
     return history[0], [v for r in history for v in r], bins, rows
 
 
-def render(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500", dashboard=False, level=170, frame=0, scan=False):
+def render(profile_id, active="a", status="rx", frequency="146.520", secondary="443.500", dashboard=False, level=170, frame=0, scan=False, settle=3000, dwell=3000, half=5000, scene="mixed", rows=48):
     profiles = load_profiles()
     if profile_id not in profiles or active not in ("a","b") or status not in STATUS:
         raise ValueError("unknown profile, VFO or preview status")
@@ -175,6 +190,7 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
         raise ValueError("frequency must be in MHz with 3–5 decimals")
     if type(level) is not int or not 0 <= level <= 255 or type(frame) is not int or not 0 <= frame <= 1_000_000:
         raise ValueError("signal preview outside allowed range")
+    rf_config = receiver_config(settle,dwell,half,scene,rows)
     p = profiles[profile_id]
     d = p["display"]
     caps = Caps(d["width"],d["height"],FORMATS[d["format"]],d["cell_w"],d["cell_h"])
@@ -199,12 +215,12 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
     sig = SignalLayout()
     dll.flux_signal_layout(C.byref(caps),C.byref(sig))
     if dashboard or scan:
-        trace, history, bins, rows = synthetic_signal(frame,level)
+        trace, history, bins, rows = synthetic_signal(frame,level,settle,dwell,half,scene,rows)
         tracebuf = (C.c_uint8*bins)(*trace)
         ringbuf = (C.c_uint8*len(history))(*history)
         spectrum = Spectrum(tracebuf,bins)
         waterfall = Waterfall(ringbuf,bins,rows,bins,0,len(history))
-        dview = Dashboard(view,C.pointer(spectrum),C.pointer(waterfall),level,1)
+        dview = Dashboard(view,C.pointer(spectrum),C.pointer(waterfall),max(trace),1)
         # A short label makes room for graphs; no suggestion of calibrated S units.
         dview.status.detail = b"SIMULATED RF"
         if scan:
@@ -237,7 +253,7 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
             parts.append(f'<text x="{x}" y="{y+(h-ch)//2+ch-2*scale}" font-family="monospace" font-size="{fs}" textLength="{len(s)*cw}" lengthAdjust="spacingAndGlyphs" fill="{rgb(fg,d["format"])}" clip-path="url(#r{i})">{escape(s)}</text>')
     parts.append("</svg>")
     bits = BITS[d["format"]]
-    return {"profile":p,"svg":"".join(parts),"frame_bytes":(caps.width*caps.height*bits+7)//8,
+    return {"profile":p,"receiver":rf_config,"svg":"".join(parts),"frame_bytes":(caps.width*caps.height*bits+7)//8,
             "scanline_bytes":(caps.width*bits+7)//8, "commands":len(commands)-1,
             "layout":"expanded" if layout.kind == 1 else "compact",
             "dashboard":dashboard or scan, "view":"scan" if scan else "dashboard" if dashboard else "legacy",

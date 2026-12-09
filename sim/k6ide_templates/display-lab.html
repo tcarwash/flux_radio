@@ -20,6 +20,13 @@
 <label>View<select id="view"><option value="dashboard">Adaptive dashboard</option><option value="scan">Dedicated spectrum / waterfall</option><option value="legacy">Basic status view</option></select></label>
 <label>Simulated signal intensity<input type="range" id="level" min="0" max="255" value="170"></label>
 <div class="buttons"><button id="advance" type="button">Advance signal</button></div>
+<div class="label" style="margin-top:20px">Synthetic receiver</div>
+<label>Signal scene<select id="scene"><option value="mixed">Mixed signals</option><option value="adjacent">Adjacent carriers</option><option value="bursts">Intermittent carrier</option></select></label>
+<label>Receiver settling (µs)<input id="settle" type="number" min="0" max="20000" value="3000" step="100"></label>
+<label>Scan dwell per bin (µs)<input id="dwell" type="number" min="100" max="20000" value="3000" step="100"></label>
+<label>Filter half-width (Hz)<input id="half" type="number" min="500" max="25000" value="5000" step="500"></label>
+<label>Waterfall history rows<input id="history" type="number" min="1" max="48" value="48"></label>
+<dl id="rf-facts"></dl>
 <p id="widgets" class="note"></p>
 <div class="label">Virtual VFO</div>
 <div class="buttons"><button type="button" data-vfo="a" aria-pressed="true">VFO A</button><button type="button" data-vfo="b" aria-pressed="false">VFO B</button></div>
@@ -37,7 +44,7 @@
 <script>
 const el=id=>document.getElementById(id);let active='a',generation=0,currentURL=null,timer,frame=0;
 async function refresh(){
- const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value,view:el('view').value,level:el('level').value,frame});
+ const n=++generation, q=new URLSearchParams({profile:el('profile').value,active,status:el('status').value,frequency:el('frequency').value,secondary:el('secondary').value,view:el('view').value,level:el('level').value,frame,scene:el('scene').value,settle:el('settle').value,dwell:el('dwell').value,half:el('half').value,history:el('history').value});
  try{
  const response=await fetch('/api/display-preview?'+q,{cache:'no-store'}),r=await response.json();
  if(n!==generation)return;
@@ -49,10 +56,12 @@ async function refresh(){
  el('layout').textContent=r.layout;el('frame').textContent=r.frame_bytes.toLocaleString()+' B';el('line').textContent=r.scanline_bytes.toLocaleString()+' B';
  el('note').textContent=p.notes;el('widgets').textContent=r.dashboard?'Visible regions: '+(Object.entries(r.widgets).filter(([k,v])=>v).map(([k])=>k).join(', ')||'essential radio status only'):'Basic status view';el('services').replaceChildren();
  for(const [k,v] of Object.entries(p.services)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;el('services').append(dt,dd)}
+ const rf=r.receiver, rfFacts=el('rf-facts');rfFacts.replaceChildren();
+ for(const [k,v] of Object.entries({'Sweep time':(rf.sweep_us/1000)+' ms','Frame interval':(rf.frame_us/1000)+' ms','History RAM':rf.history_bytes+' B','Receiver':rf.under_settled?'Under-settled':'Settled'})){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;rfFacts.append(dt,dd)}
  el('error').textContent='';
  }catch(e){if(n===generation)el('error').textContent=e.message}
 }
-for(const id of ['profile','status','view'])el(id).addEventListener('change',refresh);
+for(const id of ['profile','status','view','scene','settle','dwell','half','history'])el(id).addEventListener('change',refresh);
 for(const id of ['frequency','secondary','level'])el(id).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,180)});
 document.querySelectorAll('[data-vfo]').forEach(b=>b.onclick=()=>{active=b.dataset.vfo;document.querySelectorAll('[data-vfo]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refresh()});
 el('advance').onclick=()=>{frame=(frame+1)%1000001;refresh()};

@@ -158,3 +158,36 @@ def test_virtual_receiver_history_is_continuous():
     assert min(row) == 0 and max(row) == 255
     assert all(v == 0 for v in synthetic_signal(0, 0)[1])
     assert synthetic_signal(0, 255) == (row, hist, bins, rows)
+
+
+def test_configurable_virtual_receiver():
+    from sim.flux_display_preview import synthetic_signal, receiver_config
+    full, history, _, _ = synthetic_signal(0,255,scene="adjacent",half=500)
+    fast, _, _, _ = synthetic_signal(0,255,scene="adjacent",half=500,dwell=1500)
+    assert max(full) == 255 and max(fast) == 127
+    wide, _, _, _ = synthetic_signal(0,255,scene="adjacent",half=15000)
+    assert sum(v>0 for v in wide) > sum(v>0 for v in full)
+    row, short, bins, rows = synthetic_signal(0,255,scene="adjacent",half=500,rows=8)
+    assert row == full and short == history[:8*96] and (bins,rows)==(96,8)
+    timing = receiver_config(dwell=20000,rows=8)
+    assert timing["sweep_us"] == timing["frame_us"] == 1920000
+    assert timing["history_bytes"] == 768
+    bursts = [max(synthetic_signal(f,255,scene="bursts")[0]) for f in range(8)]
+    assert min(bursts)==0 and max(bursts)>0
+    for opts in ({"settle":-1},{"dwell":0},{"half":25001},{"scene":"unknown"},{"rows":0}):
+        with pytest.raises(ValueError):
+            receiver_config(**opts)
+
+
+def test_virtual_receiver_controls_route():
+    pytest.importorskip("flask")
+    pytest.importorskip("unicorn")
+    from sim.k6ide import create_app
+    client=create_app(object()).test_client()
+    r=client.get("/api/display-preview?view=scan&scene=adjacent&settle=6000&dwell=1000&history=8&half=500")
+    assert r.status_code == 200
+    assert r.json["receiver"]["under_settled"]
+    assert r.json["receiver"]["sweep_us"] == 96000
+    assert r.json["receiver"]["history_bytes"] == 768
+    for query in ("settle=bad","dwell=0","half=0","scene=nope","history=49"):
+        assert client.get("/api/display-preview?"+query).status_code==400

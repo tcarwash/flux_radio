@@ -479,7 +479,12 @@ def create_app(workbench: RadioAdapter):
                 dashboard=request.args.get("view","legacy") == "dashboard",
                 level=int(request.args.get("level","170")),
                 frame=int(request.args.get("frame","0")),
-                scan=request.args.get("view","legacy") == "scan"))
+                scan=request.args.get("view","legacy") == "scan",
+                settle=int(request.args.get("settle","3000")),
+                dwell=int(request.args.get("dwell","3000")),
+                half=int(request.args.get("half","5000")),
+                scene=request.args.get("scene","mixed"),
+                rows=int(request.args.get("history","48"))))
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         except (OSError, subprocess.SubprocessError):

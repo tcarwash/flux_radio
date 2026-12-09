@@ -341,3 +341,22 @@ and is not tied to the editable VFO frequency labels. Time advance retains
 a continuous deterministic prehistory; no connection to the real K6
 emulator or physical radios. It remains a host-only preview, not a new
 firmware target. The K6 firmware and module build inputs are unchanged.
+
+### Configurable virtual receiver
+
+The display lab independently selects a synthetic signal scene (mixed,
+adjacent carriers, or intermittent carrier), modeled settling time
+(0–20 ms), per-bin dwell (0.1–20 ms), filter half-width (0.5–25 kHz)
+and waterfall history (1–48 rows). These values are validated at both
+the HTTP and C boundaries (history is managed by the Python host).
+The API reports modeled 96-bin acquisition time, frame spacing
+(at least 500 ms and never shorter than one sweep), history payload RAM
+(96 bytes per row), and whether the dwell is shorter than settling.
+The dashboard meter now uses the strongest measured simulated bin,
+not the input intensity slider directly. The default sweep is 288 ms;
+8 history rows require 768 bytes versus 4,608 for 48 rows.
+History is regenerated deterministically from the selected settings;
+changing configuration does not preserve earlier settings' observations.
+The synthetic scene remains independent of the VFO labels.
+This does not yet simulate audio/demodulation, total device memory,
+actual LCD/RF contention, or a specific physical transceiver.
