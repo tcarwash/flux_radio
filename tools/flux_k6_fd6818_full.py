@@ -12,8 +12,10 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import shutil
 
 from k6_flash_policy import flash_bytes
+from k6_target_packs import describe
 
 ROOT = Path(__file__).resolve().parents[1]
 AURA_SOURCE = Path("/storage5/dev/aura-k6-fd6818-reference-20261208")
@@ -35,7 +37,7 @@ def preflight():
         raise ValueError("sotto submodule is uninitialized; build cannot proceed")
     return True
 
-def inspect():
+def inspect(*, plan=None):
     data=IMAGE.read_bytes()
     used=flash_bytes((OUT / "size.txt").read_text())
     if used != len(data) or not 1 <= used <= LIMIT:
@@ -64,7 +66,7 @@ def inspect():
         raise ValueError("original FD6818 driver not present")
     return {
         "target": "k6-fd6818",
-        "profile": "base",
+        "profile": "-".join(plan["packs"]) if plan else "base",
         "kind": "full Flux host, original FD6818 driver, stock-preserving",
         "source_pin": AURA_PIN,
         "image_bytes": len(data),
@@ -76,6 +78,11 @@ def inspect():
         "image_sha256": hashlib.sha256(data).hexdigest(),
         "app_origin": "0x08002000",
         "module_api_level": 23,
+        "packs": list(plan["packs"]) if plan else ["base"],
+        "capabilities": list(plan["capabilities"]) if plan else ["module-loader"],
+        "modules_pending_install": list(plan["modules_pending_install"]) if plan else [],
+        "modules_installed": [],
+        "module_install_allowed": False,
         "broadcast_fm_menu_enabled": False,
         "normal_vhf_uhf_fm_enabled": True,
         "tx_allowed": False,
@@ -84,25 +91,36 @@ def inspect():
         "hardware_flash_allowed": False,
     }
 
-def build():
+def build(packs=("base",), theme="flux", tx_profile="ce"):
     preflight()
+    plan=describe("k6-fd6818",packs,theme=theme,tx_profile=tx_profile,enforce=True)
     env=os.environ.copy()
     env.update({
         "AURA_REPO": str(AURA_SOURCE),
-        "K6_AURA_FEATURES": "blowfang-host,lean,spilib,txdog-quiet",
-        "K6_FD6818_STOCK_PRESERVE": "1",
-        "K6_SOTTO_SERVICE": "0",
-        "K6_OTA_SERVICE": "0",
-        "K6_FSK_RX_SERVICE": "0",
-        "K6_NATIVE_FM": "0",
+        "K6_AURA_FEATURES": ",".join(plan["cargo_features"]),
+        "K6_THEME": plan["theme"],
+        "K6_TX_PROFILE": plan["tx_profile"],
         "K6_MODULE_REMOVE": "1",
-        "K6_MOD_KEY_FILE": "",
     })
-    # The wrapper refuses conflicting flags; any nonzero exit aborts.
+    env.update(plan["build_environment"])
+    # The wrapper independently vets firmware feature flags, stock-flash
+    # protection and all memory/OTA/FSK/voice gates.
     subprocess.run(["sh",str(BUILD)],cwd=ROOT,env=env,check=True)
-    receipt=inspect()
+    receipt=inspect(plan=plan)
     (OUT / "full-build-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
+    # Distinct immutable-by-convention candidate folders prevent a pack build
+    # from accidentally changing the image under a previous bench flash plan.
+    label="-".join(plan["packs"])
+    folder=OUT / "profiles" / label
+    folder.mkdir(parents=True,exist_ok=True)
+    for name in ("flux-fd6818.bin","size.txt","full-build-receipt.json"):
+        shutil.copyfile(OUT / name, folder / name)
+    receipt["profile_directory"]=str(folder)
     return receipt
 
 if __name__ == "__main__":
-    print(json.dumps(build(),indent=2))
+    import argparse
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("packs",nargs="*",default=["base"])
+    args=p.parse_args()
+    print(json.dumps(build(args.packs),indent=2))

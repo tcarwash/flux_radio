@@ -18,7 +18,13 @@ import time
 import serial
 from k6_boot_paced import APP_BASE, DEVICE, PORT, frame, read_ack, send_paced
 from k6_fd6818_bench_flash import check_backups
-from flux_k6_fd6818_full import IMAGE, OUT, inspect
+from flux_k6_fd6818_full import OUT, LIMIT
+from k6_flash_policy import flash_bytes
+
+# Preserve the original immutable bench candidate: compiling another feature
+# pack must never silently change which image a flash command installs.
+CANDIDATE = OUT / "candidates/fm-hidden-98764"
+IMAGE = CANDIDATE / "flux-fd6818.bin"
 
 EXPECTED_SHA = "253d9fd70858440bbb89acd25f7a207ce507bd8c2f7b4f2acd6e383e64bd8772"
 EXPECTED_BYTES = 98_764
@@ -29,15 +35,15 @@ LOG_DIR = BACKUP_ROOT / "full-flux-broadcast-fm-hidden"
 
 
 def prepare():
-    if IMAGE.is_symlink() or (OUT / "full-build-receipt.json").is_symlink():
+    if IMAGE.is_symlink() or (CANDIDATE / "full-build-receipt.json").is_symlink():
         raise ValueError("refusing symlinked image/receipt")
-    result=inspect()
     image=IMAGE.read_bytes()
     if len(image) != EXPECTED_BYTES or hashlib.sha256(image).hexdigest() != EXPECTED_SHA:
         raise ValueError("the tested full Flux binary changed; refusing flash")
-    receipt=json.loads((OUT / "full-build-receipt.json").read_text())
-    if result != receipt:
-        raise ValueError("build receipt is stale/inconsistent")
+    receipt=json.loads((CANDIDATE / "full-build-receipt.json").read_text())
+    linked=flash_bytes((CANDIDATE / "size.txt").read_text())
+    if linked!=len(image) or linked>LIMIT or receipt.get("image_bytes")!=len(image) or receipt.get("image_sha256")!=EXPECTED_SHA:
+        raise ValueError("archived full-Flux candidate receipt/sections mismatch")
     if (receipt.get("target") != "k6-fd6818"
         or receipt.get("source_pin") != "c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac"
         or receipt.get("module_api_level") != 23

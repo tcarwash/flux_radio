@@ -44,9 +44,19 @@
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "The physical 102248B FD6818 full Flux image boots: user confirmed Flux UI and receiving signals. A newer 98764B original-chip build hides unverified RDA5807 broadcast FM menu only; it has NOT been flashed. Analog FM voice RX is preserved. TX and external NOR writes disabled.",
+      "note": "Physical FD6818 full Flux base is running: owner confirmed UI and RX. Original chip now shares the FD6818B feature-pack resolver and gates: base, scan and designer compiled; data, sotto, ota gated pending chipset and stock NOR validation. Installed firmware remains earlier 102248B full base. TX/NOR writes off.",
       "rx_services_evidence": "RF-ID-physical; RSSI-physical; full-Flux-UI-visible-user-confirmed; reception-owner-confirmed",
-      "software_status": "physical-full-flux-ui-and-reception-owner-confirmed; updated-fm-menu-gate-built-not-flashed"
+      "software_status": "physical-full-flux-base-and-reception-owner-confirmed; shared-base-scan-designer-built-emulator-pending",
+      "pack_spec": "config/k6-feature-packs.json",
+      "hardware_pack_capabilities": "config/k6-hardware-pack-support.json",
+      "pack_status": {
+        "base": "compiled",
+        "scan": "compiled",
+        "designer": "compiled",
+        "data": "blocked-untested-fsk",
+        "sotto": "blocked-untested-audio",
+        "ota": "blocked-read-only-store"
+      }
     },
     {
       "id": "uv380",

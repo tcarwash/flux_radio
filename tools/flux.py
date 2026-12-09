@@ -8,6 +8,7 @@ import sys
 import flux_uv21_reference as uv21
 import flux_k6_fd6818 as k6_original
 import flux_k6_fd6818_full as k6_full
+from k6_target_packs import describe as describe_k6_packs
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ROOT / "radios/profiles/targets.json"
@@ -111,15 +112,23 @@ def main(argv=None):
             return uv21.emulate(args.source, args.host, args.port, args.sotto)
         if args.target == "k6-fd6818":
             if args.verb == "size-check":
-                raise ValueError("use linked-size checks on the pinned original-chip build receipts")
-            if args.packs not in (["rx-only"], ["base"]) or args.source is not None or args.theme is not None or args.tx_profile is not None or (
-                args.verb == "build" and (args.output is not None or args.iq is not None or args.sotto)):
-                raise ValueError("original FD6818 supports base (factory NOR preserved) or rx-only; no feature/TX flags")
-            if args.verb == "plan":
-                print(json.dumps({**targets()[args.target], "selected_profile": args.packs[0]}, indent=2))
+                raise ValueError("use linked-size checks on original-chip build receipts")
+            if args.source is not None or (args.verb=="build" and (args.sotto or args.iq is not None or args.output is not None)):
+                raise ValueError("original-chip OTA/voice/IQ output options require hardware validation")
+            if args.packs == ["rx-only"]:
+                if args.theme is not None or args.tx_profile is not None:
+                    raise ValueError("RX-only research image has no theme or TX profile")
+                if args.verb == "plan":
+                    print(json.dumps({**targets()[args.target], "selected_profile": "rx-only"},indent=2))
+                    return 0
+                print(json.dumps(k6_original.build(),indent=2))
                 return 0
-            result = k6_original.build() if args.packs == ["rx-only"] else k6_full.build()
-            print(json.dumps(result, indent=2))
+            plan=describe_k6_packs(args.target,args.packs,theme=args.theme or "flux",
+                                   tx_profile=args.tx_profile or "ce",enforce=args.verb=="build")
+            if args.verb == "plan":
+                print(json.dumps(plan,indent=2))
+                return 0
+            print(json.dumps(k6_full.build(args.packs,theme=plan["theme"],tx_profile=plan["tx_profile"]),indent=2))
             return 0
         if args.target == uv21.TARGET:
             if args.verb == "size-check":

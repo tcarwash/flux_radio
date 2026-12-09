@@ -209,3 +209,72 @@ writes. Target profile safeguards remain mandatory: factory NOR read-only,
 first-boot format disabled and transmitter locked out. The physical radio
 still runs the **previous** 102,248-byte image, so the user will still
 see FM RADIO until the next approved UPDATE-mode flash.
+
+## Shared feature-pack graph across K6 RF chip variants
+
+The initial FD6818 full-host port compiled the existing Flux application,
+but **incorrectly bypassed** the common `k6_feature_packs.resolve` pack
+resolver. Its CLI only accepted `base` or `rx-only`. That was not actual
+pack parity and would require hand-maintaining the application gates.
+This has been corrected with **one canonical pack manifest**:
+`config/k6-feature-packs.json`, shared service ownership policy
+`config/k6-service-gates.json`, and the target-specific matrix
+`config/k6-hardware-pack-support.json`. The new shared adapter
+`tools/k6_target_packs.py` reuses both existing pack dependency and
+build environment resolvers. It changes only the FD6818B RF-driver Cargo
+selector, board-specific capabilities and factory-NOR safety settings.
+The original FD6818 build is now selected with the same pack names as
+the supported FD6818B K6:
+
+```sh
+python3 tools/flux.py plan --target k6-fd6818 scan designer
+python3 tools/flux.py build --target k6-fd6818 base
+python3 tools/flux.py build --target k6-fd6818 scan designer
+```
+
+The target registry remains `experimental` / `flash_allowed=false`.
+The **shared catalog** includes every production pack, but practical
+capabilities currently differ:
+
+| Pack | FD6818B | Original FD6818 (0x4819) |
+|---|---|---|
+| Base | Yes | Compiles (stock NOR read-only) |
+| Scan | Yes | Compiles (shared Explore/scanner API) |
+| Designer | Yes | Compiles (theme renderer, installs blocked) |
+| Data | Yes | Blocked: raw FSK RX/TX unvalidated |
+| Sotto | Yes | Blocked: mic/voice path unvalidated |
+| OTA | Yes | Blocked: NOR storage and TX protected |
+
+**Scan feature inclusion does not imply installed scanner modules.**
+The shared pack spec declares `surf` and `explore_scan` but the factory
+NOR library cannot currently accept their installation. Original-chip
+pack plans list these as `modules_pending_install` rather than falsely
+marking them as installed. The user can still inspect the pack graph
+and see why some services are blocked. This is *not yet feature parity*.
+
+The RDA5807 broadcast-FM feature is a separate physical board capability:
+the original-K6 build leaves it hidden until verified, while the normal
+FD6818 FM voice receiver remains usable. On FD6818B it remains
+build-profile controlled; notably the Data pack already turns native FM
+off for flash budget. No unrelated changes were made to FD6818B.
+
+### Build and emulator validation
+
+The same shared-pack resolver produced these independent original-chip
+images in `firmware/k6-aura/out-fd6818/profiles/`:
+
+| Shared packs | Linked flash bytes | Headroom |
+|---|---:|---:|
+| Base | 88,424 | 34,456 |
+| Base + Scan + Designer | 106,804 | 16,076 |
+
+Both profiles keep API 23, full Flux UI, NOR writes/formats disabled
+and TX blocked. The combined build was emulated for six million Cortex-M0
+instructions with chip ID `0x4819`, screen rendering, no CPU fault,
+no TX state writes, and no NOR mutations/erase/program commands against
+the owner's captured factory NOR image. A `0x4829` mismatch rejected RF
+initialization. None of these new pack profiles has been physically
+flashed: the orange K6 continues running the previously validated
+102,248-byte full-host image. The revised 98,764-byte FM-hidden
+candidate is preserved separately for reference but also has not been
+flashed. The UV-21 and FD6818B worktrees were not modified.

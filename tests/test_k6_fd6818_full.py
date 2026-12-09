@@ -2,6 +2,7 @@
 from __future__ import annotations
 import contextlib
 import hashlib
+import json
 import io
 import os
 from pathlib import Path
@@ -20,13 +21,21 @@ PRIVATE_SPI = (Path.home() /
 def test_full_build_report_has_staged_abi_and_safety():
     if not full.IMAGE.exists():
         pytest.skip('full Flux stage not built')
-    receipt=full.inspect()
+    stored=json.loads((full.OUT/'full-build-receipt.json').read_text())
+    from k6_target_packs import describe
+    selected=stored['packs']
+    plan=describe('k6-fd6818',selected,enforce=True)
+    receipt=full.inspect(plan=plan)
+    assert stored==receipt
     assert receipt['target']=='k6-fd6818'
-    assert receipt['profile']=='base'
+    assert receipt['profile']=='-'.join(selected)
     assert receipt['image_bytes']>90_000
     assert receipt['flash_remaining_bytes']>=512
     assert receipt['static_ram_bytes']<20_000
     assert receipt['module_api_level']==23
+    assert receipt['modules_installed']==[]
+    assert receipt['module_install_allowed'] is False
+    assert receipt['modules_pending_install']==plan['modules_pending_install']
     assert receipt['broadcast_fm_menu_enabled'] is False
     assert receipt['normal_vhf_uhf_fm_enabled'] is True
     assert receipt['tx_allowed'] is False
@@ -63,15 +72,16 @@ def test_generated_code_guards_every_flash_write_and_tx_entry():
 
 @pytest.mark.parametrize('env,needle', [
     ({'K6_FD6818_STOCK_PRESERVE':'0'},'preservation'),
-    ({'K6_AURA_FEATURES':'blowfang-host,fd6818b'},'pinned host features'),
+    ({'K6_AURA_FEATURES':'blowfang-host,fd6818b'},'shared Base host features'),
     ({'K6_OTA_SERVICE':'1'},'Unverified OTA/voice/FSK'),
-    ({'K6_NATIVE_FM':'1'},'broadcast FM tuner unverified')
+    ({'K6_NATIVE_FM':'1'},'broadcast FM tuner unverified'),
+    ({'K6_USER_STORE':'1'},'until NOR migration')
 ])
 def test_wrapper_rejects_unsafe_settings_before_any_build(env,needle):
     runenv=os.environ.copy()
     for key in ('K6_AURA_FEATURES','K6_FD6818_STOCK_PRESERVE',
                 'K6_OTA_SERVICE','K6_SOTTO_SERVICE','K6_FSK_RX_SERVICE',
-                'K6_NATIVE_FM'):
+                'K6_NATIVE_FM', 'K6_USER_STORE'):
         runenv.pop(key,None)
     runenv.update(env)
     out=subprocess.run(['sh',str(full.BUILD)],cwd=ROOT,env=runenv,

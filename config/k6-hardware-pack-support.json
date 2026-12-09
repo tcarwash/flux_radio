@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "shared_pack_spec": "config/k6-feature-packs.json",
+  "targets": {
+    "k6-fd6818b": {
+      "rf_driver_cargo_feature": "fd6818b",
+      "supported_packs": ["base", "scan", "designer", "data", "sotto", "ota"],
+      "broadcast_fm_tuner": "build-profile-controlled",
+      "nor_writes": "supported",
+      "tx": "supported"
+    },
+    "k6-fd6818": {
+      "rf_driver_cargo_feature": null,
+      "supported_packs": ["base", "scan", "designer"],
+      "blocked_packs": {
+        "data": "FD6818 raw FSK RX/TX path not physically validated; TX locked for bench",
+        "sotto": "voice and audio paths not physically validated on FD6818",
+        "ota": "factory NOR remains read-only; remote install and TX locked"
+      },
+      "broadcast_fm_tuner": "unverified-hidden",
+      "nor_writes": "forbidden-until-preserving-migration",
+      "tx": "forbidden-until-verified",
+      "module_install": "blocked; firmware scan APIs may build but catalog objects cannot be written"
+    }
+  }
+}

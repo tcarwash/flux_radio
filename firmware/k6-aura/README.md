@@ -32,3 +32,19 @@ Its module ABI is 23 but its module storage is intentionally
 read-only pending migration of vendor assets.
 
 Full discussion and validation: `docs/k6-fd6818-full-flux-port.md`.
+
+### Original-chip K6 feature packs
+
+The original FD6818 now uses the same `config/k6-feature-packs.json`
+and `config/k6-service-gates.json` as the FD6818B. Both variants
+resolve the same pack graph, defaults and services. The additional
+`config/k6-hardware-pack-support.json` lists per-radio hardware gates;
+this is not a fork of the pack catalog. The original-chip profile
+currently compiles Base, Scan and Designer, while Data, Sotto and OTA
+are blocked until RF and flash-storage validation. Pack modules remain
+pending installation because stock factory NOR is read-only.
+
+`python3 tools/flux.py plan --target k6-fd6818 scan designer` shows the
+shared graph, hardware restrictions and pending modules without
+building or writing to hardware. Full builds still require explicit
+service/profile selection; no automatic flashing occurs.

@@ -36,8 +36,9 @@ def test_registry_matches_k6_and_display_profiles():
     original = reg["k6-fd6818"]
     assert original["rf"].startswith("FD6818 (") and original["flash_allowed"] is False
     assert original["builder"] == "k6-original-full-preserve" and original["pack_target"] is None
+    assert original["pack_spec"] == "config/k6-feature-packs.json"
     assert original["rx_services_evidence"].startswith("RF-ID-physical; RSSI-physical;")
-    assert original["software_status"].startswith("physical-full-flux-ui-and-reception-owner-confirmed")
+    assert original["software_status"].startswith("physical-full-flux-base-and-reception-owner-confirmed")
     receipt = json.loads((ROOT / "radios/profiles/receipts/k6-fd6818-original-aura.json").read_text())
     assert receipt["target_id"] == "k6-fd6818" and receipt["physical_flash_allowed"] is False
     assert receipt["application_limit_bytes"] - receipt["image_bytes"] == receipt["flash_headroom_bytes"]
@@ -65,7 +66,7 @@ def test_target_dispatch(monkeypatch):
 
 def test_original_fd6818_build_dispatch(monkeypatch, capsys):
     receipts=[]
-    monkeypatch.setattr(flux.k6_full, "build", lambda: receipts.append("base") or {"target": "k6-fd6818", "hardware_flash_allowed": False})
+    monkeypatch.setattr(flux.k6_full, "build", lambda packs, theme, tx_profile: receipts.append((list(packs), theme, tx_profile)) or {"target": "k6-fd6818", "hardware_flash_allowed": False})
     monkeypatch.setattr(flux.k6_original, "build", lambda: receipts.append("rx-only") or {
         "target": "k6-fd6818", "flash_allowed": False, "image_bytes": 5300,
     })
@@ -73,9 +74,11 @@ def test_original_fd6818_build_dispatch(monkeypatch, capsys):
     assert flux.main(["build", "--target", "k6-fd6818", "rx-only"]) == 0
     assert flux.main(["plan", "--target", "k6-fd6818", "base"]) == 0
     assert flux.main(["build", "--target", "k6-fd6818", "base"]) == 0
-    assert receipts == ["rx-only", "base"]
+    assert flux.main(["plan", "--target", "k6-fd6818", "scan", "designer"]) == 0
+    assert flux.main(["build", "--target", "k6-fd6818", "scan", "designer"]) == 0
+    assert receipts == ["rx-only", (["base"], "flux", "ce"), (["scan", "designer"], "flux", "ce")]
     for verb, extra in (
-        ("build", ["scan"]), ("plan", ["scan"]),
+        ("build", ["data"]), ("build", ["sotto"]), ("build", ["ota"]),
         ("build", ["rx-only", "--iq"]),
         ("build", ["rx-only", "--sotto"]),
         ("build", ["rx-only", "--output", "/tmp/test.bin"]),
