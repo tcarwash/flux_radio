@@ -1,0 +1,60 @@
+<style>
+#flux-catalog {margin:0 16px 20px; padding:18px; border:1px solid #46667e;
+border-radius:14px;background:#142630;max-width:980px}
+#flux-catalog h2 {color:#8be8ee;font-size:17px;margin-bottom:8px}
+#flux-catalog button {padding:6px 13px;background:#275c6c}
+#flux-catalog .entry{display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+border-top:1px solid #33505c;padding:10px 0}
+#flux-catalog .desc{flex:1;min-width:220px}
+#flux-catalog small{display:block;color:#a9bcc9}
+#flux-catalog pre{height:145px}
+</style>
+<section id="flux-catalog" aria-label="Flux UV-21 module catalog">
+<h2>Flux UV-21 · native U2M catalog</h2>
+<p class="meta">This radio is emulated. Modules run on the actual linked Cortex-M4
+firmware and synthetic RF. No hardware is written. K6 modules are not compatible.</p>
+<div id="flux-build" class="meta"></div>
+<div id="flux-modules"></div>
+<h2>Module result</h2><pre id="flux-module-output" role="status">Choose a module to run in the emulator.</pre>
+</section>
+<script>
+(async function() {
+  const box=document.getElementById('flux-modules');
+  const result=document.getElementById('flux-module-output');
+  const build=await (await fetch('/api/flux/build')).json();
+  document.getElementById('flux-build').textContent =
+    'Image: '+build.image_bytes+' bytes · free flash '+build.flash_free_bytes+
+    ' bytes · upstream '+build.upstream.slice(0,8);
+  const catalog=await (await fetch('/api/flux/catalog')).json();
+  for(const m of catalog.modules) {
+    const row=document.createElement('div');row.className='entry';
+    const desc=document.createElement('div');desc.className='desc';
+    const title=document.createElement('strong');title.textContent=m.name;
+    const detail=document.createElement('small');
+    detail.textContent=m.action+' · '+m.rf_effect+' · physical test: pending';
+    desc.append(title,detail);
+    const button=document.createElement('button');
+    button.textContent='Run in emulator';
+    button.addEventListener('click',async()=>{
+      button.disabled=true;result.textContent='Submitting '+m.name+'…';
+      try {
+        const r=await fetch('/api/flux/run-module',{method:'POST',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m.id})});
+        const job=await r.json();
+        if(!r.ok)throw new Error(job.error||'module refused');
+        const timer=setInterval(async()=>{
+          const state=await (await fetch('/api/flux/job')).json();
+          if(state.id!==job.id){clearInterval(timer);button.disabled=false;return;}
+          if(state.status==='done'||state.status==='error') {
+            clearInterval(timer);button.disabled=false;
+            result.textContent=(state.status==='done'
+              ? 'Return: 0x'+state.return_hex+'\n'+state.output
+              : 'Error: '+state.error);
+          }
+        },400);
+      } catch(e) {result.textContent=String(e);button.disabled=false;}
+    });
+    row.append(desc,button);box.append(row);
+  }
+})().catch(e=>document.getElementById('flux-module-output').textContent=String(e));
+</script>

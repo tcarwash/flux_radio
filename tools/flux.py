@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import flux_uv21_reference as uv21
+import flux_uv21_catalog as uv21_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ROOT / "radios/profiles/targets.json"
@@ -91,6 +92,12 @@ def main(argv=None):
     emu.add_argument("--sotto", action="store_true")
     emu.add_argument("--host", default="127.0.0.1")
     emu.add_argument("--port", type=int, default=5057)
+    catalog = sub.add_parser("catalog", help="inspect or stage a target-specific unsigned module catalog")
+    catalog.add_argument("--target", required=True, choices=[uv21.PHYSICAL_TARGET, uv21.TARGET])
+    catalog.add_argument("action", choices=["list", "stage"])
+    catalog.add_argument("--source", type=Path, help="pinned upstream checkout, required for stage")
+    catalog.add_argument("--output", type=Path, help="empty directory for unsigned staged module code")
+    catalog.add_argument("--module", action="append", default=[], help="stage selected module id (repeatable)")
     check = sub.add_parser("size-check", help="compare matched linked K6 size reports")
     check.add_argument("--target", required=True, choices=targets())
     check.add_argument("--baseline", required=True, type=Path)
@@ -104,6 +111,16 @@ def main(argv=None):
             registry = targets()
             value = list(registry.values()) if args.verb == "targets" else registry[args.target]
             print(json.dumps(value, indent=2))
+            return 0
+        if args.verb == "catalog":
+            if args.action == "list":
+                if args.output or args.module:
+                    raise ValueError("catalog list does not accept --output or --module")
+                print(json.dumps({"target":args.target, "abi":"U2M","modules":uv21_catalog.entries(args.target)}, indent=2))
+                return 0
+            if not args.source or not args.output:
+                raise ValueError("catalog stage requires --source and --output")
+            print(json.dumps(uv21_catalog.stage(args.source,args.output,args.target,args.module), indent=2))
             return 0
         if args.verb == "emulate":
             return uv21.emulate(args.source, args.host, args.port, args.sotto)

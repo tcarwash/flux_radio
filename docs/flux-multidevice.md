@@ -557,3 +557,48 @@ cable modules still run and the RX-only register-state guard passes. 75 focused
 regressions passed; all three existing K6 SURF binaries are byte-identical.
 No physical radio was flashed; panel timing, hardware RF and recovery remain
 unverified.
+
+### UV-21 V0.06 physical target, native catalog and real-image emulator
+
+The hardware bring-up on the actual UV-21 Pro V4 V0.06 succeeded: the bootloader
+accepted eight pages of receive-only diagnostic firmware, the LCD displayed
+the color test pattern, and the serial banner identified MCU IDCODE 50020100,
+RF register ID 4829, a 64 KiB internal flash and a 2 MiB NOR (JEDEC C46015).
+The external crystal did not start in that diagnostic. The two-pass firmware,
+system-area, option-byte and NOR backups agreed with zero bad frames and are
+private. The first 1 KiB of the factory application was overwritten by the
+dumper and has not been reconstructed; these observations do not guarantee
+stock restoration.
+
+Use the physical, still-experimental target instead of mislabelling it
+unidentified:
+
+    python tools/flux.py plan --target uv21 base
+    python tools/flux.py build --target uv21 --source /storage5/dev/blowfang-uv21-reference-20261208 base
+    python tools/flux.py catalog --target uv21 list
+    python tools/flux.py catalog --target uv21 stage --source /storage5/dev/blowfang-uv21-reference-20261208 --output /tmp/uv21-catalog
+    python tools/flux.py emulate --target uv21 --source /storage5/dev/blowfang-uv21-reference-20261208 --host 127.0.0.1 --port 5057
+
+The new target delegates compilation to a pinned separate upstream checkout
+while linking the Flux LCD and receive-service adapters. The build does **not**
+flash the radio. The display preview is synthetic, whereas the emulator executes
+the linked Cortex-M4 image against upstream's simulated UV-21 hardware.
+
+The UV-21 catalog uses U2M ABI 2, **not** the K6 module ABI. It currently
+includes three small modules: hello, apiprobe and a one-second RSSI monitor.
+The `stage` command writes raw position-independent code and a receipt with
+checksums, source revision, ABI and compatibility information. It does not
+sign or install anything; these files cannot be uploaded to a radio as-is.
+Neither this CLI nor the emulator accesses a serial port. In the emulator
+only, the menu runs the same source modules signed with a public **test**
+key, via the real firmware's serial U2M loader, with asynchronous result
+and rejection reporting. It exposes read-only `/api/flux/build`,
+`/api/flux/catalog`, `/api/flux/job`, and a controlled
+`/api/flux/run-module` for allowlisted entries only. No K6 modules are
+admitted. The HTTP workbench has no authentication: keep its default
+loopback bind unless intentionally exposing it on a trusted LAN.
+
+The working, read-only bring-up image remains on the physical UV-21.
+The full Flux build is **not yet proven on V0.06 hardware**. Future work:
+on-device app launcher/menu and physical validation, board-specific
+receiver calibration, audio paths, module packaging and installation.

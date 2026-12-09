@@ -124,21 +124,9 @@ def emulate(source, host, port, sotto=False):
                                 "--host", host, "--port", str(port)], cwd=source)
     result = build(source)
     image = Path(result["image"])
-    # Override only the upstream image provider; the board and UI are unchanged.
-    script = """
-import pathlib, subprocess, sys
-from sim.uv21 import board, workbench
-from modem import picmod
-p=pathlib.Path(sys.argv[1])
-def build(key=board.KEY):
-    image=p.read_bytes()
-    if key is not None:
-        image=picmod.key_image(image,key)
-    nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
-    syms={ln.split()[2]:int(ln.split()[0],16) for ln in nm.splitlines() if len(ln.split())==3}
-    return image,syms
-board.build=build
-workbench.main(sys.argv[2:])
-"""
-    return subprocess.call([sys.executable, "-c", script, str(image),
+    # A separate, pinned-source process owns the upstream board import, the
+    # actual linked ELF symbols, and a target-scoped U2M emulator catalog.
+    worker = Path(__file__).resolve().parent / "flux_uv21_emulator.py"
+    return subprocess.call([sys.executable, str(worker),
+                            "--source", str(source), "--image", str(image),
                             "--host", host, "--port", str(port)], cwd=source)
