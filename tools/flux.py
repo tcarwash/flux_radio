@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import flux_uv21_reference as uv21
+import flux_k6_fd6818 as k6_original
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ROOT / "radios/profiles/targets.json"
@@ -107,6 +108,17 @@ def main(argv=None):
             return 0
         if args.verb == "emulate":
             return uv21.emulate(args.source, args.host, args.port, args.sotto)
+        if args.target == "k6-fd6818":
+            if args.verb == "size-check":
+                raise ValueError("original FD6818 uses isolated RX-only build receipt, not K6-B budget checks")
+            if args.packs != ["rx-only"] or args.source is not None or args.theme is not None or args.tx_profile is not None or (
+                args.verb == "build" and (args.output is not None or args.iq is not None or args.sotto)):
+                raise ValueError("FD6818 original supports only rx-only without packs, TX flags or external source")
+            if args.verb == "plan":
+                print(json.dumps(targets()[args.target], indent=2))
+                return 0
+            print(json.dumps(k6_original.build(), indent=2))
+            return 0
         if args.target == uv21.TARGET:
             if args.verb == "size-check":
                 raise ValueError("K6 size-check is not valid for UV-21 reference")

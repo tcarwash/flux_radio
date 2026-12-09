@@ -590,3 +590,26 @@ read-only MCU/NOR recovery completed with identical SHA-256 for both
 but **firmware building, deployment and TX remain disabled** until
 board and driver validation. The original K6 and separate UV-21 are
 untouched by this research branch.
+
+
+## Original-chip K6 RX-only integration (2026-12-08)
+
+The second K6 has been physically identified as FD6818 0x4819 and
+its MCU and external NOR recovered in two identical CRC-verified
+passes; see `docs/k6-fd6818-hardware-checkpoint.md`. The original
+upstream FD6818 Aura at edf3b98 compiled/emulated as an unchanged
+reference. The isolated Flux research target
+`python3 tools/flux.py build --target k6-fd6818 rx-only`
+now cross-compiles the **original** upstream RF driver's receiver
+operations and links a native Thumb object built from the portable
+`flux_scan.h` / `flux_rf.h` contract. Rust-to-C callbacks implement
+bounded tune, settle, RSSI measurement; no TX hooks. Emulator tests
+validate 0x4819 acceptance, 0x4829/FFFF rejection, 162.550 MHz
+VHF RX and synthetic dBm sampling. An emulator fix models the FD6818
+serial chip select as idle-high, confirmed by actual startup behavior;
+firmware independently asserts that idle state. The deliberately
+minimal prototype includes no NOR, screen, keypad, app, module loader
+or transmitter. Catalog build plan requires `rx-only`; its
+`flash_allowed` remains false. It is **not yet physically installed**,
+and emulator tests are not physical signal measurements. The UV-21
+and original FD6818B K6 have been left untouched.

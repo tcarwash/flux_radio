@@ -34,13 +34,19 @@
       "compiler_target": "thumbv6m-none-eabi",
       "rf": "FD6818 (REG00=0x4819 physically read three times)",
       "display_profile": "k6-fd6818",
-      "builder": null,
+      "builder": "k6-original-rx-isolated",
       "pack_target": null,
       "flash_limit_bytes": 122880,
       "module_abi": null,
-      "rx_services": [],
+      "rx_services": [
+        "tune",
+        "relative-bandwidth",
+        "rssi-estimate"
+      ],
       "flash_allowed": false,
-      "note": "Orange-backlit V0.22 K6 verified on spare AIOC. Diagnostic firmware runs, RF chip is 0x4819. Firmware FD6818 port not yet implemented; do NOT load FD6818B images."
+      "note": "V0.22 original FD6818 verified on spare AIOC; isolated original Aura driver RX-only firmware, no UART RX, no LCD, no TX, no external NOR accesses. Emulator tested; physical firmware remains diagnostic. Not flashable through target dispatcher.",
+      "rx_services_evidence": "emulator-only",
+      "software_status": "rx-only-cross-built-emulated"
     },
     {
       "id": "uv380",

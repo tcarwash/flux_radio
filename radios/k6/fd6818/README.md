@@ -1,0 +1,73 @@
+# Original FD6818 (0x4819) K6 — isolated RX-only Flux prototype
+
+**Hardware identity:** the orange-backlit K6 V0.22 on the spare AIOC
+physically read RF REG00=0x4819 three times, and has the expected 2 MiB
+SPI NOR (JEDEC 20 40 15). This is the chipset variant documented in Jeff's
+original Blowfang experiments; it is **not** the first Flux K6's FD6818B.
+The K6 stock-dumper recovery and complete two-pass MCU/NOR backups are in
+`docs/k6-fd6818-hardware-checkpoint.md`. Stock application page zero was
+overwritten by the diagnostic, so do not promise original V0.22 restoration.
+
+## Build and emulator
+
+From this **independent** worktree:
+
+```sh
+python3 tools/flux.py plan --target k6-fd6818 rx-only
+python3 tools/flux.py build --target k6-fd6818 rx-only
+python3 tools/k6_fd6818_emu.py
+python3 tools/k6_fd6818_emu.py --chip 0x4829    # must refuse wrong RF chip
+python3 tools/k6_fd6818_emu.py --rssi-dbm -90  # synthetic RSSI test
+```
+
+Requires Rust stable, the installed Cortex-M0 target, clang, llvm-ar,
+llvm-objcopy, a local pinned Aura checkout at
+`/storage5/dev/aura-k6-fd6818-reference-20261208`, and the Python
+emulator's Unicorn dependency. Build is fully offline. The builder
+validates exact source revision
+`edf3b98c3528f909b0e0f4dda80142a70c194ff0`, requires its checkout
+to be clean, exports a fresh archive and replaces *only the copy's*
+`src/main.rs`. It compiles and statically links `rx_scan.c` against
+our **shared** `c/common/flux_scan.h` and `flux_rf.h` using a
+fixed C ABI callback struct. Rust owns the original FD6818 driver and
+passes synchronous tune, wait and RSSI callbacks to portable C.
+Nothing in the pinned checkout, any UV-21 worktree, or the original
+FD6818B Flux K6 build is modified.
+
+Outputs under this worktree's ignored `radios/k6/fd6818/build/`:
+
+* `flux-k6-fd6818-rx-only.bin`: complete K6 app image at 0x08002000
+* `build-receipt.json`: size, SHA-256, vector gate, flash_allowed=false
+* `target/thumbv6m-none-eabi/release/aura`: ELF and disassembly symbols
+
+For comparison, the unchanged upstream Aura reference image is 115,236
+bytes. This prototype is about 5.3 KiB because it has **no Aura app,
+keypad, screen, NOR storage, PTT, TX, UI, library loader, or stock
+formatting gate**. It does inherit the upstream FD6818 RF driver,
+pin assignments, power latch, PLL and serial implementation.
+
+## What runs
+
+The minimal startup takes the power latch, initializes USART1 TX at
+115200, explicitly idles FD6818 SCN high before reading the ID, and
+refuses any chip other than 0x4819 **before** RF initialization.
+For the supported chip, the only target is 162.550 MHz VHF RX
+(band-select PA14); speaker is kept muted. It polls a 3ms settled
+wideband RSSI using `flux_scan_init/flux_scan_step` and prints estimated
+dBm every roughly 200ms. A bootloader-started watchdog is kicked.
+All measurements in the emulator are synthetic; physical response
+of this image has **not yet been tested**.
+
+The simulator now starts RF SCN high, modeling an electrically
+deselected bus; the firmware also drives it high, independent of
+whatever a particular bootloader left. Tests also deliberately start
+SCN low, verify the wrong-chip guard, scan readback and no
+unsafe REG30 state, GPIO TX, SPI flash commands or errors. Real
+system calibration and actual panel orientation remain unknown.
+
+**Flashing disabled:** `tools/flux.py` dispatches only `rx-only`,
+refuses normal packs, feature/TX flags, and never calls an updater.
+Neither the reference build nor this prototype has been physically
+flashed to the orange K6. Preserve the private stock flash dumps.
+Run physical RX-only trials only after explicitly verifying the right
+cable, frequency, recovery and board behavior.

@@ -177,7 +177,7 @@ class K6Board:
         self.memory_alias_mapped = False
         self.gpio_odr = {name: 0 for name in GPIO_BASES.values()}
         self.gpio_odr["A"] = 1 << 2      # NOR flash deselected at reset
-        self.gpio_odr["B"] = 1 << 12     # LCD deselected
+        self.gpio_odr["B"] = (1 << 12) | (1 << 3)  # LCD CS and FD6818 SCN idle high
         self.gpio_external: dict[tuple[str, int], int] = {}
         self.gpio_external[("A", 15)] = 0  # radio power switch is on
         self.powered_off = False
