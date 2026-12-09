@@ -121,6 +121,7 @@ K6_ACTION(K6_ACTION_SURF_OPEN);
 
 #include "../../common/flux_surf_lens.h"
 #include "../../common/flux_surf_peaks.h"
+#include "../../common/flux_surf_sampling.h"
 
 #define NB 64                   /* bins in the arrays */
 #define NV 63                   /* bins on screen: the middle one and 31 each side */
@@ -858,25 +859,28 @@ static void sweep_bin(sf_t *s, int i) {
   int r, o = s->lvl[i], v;
   cov(s, i, &lo, &hi);
   s->cf[i] = 0;
-  if (hi - lo <= SUB_HZ) {                 /* the lens and bins up to 20 kHz wide: one read */
+  flux_surf_sample_plan_t plan =
+      flux_surf_sample_plan(lo, hi, at, SUB_HZ);
+  if (!plan.step_hz) {                    /* lens and <=20-kHz bins: one read */
     r = read_at(s, i, SETTLE_US);
-    /* a new peak's settled read, here and now: one after the sweep (0.1-2.5 s later) misses a
-       station that pulses, and its caret never came (Jeff, 2026-11-12: a peak at +20 kHz) */
+    /* A new peak's settled read happens before a pulsed station unkeys. */
     if (conf_now(s, r, o, at)) {
       v = dbm(s) + 174;
       s->cf[i] = (uint8_t)(v < 1 ? 1 : v);
     }
   } else {
-    for (r = -999, f = lo + SUB_HZ / 2; f < hi && !s->qk; f += SUB_HZ)
+    r = -999;
+    for (f = flux_surf_sample_next(&plan); f && !s->qk;
+         f = flux_surf_sample_next(&plan))
       if (f >= s->bd->lo && f <= s->bd->hi && (v = read_hz(s, f, SETTLE_US)) > r) {
         r = v, at = f;
-        /* the same for a wide bin: at its first sub-read that rises to a peak, once a bin */
+        /* Rising-bin confirmation shares this read budget with narrow bins. */
         if (!s->cf[i] && conf_now(s, r, o, f)) {
           v = dbm(s) + 174;
           s->cf[i] = (uint8_t)(v < 1 ? 1 : v);
         }
       }
-    if (s->qk) return;                     /* a key came: it goes first (the bin keeps its bar) */
+    if (s->qk) return;                     /* preserve K6 key cancellation */
     if (r == -999) r = read_at(s, i, SETTLE_US);
   }
   if (r + 174 >= o || !o || s->stale) s->pk[i] = at;

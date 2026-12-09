@@ -6,6 +6,7 @@
 #include "../../../c/common/flux_scan.h"
 #include "../../../c/common/flux_surf_lens.h"
 #include "../../../c/common/flux_surf_peaks.h"
+#include "../../../c/common/flux_surf_sampling.h"
 #include "../../../c/common/flux_input.h"
 #include "../../../c/common/flux_widgets.h"
 #include "../../../c/common/flux_theme.h"
@@ -259,6 +260,11 @@ static uint8_t scan_bins[SCAN_BINS];
 /* Raw, encoded previous-sweep RSSI is separate from the display-scaled
  * spectrum. Needed for K6's immediate rising-bin confirmation policy. */
 static uint8_t scan_prior[SCAN_BINS];
+/* 250-Hz deltas exactly represent the lens's 500-Hz bin centers and
+ * half-bin/20-kHz sub-sample positions, even at the outer 5-MHz span.
+ * Saves 126 B SRAM over full frequencies on the UV-21's 16-KiB RAM. */
+#define SCAN_BEST_UNIT_HZ 250
+static int16_t scan_best_delta[SCAN_BINS];
 #define SCAN_QUICK_MATCH_HZ 30000u  /* uncertain center in a 24-kHz-wide RF passband */
 #define SCAN_PEAK_SLOTS 8u
 static flux_surf_peak_t scan_peaks[SCAN_PEAK_SLOTS];
@@ -325,37 +331,60 @@ static void flux_uv21_spectrum(uint32_t hz) {
             surf_check_power_off();
             if(scan_key_exit())goto finished;
             uint32_t sample_hz=flux_surf_lens_frequency(hz,offsets,i,lo,hi);
-            if(!sample_hz) {scan_bins[i]=0;continue;}
-            flux_rf_tune_rx(&rf,sample_hz,FLUX_RF_WIDE);
-            flux_rf_wait_us(&rf,3000u);
-            int dbm=flux_rf_rssi_dbm(&rf);
+            if(!sample_hz) {scan_bins[i]=0;scan_best_delta[i]=0;continue;}
+            uint32_t cov_lo=sample_hz,cov_hi=sample_hz;
+            (void)flux_surf_sample_coverage(hz,offsets,i,lo,hi,
+                                            &cov_lo,&cov_hi);
+            flux_surf_sample_plan_t plan=flux_surf_sample_plan(
+                cov_lo,cov_hi,sample_hz,FLUX_SURF_SUBSAMPLE_HZ);
+            int dbm=-999,heard=0,fast_done=0;
+            uint32_t best_hz=sample_hz,read_hz;
+            /* Exactly one read in the current narrow lens. Other supported
+             * spans automatically gain K6's 20-kHz spaced reads. Receiver
+             * ownership and key/power cancellation stay with this adapter. */
+            while((read_hz=flux_surf_sample_next(&plan))!=0) {
+                surf_check_power_off();
+                if(scan_key_exit())goto finished;
+                if(read_hz<lo || read_hz>hi)continue;
+                flux_rf_tune_rx(&rf,read_hz,FLUX_RF_WIDE);
+                flux_rf_wait_us(&rf,3000u);
+                int observed=flux_rf_rssi_dbm(&rf);
+                if(heard && observed<=dbm)continue;
+                heard=1;dbm=observed;best_hz=read_hz;
+                /* Same rising-bin gate and four-probe budget as K6.
+                 * Confirm on the strongest actual sub-read, not a possibly
+                 * distant bin center, before a pulsed signal unkeys. */
+                if(!fast_done && frames && prior_floor && quick_budget &&
+                   flux_surf_peak_confirm_rise(dbm,scan_prior[i],
+                       (int)prior_floor,1,(int)quick_budget,0,
+                       flux_surf_peak_good(scan_peaks,SCAN_PEAK_SLOTS,
+                                           best_hz,SCAN_QUICK_MATCH_HZ))) {
+                    fast_done=1;quick_budget--;
+                    flux_rf_wait_us(&rf,9000u);
+                    int settled=flux_rf_rssi_dbm(&rf);
+                    int encoded=settled+174;
+                    if(encoded<1)encoded=1;
+                    if(encoded>255)encoded=255;
+                    flux_surf_offer_t fast=flux_surf_peak_offer(
+                        scan_peaks,SCAN_PEAK_SLOTS,best_hz,60u,
+                        SCAN_QUICK_MATCH_HZ,(uint8_t)encoded,
+                        (int)prior_floor-174,6u,0);
+                    if(fast.committed && flux_surf_peak_good(scan_peaks,
+                            SCAN_PEAK_SLOTS,best_hz,SCAN_QUICK_MATCH_HZ))
+                        immediate++;
+                }
+            }
+            /* An edge-only coverage can contain no valid sampled frequency:
+             * K6 falls back to the nominal bin center in this case. */
+            if(!heard) {
+                flux_rf_tune_rx(&rf,sample_hz,FLUX_RF_WIDE);
+                flux_rf_wait_us(&rf,3000u);
+                dbm=flux_rf_rssi_dbm(&rf);
+            }
+            scan_best_delta[i]=(int16_t)(((int32_t)best_hz-(int32_t)hz)/
+                                            SCAN_BEST_UNIT_HZ);
             int level=dbm+174;  /* same 0=unknown encoding as K6 SURF */
             scan_bins[i]=(uint8_t)(level<1?1:level>255?255:level);
-            /* Unlike post-sweep confirmation, this can hear a 300-ms
-             * burst before it unkeys. The same 4-probe limit as K6 is
-             * shared across immediate and delayed confirmation. Keep the
-             * extra 9 ms here (3+9=12 ms total) bounded. Future async
-             * acquisition can fulfill the same offer without blocking. */
-            if(frames && prior_floor && quick_budget &&
-               flux_surf_peak_confirm_rise(dbm,scan_prior[i],
-                   (int)prior_floor,1,(int)quick_budget,0,
-                   flux_surf_peak_good(scan_peaks,SCAN_PEAK_SLOTS,
-                                       sample_hz,SCAN_QUICK_MATCH_HZ))) {
-                quick_budget--;
-                flux_rf_wait_us(&rf,9000u);
-                int settled=flux_rf_rssi_dbm(&rf);
-                int encoded=settled+174;
-                if(encoded<1)encoded=1;
-                if(encoded>255)encoded=255;
-                /* One wide-filter station spans several 2.5-kHz bins.
-                 * Use provisional 30-kHz uncertainty for an early hit;
-                 * post-sweep plateau confirmation may narrow its center. */
-                flux_surf_offer_t fast=flux_surf_peak_offer(
-                    scan_peaks,SCAN_PEAK_SLOTS,sample_hz,60u,SCAN_QUICK_MATCH_HZ,
-                    (uint8_t)encoded,(int)prior_floor-174,6u,0);
-                if(fast.committed && flux_surf_peak_good(scan_peaks,
-                        SCAN_PEAK_SLOTS,sample_hz,SCAN_QUICK_MATCH_HZ)) immediate++;
-            }
         }
         unsigned floor=flux_surf_floor_quartile(scan_bins,scratch,SCAN_BINS,0u);
         for(unsigned i=0;i<SCAN_BINS;i++)scan_prior[i]=scan_bins[i];
@@ -367,8 +396,12 @@ static void flux_uv21_spectrum(uint32_t hz) {
             unsigned a,z;
             flux_surf_peak_plateau(scan_bins,SCAN_BINS,i,
                                    FLUX_SURF_LENS_HALF_BINS,8u,&a,&z);
-            uint32_t left=flux_surf_lens_frequency(hz,offsets,a,lo,hi);
-            uint32_t right=flux_surf_lens_frequency(hz,offsets,z,lo,hi);
+            /* Coarse bins must carry the strongest actual RF read into
+             * shared peak confirmation, not the logarithmic bin center. */
+            uint32_t left=(uint32_t)((int32_t)hz+
+                (int32_t)scan_best_delta[a]*SCAN_BEST_UNIT_HZ);
+            uint32_t right=(uint32_t)((int32_t)hz+
+                (int32_t)scan_best_delta[z]*SCAN_BEST_UNIT_HZ);
             if(!left || !right)continue;
             uint32_t center=(left+right)>>1;
             if(flux_surf_peak_good(scan_peaks,SCAN_PEAK_SLOTS,

@@ -134,3 +134,36 @@ policy via bounded asynchronous receiver requests, then app-level
 navigation and repeater overlays. Retain the temporary UV-21 panel
 until the actual shared Flux SURF application is usable. Do not label
 this as full SURF parity.
+
+## December 9 checkpoint: common wide-bin sample scheduling
+
+- `c/common/flux_surf_sampling.h` now owns K6's half-open bin coverage,
+  <=20-kHz single-read rule, and 20-kHz-spaced wide-bin sampling plan.
+  No RF tune, wait, PTT, speaker, interrupt or receiver-lease behavior is
+  embedded in this shared policy. Every sample is separately cancellable.
+- K6 `sweep_bin()` consumes the shared sample cursor and retains the
+  original read/settle, early pulse confirmation, key cancellation and
+  center-frequency fallback. SURF, SURFAUTO, SURFKEYS module images are
+  **9,364 / 9,696 / 9,584 B**, +76 B each versus the prior shared-peak
+  commit, with the unchanged K6 ABI and 11,776-B arena.
+- The UV-21 reference scanner consumes the same plan and retains the
+  strongest *actual read position* for post-sweep plateau placement.
+  It stores those positions as signed 250-Hz offsets, exact for K6's
+  500-Hz lens and half-step sampling, saving 126 B compared with 32-bit
+  positions. The current UV-21 diagnostic still exposes only the narrow
+  +/-100-kHz span; wider-span sample plans have native tests but **no
+  physical RF validation or interactive UI yet**.
+- K6 full SURF suite: **39 passed, four previous known failures**
+  (input during refresh, pulsed caret, HOLD/MON pause height); the new
+  native lens/peak/sampling tests also pass. These four remain unresolved.
+- UV-21 pinned linked-image emulator: **2/2** carrier/no-carrier and
+  onset/unkey retention tests passed, with PA and speaker amplifier off.
+  Latest candidate **35,920 B flash**, **14,008 B static RAM**,
+  **2,376 B before stack/interrupts**; no device flashed.
+- UV-21 reproducible build overlay copies the new common header and
+  fingerprints it in the image's build ID, avoiding stale artifact names.
+
+Next: extract K6's `refine_lens` decision policy into common code while
+keeping tune/ownership/retune timing in adapters. Continue shared Flux
+navigation/VFO and module lifecycle after SURF refinement; Data/Sotto/OTA
+remain deferred. Physical radio gates still apply to every release image.
