@@ -191,3 +191,41 @@ Next: define a real raster/tile backend and budgeted redraw scheduler, move
 frequency-axis metadata and normalization into a portable signal-view contract,
 and add the board-level RF service and target-aware module admission. Avoid
 binding display refresh to RF acquisition cadence.
+
+## Bounded refresh checkpoint — 2026-12-08
+
+`c/common/flux_refresh.{h,c}` introduces a cooperative full-width tile scheduler
+and a packed raster backend. The caller owns all tile storage; mono uses MSB-first
+row bits, gray4 high-nibble-first, RGB565 little-endian. Rows are independently
+byte padded. Drivers must convert to their panel's page/wire format. There is no
+mandatory framebuffer. Invalidation clips rectangles and marks intersected
+horizontal bands (up to 256, a 32-byte bitmap), coalescing repeated updates.
+The round-robin cursor prevents one frequently invalidated band monopolizing
+refresh. The scheduler clears a band before drawing so an invalidation during
+the callback survives, and restores failed bands for retry.
+
+Each synchronous render+transfer callback needs a conservative worst-case time
+estimate. The scheduler only starts work if the estimate fits the remaining
+budget and reports overruns after return; it cannot preempt a blocking driver.
+It also supports a maximum tile count. The monotonic clock is a wrapping 32-bit
+microsecond counter, and callers serialize all operations (not ISR-safe).
+A tile should use a stable snapshot for its duration; frame-wide atomicity is
+not promised. No RF acquisition or firmware task scheduler is modified here.
+
+Native tests exercise budget rejection, wraparound, retry, reinvalidation,
+round-robin ordering, last partial band, clipping, packed byte order, padding,
+invalid colors and buffer bounds. Rendering real spectrum, waterfall and meter
+widgets through scheduled three-row tiles gives byte-identical output to a full
+raster in all three formats. This test replays widgets for each tile; an optimized
+region-aware scene renderer and font raster backend remain future work.
+ASan/UBSan pass. The Cortex-M0 refresh object has 1,374 B text, zero data/BSS,
+and references AEABI multiply/division plus display helpers; not linked firmware
+size or real-time qualification. No actual LCD driver is connected.
+
+The display lab's refresh planner invokes this same C scheduler with modeled
+transfer time (packed bytes at selected SPI rate plus an illustrative 100 us
+fixed overhead per tile). It reports tile RAM, full frame RAM, worst tile cost,
+redraw cycles and total modeled transfer time. A 128x160 RGB565 panel at 8 MHz
+with 4-row tiles uses 1,024 B and a modeled 1,124 us per tile; 8-row tiles exceed
+a 2 ms budget and are refused. No physical LCD timing or RF CPU headroom is
+implied; actual rendering, DMA, bus setup and scheduling must be measured.

@@ -27,6 +27,11 @@
 <label>VFO B (MHz)<input id="secondary" value="443.500" inputmode="decimal" maxlength="10"></label>
 <label>Display status<select id="status"><option value="rx">Receiving</option><option value="idle">Idle</option><option value="tx-preview">Transmit color preview only</option><option value="warning">Warning</option></select></label>
 <div class="label" style="margin-top:20px">Profile capabilities</div><dl id="services"></dl>
+<div class="label" style="margin-top:20px">LCD refresh planner</div>
+<label>Tile height (rows)<select id="tile-rows"><option>1</option><option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label>
+<label>Display work budget per cycle (µs)<input id="budget" type="number" min="100" max="20000" step="100" value="2000"></label>
+<label>Illustrative SPI speed (MHz)<input id="spi" type="number" min="1" max="40" value="8"></label>
+<dl id="refresh-plan"></dl><p class="note">Modeled packed pixel transfer plus 100 µs per tile. Not measured hardware timing; RF processing is not simulated here.</p>
 <p id="error" role="alert"></p><p class="note">All non-K6 profiles are synthetic. UV-21 specifications are intentionally not assumed.</p>
 </section></div></main>
 <script>
@@ -52,5 +57,19 @@ for(const id of ['frequency','secondary','level'])el(id).addEventListener('input
 document.querySelectorAll('[data-vfo]').forEach(b=>b.onclick=()=>{active=b.dataset.vfo;document.querySelectorAll('[data-vfo]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refresh()});
 el('advance').onclick=()=>{frame=(frame+1)%1000001;refresh()};
 window.addEventListener('pagehide',()=>{if(currentURL)URL.revokeObjectURL(currentURL)});
-refresh();
+let planGeneration=0;
+async function plan(){
+ const n=++planGeneration, out=el('refresh-plan');
+ try{
+ const q=new URLSearchParams({profile:el('profile').value,rows:el('tile-rows').value,budget_us:el('budget').value,spi_mhz:el('spi').value});
+ const response=await fetch('/api/display-refresh-plan?'+q,{cache:'no-store'}),r=await response.json();
+ if(n!==planGeneration)return;
+ out.replaceChildren();
+ if(!response.ok)throw Error(r.error||'Plan unavailable');
+ const values={'Tile RAM':r.tile_bytes.toLocaleString()+' B','Full frame':r.full_frame_bytes.toLocaleString()+' B','Worst tile':r.worst_us.toLocaleString()+' µs','Cycles to redraw':r.remaining?'Budget too small':r.cycles,'Modeled transfer':r.total_transfer_us.toLocaleString()+' µs'};
+ for(const [k,v] of Object.entries(values)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;out.append(dt,dd)}
+ }catch(e){if(n===planGeneration)out.textContent=e.message}
+}
+for(const id of ['profile','tile-rows','budget','spi'])el(id).addEventListener('change',plan);
+refresh();plan();
 </script></body></html>

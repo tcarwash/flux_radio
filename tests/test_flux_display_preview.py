@@ -117,3 +117,32 @@ def test_preview_rejects_invalid_signal_and_view():
     for view in ("dashboard","scan"):
         r=client.get("/api/display-preview?view="+view)
         assert r.status_code==200 and r.json["view"]==view
+
+
+def test_refresh_plan_runs_native_scheduler():
+    from sim.flux_display_preview import refresh_plan
+    mono=refresh_plan("k6-fd6818b",rows=8)
+    assert mono["tile_bytes"]==128 and mono["full_frame_bytes"]==1024
+    assert mono["cycles"]==1 and mono["remaining"]==0
+    color=refresh_plan("virtual-color-portrait",rows=4)
+    assert color["model_only"] and color["tile_bytes"]==1024
+    assert color["cycles"]==40 and color["remaining"]==0
+    assert all(s["elapsed_us"]<=2000 for s in color["schedule"])
+    assert sum(s["tiles"] for s in color["schedule"])==color["bands"]
+    blocked=refresh_plan("virtual-color-portrait",rows=8)
+    assert blocked["cycles"]==0 and blocked["remaining"]==20
+    odd=refresh_plan("virtual-color-landscape",rows=2)
+    assert odd["total_transfer_us"]==64800+68*100
+    with pytest.raises(ValueError):
+        refresh_plan("virtual-color-portrait",rows=0)
+
+
+def test_refresh_plan_route_is_independent():
+    pytest.importorskip("flask")
+    pytest.importorskip("unicorn")
+    from sim.k6ide import create_app
+    client=create_app(object()).test_client()
+    r=client.get("/api/display-refresh-plan?profile=virtual-color-portrait&rows=4")
+    assert r.status_code==200 and r.json["cycles"]==40
+    for query in ("rows=0","spi_mhz=0","budget_us=bad","profile=unknown"):
+        assert client.get("/api/display-refresh-plan?"+query).status_code==400

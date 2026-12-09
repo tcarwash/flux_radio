@@ -485,6 +485,19 @@ def create_app(workbench: RadioAdapter):
         except (OSError, subprocess.SubprocessError):
             return jsonify(error="Portable preview compiler/backend unavailable"), 503
 
+    @app.get("/api/display-refresh-plan")
+    def api_display_refresh_plan():
+        from sim.flux_display_preview import refresh_plan
+        try:
+            return jsonify(refresh_plan(request.args.get("profile","k6-fd6818b"),
+                rows=int(request.args.get("rows","8")),
+                budget_us=int(request.args.get("budget_us","2000")),
+                spi_mhz=int(request.args.get("spi_mhz","8"))))
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+        except (OSError, subprocess.SubprocessError):
+            return jsonify(error="Portable preview compiler/backend unavailable"),503
+
     @app.get("/api/state")
     def api_state():
         return jsonify(workbench.state())

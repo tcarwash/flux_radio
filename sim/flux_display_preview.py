@@ -81,6 +81,20 @@ class View(C.Structure):
         ("active_secondary",C.c_uint8),("status_role",C.c_int)]
 
 
+class Refresh(C.Structure):
+    _fields_ = [("caps",Caps),("rows",C.c_uint16),("bands",C.c_uint16),
+                ("cursor",C.c_uint16),("pending",C.c_uint16),("dirty",C.c_uint8*32)]
+
+
+class RefreshResult(C.Structure):
+    _fields_ = [("tiles",C.c_uint16),("overrun",C.c_uint8),("error",C.c_int),
+                ("elapsed_us",C.c_uint32)]
+
+
+RefreshClock = C.CFUNCTYPE(C.c_uint32,C.c_void_p)
+RefreshTile = C.CFUNCTYPE(C.c_int,C.c_void_p,Rect)
+
+
 class Spectrum(C.Structure):
     _fields_ = [("bins", C.POINTER(C.c_uint8)), ("count", C.c_uint16)]
 
@@ -105,7 +119,7 @@ def renderer():
     with tempfile.TemporaryDirectory(prefix="flux-preview-") as directory:
         lib = Path(directory) / "display.so"
         subprocess.run(["cc","-std=c99","-O2","-fPIC","-shared","-Wall","-Wextra","-Werror",
-                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),"-o",str(lib)],
+                        str(ROOT/"c/common/flux_display.c"),str(ROOT/"c/common/flux_widgets.c"),str(ROOT/"c/common/flux_refresh.c"),"-o",str(lib)],
                        check=True, capture_output=True, timeout=20)
         dll = C.CDLL(str(lib))
     dll.flux_display_status.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(View)]
@@ -118,6 +132,14 @@ def renderer():
     dll.flux_signal_layout.restype = C.c_int
     dll.flux_scan_draw.argtypes = [C.POINTER(Caps),C.POINTER(Ops),C.POINTER(Dashboard)]
     dll.flux_scan_draw.restype = C.c_int
+    dll.flux_refresh_init.argtypes = [C.POINTER(Refresh),C.POINTER(Caps),C.c_uint16]
+    dll.flux_refresh_init.restype = C.c_int
+    dll.flux_refresh_all.argtypes = [C.POINTER(Refresh)]
+    dll.flux_refresh_all.restype = None
+    dll.flux_refresh_step.argtypes = [C.POINTER(Refresh),C.c_uint32,C.c_uint32,C.c_uint16,RefreshClock,RefreshTile,C.c_void_p]
+    dll.flux_refresh_step.restype = RefreshResult
+    dll.flux_tile_stride.argtypes = [C.POINTER(Caps)]
+    dll.flux_tile_stride.restype = C.c_uint32
     return dll
 
 
@@ -220,3 +242,43 @@ def render(profile_id, active="a", status="rx", frequency="146.520", secondary="
             "layout":"expanded" if layout.kind == 1 else "compact",
             "dashboard":dashboard or scan, "view":"scan" if scan else "dashboard" if dashboard else "legacy",
             "widgets":{k:bool(getattr(sig,k).h) for k in ("meter","spectrum","waterfall")} if dashboard and not scan else {"spectrum":True,"waterfall":True} if scan else {}}
+
+
+def refresh_plan(profile_id, rows=8, budget_us=2000, spi_mhz=8):
+    """Run the C scheduler against a modeled synchronous tile cost.
+
+    100 us fixed per tile is an illustrative overhead, not a measured CPU
+    rendering or controller timing. Bus payload assumes packed SPI bits.
+    """
+    profiles=load_profiles()
+    if profile_id not in profiles or not 1<=rows<=64 or not 100<=budget_us<=20000 or not 1<=spi_mhz<=40:
+        raise ValueError("invalid refresh plan parameters")
+    d=profiles[profile_id]["display"]
+    caps=Caps(d["width"],d["height"],FORMATS[d["format"]],d["cell_w"],d["cell_h"])
+    dll=renderer()
+    state=Refresh()
+    if not dll.flux_refresh_init(C.byref(state),C.byref(caps),rows):
+        raise ValueError("unsupported tile geometry")
+    stride=dll.flux_tile_stride(C.byref(caps))
+    def cost(n):
+        return 100+(stride*n*8+spi_mhz-1)//spi_mhz
+    worst=cost(rows)
+    time=0
+    schedule=[]
+    def now(ctx):
+        return time
+    def tile(ctx,region):
+        nonlocal time
+        time+=cost(region.h)
+        return 0
+    clock,transfer=RefreshClock(now),RefreshTile(tile)
+    dll.flux_refresh_all(C.byref(state))
+    while state.pending:
+        r=dll.flux_refresh_step(C.byref(state),budget_us,worst,256,clock,transfer,None)
+        if not r.tiles:
+            break
+        schedule.append({"tiles":r.tiles,"elapsed_us":r.elapsed_us,"remaining":state.pending})
+    return {"model_only":True,"tile_bytes":stride*rows,"full_frame_bytes":stride*caps.height,
+            "worst_us":worst,"budget_us":budget_us,"bands":state.bands,
+            "remaining":state.pending,"cycles":len(schedule),"total_transfer_us":time,
+            "schedule":schedule}
