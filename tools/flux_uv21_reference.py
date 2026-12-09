@@ -1,5 +1,6 @@
 """Pinned upstream UV-21 build/emulation; no serial or flash operations."""
 import hashlib
+import json
 import importlib.util
 import os
 import shutil
@@ -115,6 +116,37 @@ def build(source, sotto=False, target=TARGET):
     result["sotto_enabled"] = sotto
     result["image"] = str(directory / "base.bin")
     return result
+
+
+def bundle(source, output, sotto=False, target=PHYSICAL_TARGET):
+    """Create a portable image/ELF/receipt bundle, never write a radio."""
+    if target not in (TARGET, PHYSICAL_TARGET):
+        raise ValueError("invalid UV-21 output target")
+    output = Path(output).expanduser().resolve()
+    if output.exists():
+        raise ValueError("bundle destination already exists: " + str(output))
+    result = build(source, sotto, target)
+    source_bin = Path(result["image"])
+    source_elf = source_bin.with_suffix(".elf")
+    if not source_elf.is_file():
+        raise ValueError("matched UV-21 ELF is missing")
+    # Check the linked size again rather than trusting file names.
+    if hashlib.sha256(source_bin.read_bytes()).hexdigest() != result["sha256"]:
+        raise ValueError("UV-21 binary changed after build")
+    output.mkdir(parents=True,exist_ok=False)
+    shutil.copyfile(source_bin,output/"firmware.bin")
+    shutil.copyfile(source_elf,output/"firmware.elf")
+    receipt = {**result,"image":"firmware.bin","elf":"firmware.elf",
+               "schema":1,"bundle_version":1,
+               "abi":"U2M","abi_version":2,"module_key_applied":False,
+               "stock_restore_verified":False,
+               "radio_writes":False,
+               "warning":"This bundle is NOT an approved live flash command; "
+                         "the factory startup page is not reconstructed. "
+                         "No real module signing key has been embedded."}
+    (output/"receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
+    return {**receipt,"bundle":str(output)}
+
 
 
 def emulate(source, host, port, sotto=False):

@@ -128,12 +128,17 @@ def main(argv=None):
             if args.verb == "size-check":
                 raise ValueError("K6 size-check is not valid for UV-21 reference")
             if args.packs != ["base"] or args.theme is not None or args.tx_profile is not None or (
-                args.verb == "build" and (args.output is not None or args.iq is not None)):
+                args.verb == "build" and args.iq is not None):
                 raise ValueError("UV-21 reference supports only the upstream base build; no K6 pack flags")
             if args.verb == "plan":
                 print(json.dumps(targets()[args.target], indent=2))
                 return 0
-            print(json.dumps(uv21.build(args.source, args.sotto, **({"target": args.target} if args.target == uv21.PHYSICAL_TARGET else {})), indent=2))
+            if args.output is not None:
+                report=uv21.bundle(args.source,args.output,args.sotto,args.target)
+            else:
+                report=uv21.build(args.source,args.sotto,
+                                  **({"target":args.target} if args.target == uv21.PHYSICAL_TARGET else {}))
+            print(json.dumps(report,indent=2))
             return 0
         if getattr(args, "source", None) is not None:
             raise ValueError("--source applies only to the UV-21 reference")

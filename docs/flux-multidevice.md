@@ -607,3 +607,17 @@ The working, read-only bring-up image remains on the physical UV-21.
 The full Flux build is **not yet proven on V0.06 hardware**. Future work:
 on-device app launcher/menu and physical validation, board-specific
 receiver calibration, audio paths, module packaging and installation.
+
+### UV-21 self-contained candidate bundle
+
+To produce a portable, target-bound candidate (no radio writes):
+
+    python tools/flux.py build --target uv21 --source /storage5/dev/blowfang-uv21-reference-20261208 --output /tmp/uv21-candidate base
+
+The new directory contains `firmware.bin`, matching `firmware.elf`, and
+`receipt.json` with the pinned source revision, target, raw SHA-256,
+application-flash/RAM budget, U2M ABI, and explicit warnings that factory
+startup-page restoration and live-module signing are incomplete. Existing
+bundle directories are never overwritten. This is suitable for offline
+review, emulator inspection and manual, explicitly authorized bench flashing;
+it is not a safe unattended installer or a firmware release package.

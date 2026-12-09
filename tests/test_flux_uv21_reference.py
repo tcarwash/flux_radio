@@ -80,3 +80,19 @@ assert m,out[-600:]
 assert all(not(v&0x00f0 and v&0x000e) for r,v in b.tx_watch if r==0x30)
 """
     subprocess.run([sys.executable,"-c",script,result["image"]],cwd=source,check=True,timeout=90)
+
+
+def test_uv21_bundle_is_reproducible_and_nonflashing(tmp_path):
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE")
+    result=uv21.bundle(source,tmp_path/"image")
+    assert not result["radio_writes"] and not result["flash_allowed"]
+    assert not result["stock_restore_verified"] and not result["module_key_applied"]
+    binary=(tmp_path/"image"/"firmware.bin").read_bytes()
+    assert result["flash_bytes"]==len(binary)
+    assert (tmp_path/"image"/"firmware.elf").stat().st_size > len(binary)
+    assert __import__("hashlib").sha256(binary).hexdigest()==result["sha256"]
+    assert __import__("json").loads((tmp_path/"image"/"receipt.json").read_text())["abi"]=="U2M"
+    with pytest.raises(ValueError,match="already exists"):
+        uv21.bundle(source,tmp_path/"image")

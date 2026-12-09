@@ -110,6 +110,12 @@ def test_uv21_reference_dispatch(monkeypatch, capsys):
     monkeypatch.setattr(flux.uv21, "build", physical)
     assert flux.main(["build", "--target", "uv21", "--source", "/tmp/reference", "base"]) == 0
     assert flux.main(["plan", "--target", "uv21", "base"]) == 0
+    seen=[]
+    monkeypatch.setattr(flux.uv21,"bundle",lambda source,output,sotto,target:
+                        seen.append((source,output,sotto,target)) or {"radio_writes":False})
+    assert flux.main(["build","--target","uv21","--source","/tmp/reference",
+                      "--output","/tmp/uv21-bundle","base"]) == 0
+    assert seen == [(Path("/tmp/reference"),Path("/tmp/uv21-bundle"),False,"uv21")]
 
 
 def test_uv21_reference_budget():
