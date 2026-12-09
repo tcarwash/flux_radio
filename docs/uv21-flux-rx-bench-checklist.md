@@ -1,8 +1,12 @@
 # UV-21 Pro V4 — Flux RX-only physical smoke-test checklist
 
-Current status: **offline candidate**, not yet tested on the physical UV-21.
-Keep the radio charging; do not flash this image until the operator
-chooses to conduct a physical RX test.
+Current status (2026-12-08): **physically flashed and booted** on UV-21
+Pro V4 HW V01 as build flux-c71902a8. Signed RAM modules and RSSI were
+measured on the physical radio; actual VFO keys, speaker sound, AUTO
+squelch audibility and full shutdown/rollback are still unverified.
+See docs/uv21-flux-rx-hardware-20261208.md for all physical readings.
+The radio displayed 2/4 battery bars at first boot while charging.
+No additional firmware flash is required for the remaining RX tests.
 
 ## Identity and safety preflight
 
@@ -11,7 +15,9 @@ chooses to conduct a physical RX test.
   may be different.
 - Verify that the old Prolific programming lead is the UV-21 cable,
   not either K6/AIOC. Resolve the USB by-id link and confirm ttyUSB.
-- Confirm charging is complete before entering bootloader mode.
+- Observe actual battery status before prolonged physical tests.
+  The first flash is complete; do not re-enter the bootloader for
+  ordinary listening tests.
 - Keep factory MCU and NOR backups, earlier known-good custom Flux
   image, and recovery commands. Factory first-page recovery is unverified.
 - Verify candidate receipt, SHA256, ELF, build ID, RAM/flash limits,
@@ -20,16 +26,24 @@ chooses to conduct a physical RX test.
 
 ## Receive-only smoke-test sequence
 
-1. Check boot banner includes build=flux-... rx_only=1 nor_read_only=1,
-   RF ID 4829, boot done, flux home. Check screen, backlight default
-   60 s, and themes; boot alone does not prove speaker functionality.
-2. Check serial flux health adc=N bars=B valid=V mon=0 mode=0;
-   verify battery bar label with real factory thresholds. Do not
-   infer actual battery voltage from ADC counts.
+1. VERIFIED by serial: build flux-c71902a8, rx_only=1,
+   nor_read_only=1, RF ID 4829, calibration applied=1, boot done,
+   flux home. MANUAL PENDING: display appearance, backlight
+   60-second default and theme switching.
+2. VERIFIED by UART: flux health adc=2561 bars=2 valid=1
+   mon=0 mode=0 on first boot. MANUAL PENDING: visible battery
+   label. Raw ADC is not calibrated voltage.
 3. VFO: A/B, VFO/MR to TUNE, UP/DOWN in 5/10/25 kHz increments,
    six-digit direct entry (e.g. 162550), MENU save, # backspace,
    EXIT cancel; verify the same frequency after entering SURF.
-4. On a quiet antenna receive channel, log RSSI floor. RX AUDIO
+4. VERIFIED: short RSSI samples via signed RAM modules; 162.550 MHz
+   at -72.5 dBm median and 439.500 MHz at -119.0 dBm median.
+   Front-end modes compared and mode 1 restored. BK PA control read
+   back 0x0022 (OFF), with audio output muted at 0x6040.
+   Important: wide
+   VHF frequencies around 146–163 MHz read about -80 dBm,
+   so they cannot yet be assumed to be the true noise floor.
+   NEXT: compare antenna connected vs disconnected. RX AUDIO
    starts OFF; amp must be muted. Select MON for manual open-squelch
    FM receiver audio. Note any pops, hiss, level surprises or resets.
 5. Cycle RX AUDIO to AUTO; starting threshold is estimated -100 dBm,

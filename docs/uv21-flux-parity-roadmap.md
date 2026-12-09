@@ -243,3 +243,28 @@ and the RSSI values may be biased; calibration must use actual radio
 levels. Adjustable presets prevent locking all boards to a threshold
 that could leave the speaker open continuously. Real field behavior,
 hysteresis timings, voice quieting and receiver gain still need tests.
+
+### Physical UV-21 boot and RX partial-validation checkpoint (2026-12-08)
+
+A signed-keyed 34,032-byte Flux image (build flux-c71902a8) was
+flashed into the UV-21 Pro V4 HW V01 using the KDH serial bootloader;
+34/34 pages ACKed. UART confirmed RF ID 4829, factory calibration
+applied, boot done and Flux home. Factory NOR remained read-only.
+A signed Cortex-M4 U2M module ran on actual hardware (ABI 2), reporting
+20 successive 162.550 MHz RSSI values centered at -72.5 dBm and
+restoring SURF. Additional signed modules measured off-channel
+VHF/UHF RSSI and a four-mode front-end path comparison; default
+mode 1 was restored after the diagnostic. A second read-only module
+confirmed hardware BK PA control REG_36=0x0022 (OFF), AF output
+REG_47=0x6040 (muted) and the front-end still in mode 1. This does
+not qualify radiated RF output. A new emulator regression
+checks the receive front-end module and safe return through SURF.
+
+Detailed data: docs/uv21-flux-rx-hardware-20261208.md.
+Physical bench checklist: docs/uv21-flux-rx-bench-checklist.md.
+
+This is evidence for boot, RX chipset interface, module loader,
+key continuity and front-end mode handling, NOT evidence for
+hardware-tested audio/squelch VFO controls, long-term stability,
+battery voltage, microphone, or TX functionality. The source
+manifest correctly retains physical_tested=false for those.
