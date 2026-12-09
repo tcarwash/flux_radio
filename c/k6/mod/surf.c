@@ -42,10 +42,14 @@
                      the loudest channel within that bin's width. With no caret that way, line 5 says
                      "no peak" and the middle stays
      A/B short       change caret fall speed: 1 min, 5 min, 20 min, 15 s
-     A/B long        while listening to a signal, tune VFO B to it and return to Aura with B active
+     A/B long        copy the selected center frequency (even a quiet simplex channel) to
+                     VFO B and return to Aura with B active; no TX/repeater tone is set
      BAND            next band: 2m, 1.25m, 70cm, GMRS, marine + NOAA WX, airband (AM, 118-137
                      MHz, receive only); each starts at its centre (MAR/WX: on NOAA weather's
                      162.475, with the marine coast channels below) with its default step and span
+     2               toggle the normal spectrum bargraph and a 21-sweep waterfall; the newest
+                     completed sweep is at the top and older sweeps scroll down. A retune,
+                     zoom or band change resets history to avoid mislabeling frequencies
      #               next channel step: 1, 5, 6.25, 8.33, 10, 12.5, 20, 25, 50, 100 kHz (the middle
                      stays; UP / DOWN then move onto the new raster; BAND resets the step)
      5               the band's centre (MAR/WX: 162.475)
@@ -114,10 +118,17 @@
 #ifndef K6_NAME
 #define K6_NAME "SURF"   /* its name in the MENU list (a file that includes this one may set its own) */
 #endif
+#ifdef K6_SCAN_DSP_HOST
+/* Scan owns the full SURF engine in MCU flash. The library module is a
+ * small launcher: this frees the arena for peaks, DMA and FFT workspace. */
+#define k6_main k6_scan_surf_main
+#include "../surf_scan.h"
+#else
 K6_MODULE_NAME(K6_NAME);
 #if !defined(SURF_SCRIPT) && !defined(SURF_AUTO_S)
 K6_ACTION(K6_ACTION_SURF_OPEN);
 #endif
+#endif /* !K6_SCAN_DSP_HOST */
 
 #include "../../common/flux_surf_lens.h"
 #include "../../common/flux_surf_peaks.h"
@@ -133,6 +144,12 @@ K6_ACTION(K6_ACTION_SURF_OPEN);
 #define BAR0 6                  /* first bar row: the middle's caret rows 1-3 */
 #define AX 27                   /* the axis: its line, then ticks in rows 28 (all) and 29 (major) */
 #define BARH (AX - BAR0)
+/* Waterfall: 21 time rows, 63 bins with four 2-bit intensity values per
+   byte (16 bytes per sweep). Separate from the output LCD bitmap; keeps
+   current bargraph behavior fully unchanged until the user presses 2. */
+#define WF_ROWS BARH
+#define WF_STRIDE 16
+#define WF_BYTES (WF_ROWS * WF_STRIDE)
 #define SETTLE_US 3000          /* a sweep read after its tune (Aura's spectrum, wide) */
 #define CHECK_US 12000          /* a settled read */
 #define CHK_MS 70               /* sweeping: a check of the bar's channel this often */
@@ -260,6 +277,10 @@ typedef struct {
   uint8_t sc;                   /* surfkeys: the script's next key */
   uint8_t fall;                 /* FALL_MS index */
   uint8_t md, zif;              /* key 4: the demodulator (FLUX_RF_FM, FLUX_RF_DSB, FLUX_RF_AM); REG_3D written */
+#ifdef K6_SCAN_DSP_HOST
+  km_surf_zoom_fn iq_hook;
+  uint8_t wf_view, wf_next, wf_count;
+#endif
   uint32_t t_fall;              /* the carets' fall: worked up to here */
   uint32_t rw;                  /* a jump's refine: how far (Hz) from the middle it may look */
   pm_t *pm;                     /* the remembered peaks (npm of them; none with no room) */
@@ -281,6 +302,9 @@ typedef struct {
   int16_t old[NV];              /* recentre: peak offset from cen, in 500 Hz units */
   uint8_t tmp[NB];              /* floor_q's sort, draw's carets */
   uint8_t bm[16 * ROWS];        /* the bitmap (KM_WF_ROWS rows) */
+#ifdef K6_SCAN_DSP_HOST
+  uint8_t wf[WF_BYTES];         /* 2-bit completed-sweep history */
+#endif
 } sf_t;
 
 static uint32_t udiv(uint32_t n, uint32_t d) {
@@ -435,6 +459,9 @@ static int kp_scan(sf_t *s) {
     k = KEYS[4 * ph + col];
   }
   wr(GPIOB + BSRR, ROWS_B);
+#ifdef K6_SCAN_DSP_HOST
+  if(!k && s->api->level>=34 && s->api->scan_key) k=s->api->scan_key();
+#endif
   return k;
 }
 
@@ -481,6 +508,9 @@ static void kp_peek(sf_t *s) {
       } else {
         s->qk = s->key = (uint8_t)k;
         s->t_rep = s->now + 400;
+#ifdef K6_SCAN_DSP_HOST
+        if(k=='U'||k=='D')s->t_auto=s->now;
+#endif
       }
     } else if (k == 'W') {
       int ev = kp_ab_update(s, k, s->api->ms());
@@ -503,12 +533,19 @@ static int kp_event(sf_t *s) {
   if (k != s->key) {
     s->key = (uint8_t)k;
     s->t_rep = s->now + 400;
+#ifdef K6_SCAN_DSP_HOST
+    if(k=='U'||k=='D')s->t_auto=s->now;
+#endif
     if (k == 'W' || s->w_down) return kp_ab_update(s, k, s->now);
     return k;
   }
   if (k == 'W') return kp_ab_update(s, k, s->now);
   if ((k == 'U' || k == 'D') && (int32_t)(s->now - s->t_rep) >= 0) {
+#ifdef K6_SCAN_DSP_HOST
+    s->t_rep = s->now + km_surf_nav_period(s->now-s->t_auto);
+#else
     s->t_rep = s->now + 120;
+#endif
     return k;
   }
   return 0;
@@ -597,8 +634,16 @@ static void recentre(sf_t *s, uint32_t hz) {
   int i, j;
   if (hz < b->lo) hz = b->lo;
   if (hz > b->hi) hz = b->hi;
-  s->cen = b->lo + udiv(hz - b->lo + s->ch / 2, s->ch) * s->ch;
-  if (s->cen > b->hi) s->cen -= s->ch;
+  {
+#ifdef K6_SCAN_DSP_HOST
+    uint32_t previous = s->cen;
+#endif
+    s->cen = b->lo + udiv(hz - b->lo + s->ch / 2, s->ch) * s->ch;
+    if (s->cen > b->hi) s->cen -= s->ch;
+#ifdef K6_SCAN_DSP_HOST
+    if (s->cen != previous) s->wf_count = s->wf_next = 0;
+#endif
+  }
   for (i = 0; i < NV; i++) {
     uint32_t o = L_HZ * s->off[dist(i)], f = i < C ? s->cen - o : s->cen + o;
     {
@@ -627,6 +672,9 @@ static void recentre(sf_t *s, uint32_t hz) {
 /* a fresh scale on hz at the span SPANS[si] */
 static void window(sf_t *s, uint32_t hz) {
   int i;
+#ifdef K6_SCAN_DSP_HOST
+  s->wf_count = s->wf_next = 0; /* band/scale identity changed */
+#endif
   s->ch = STEPS[s->st];
   lens(s);
   for (i = 0; i < NB; i++) s->lvl[i] = 0;
@@ -782,15 +830,48 @@ static void band(sf_t *s, const band_t *b) {
   window(s, b->home);
 }
 
+#ifdef K6_SCAN_DSP_HOST
+/* Use the module-owned close-in view without discarding SURF's peak/repeater
+ * state. On return, re-centre the normal logarithmic sweep on the new VFO. */
+static void surf_close_iq(sf_t *s, unsigned zoom, uint32_t timeout_ms){
+  km_surf_zoom_t c;
+  c.hz=s->cen;c.step=s->ch;c.lo=s->bd->lo;c.hi=s->bd->hi;c.home=s->bd->home;
+  c.timeout_ms=timeout_ms;c.zoom=zoom;
+  c.repeaters=s->khz;c.nrepeaters=(uint32_t)s->nk;
+  c.peaks=s->pm;c.npeaks=(uint32_t)s->npm;
+  int ev=s->iq_hook(s->api,&c);
+  s->wf_count=s->wf_next=0;
+  go_to(s,c.hz);
+  s->stale=1;
+  if(ev=='X')s->qk='X';
+  else if(ev=='A')jump(s,1);
+  else if(ev=='B')jump(s,-1);
+  else if(ev=='N')band(s,s->bd+1==BANDS+NBANDS?BANDS:s->bd+1);
+  else if(ev=='#'||ev=='4'||ev=='7'||ev=='8'||ev=='9'||ev=='*'||ev=='0'||ev=='W')s->qk=(uint8_t)ev;
+  else if(ev<0)note(s,"IQ unavailable");
+}
+#endif
+
 static void on_key(sf_t *s, int k) {
   switch (k) {
+#ifdef K6_SCAN_DSP_HOST
+  case 'U': go_to(s,s->cen+s->ch*km_surf_nav_step(s->now-s->t_auto));break;
+  case 'D': go_to(s,s->cen-s->ch*km_surf_nav_step(s->now-s->t_auto));break;
+#else
   case 'U': go_to(s, s->cen + s->ch); break;
   case 'D': go_to(s, s->cen - s->ch); break;
+#endif
   case '5':
     go_to(s, s->bd->home);
     break;
   case 'A': jump(s, 1); break;
   case 'B': jump(s, -1); break;
+#ifdef K6_SCAN_DSP_HOST
+  case '2':                           /* alternate bargraph and completed-sweep waterfall */
+    s->wf_view ^= 1;
+    note(s, s->wf_view ? "waterfall" : "bars");
+    break;
+#endif
   case 'W':                           /* Debounced A/B press: early fall-rate preview */
     if (s->w_down && !s->w_preview) {
       s->w_prev_fall = s->fall;
@@ -825,9 +906,15 @@ static void on_key(sf_t *s, int k) {
     moved(s);
     break;
   case '1':
+#ifdef K6_SCAN_DSP_HOST
+    if(s->si==0 && s->iq_hook){surf_close_iq(s,1,0);break;}
+#endif
   case '3':
     if (k == '1' ? s->si == 0 : s->si == NSPANS - 1) break;
     s->si = (uint8_t)(s->si + (k == '1' ? -1 : 1));
+#ifdef K6_SCAN_DSP_HOST
+    s->wf_count = s->wf_next = 0;
+#endif
     lens(s);
     recentre(s, s->cen);
     break;
@@ -930,11 +1017,34 @@ static int refine_lens(sf_t *s) {
   return 1;
 }
 
+/* One history row only after a complete sweep. Quantize from the measured
+   quick-RSSI floor; neither sweep timing nor RF dBm is encoded in the row.
+   Recentre/zoom/band always invalidates old frequency coordinates. */
+#ifdef K6_SCAN_DSP_HOST
+static void wf_push(sf_t *s) {
+  uint8_t *row = s->wf + WF_STRIDE * s->wf_next;
+  int i;
+  for (i = 0; i < WF_STRIDE; i++) row[i] = 0;
+  for (i = 0; i < NV; i++) {
+    int v, delta, q;
+    if (!bin_hz(s, i) || !(v = s->lvl[i]) || !s->qfl) continue;
+    delta = v - s->qfl;
+    q = delta < 4 ? 0 : delta < 9 ? 1 : delta < 16 ? 2 : 3;
+    row[i >> 2] |= (uint8_t)(q << (6 - 2 * (i & 3)));
+  }
+  if (++s->wf_next == WF_ROWS) s->wf_next = 0;
+  if (s->wf_count < WF_ROWS) s->wf_count++;
+}
+
+#endif
 static void sweep_done(sf_t *s) {
   s->sweeps++;
   s->full = 1;
   s->stale = 0;
   floor_q(s);
+#ifdef K6_SCAN_DSP_HOST
+  wf_push(s);  /* completed snapshot, never a partial/aborted sweep */
+#endif
   pm_push(s);
   s->ncf = NCONF;
   if (s->refine) refine_lens(s);
@@ -1028,6 +1138,28 @@ static void xpx(uint8_t *b, int x, int r) {
 /* bin i's two pixels in row r */
 static void pair(uint8_t *b, int i, int r) { b[16 * r + (i >> 2)] |= (uint8_t)(0xC0 >> (2 * (i & 3))); }
 
+/* Draw newest completed sweep at the top, then older sweeps below it.
+   1/2/3 use sparse/half/full pixel density to show relative intensity on
+   the monochrome LCD. The upper markers and lower frequency ruler remain. */
+#ifdef K6_SCAN_DSP_HOST
+static void wf_paint(sf_t *s, uint8_t *b) {
+  int age, i;
+  for (age = 0; age < s->wf_count; age++) {
+    int r = BAR0 + age;
+    unsigned slot = s->wf_next + WF_ROWS - 1u - (unsigned)age;
+    const uint8_t *row;
+    if (slot >= WF_ROWS) slot -= WF_ROWS;
+    row = s->wf + WF_STRIDE * slot;
+    for (i = 0; i < NV; i++) {
+      int q = (row[i >> 2] >> (6 - 2 * (i & 3))) & 3;
+      if (q == 3) pair(b, i, r);
+      else if (q == 2) px(b, 2 * i + ((i + age) & 1), r);
+      else if (q == 1 && !((i + age) & 3)) px(b, 2 * i, r);
+    }
+  }
+}
+
+#endif
 /* the explorer's repeater table (c/k6/rt.h, level 5's fl_read): every valid record's rx_hz and
    slot, read once at the start (1024 reads of 8 bytes, ~0.1 s) */
 static void rt_load(sf_t *s) {
@@ -1082,9 +1214,16 @@ static int draw(sf_t *s) {
   for (i = 0; i < 16 * ROWS; i++) b[i] = 0;
   for (i = 0; i < NV; i++) {
     if (!bin_hz(s, i)) continue;
+#ifdef K6_SCAN_DSP_HOST
+    if (!s->wf_view)
+#endif
     for (r = AX - bar_h(s, i); r < AX; r++) pair(b, i, r);
     pair(b, i, AX);                       /* the axis line */
   }
+#ifdef K6_SCAN_DSP_HOST
+  if (s->wf_view) wf_paint(s, b);
+  else
+#endif
   {
     /* the remembered peaks' carets, XOR over the bars: a bin's highest one, its tip (2 px) in row
        AX - 2 - h / 8 and its feet (2 more px) under it, "^"; one that would sit inside its own
@@ -1106,6 +1245,20 @@ static int draw(sf_t *s) {
       xpx(b, 2 * i - 1, r + 1), xpx(b, 2 * i + 2, r + 1);
     }
   }
+#ifdef K6_SCAN_DSP_HOST
+  /* Show a small fixed band-edge cap above the graph wherever a valid
+     frequency meets an empty/out-of-band bin. The tick is in rows 4-5,
+     distinct from row 0's saved-repeater markers and rows 28-29's ticks.
+     No additional RF reads are needed; this is only a visual cue. */
+  for (i = 1; i < NV; i++) {
+    int l = bin_hz(s, i - 1) != 0, r = bin_hz(s, i) != 0;
+    if (l != r) {
+      int j = r ? i : i - 1;
+      pair(b, j, 4);
+      pair(b, j, 5);
+    }
+  }
+#endif
   for (i = 0, k = -1; i < s->nk; i++) {   /* known repeaters: a mark in row 0 */
     int j = bin_of(s, s->khz[i]);
     if (j < 0) continue;
@@ -1139,6 +1292,9 @@ static int draw(sf_t *s) {
   p = put(p, s->bd->name);
   *p++ = ' ';
   p = stepn(p, s->ch);
+#ifdef K6_SCAN_DSP_HOST
+  if (s->wf_view && p <= s->ln + 14) *p++ = ' ', *p++ = 'W', *p++ = 'F';
+#endif
   if (s->mon || s->hold) {
     *p++ = ' ';
     *p++ = s->mon ? (x ? (char)0x81 : '*') : (x ? (char)0x82 : '=');
@@ -1183,23 +1339,45 @@ static int draw(sf_t *s) {
   return api->lcd_flush();
 }
 
+#ifdef K6_SCAN_DSP_HOST
+_Static_assert(sizeof(sf_t)+sizeof(pm_t)*NPM<=KM_SURF_HOST_RESERVE,
+               "SURF host scratch overlaps IQ workspace");
+int k6_main(const k6_api_t *api, uintptr_t zoom_hook, uint32_t surf_diag_flags) {
+#else
 int k6_main(const k6_api_t *api) {
+#endif
   sf_t *s;
   uint32_t n, room;
   uint8_t *z;
   unsigned i;
-  int k, first_sweep = 1;
+  int k;
+#ifndef K6_SCAN_DSP_HOST
+  int first_sweep = 1;
+#endif
+#if !defined(K6_SCAN_DSP_HOST) || defined(SURF_SCRIPT) || defined(SURF_AUTO_S)
   char *p;
+#endif
   if (api->level < 6) return -3;
+#ifdef K6_SCAN_DSP_HOST
+  uint32_t run_start_ms = api->ms();
+#endif
   /* the state, the bitmap and the remembered peaks in the store's free RAM: on the stack (with
      Aura's own calls under it) the 2,280 B a module has ran out, and the K6 rebooted at the end
      (stack_free=0 B, Jeff's run 2026-11-11 08:08Z) */
   z = (uint8_t *)api->scratch(&room);
+#ifdef K6_SCAN_DSP_HOST
+  /* All peaks must fit in the reserved prefix before the IQ callback. */
+  if (!z || room < KM_SURF_HOST_RESERVE) return -4;
+#else
   if (room < sizeof(sf_t)) return -4;
+#endif
   for (i = 0; i < sizeof(sf_t); i++) z[i] = 0;
   s = (sf_t *)z;
   room -= sizeof(sf_t);
   s->api = api;
+#ifdef K6_SCAN_DSP_HOST
+  s->iq_hook=(km_surf_zoom_fn)zoom_hook;
+#endif
   s->bmp = s->bm;
   s->fall = 1;                          /* carets fall in about a minute */
   s->pm = (pm_t *)(z + sizeof(sf_t));
@@ -1221,21 +1399,37 @@ int k6_main(const k6_api_t *api) {
     rt_load(s);
     demod(s);
     window(s, hz);
+#ifndef K6_SCAN_DSP_HOST
     p = put(s->ln, "surf ");
     p = put(p, s->bd->name);
     *p++ = ' ';
     p = mhz(p, hz, 3);
     *p++ = ' ';
     say_end(s, stepn(p, s->ch));
+#endif
   }
+#ifdef K6_SCAN_DSP_HOST
+  /* Bounded, receive-only on-radio validation of the close-in view. */
+  if((surf_diag_flags&255u) && s->iq_hook){
+    surf_close_iq(s,surf_diag_flags&255u,(surf_diag_flags>>8)*1000u);
+    goto surf_cleanup;
+  }
+#endif
   s->t_flush = api->ms() - FLUSH_MS;
   /* Show the module UI before the first receiver scan. The ordinary loop draws only after its
      first tune/read/keypad cycle; if that hardware path hangs, the user otherwise sees no screen. */
+#ifdef K6_SCAN_DSP_HOST
+  (void)draw(s); /* keep screen, omit one-off bench diagnostics from Flash */
+#else
   api->say("surf screen begin");
   if (draw(s) < 0) api->say("surf screen unavailable");
   else api->say("surf screen ready");
+#endif
   while (!km_power_switch_off()) {
     s->now = api->ms();
+#ifdef K6_SCAN_DSP_HOST
+    if ((surf_diag_flags >> 8) && s->now - run_start_ms >= (surf_diag_flags >> 8) * 1000u) break;
+#endif
     pm_fall(s);
     k = kp_event(s);
     if (s->qk) k = s->qk, s->qk = 0;   /* (one caught during a sweep comes first) */
@@ -1271,9 +1465,17 @@ int k6_main(const k6_api_t *api) {
     }
 #endif
     if (k == 'X') break;
+#ifdef K6_SCAN_DSP_HOST
+    /* The center frequency is a deliberate user selection even when there
+       is no carrier. This handoff only sets the RX-side VFO B configuration;
+       the host still validates the frequency and owns all PTT/TX limits. */
+    if (k == 'w' && api->level >= 16 && s->cen >= s->bd->lo && s->cen <= s->bd->hi) {
+      uint8_t mode = (uint8_t)(s->md == FLUX_RF_AM ? 1 : s->md == FLUX_RF_DSB ? 2 : 0);
+#else
     if (k == 'w' && s->parked && s->audio && s->sel_dbm >= s->sfl + SQ_DB &&
         api->level >= 16) {
       uint8_t mode = (uint8_t)(s->md == FLUX_RF_AM ? 1 : s->md == FLUX_RF_DSB ? 2 : 0);
+#endif
       if (api->level >= 22) api->action_chirp(0);
       if (api->vfo_b_tune(s->cen, mode) == 0) {
         /* This was a LONG A/B press: retract its visual short-press
@@ -1297,17 +1499,27 @@ int k6_main(const k6_api_t *api) {
       s->now = api->ms();
       draw(s);                        /* (at once: the press shows before the next read) */
     }
+#ifdef K6_SCAN_DSP_HOST
+    if (s->qk) continue; /* process the IQ-return event before another RF sweep */
+#endif
     if (s->check) check_bar(s);
     else if (s->parked) park_step(s);
     else {
+#ifndef K6_SCAN_DSP_HOST
       if (first_sweep) api->say("surf first sweep begin");
+#endif
       sweep_step(s);
+#ifndef K6_SCAN_DSP_HOST
       if (first_sweep) api->say("surf first sweep done");
       first_sweep = 0;
+#endif
     }
     s->now = api->ms();
     if (s->now - s->t_flush >= FLUSH_MS) draw(s);
   }
+#ifdef K6_SCAN_DSP_HOST
+surf_cleanup:
+#endif
   /* put back the audio path, the demodulator and the gain; wait (up to 3 s) for the keys' release */
   flux_rf_restore(api, &s->saved, s->zif);
   if (s->mon) squelch(s, 0);
@@ -1330,7 +1542,9 @@ int k6_main(const k6_api_t *api) {
     if (!(++k & 31) || k == NV) say_end(s, p), p = s->ln;
   }
 #endif
+#ifndef K6_SCAN_DSP_HOST
   p = put(s->ln, "end sw=");
   say_end(s, fix(p, (uint32_t)s->sweeps, 0));
+#endif
   return s->sweeps;
 }
