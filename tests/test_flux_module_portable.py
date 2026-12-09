@@ -233,3 +233,59 @@ assert not b.pins.out(board.B,2)
     subprocess.run([sys.executable, "-c", script, binary,
                     str(portable.MODULES["rx_survey"])],
                    cwd=source, check=True, timeout=120)
+
+
+def test_catalog_stage_is_atomic_on_late_compile_failure(tmp_path, monkeypatch):
+    dest = tmp_path / "staged"
+    original = portable.compile_module
+
+    def fail_late(name, target, output, ref=None):
+        if name == "rx_survey":
+            raise ValueError("simulated native compiler rejection")
+        return original(name, target, output, ref)
+
+    monkeypatch.setattr(portable, "compile_module", fail_late)
+    with pytest.raises(ValueError, match="simulated native"):
+        portable.stage(["rx_status", "rx_survey"], "k6-fd6818b", dest)
+    assert not dest.exists()
+    assert not list(tmp_path.glob(".flux-unsigned-*"))
+    # Staging must also protect an existing user directory.
+    dest.mkdir()
+    (dest / "user-file.txt").write_text("do not overwrite")
+    with pytest.raises(ValueError, match="must be empty"):
+        portable.stage(["rx_status"], "k6-fd6818b", dest)
+    assert (dest / "user-file.txt").read_text() == "do not overwrite"
+
+
+def test_flux_cli_portable_and_native_catalog_routes(tmp_path):
+    import subprocess, sys
+    root = portable.ROOT
+    def cli(*args):
+        return subprocess.check_output(
+            [sys.executable, str(root / "tools/flux.py"), "catalog", *args],
+            cwd=root, text=True)
+    listing=json.loads(cli("--portable","--target","k6-fd6818b","list"))
+    assert listing["signed"] is False and len(listing["modules"]) >= 2
+    assert {m["module"] for m in listing["modules"]} >= {"rx_status","rx_survey"}
+    plan=json.loads(cli("--portable","--target","k6-fd6818b",
+                        "--module","rx_survey","plan"))
+    assert plan["modules"][0]["required_rx_services"]==["tune","rssi-estimate"]
+    dest=tmp_path/"portable"
+    staged=json.loads(cli("--portable","--target","k6-fd6818b",
+                          "--module","rx_status","--module","rx_survey",
+                          "--output",str(dest),"stage"))
+    assert not staged["installable"] and not staged["ready_for_radio"]
+    assert (dest/"catalog.json").is_file()
+    assert (dest/"rx_survey.k6-fd6818b.code.bin").stat().st_size < 1500
+    native=json.loads(cli("--target","uv21","list"))
+    assert native["abi"]=="U2M" and "rx_survey" not in {
+        m["id"] for m in native["modules"]}
+    import os
+    source=os.environ.get("FLUX_UV21_REFERENCE")
+    if source:
+        uvdest=tmp_path/"uv"
+        uv=json.loads(cli("--portable","--target","uv21-v006",
+                          "--module","rx_survey","--source",source,
+                          "--output",str(uvdest),"stage"))
+        assert uv["modules"][0]["module_magic"]=="U2M"
+        assert (uvdest/"rx_survey.uv21-v006.code.bin").is_file()

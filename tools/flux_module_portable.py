@@ -16,6 +16,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
@@ -159,6 +161,44 @@ print(json.dumps({'entry':entry,'bytes':len(code),'sha256':__import__('hashlib')
     (out_dir / f"{name}.{target}.json").write_text(
         json.dumps(receipt, indent=2, sort_keys=True) + "\n")
     return receipt
+
+
+def stage(names, target: str, output, uv21_ref=None):
+    """Atomically stage unsigned code and catalog receipts for one native ABI.
+
+    Nothing is signed or loadable on a physical device. A rejected or
+    failed compile leaves the destination unchanged, including if another
+    module fails after the first has compiled.
+    """
+    names = list(names)
+    if not names or len(names) != len(set(names)):
+        raise ValueError("select at least one distinct module")
+    # Admission has no build-side effects; fail before creating a directory.
+    for name in names:
+        admission(name, target)
+    output = Path(output).expanduser().resolve()
+    if output.exists() and (not output.is_dir() or any(output.iterdir())):
+        raise ValueError("portable stage output directory must be empty")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix=".flux-unsigned-", dir=output.parent))
+    try:
+        products = [compile_module(name,target,scratch,uv21_ref)
+                    for name in names]
+        manifest = {
+            "schema": 1, "kind": "flux-portable-source-catalog",
+            "target": target, "signed": False,
+            "installable": False, "ready_for_radio": False,
+            "modules": products
+        }
+        (scratch / "catalog.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        if output.exists():
+            output.rmdir()  # proved empty above; never overwrite artifacts
+        scratch.replace(output)
+        return manifest
+    finally:
+        if scratch.exists():
+            shutil.rmtree(scratch)
 
 
 def main():

@@ -60,3 +60,9 @@
   `radios/uv21-reference/uv21_horizontal.inc`. Keep the core scanner,
   RF services and source-portable module behavior independent of screen
   orientation; preserve physical portrait layout and control semantics.
+
+- Use `tools/flux.py catalog --portable` (or its module-specific underlying
+  `tools/flux_module_portable.py`) for shared-source module admission.
+  Never present the staged `.code.bin` files as installable or signed:
+  CPU/ABI, RX capabilities, module-arena budget and physical acceptance
+  are separate gates. Preserve the existing native UV-21 catalog path.

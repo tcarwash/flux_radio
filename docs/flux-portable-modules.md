@@ -167,3 +167,30 @@ port the remaining display/parameter behavior of an established app,
 and add an explicit install-stage approval that verifies the exact
 board, native signature, capability receipt and physical RAM/stack
 requirements before any deployment.
+
+### Single Flux CLI entrypoint
+
+The portable catalog is also available through the existing target-aware
+`tools/flux.py` command, alongside the unchanged legacy UV-21 native U2M
+catalog. Adding `--portable` opts into the shared-source catalog; it does
+**not** enable installing or signing native images.
+
+```sh
+python3 tools/flux.py catalog --portable --target k6-fd6818b list
+python3 tools/flux.py catalog --portable --target k6-fd6818b \
+    --module rx_survey plan
+python3 tools/flux.py catalog --portable --target k6-fd6818b \
+    --module rx_survey --module rx_status \
+    --output /tmp/flux-module-stage stage
+python3 tools/flux.py catalog --portable --target uv21-v006 \
+    --module rx_survey \
+    --source /storage5/dev/blowfang-uv21-reference-20261208 \
+    --output /tmp/flux-uv21-modules stage
+```
+
+The stage operation compiles into an isolated temporary directory first,
+then publishes the unsigned code, per-module receipts and `catalog.json`
+*only if every selected target-native compile and budget check succeeds*.
+Existing nonempty output directories are refused and left untouched.
+`tools/flux.py catalog --target uv21 list` retains its prior, explicitly
+UV-21-native U2M catalog and does not mislabel its modules as portable.

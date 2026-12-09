@@ -7,6 +7,7 @@ import subprocess
 import sys
 import flux_uv21_reference as uv21
 import flux_uv21_catalog as uv21_catalog
+import flux_module_portable as portable_modules
 import flux_k6_fd6818 as k6_original
 import flux_k6_fd6818_full as k6_full
 from k6_target_packs import describe as describe_k6_packs
@@ -96,8 +97,12 @@ def main(argv=None):
     emu.add_argument("--host", default="127.0.0.1")
     emu.add_argument("--port", type=int, default=5057)
     catalog = sub.add_parser("catalog", help="inspect or stage a target-specific unsigned module catalog")
-    catalog.add_argument("--target", required=True, choices=[uv21.PHYSICAL_TARGET, uv21.TARGET])
-    catalog.add_argument("action", choices=["list", "stage"])
+    catalog.add_argument("--target", required=True,
+                         choices=[uv21.PHYSICAL_TARGET, uv21.TARGET,
+                                  *portable_modules.TARGETS])
+    catalog.add_argument("--portable", action="store_true",
+                         help="shared-source catalog; native unsigned builds for K6/UV-21")
+    catalog.add_argument("action", choices=["list", "plan", "stage"])
     catalog.add_argument("--source", type=Path, help="pinned upstream checkout, required for stage")
     catalog.add_argument("--output", type=Path, help="empty directory for unsigned staged module code")
     catalog.add_argument("--module", action="append", default=[], help="stage selected module id (repeatable)")
@@ -116,9 +121,35 @@ def main(argv=None):
             print(json.dumps(value, indent=2))
             return 0
         if args.verb == "catalog":
+            if args.portable:
+                if args.target not in portable_modules.TARGETS:
+                    raise ValueError("portable catalog requires a native K6 or UV-21 target")
+                names = args.module or list(portable_modules.CATALOG)
+                if len(names) != len(set(names)):
+                    raise ValueError("duplicate portable module selection")
+                if args.action == "list" or args.action == "plan":
+                    if args.output or args.source:
+                        raise ValueError("portable list/plan accepts no build output/source")
+                    print(json.dumps({
+                        "schema": 1, "kind": "flux-portable-source-catalog",
+                        "target": args.target, "signed": False,
+                        "installable": False,
+                        "modules": [portable_modules.admission(n,args.target)
+                                    for n in names]
+                    },indent=2))
+                    return 0
+                if not args.output:
+                    raise ValueError("portable catalog staging requires --output")
+                print(json.dumps(portable_modules.stage(
+                    names,args.target,args.output,args.source),indent=2))
+                return 0
+            if args.target not in (uv21.PHYSICAL_TARGET,uv21.TARGET):
+                raise ValueError("native U2M catalog cannot stage a K6 target; use --portable")
+            if args.action == "plan":
+                raise ValueError("native U2M catalog has no plan; use --portable")
             if args.action == "list":
-                if args.output or args.module:
-                    raise ValueError("catalog list does not accept --output or --module")
+                if args.output or args.module or args.source:
+                    raise ValueError("catalog list does not accept --output, --module or --source")
                 print(json.dumps({"target":args.target, "abi":"U2M","modules":uv21_catalog.entries(args.target)}, indent=2))
                 return 0
             if not args.source or not args.output:

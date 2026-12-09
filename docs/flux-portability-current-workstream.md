@@ -260,3 +260,12 @@ Next: shared in-module view/action services, signed-package admission
 without copying ABI bytes between CPUs, and physical receiver/stack
 validation on the user-approved bench radios. Data/Sotto/OTA remain
 outside the current scope.
+
+### Shared catalog CLI follow-up
+
+`tools/flux.py catalog --portable --target <k6-fd6818b|k6-fd6818|uv21-v006>
+<list|plan|stage>` is now the unified entrypoint for portable source
+admission and unsigned target-native staging. It retains the existing
+`flux.py catalog --target uv21` U2M-only commands unchanged. The
+portable staging path publishes atomically and refuses occupied output
+folders, with negative tests for simulated late compiler failure.
