@@ -388,3 +388,43 @@ separate native capability and on-air safety qualification, not a
 silent translation of K6 direct-register recipes. The status ledger
 names the specific blocker per app so future work can proceed across
 all modules, rather than repeatedly polishing SURF.
+
+## December 9: first enforceable hardware abstraction boundary
+
+The common receive algorithms and **all three** shared portable modules
+now access only `flux_rx_hal_t`, a typed, opaque receiver service table
+(`c/common/flux_rx_hal.h`). BK48xx/FD6818 register access is isolated
+in `c/backends/bk48xx_rx_backend.h`; independent target adapters choose
+K6 lab vs UV-21 conservative tune windows and verify their respective
+K6M1/U2M2 ABI identities. Legacy K6 RX MAP and RF Limits use the **same
+semantic measurement kernels** without changing user-facing telemetry,
+calibration blocks or K6's full bench sweep.
+
+Chip identity and raw register diagnostics are distinct from RSSI
+sampling: RX MAP can continue with an unknown chip ID (historical K6
+behavior), while RF Limits requires the backend's explicit diagnostic
+validation. RX MAP preflights the entire frequency plan and 32-bit
+bounds *before any tune*, and target adapters enforce their known-safe
+frequency windows. No source-portable app names RF registers, chip IDs,
+board GPIO or TX controls.
+
+`tools/flux_module_portable.py` now checks `required_hal_services`
+against a target's declared `rx_hal_services` and rejects direct
+register access/target-only includes from portable source before any
+code compilation or staging. A fake non-BK receive backend is tested
+natively against both common acquisition algorithms, in addition to
+real K6 and UV-21 native emulator tests. The static lint is a boundary
+tripwire, not a full C parser or a hardware safety proof.
+
+The K6 RX MAP PIC grew from its previous ~4.6-KiB range to **5,016 B**
+with the explicit receiver service table and frequency validation; the
+small-module test cap is **5,120 B** while retaining >=6 KiB module
+scratch/working room. This change does not consume additional base
+firmware flash. K6's original image patch block and telemetry remain
+valid, and neither signed module loader ABI changes.
+
+This abstraction pass is one domain, **not whole-Flux parity**. Full
+module parity still depends on rich UI, audio and timed IF sample
+acquisition, packet/FSK, persistent storage, clock, tone and TX
+services; see `docs/flux-hardware-abstraction.md` and the 33-module
+coverage ledger. No radios flashed.

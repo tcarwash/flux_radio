@@ -107,3 +107,22 @@
   owns the legacy wide-band/screen behavior; both share the identical
   receive-sampling kernel. RF coverage and stack headroom still require
   physical testing before any unsigned U2M stage can be installed.
+
+## Hardware abstraction rule for new Flux modules
+
+- New or migrated portable applications must NOT call raw `fd_read`,
+  `fd_write`, `tune`, GPIO/DMA/MMIO, or K6-native TX functions directly.
+  They bind semantic services through `c/common/flux_module_rx.h` and
+  use only `c/common/flux_rx_hal.h` for receive algorithms. Driver
+  register maps belong in `c/backends/*`; target tune policy belongs
+  in `c/k6/*` or `radios/<target>-reference/*` backends.
+- Every source-portable catalog entry must list `required_hal_services`;
+  target manifests must explicitly advertise them. Admission rejects
+  bypassing source and undeclared/missing services. The static check is
+  not a substitute for reviewing C includes or running fake-device and
+  native K6M/U2M emulator tests. See `docs/flux-hardware-abstraction.md`.
+- Do NOT conflate RSSI estimates with calibrated signal power, or BK
+  register diagnostics with generic PLL lock. Unknown chip ID does not
+  preclude RX MAP signal observation; RF Limits *does* require a verified
+  backend diagnostic. All scan frequencies must be prevalidated before
+  hardware tuning and before source modules are staged for signing.

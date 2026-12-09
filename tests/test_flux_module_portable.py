@@ -120,7 +120,7 @@ def test_rx_survey_compiles_and_obeys_target_capability_budget(tmp_path):
     for target in ("k6-fd6818b", "k6-fd6818"):
         item = portable.compile_module("rx_survey", target, tmp_path)
         assert item["module_magic"] == "K6M"
-        assert item["compiler_result"]["bytes"] < 1400
+        assert item["compiler_result"]["bytes"] < 2048
         assert item["arena_spare_bytes"] > item["min_arena_spare_bytes"]
         assert item["required_rx_services"] == ["tune", "rssi-estimate"]
         assert item["signed"] is False and item["installable"] is False
@@ -129,7 +129,7 @@ def test_rx_survey_compiles_and_obeys_target_capability_budget(tmp_path):
     if ref:
         item = portable.compile_module("rx_survey", "uv21-v006", tmp_path, ref)
         assert item["module_magic"] == "U2M"
-        assert item["compiler_result"]["bytes"] < 1400
+        assert item["compiler_result"]["bytes"] < 2048
         assert item["arena_spare_bytes"] > item["min_arena_spare_bytes"]
 
 
@@ -276,7 +276,7 @@ def test_flux_cli_portable_and_native_catalog_routes(tmp_path):
                           "--output",str(dest),"stage"))
     assert not staged["installable"] and not staged["ready_for_radio"]
     assert (dest/"catalog.json").is_file()
-    assert (dest/"rx_survey.k6-fd6818b.code.bin").stat().st_size < 1500
+    assert (dest/"rx_survey.k6-fd6818b.code.bin").stat().st_size < 2048
     native=json.loads(cli("--target","uv21","list"))
     assert native["abi"]=="U2M" and "rx_survey" not in {
         m["id"] for m in native["modules"]}

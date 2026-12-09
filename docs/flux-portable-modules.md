@@ -258,3 +258,26 @@ there are still U2M1 radios with serial-only capabilities. Do not infer
 that APP-level VFO or SURF code is automatically accessible from signed
 modules, and do not mark audio, IF, FSK, flash journal or TX applications
 portable before their actual backing service passes a native-device test.
+
+## Enforceable module-side receive HAL (2026-12-09)
+
+New source-portable modules must use `flux_module_rx.h` to bind a
+`flux_rx_hal_t`, rather than accessing `radio_api_t.fd_read()` or
+hardcoding FD6818/BK4829 registers. `c/backends/bk48xx_rx_backend.h`
+owns receive diagnostics and RSSI scaling; the K6 and UV-21 adapters
+own safe tune ranges and ABI identity. All shared receive algorithms
+are now independent of the radio's native API table. `rx_status`,
+`rx_survey`, and `rflimits` use semantic operations.
+
+Catalog declarations add `required_hal_services`, which must be
+provided by the selected target's `rx_hal_services`; admission fails
+before any unsigned code is compiled if a required service is absent.
+The separate source guard rejects direct hardware register/RF/TX calls,
+MMIO addresses, and target-only includes in userland source. This is
+an enforceable policy for the portable catalog, **not** evidence that
+older K6-only modules are already abstracted. The original K6 modules
+retain their own runtime until their dependencies are migrated.
+
+See `docs/flux-hardware-abstraction.md` for the service contract and
+`tests/c/flux_rx_hal_contract_test.c` for a fake non-BK driver proving
+that the measurement algorithms require no FD/BK register interface.

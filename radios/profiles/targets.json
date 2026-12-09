@@ -24,7 +24,17 @@
         "monitor",
         "speaker"
       ],
-      "note": "Established K6 platform; list describes the SURF adapter, not every installed firmware capability."
+      "note": "Established K6 platform; list describes the SURF adapter, not every installed firmware capability.",
+      "rx_hal_services": [
+        "device-id",
+        "signal-estimate-dbm",
+        "noise-diagnostic",
+        "status-diagnostic",
+        "receiver-wide",
+        "safe-tune",
+        "wait-us"
+      ],
+      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target"
     },
     {
       "id": "k6-fd6818",
@@ -77,7 +87,17 @@
         "code_sha256": "2fed4cab3e7a3fbfc31660fb2682fd04fce4784811c2374f65ee45d1a3605b45"
       },
       "live_serial_protocol": "unavailable-in-this-build; cable-only status and module storage available",
-      "qualification_focus": "Base and Scan portability; Designer shared UI; target-aware catalog, emulator, installer and updater integration. Data/Sotto/OTA deferred."
+      "qualification_focus": "Base and Scan portability; Designer shared UI; target-aware catalog, emulator, installer and updater integration. Data/Sotto/OTA deferred.",
+      "rx_hal_services": [
+        "device-id",
+        "signal-estimate-dbm",
+        "noise-diagnostic",
+        "status-diagnostic",
+        "receiver-wide",
+        "safe-tune",
+        "wait-us"
+      ],
+      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target"
     },
     {
       "id": "uv380",
@@ -203,7 +223,17 @@
         "lcd-progress",
         "key-cancel"
       ],
-      "module_host_validation": "linked-Cortex-M4-emulator-only; physical firmware update pending"
+      "module_host_validation": "linked-Cortex-M4-emulator-only; physical firmware update pending",
+      "rx_hal_services": [
+        "device-id",
+        "signal-estimate-dbm",
+        "noise-diagnostic",
+        "status-diagnostic",
+        "receiver-wide",
+        "safe-tune",
+        "wait-us"
+      ],
+      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target"
     },
     {
       "id": "display-lab",

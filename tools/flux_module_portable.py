@@ -30,6 +30,12 @@ TARGETS = {
 ARENA = {"k6": 11776, "uv21": 12288}
 HEADER_AND_TAG = 24
 CAPS = ("say", "ticks", "fd_read", "fd_write", "delay_us", "tune", "rx_hz", "ms")
+# Semantic services are provided by a target backend, never by an
+# application's direct RF register code. Physical radio capability is a
+# second, independent admission check against its target manifest.
+HAL_CAPS = frozenset(("device-id", "signal-estimate-dbm", "noise-diagnostic",
+                      "status-diagnostic", "receiver-wide", "safe-tune",
+                      "wait-us"))
 CATALOG_PATH = ROOT / "modules/portable/catalog.json"
 TARGETS_PATH = ROOT / "radios/profiles/targets.json"
 
@@ -55,7 +61,10 @@ def catalog(path=CATALOG_PATH):
                 or not set(item.get("required_rx_services", []))
                     <= {"tune", "rssi-estimate", "relative-bandwidth"}
                 or not set(item.get("allowed_targets", [])) <= set(TARGETS)
-                or not item.get("allowed_targets")):
+                or not item.get("allowed_targets")
+                or not item.get("required_hal_services")
+                or not set(item["required_hal_services"]) <= HAL_CAPS
+                or len(item["required_hal_services"]) != len(set(item["required_hal_services"]))):
             raise ValueError("unsupported portable module capability/target")
         found[name] = item
     return found
@@ -64,6 +73,30 @@ def catalog(path=CATALOG_PATH):
 CATALOG = catalog()
 MODULES = {name: ROOT / "modules/portable" / spec["source"]
            for name, spec in CATALOG.items()}
+
+# A lightweight fail-closed boundary on source-portable applications.
+# Not a full C parser or a security sandbox. In particular, an included
+# common helper must also be reviewed; the current portable RX kernels
+# have native tests asserting they accept only an opaque semantic HAL.
+DIRECT_HARDWARE = (
+    (re.compile(r"->\s*(?:fd_read|fd_write|tune|tx_on|tx_off|tx_pa)\s*\("),
+     "raw RF operation"),
+    (re.compile(r"\b(?:KM_RSSI_DBM|REG_[0-9A-F]+|GPIO[A-Z]|DMA[0-9]+)\b"),
+     "chip or board register macro"),
+    (re.compile(r"\b0x(?:400|480)[0-9a-fA-F]{5}\b"),
+     "direct MMIO address"),
+    (re.compile(r"#[ \t]*include[ \t]*[\"<][^\"\n>]*(?:k6_mod\.h|uv21_mod\.h|"
+                r"bk4829\.h|flux_k6_rx_backend\.h|flux_uv21_rx_backend\.h|"
+                r"bk48xx_rx_backend\.h)[\">]"),
+     "target-only header"),
+)
+
+
+def validate_portable_source(source: Path) -> None:
+    body = source.read_text()
+    for pattern, message in DIRECT_HARDWARE:
+        if pattern.search(body):
+            raise ValueError(f"portable source crosses hardware boundary ({message}): {source.name}")
 
 
 def admission(name: str, target: str):
@@ -91,14 +124,21 @@ def admission(name: str, target: str):
                      set(hardware.get("rx_services", [])))
     if missing:
         raise ValueError(f"{name} not admitted on {target}: missing {missing}")
+    missing_hal = sorted(set(spec["required_hal_services"]) -
+                         set(hardware.get("rx_hal_services", [])))
+    if missing_hal:
+        raise ValueError(f"{name} not admitted on {target}: missing HAL {missing_hal}")
     if not MODULES[name].is_file():
         raise ValueError("portable source missing")
+    validate_portable_source(MODULES[name])
     return {
         "module": name, "target": target, "module_magic": magic,
         "loader_abi": abi, "minimum_api_level": level,
         "arch": arch, "target_status": hardware["status"],
         "required_api": list(spec["required_api"]),
         "required_rx_services": list(spec["required_rx_services"]),
+        "required_hal_services": list(spec["required_hal_services"]),
+        "hal_boundary_checked": True,
         # Optional host UI is not a hard dependency. A U2M level-1 radio
         # still runs the same module with serial-only reporting, but the
         # build receipt makes the emulator-tested UI2 capability visible.
