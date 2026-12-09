@@ -104,6 +104,7 @@
 #endif
 #include "../k6_mod.h"
 #include "../rt.h"
+#include "../../../radios/k6/rf_rx.h"
 #ifndef K6_NAME
 #define K6_NAME "SURF"   /* its name in the MENU list (a file that includes this one may set its own) */
 #endif
@@ -136,7 +137,6 @@ K6_ACTION(K6_ACTION_SURF_OPEN);
 #define PEAK_DB 6               /* a peak: quick dB over the floor */
 #define DECAY_DB 3
 #define MSG_MS 1500
-#define WIDE 1
 #define NK 24                   /* known repeaters (the explorer's table) kept at a time */
 #define NPM 128                 /* remembered peaks (8 B each, in the module store's free RAM) */
 #define HMAX 152                /* a caret's height, x 1/8 px: 19 px above the axis's row 25 */
@@ -367,7 +367,7 @@ static void say_end(sf_t *s, char *p) {
   s->api->say(s->ln);
 }
 
-static int dbm(sf_t *s) { return KM_RSSI_DBM(s->api->fd_read(0x67)); }
+static int dbm(sf_t *s) { return flux_rf_rssi_dbm(s->api); }
 
 /* with the audio open: speaker off (1) while the receiver tunes about, back on (0) once it has
    settled on the listening frequency again; a retune with the amp on buzzes (Jeff, 2026-11-10) */
@@ -385,8 +385,8 @@ static uint32_t bin_hz(sf_t *s, int i);
    press during a whole sweep (up to ~0.5 s at the wide spans) isn't lost */
 static int read_hz(sf_t *s, uint32_t hz, uint32_t us) {
   hush(s, 1);
-  s->api->tune(hz, WIDE);
-  s->api->delay_us(us);
+  flux_rf_tune_rx(s->api, hz, FLUX_RF_WIDE);
+  flux_rf_wait_us(s->api, us);
   kp_peek(s);
   return dbm(s);
 }
@@ -973,7 +973,7 @@ static int conf_now(sf_t *s, int r, int o, uint32_t f) {
   if (!s->full || !s->ncf || r < s->qfl + PEAK_DB || (r + DECAY_DB <= o && !s->stale) || pm_good(s, f))
     return 0;
   s->ncf--;
-  s->api->delay_us(CHECK_US - SETTLE_US);
+  flux_rf_wait_us(s->api, CHECK_US - SETTLE_US);
   return 1;
 }
 
@@ -1112,7 +1112,7 @@ static void park_step(sf_t *s) {
     s->tuned = 1;
     hush(s, 0);
   } else {
-    s->api->delay_us(PARK_US);
+    flux_rf_wait_us(s->api, PARK_US);
     d = dbm(s);
   }
   /* monitor: open here, not only on the retune above: a bar check due when '*' came (one every

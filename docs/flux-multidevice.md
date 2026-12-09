@@ -229,3 +229,29 @@ redraw cycles and total modeled transfer time. A 128x160 RGB565 panel at 8 MHz
 with 4-row tiles uses 1,024 B and a modeled 1,124 us per tile; 8-row tiles exceed
 a 2 ms budget and are refused. No physical LCD timing or RF CPU headroom is
 implied; actual rendering, DMA, bus setup and scheduling must be measured.
+
+## Compile-time RF adapter checkpoint — 2026-12-08
+
+The first RX vocabulary lives in `c/common/flux_rf.h`, with a statically
+selected K6 implementation in `radios/k6/rf_rx.h`. SURF now calls the adapter
+for tuning, settling and RSSI conversion. The adapter inlines into the
+existing K6 ABI calls; no second dispatch table or extra RAM is needed.
+The matched Cortex-M0 module payloads (same toolchain and checkout) are
+byte-identical: SURF 9,104 B, SURFAUTO and SURFKEYS 9,256 B each.
+The existing K6 binary module ABI and production host build inputs are
+unchanged. This is not a new measurement of linked full-feature firmware.
+
+This is an incremental synchronous RX interface, not a complete RF HAL.
+It retains K6 relative filter widths and dBm estimates, and assumes valid
+frequencies and the existing tuning service. Mode, gain, audio muting,
+keypad GPIO, calibration, capability discovery and tuning error handling
+remain target-specific. Do not treat it as a TX API or a UV-21 driver.
+
+Future hardware builds should choose exactly one board/MCU/RF/display
+implementation at compile time, with simulator backends separate. Feature
+packs remain orthogonal to board selection. Compare matched default and
+maximal feature-pack linked binaries (flash, static RAM and free headroom)
+before merging production integrations; cross-compiled object sizes alone
+are insufficient. Reject unsupported board targets rather than emit an
+apparently flashable binary. The virtual display profiles are not firmware
+build targets.
