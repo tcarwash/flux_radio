@@ -84,6 +84,8 @@ def lean_build_id():
         "radios/uv21-reference/flux_panel.c",
         "radios/uv21-reference/flux_panel.h",
         "radios/uv21-reference/flux_theme_uart.h",
+        "radios/uv21-reference/flux_rx_probe_uart.h",
+        "c/common/flux_acquisition_evidence.h",
         "radios/uv21-reference/flux_module_ui2.h",
         "radios/uv21-reference/flux_module_ui2.c",
         "radios/uv21-reference/rf_rx.h",
@@ -129,7 +131,7 @@ def lean_build(source):
         mod.apply(root)
         # Copy only Flux-owned interfaces and adapter into the temporary tree.
         repo = Path(__file__).resolve().parents[1]
-        for name in ("flux_display.h", "flux_display.c", "flux_rf.h", "flux_scan.h", "flux_surf_lens.h", "flux_surf_peaks.h", "flux_surf_sampling.h", "flux_input.h", "flux_widgets.h", "flux_widgets.c", "flux_theme.h", "flux_theme.c", "flux_vfo.h", "flux_vfo.c", "flux_rx_health.h", "flux_rx_squelch.h", "flux_rx_squelch.c"):
+        for name in ("flux_acquisition_evidence.h", "flux_display.h", "flux_display.c", "flux_rf.h", "flux_scan.h", "flux_surf_lens.h", "flux_surf_peaks.h", "flux_surf_sampling.h", "flux_input.h", "flux_widgets.h", "flux_widgets.c", "flux_theme.h", "flux_theme.c", "flux_vfo.h", "flux_vfo.c", "flux_rx_health.h", "flux_rx_squelch.h", "flux_rx_squelch.c"):
             shutil.copyfile(repo / "c/common" / name, root / "c/common" / name)
         for name in ("rf_rx.h", "flux_panel.h", "flux_panel.c"):
             shutil.copyfile(repo / "radios/uv21-reference" / name, root / "radios/uv21/base" / name)

@@ -16,9 +16,9 @@ def test_lean_reference_boot_and_modules():
         pytest.skip("set FLUX_UV21_REFERENCE to the pinned upstream checkout")
     result = uv21.build(source)
     assert not result["sotto_enabled"] and not result["flash_allowed"]
-    # Horizontal color SURF + checked live Designer palette retain a measured
-    # development-size gate separate from the real 60-KiB flash limit.
-    assert result["flash_bytes"] < 37500  # native RAM Designer preview; still 23+ KiB flash free
+    # Horizontal SURF, Designer RAM palette and bounded observational RX
+    # evidence probe: explicit dev gate, separate from 60 KiB device cap.
+    assert result["flash_bytes"] < 39000  # leaves >22 KiB flash free
     assert result["ram_remaining_bytes"] >= 2048  # before ISR/stack, not stack itself
     assert result["build_id"].startswith("flux-")
     assert result["build_id"].encode() in Path(result["image"]).read_bytes()

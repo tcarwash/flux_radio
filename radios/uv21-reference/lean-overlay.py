@@ -115,11 +115,14 @@ void bk_tune(uint32_t hz, int wide) {''')
     # no changes to the signed U2M command/loader flow.
     replace(umod, '#include "flux_module_ui2.h"',
             '#include "flux_module_ui2.h"\n'
+            '#include "hw.h"\n'
             '#include "../../../c/common/flux_theme.h"\n'
-            '#include "flux_theme_uart.h"')
+            '#include "flux_theme_uart.h"\n'
+            '#include "flux_rx_probe_uart.h"')
     replace(umod,
             '  const uint8_t *tok[5] = {0};',
             '  if (flux_uv21_theme_handle(line,n)) return CONT;\n'
+            '  if (flux_uv21_rx_probe_handle(line,n,in_surf)) return CONT;\n'
             '  const uint8_t *tok[5] = {0};')
     s = umod.read_text()
     a = s.index('  } else if (len[1] == 1 && cmd[0] == \'s\') {')
@@ -159,5 +162,7 @@ build/base.elf: $(BASE_OBJ) base/base.ld $(LEAN_OBJ)
         copyfile(Path(__file__).with_name(name), base / name)
     copyfile(Path(__file__).with_name("flux_theme_uart.h"),
              base / "flux_theme_uart.h")
+    copyfile(Path(__file__).with_name("flux_rx_probe_uart.h"),
+             base / "flux_rx_probe_uart.h")
     copyfile(Path(__file__).with_name("uv21_horizontal.inc"),
              screen.with_name("uv21_horizontal.inc"))

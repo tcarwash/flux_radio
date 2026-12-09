@@ -19,7 +19,7 @@ def test_module_api2_screen_from_portable_source_and_old_u2m_abi():
     if not source:
         pytest.skip("pinned UV-21 emulator checkout required")
     img=uv21.build(source)
-    assert img["flash_bytes"] < 38000
+    assert img["flash_bytes"] < 39000  # small read-only RX evidence probe
     assert img["ram_remaining_bytes"] >= 2048
     script=r"""
 import pathlib,subprocess,sys,struct
