@@ -98,3 +98,72 @@ app into the common userland rather than recreating a separate UV-21
 version; make catalog/install tooling generate target-native signed
 bundles from shared manifests; verify actual screen readability,
 render performance, audio, stack and module exit on both radios.
+
+## K6 RX MAP extraction: first substantial shared acquisition (2026-12-09)
+
+The established K6 `c/k6/mod/rxmap.c` still owns its original chart,
+calibration mode, serial lines, key exit, parameter-block patching and
+module lifecycle. Its **actual** per-bin RF acquisition algorithm now
+uses `c/common/flux_rxmap_core.h`, which implements:
+
+- A quick RSSI read at each candidate, with configurable 5-kHz-style
+  spacing and settle time; track the strongest and quietest positions.
+- A fully settled four-read average on both of those positions, at
+  1-ms intervals, with the original RX MAP sampling order.
+- RX status register 0x63 sampled between the settled peak and floor.
+- Bounded length, overflow and timing checks **before touching RF**;
+  cancel callback between candidates; no target GPIO, screen or TX.
+
+The legacy K6 RX MAP emulator tests remain **8/8 passing**, including
+calibration, screen and telemetry, after the extraction. The measurement
+policy is shared; the old K6 application is not deceptively advertised
+as a fully migrated UV-21 application.
+
+`modules/portable/rx_survey.c` is a practical **receive-only** consumer
+of this same kernel. It runs a bounded 160-kHz micro-survey with eight
+20-kHz bins and four 5-kHz candidates per bin, with 3-ms quick and 12-ms
+settled reads. It reports strongest frequency, measured peak/floor,
+signal count, and elapsed time on serial, then returns to the native
+module host. Current center-frequency admission is conservatively
+limited to 144.080–147.920 MHz or 430.080–449.920 MHz so the survey stays
+inside known common amateur receive windows. Unsupported centers are
+rejected without a tune. It doesn't attempt K6's full RX MAP waveform UI,
+carrier-triggered calibration or physical TX/RX interoperability.
+
+### Capability-aware build catalog
+
+`modules/portable/catalog.json` declares, per source module, required
+portable ABI services, required receiver features, supported target IDs,
+per-module PIC size limits, minimum remaining arena and explicit flags
+that TX and physical validation are absent. The build entrypoint now
+checks the *real* `radios/profiles/targets.json` for target CPU/ABI and
+receiver features rather than just trusting the source name.
+
+```sh
+# Inspect declared portable modules, no compile or hardware access.
+python3 tools/flux_module_portable.py --list
+
+# Check target capability and native memory contracts without compiling.
+python3 tools/flux_module_portable.py rx_survey --plan --target all
+
+# Generate UNSIGNED, non-installable code and receipts for each native CPU.
+python3 tools/flux_module_portable.py rx_survey --target all \
+    --uv21-reference /storage5/dev/blowfang-uv21-reference-20261208 \
+    --out-dir /tmp/flux-portable-rxmap
+```
+
+The supported K6 and experimental original K6 produce the **same K6M
+ARMv6-M** code, while the UV-21 produces **U2M ARMv7E-M** code. Every
+receipt includes target status, prerequisites, source/code SHA-256,
+loader magic and ABI, code and arena budgets, and `signed=false` /
+`installable=false` / `physical_tested=false`. Admission rejects missing
+receiver features, mismatched CPU/loader identity, unknown manifests,
+unsafe source paths and over-budget images. It does not create a signed
+package, enter a module library slot or change a user's radio.
+
+This is **source-and-kernel portability plus emulator validation**, not
+full feature-pack parity. Next: build a common module UI/action API,
+port the remaining display/parameter behavior of an established app,
+and add an explicit install-stage approval that verifies the exact
+board, native signature, capability receipt and physical RAM/stack
+requirements before any deployment.

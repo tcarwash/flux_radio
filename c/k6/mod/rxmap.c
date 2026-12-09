@@ -34,6 +34,7 @@
 #define K6_MODULE_LEVEL 2
 #define K6_MODULE_OPT z
 #include "../k6_mod.h"
+#include "../../common/flux_rxmap_core.h"
 #include "k6ui.h"
 #ifndef K6_NAME
 #define K6_NAME "RX MAP"   /* its name in the MENU list (a file that includes this one may set its own) */
@@ -139,14 +140,10 @@ static int key(const k6_api_t *api) { return api->level >= 4 ? api->key_poll() :
 
 /* a proper read: tune, wait full_us, the mean of 4 reads 1 ms apart */
 static int full(const k6_api_t *api, const par_t *q, uint32_t hz) {
-  int s = 0, i;
-  api->tune(hz, q->wide);
-  api->delay_us(q->full_us);
-  for (i = 0; i < 4; i++) {
-    if (i) api->delay_us(1000);
-    s += rssi(api);
-  }
-  return s >> 2;
+  return flux_rxmap_full((const radio_api_t *)api,hz,q->wide,q->full_us);
+}
+static int cancel_rxmap(void *ctx) {
+  return key((const k6_api_t *)ctx);
 }
 
 /* dBm -> the stored byte (dBm + 174, 0..255) and back */
@@ -206,20 +203,15 @@ static int map(const k6_api_t *api, const par_t *q, uint8_t *mem, uint32_t room,
   if (((3u * q->nbins + 3) & ~3u) + 16u * KM_WF_ROWS > room) return -8;
   for (b = 0; b < 16u * KM_WF_ROWS; b++) wf[b] = 0;
   for (b = 0; b < q->nbins; b++, f0 += q->bin_hz) {
-    int hi = -999, lo = 999, ihi = 0, ilo = 0, r, z;
-    uint32_t f = f0;
-    for (s = 0; s < q->nsteps; s++, f += q->step_hz) {
-      if (key(api)) return -2;
-      api->tune(f, q->wide);
-      api->delay_us(q->quick_us);
-      r = rssi(api);
-      if (r > hi) hi = r, ihi = (int)s;
-      if (r < lo) lo = r, ilo = (int)s;
-    }
-    pk[b] = st8(full(api, q, f0 + (uint32_t)ihi * q->step_hz));
-    z = api->fd_read(0x63);
-    fl[b] = st8(full(api, q, f0 + (uint32_t)ilo * q->step_hz));
-    at[b] = (uint8_t)ihi;
+    flux_rxmap_bin_t measure;
+    int rc=flux_rxmap_measure_bin(
+        (const radio_api_t *)api,f0,q->step_hz,q->nsteps,
+        q->wide,q->quick_us,q->full_us,cancel_rxmap,(void *)api,&measure);
+    if(rc)return rc;
+    pk[b] = st8(measure.peak_dbm);
+    int z = measure.noise_reg;
+    fl[b] = st8(measure.floor_dbm);
+    at[b] = measure.strongest_step;
     if (dbm8(pk[b]) >= dbm8(fl[b]) + SIG_DB) sig++;
     p = put(line, "b ");
     p = mhz(p, f0);
@@ -228,7 +220,7 @@ static int map(const k6_api_t *api, const par_t *q, uint8_t *mem, uint32_t room,
     *p++ = ' ';
     p = sdec(p, dbm8(pk[b]));
     p = put(p, " @");
-    p = mhz(p, f0 + (uint32_t)ihi * q->step_hz);
+    p = mhz(p, f0 + (uint32_t)measure.strongest_step * q->step_hz);
     p = put(p, " z");
     say0(api, line, hex4(p, (uint32_t)z));
     /* the screen: the bar, where the sweep is */

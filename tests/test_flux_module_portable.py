@@ -110,3 +110,126 @@ assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
     subprocess.run([sys.executable, "-c", script, binary,
                     str(portable.MODULES["rx_status"])], cwd=source,
                    check=True, timeout=120)
+
+
+
+def test_rx_survey_compiles_and_obeys_target_capability_budget(tmp_path):
+    assert set(portable.MODULES) == {"rx_status", "rx_survey"}
+    assert portable.CATALOG["rx_survey"]["required_rx_services"] == [
+        "tune", "rssi-estimate"]
+    for target in ("k6-fd6818b", "k6-fd6818"):
+        item = portable.compile_module("rx_survey", target, tmp_path)
+        assert item["module_magic"] == "K6M"
+        assert item["compiler_result"]["bytes"] < 1400
+        assert item["arena_spare_bytes"] > item["min_arena_spare_bytes"]
+        assert item["required_rx_services"] == ["tune", "rssi-estimate"]
+        assert item["signed"] is False and item["installable"] is False
+    import os
+    ref = os.environ.get("FLUX_UV21_REFERENCE")
+    if ref:
+        item = portable.compile_module("rx_survey", "uv21-v006", tmp_path, ref)
+        assert item["module_magic"] == "U2M"
+        assert item["compiler_result"]["bytes"] < 1400
+        assert item["arena_spare_bytes"] > item["min_arena_spare_bytes"]
+
+
+def test_catalog_refuses_missing_services_bad_abi_and_malicious_names(tmp_path, monkeypatch):
+    import copy
+    from pathlib import Path
+    spec = portable.CATALOG["rx_survey"]
+    assert not portable.admission("rx_survey", "uv21-v006")["physical_tested"]
+    targets = json.loads(portable.TARGETS_PATH.read_text())
+    for t in targets["targets"]:
+        if t["id"] == "uv21":
+            t["rx_services"].remove("rssi-estimate")
+    reg = tmp_path / "targets.json"
+    reg.write_text(json.dumps(targets))
+    monkeypatch.setattr(portable, "TARGETS_PATH", reg)
+    with pytest.raises(ValueError, match="missing.*rssi-estimate"):
+        portable.admission("rx_survey", "uv21-v006")
+    # A module needing no optional RX service remains eligible.
+    assert portable.admission("rx_status", "uv21-v006")["module"] == "rx_status"
+    for t in targets["targets"]:
+        if t["id"] == "uv21":
+            t["rx_services"].append("rssi-estimate")
+            t["module_abi"] = "K6M / incorrect"
+    reg.write_text(json.dumps(targets))
+    with pytest.raises(ValueError, match="module ABI"):
+        portable.admission("rx_survey", "uv21-v006")
+
+    original = json.loads(portable.CATALOG_PATH.read_text())
+    original["modules"][0]["source"] = "../../outside.c"
+    invalid = tmp_path / "catalog.json"
+    invalid.write_text(json.dumps(original))
+    with pytest.raises(ValueError, match="invalid or duplicate"):
+        portable.catalog(invalid)
+
+
+def test_rx_survey_k6_execution_detects_signal_and_refuses_wrong_band():
+    import sys
+    sys.path.insert(0, str(portable.ROOT / "tests"))
+    from test_k6_i2s import START, run
+    from test_k6_rxmap import Receiver
+    from modem import k6mod
+    src = str(portable.MODULES["rx_survey"])
+    code, entry = k6mod.build(
+        src, cflags=k6mod.CFLAGS + ["-DFLUX_MODULE_TARGET_K6=1"])
+    signal = Receiver([(439_515_000, -70, 0, 10**12)])
+    regs = {**START, 0: 0x4829, 0x67: signal.rssi, 0x63: signal.noise}
+    result, said, _, writes = run(
+        regs, code=(code, entry), level=2,
+        rx_hz=439_500_000, tune=signal.tune, count=80_000_000)
+    assert result >= 1, (result, said)
+    assert said[0] == f"RXMAP center={439_500_000:08x}"
+    assert any(line.startswith("B ") and "pk=-70" in line for line in said), said
+    assert said[-1].startswith("RXMAP hits=")
+    assert writes == []
+    tuned = []
+    result, said, _, writes = run(
+        {**START, 0: 0x4829}, code=(code, entry),
+        level=2, rx_hz=162_550_000,
+        tune=lambda hz,wide,us: tuned.append(hz), count=40_000_000)
+    assert result == -4
+    assert said == ["RXMAP unsupported VFO range"]
+    assert tuned == [] and writes == []
+
+
+def test_rx_survey_uv21_signed_emulator_receives_and_restores_rx():
+    """Emulator-only signed with its synthetic test key, never private keys."""
+    import os, subprocess, sys
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE to pinned upstream checkout")
+    sys.path.insert(0, str(portable.ROOT / "tools"))
+    import flux_uv21_reference as reference
+    binary = reference.build(source)["image"]
+    script = r"""
+import pathlib,subprocess,sys
+from modem import uv21mod,picmod
+from sim.uv21 import board
+from test_uv21_mod import upload
+from test_uv21_surf import until
+p=pathlib.Path(sys.argv[1]);src=sys.argv[2]
+syms={v[2]:int(v[0],16) for line in subprocess.check_output(
+ ['llvm-nm',str(p.with_suffix('.elf'))],text=True).splitlines()
+ if len(v:=line.split())==3}
+fw=picmod.key_image(p.read_bytes(),board.KEY)
+b=board.UV21Board(fw,syms,
+ band=[board.Station('carrier',439515000,-70,width_hz=3000)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+code=uv21mod.build(src,defines=['FLUX_MODULE_TARGET_UV21=1'])
+ret,out=upload(b,board.signed(code))
+assert ret>=1,(ret,out[-900:])
+assert 'RXMAP center=1a323ce0' in out,out[-900:]
+assert 'pk=-70' in out or 'pk=-71' in out,out[-900:]
+assert 'RXMAP hits=' in out
+assert 'surf ram need=' in out or until(b,'surf ram need=',5)[0]
+# SURF resumes scanning after a module, so the *instantaneous* RF tune
+# is not necessarily its center. Check the lifecycle, not a transient.
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
+assert not b.pins.out(board.B,2)
+"""
+    subprocess.run([sys.executable, "-c", script, binary,
+                    str(portable.MODULES["rx_survey"])],
+                   cwd=source, check=True, timeout=120)

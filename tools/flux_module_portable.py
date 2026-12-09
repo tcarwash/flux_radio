@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -22,16 +23,90 @@ TARGETS = {
     "k6-fd6818": ("k6", "K6M", "ARMv6-M", 1, 2),
     "uv21-v006": ("uv21", "U2M", "ARMv7E-M", 2, 1),
 }
-MODULES = {
-    "rx_status": ROOT / "modules/portable/rx_status.c",
-}
-# Only a shared RX prefix is required by this module.
+# These are actual standalone module arenas, not total MCU SRAM. Code size
+# and a conservative execution/scratch reserve are both admission gates.
+ARENA = {"k6": 11776, "uv21": 12288}
+HEADER_AND_TAG = 24
 CAPS = ("say", "ticks", "fd_read", "fd_write", "delay_us", "tune", "rx_hz", "ms")
+CATALOG_PATH = ROOT / "modules/portable/catalog.json"
+TARGETS_PATH = ROOT / "radios/profiles/targets.json"
+
+
+def catalog(path=CATALOG_PATH):
+    data = json.loads(Path(path).read_text())
+    if data.get("schema") != 1 or not isinstance(data.get("modules"), list):
+        raise ValueError("unknown portable module catalog schema")
+    found = {}
+    for item in data["modules"]:
+        name = item.get("id", "")
+        if (not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", name)
+                or name in found or item.get("source") != name + ".c"):
+            raise ValueError("invalid or duplicate portable module id/source")
+        if (item.get("tx_required") is not False
+                or item.get("physical_tested") is not False
+                or not isinstance(item.get("max_code_bytes"), int)
+                or not 0 < item["max_code_bytes"] <= 8192
+                or not isinstance(item.get("min_arena_spare_bytes"), int)
+                or not 1024 <= item["min_arena_spare_bytes"] <= 4096):
+            raise ValueError("portable catalog requires bounded RX-only modules")
+        if (not set(item.get("required_api", [])) <= set(CAPS)
+                or not set(item.get("required_rx_services", []))
+                    <= {"tune", "rssi-estimate"}
+                or not set(item.get("allowed_targets", [])) <= set(TARGETS)
+                or not item.get("allowed_targets")):
+            raise ValueError("unsupported portable module capability/target")
+        found[name] = item
+    return found
+
+
+CATALOG = catalog()
+MODULES = {name: ROOT / "modules/portable" / spec["source"]
+           for name, spec in CATALOG.items()}
+
+
+def admission(name: str, target: str):
+    if name not in CATALOG or target not in TARGETS:
+        raise ValueError(f"unsupported module or target: {name}/{target}")
+    spec = CATALOG[name]
+    if target not in spec["allowed_targets"]:
+        raise ValueError(f"{name} does not support target {target}")
+    registry = json.loads(TARGETS_PATH.read_text())
+    if registry.get("schema") != 1:
+        raise ValueError("hardware target registry schema changed")
+    found = [t for t in registry["targets"] if t["id"] == (
+        "uv21" if target == "uv21-v006" else target)]
+    if len(found) != 1:
+        raise ValueError(f"no unique hardware target identity for {target}")
+    hardware = found[0]
+    family, magic, arch, abi, level = TARGETS[target]
+    # Do not accept a target registry edit that silently redirects our
+    # tested compiler/loader combination to a different CPU or module ABI.
+    if (hardware["cpu"] != ("cortex-m0" if family == "k6" else "cortex-m4")
+        or (family == "k6" and not hardware["module_abi"].startswith("k6-v1"))
+        or (family == "uv21" and "U2M" not in hardware["module_abi"])):
+        raise ValueError("target CPU or module ABI does not match compiler")
+    missing = sorted(set(spec["required_rx_services"]) -
+                     set(hardware.get("rx_services", [])))
+    if missing:
+        raise ValueError(f"{name} not admitted on {target}: missing {missing}")
+    if not MODULES[name].is_file():
+        raise ValueError("portable source missing")
+    return {
+        "module": name, "target": target, "module_magic": magic,
+        "loader_abi": abi, "minimum_api_level": level,
+        "arch": arch, "target_status": hardware["status"],
+        "required_api": list(spec["required_api"]),
+        "required_rx_services": list(spec["required_rx_services"]),
+        "module_arena_bytes": ARENA[family],
+        "max_code_bytes": spec["max_code_bytes"],
+        "min_arena_spare_bytes": spec["min_arena_spare_bytes"],
+        "physical_tested": False,
+        "signed": False, "installable": False
+    }
 
 
 def compile_module(name: str, target: str, out_dir: Path, uv21_ref: str | None = None):
-    if name not in MODULES or target not in TARGETS:
-        raise ValueError(f"unsupported module or target: {name}/{target}")
+    accepted = admission(name, target)
     family, magic, arch, abi, level = TARGETS[target]
     src = MODULES[name]
     if family == "uv21":
@@ -66,13 +141,19 @@ print(json.dumps({'entry':entry,'bytes':len(code),'sha256':__import__('hashlib')
     done = subprocess.run([sys.executable, "-c", script, family, str(src), str(dest)],
                           cwd=source, text=True, capture_output=True, check=True)
     native = json.loads(done.stdout.strip())
+    spare = ARENA[family] - HEADER_AND_TAG - native["bytes"]
+    if (native["entry"] < 0 or native["entry"] >= native["bytes"]
+            or native["entry"] & 1
+            or native["bytes"] > accepted["max_code_bytes"]
+            or spare < accepted["min_arena_spare_bytes"]):
+        dest.unlink(missing_ok=True)
+        raise ValueError(f"{name}/{target}: native module exceeds arena or budget")
     receipt = {
-        "module": name, "target": target, "module_magic": magic,
-        "loader_abi": abi, "minimum_api_level": level,
-        "arch": arch, "source": str(src.relative_to(ROOT)),
+        **accepted,
+        "source": str(src.relative_to(ROOT)),
         "source_sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
         "portable_services": list(CAPS),
-        "signed": False, "installable": False,
+        "arena_spare_bytes": spare,
         "compiler_result": native,
     }
     (out_dir / f"{name}.{target}.json").write_text(
@@ -82,15 +163,28 @@ print(json.dumps({'entry':entry,'bytes':len(code),'sha256':__import__('hashlib')
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("module", choices=sorted(MODULES))
-    p.add_argument("--target", choices=[*TARGETS, "all"], required=True)
-    p.add_argument("--out-dir", type=Path, required=True)
+    p.add_argument("module", nargs="?", choices=sorted(MODULES))
+    p.add_argument("--target", choices=[*TARGETS, "all"], default="all")
+    p.add_argument("--out-dir", type=Path)
+    p.add_argument("--list", action="store_true", help="show shared module catalog")
+    p.add_argument("--plan", action="store_true", help="check capabilities without compiling")
     p.add_argument("--uv21-reference",
                    default=os.environ.get("FLUX_UV21_REFERENCE"))
     args = p.parse_args()
+    if args.list:
+        if args.module or args.out_dir or args.plan:
+            p.error("--list accepts no module, --out-dir or --plan")
+        print(json.dumps({"schema": 1, "modules": CATALOG}, sort_keys=True, indent=2))
+        return
+    if not args.module:
+        p.error("a module id is required")
+    if not args.plan and not args.out_dir:
+        p.error("--out-dir is required for native compilation")
     for target in (TARGETS if args.target == "all" else [args.target]):
-        print(json.dumps(compile_module(args.module, target, args.out_dir,
-                                        args.uv21_reference), sort_keys=True))
+        result = (admission(args.module, target) if args.plan else
+                  compile_module(args.module, target, args.out_dir,
+                                 args.uv21_reference))
+        print(json.dumps(result, sort_keys=True))
 
 
 if __name__ == "__main__":

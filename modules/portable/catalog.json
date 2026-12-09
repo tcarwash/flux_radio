@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "description": "Shared Flux module source catalog. Build admission only; not a signed or physical installer.",
+  "modules": [
+    {
+      "id": "rx_status",
+      "source": "rx_status.c",
+      "summary": "Read-only VFO and RF chip identity",
+      "required_api": [
+        "say",
+        "rx_hz",
+        "fd_read"
+      ],
+      "required_rx_services": [],
+      "allowed_targets": [
+        "k6-fd6818b",
+        "k6-fd6818",
+        "uv21-v006"
+      ],
+      "max_code_bytes": 2048,
+      "min_arena_spare_bytes": 2048,
+      "tx_required": false,
+      "physical_tested": false
+    },
+    {
+      "id": "rx_survey",
+      "source": "rx_survey.c",
+      "summary": "Receive-only 160-kHz micro-survey based on K6 RX MAP acquisition",
+      "required_api": [
+        "say",
+        "rx_hz",
+        "fd_read",
+        "tune",
+        "delay_us",
+        "ms"
+      ],
+      "required_rx_services": [
+        "tune",
+        "rssi-estimate"
+      ],
+      "allowed_targets": [
+        "k6-fd6818b",
+        "k6-fd6818",
+        "uv21-v006"
+      ],
+      "max_code_bytes": 3072,
+      "min_arena_spare_bytes": 2048,
+      "tx_required": false,
+      "physical_tested": false
+    }
+  ]
+}

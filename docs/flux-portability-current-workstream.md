@@ -232,3 +232,31 @@ Next: source-port an actual K6 feature module through this common
 service boundary and add capability-based catalog/installer admission.
 Keep per-target memory/stack checks and revalidate real hardware before
 calling the UI or modules physically ready.
+
+## December 9 checkpoint: RX MAP shared acquisition and portable catalog
+
+- `c/common/flux_rxmap_core.h` extracts the **real K6 RX MAP** quick
+  ranking, settled four-read peak/floor and register sampling into a
+  target-neutral, bounded RX service. The original K6 `rxmap.c` uses it
+  for map readings; its chart, calibration, patchable parameters and
+  K6 module ABI remain native. The full historical RX MAP emulator
+  suite passes **8/8** after this refactor.
+- `modules/portable/rx_survey.c` uses that same kernel to survey a
+  conservative +/-80-kHz receive window on either CPU/loader ABI.
+  Both K6 CPU variants compile identical source to their K6M artifact;
+  UV-21 compiles it for its distinct U2M loader. No RF TX, speaker or
+  raw PA writes are part of the shared module.
+- `modules/portable/catalog.json` records per-module RX capabilities,
+  target eligibility and RAM/PIC budgets. `tools/flux_module_portable.py`
+  now checks them against the existing target registry and offers
+  `--list`, `--plan` and `--target all` for reproducible, unsigned builds.
+  No signing key, cable port or physical device is accessed.
+- Hardware and physical module lifecycle **still require validation**;
+  neither a synthetic U2M test-key execution nor a K6 emulator is a
+  physical acceptance result. See [portable module design]
+  (flux-portable-modules.md) for scope, command examples and blockers.
+
+Next: shared in-module view/action services, signed-package admission
+without copying ABI bytes between CPUs, and physical receiver/stack
+validation on the user-approved bench radios. Data/Sotto/OTA remain
+outside the current scope.
