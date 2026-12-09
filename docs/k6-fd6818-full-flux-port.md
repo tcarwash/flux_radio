@@ -356,3 +356,33 @@ previously validated for LCD and RX. Once the 109-page transfer succeeds,
 look for UART `K6 LCD hook registered` **and** `KUL2 format result=0`
 (or `KUL2 open=0` if already converted), and check physical screen and
 reception. Actual physical NOR readback has not yet been performed.
+
+## LIVE physical deployment: Flux KUL2 first-boot conversion (2026-12-08)
+
+**This supersedes the earlier unflashed checkpoints above.** The owner
+again authorized the KUL2-enabled Base+Scan+Designer firmware deployment.
+On the orange K6 AIOC 2bbaa2ec `/dev/ttyACM2`, the bootloader returned
+successful HELLO and SET-COUNT acknowledgments, followed by **109/109**
+application page ACKs for the exact pinned 110,900-byte binary:
+
+`8ad75ed37da6cbe96cb33bacad4c3ee0c347ba580bd8e15338d8da993591b020`
+
+After the END command the physical UART returned an ACK immediately
+followed by both `K6 LCD hook registered` and
+`K6 FD6818 FLUX KUL2 format result=0 previous=-2`.
+This establishes that **the real FD6818 executed the full host and
+reported successful first-boot KUL2 directory formatting**. Storage
+writes are constrained in the linked firmware to
+`[0x110000,0x190000)` and radio TX entry points are disabled.
+This does **not** yet establish a physical post-conversion NOR readback
+or that all Scan/Designer menus, the two pending scanner modules,
+keypad and analog audio operate on this new image. Do not mark those
+as physically confirmed merely because the previous Base-only image
+worked. External NOR readback remains a recommended additional check.
+
+Sanitized deployment receipt:
+`radios/profiles/receipts/k6-fd6818-flux-store-emulated.json`.
+Original physical UART data and signed candidate details are in the
+private, access-restricted bench folder
+`~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/flux-kul2-first-flash/`.
+No UV-21 or FD6818B K6 was flashed.

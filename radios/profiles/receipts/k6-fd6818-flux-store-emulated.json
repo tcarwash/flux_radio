@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "target_id": "k6-fd6818",
-  "physically_flashed": false,
+  "physically_flashed": true,
   "profile": "base-scan-designer",
   "build": {
     "target": "k6-fd6818",
@@ -59,5 +59,17 @@
     "wrong_chip_nor_modifications": 0,
     "tx_state_writes": 0
   },
-  "physical_radio_image_sha256": "d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e"
+  "physical_radio_image_sha256": "d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e",
+  "physical_flash": {
+    "image_sha256": "8ad75ed37da6cbe96cb33bacad4c3ee0c347ba580bd8e15338d8da993591b020",
+    "image_bytes": 110900,
+    "bootloader_data_pages_acknowledged": 109,
+    "bootloader_end_ack_seen_on_uart": true,
+    "host_startup_uart_confirmed": true,
+    "kul2_first_boot_format_success_uart": true,
+    "kul2_existing_directory_open_success_uart": false,
+    "hardware_flash_nor_readback_verified": false,
+    "physical_display_confirmed_after_this_flash": false,
+    "evidence_path_private": "~/radio-backups/k6-orange-v022/firmware-full-20261208-1852/flux-kul2-first-flash/receipt.json"
+  }
 }

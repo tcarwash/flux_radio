@@ -37,16 +37,16 @@
       "builder": "k6-original-full-preserve",
       "pack_target": null,
       "flash_limit_bytes": 122880,
-      "module_abi": "k6-v1 API 23 (store read-only, module install disabled)",
+      "module_abi": "k6-v1 API 23; original-FD6818 KUL2 store enabled on physical hardware, module installs still require hardware validation",
       "rx_services": [
         "tune",
         "relative-bandwidth",
         "rssi-estimate"
       ],
       "flash_allowed": false,
-      "note": "Owner approves treating factory image as reverse-engineering backup; both K6s will remain Flux. Bench-only candidate now includes writable KUL2 store (0x110000..0x190000), first-boot library directory conversion and original FD6818 guards. Factory firmware restore not required. RF calibration and fonts protected. New build only emulated; current orange K6 remains older 102248B full-Flux image.",
+      "note": "Full Flux Base+Scan+Designer 110900B installed on orange original FD6818 K6 via AIOC 2bbaa2ec (109/109 ACK). Post-END UART confirms full-host boot and first-boot KUL2 format result=0. NOR write range limited 0x110000..0x190000, TX disabled. Physical NOR readback and display/module function post-new-flash not separately verified. Factory image archived as RE reference, not required to restore.",
       "rx_services_evidence": "RF-ID-physical; RSSI-physical; full-Flux-UI-visible-user-confirmed; reception-owner-confirmed",
-      "software_status": "physical-full-flux-base-and-reception-owner-confirmed; Flux-KUL2-store-base-scan-designer-built-not-flashed",
+      "software_status": "physical-full-flux-base-scan-designer-booted-KUL2-created; display-and-module-install-pending-physical-check",
       "pack_spec": "config/k6-feature-packs.json",
       "hardware_pack_capabilities": "config/k6-hardware-pack-support.json",
       "pack_status": {
