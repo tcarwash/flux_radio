@@ -128,7 +128,7 @@ int km_capability_proof(const uint8_t record[16],const uint8_t nonce[16],uint8_t
 static int check(const uint8_t *a, unsigned have_bytes, unsigned dl) {
   unsigned code = a[4] | a[5] << 8, entry = a[6] | a[7] << 8, total = KM_HDR + code + KM_TAG;
   uint32_t serial = (uint32_t)a[8] | (uint32_t)a[9] << 8 | (uint32_t)a[10] << 16 | (uint32_t)a[11] << 24;
-  if (a[0] != 'K' || a[1] != '6' || a[2] != 'M' || a[3] != KM_ABI || a[12] > KM_LEVEL ||
+  if (a[0] != 'K' || a[1] != '6' || a[2] != 'M' || a[3] != KM_ABI || !km_level_supported(a[12]) ||
       total > have_bytes || total + dl <= have_bytes || entry >= code || (entry & 1))
     return KM_BAD_HDR;
   {
@@ -141,6 +141,41 @@ static int check(const uint8_t *a, unsigned have_bytes, unsigned dl) {
      from here, even on a caller that doesn't know the flag */
   if (a[13] & KM_F_LIB) ready = 0;
   return KM_READY;
+}
+
+/* Live RAM upload: an exact complete standalone image, never a library
+   mutation or resident callback. Keep the boot-local replay watermark. */
+int km_live_verify(const uint8_t *a, unsigned n) {
+  int r;
+  km_reset();
+  if (n < KM_HDR + KM_TAG + 1 || a[12] < 1 || a[12] > 2 ||
+      a[13] || a[14] || a[15]) return KM_BAD_HDR;
+  r = check(a, n, 1);
+  if (r != KM_READY) return r;
+  km_arm(a, 0); /* no RF/ARQ report, clear reply and partial transfer state */
+  return K.code_len;
+}
+
+/* Exact typed foreground library mutation. Reuse tag/replay checks;
+   never arm this envelope to execute. Packed storage performs the write. */
+int km_live_lib_verify(const uint8_t *a, unsigned n) {
+  int r;
+  unsigned slot, code;
+  km_reset();
+  if (n < KM_HDR + KM_TAG + 1 || n > 7168 || a[12] < 1 || a[14])
+    return KM_BAD_HDR;
+  slot = a[15];
+  if (!(slot <= 8 || (slot >= 16 && slot < KL_SLOTS))) return KM_BAD_HDR;
+  code = a[4] | a[5] << 8;
+  if (a[13] == (KM_F_LIB | KM_F_REMOVE)) {
+    static const uint8_t del[7] = {'K','6','E','R','A','S','E'};
+    if (code != 7 || a[6] || a[7] || n != KM_HDR + 7 + KM_TAG) return KM_BAD_HDR;
+    for (unsigned i=0;i<7;i++) if(a[KM_HDR+i]!=del[i]) return KM_BAD_HDR;
+  } else if (a[13] != KM_F_LIB) return KM_BAD_HDR;
+  r=check(a,n,1);
+  if (r==KM_READY) km_arm(a,0); /* clear any stale RF report state */
+  km_reset();
+  return r==KM_READY ? (int)code : r;
 }
 
 int km_tag_check(const uint8_t *a, unsigned code) {
@@ -233,6 +268,11 @@ int km_cable_packet(const uint8_t *payload,int len,void *arena,unsigned arena_by
   return packet(payload,len,arena,arena_bytes);
 }
 
+#ifdef K6_C_LTO
+/* The naked Thumb assembly wrapper invokes km_run by textual symbol.
+ * Retain the entry point even though LTO cannot see the assembly edge. */
+__attribute__((used, retain))
+#endif
 int km_run(void *arena, const k6_api_t *api) {
   const uint8_t *a = (const uint8_t *)arena;
   if (!ready) return -100;

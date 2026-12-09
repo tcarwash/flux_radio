@@ -153,6 +153,15 @@ typedef struct k6_mode_info {
   uint16_t max_payload;
 } k6_mode_info_t;
 
+/* Scan's append-only layout reserves APIs 26–31 but does not implement
+   them. The numeric ceiling is not proof that an intermediate ABI exists. */
+static inline int km_level_supported(unsigned level) {
+#ifdef K6_SCAN_DSP_ABI
+  if (level >= 26 && level <= 31) return 0;
+#endif
+  return level <= KM_LEVEL;
+}
+
 struct km_explore_frame;
 typedef struct k6_api {
   uint16_t abi, level;              /* KM_ABI, KM_LEVEL */
@@ -620,6 +629,9 @@ void km_report_text(uint8_t out[64], uint8_t seq, uint8_t part, uint8_t parts, c
    km_run for a checked image already in the block (air 0: from the library, no serial check and
    no upload reply: k6_lib.h) */
 int km_tag_check(const uint8_t *a, unsigned code);
+/* Exact standalone live RAM envelope (API 1–2); typed KUL2 mutation. */
+int km_live_verify(const uint8_t *a, unsigned n);
+int km_live_lib_verify(const uint8_t *a, unsigned n);
 int km_capability_proof(const uint8_t record[16], const uint8_t nonce[16], uint8_t tag[8]);
 /* Run the last module again (Jeff, 2026-11-10: a key re-runs it instead of a resend). The image
    that ran is still at a (the core keeps it until the store is wanted again); this checks its

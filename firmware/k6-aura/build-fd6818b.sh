@@ -18,6 +18,28 @@ PYTHONPATH="$ROOT/tools" python3 -c 'import sys; from k6_feature_packs import va
 K6_OTA_SERVICE=${K6_OTA_SERVICE:-0}
 K6_SOTTO_SERVICE=${K6_SOTTO_SERVICE:-0}
 export K6_THEME K6_TX_PROFILE K6_OTA_SERVICE K6_SOTTO_SERVICE
+# Research opt-in: no implicit live or Scan DSP promotion. The live PTT
+# lease requires the independent watchdog; original-chip stock preservation
+# must not be combined with this experimental live host.
+K6_REMOTE_UI=${K6_REMOTE_UI:-${K6_LIVE_SERIAL:-0}}
+if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
+  case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Live host requires FD6818B" >&2; exit 2;; esac
+  case ,$FEATURES, in *,spilib,*) ;; *) echo "Live host requires SPI library" >&2; exit 2;; esac
+  [ "${K6_FD6818_STOCK_PRESERVE:-0}" = 0 ] || { echo "Live host not qualified on original FD6818" >&2; exit 2; }
+  [ "${K6_LEAN_TXDOG:-1}" = 1 ] || { echo "Live PTT requires watchdog" >&2; exit 2; }
+  K6_LEAN_TXDOG=1
+  export K6_LEAN_TXDOG
+fi
+if [ "$K6_REMOTE_UI" = 1 ]; then
+  [ "${K6_LIVE_SERIAL:-0}" = 1 ] || { echo "Remote UI requires live serial" >&2; exit 2; }
+fi
+if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
+  [ "${K6_SCAN_SERVICE:-1}" = 1 ] && [ "${K6_LIVE_SERIAL:-0}" = 1 ] && [ "$K6_REMOTE_UI" = 1 ] && [ "${K6_RAM0:-0}" = stack ] && [ "$K6_SOTTO_SERVICE" = 0 ] || { echo "Scan DSP requires Scan, live UI, RAM0 stack and no Sotto" >&2; exit 2; }
+  case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan DSP requires FD6818B" >&2; exit 2;; esac
+fi
+export K6_REMOTE_UI
+# Generated Scan overlays are intentionally applied only to clean Aura source.
+# Refuse reusing a previous Scan generation rather than silently changing ABI.
 
 case "$FEATURES" in
   *[!a-zA-Z0-9_,-]*) echo "Use a comma-separated list of Cargo features." >&2; exit 1 ;;
@@ -47,6 +69,10 @@ fi
   echo "checkout at $WORK is not pinned to $REV; preserve it and choose another AURA_FD6818B_REV" >&2
   exit 1
 }
+if [ -f "$WORK/src/app/pager.rs" ] && grep -q 'pub scan_iq:' "$WORK/src/app/pager.rs"; then
+  echo "Generated Aura already contains Scan DSP overlays; use a clean pinned checkout (preserve the old build)." >&2
+  exit 2
+fi
 if [ ! -f "$WORK/src/app/pager.rs" ]; then
   git -C "$WORK" apply "$HERE/aura-pager.patch"
   git -C "$WORK" apply "$HERE/aura-pager-fd6818b.patch"
@@ -152,6 +178,11 @@ python3 "$HERE/apply-configurable-fsk.py"
 python3 "$HERE/apply-fm-budget-gate.py"
 if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-font-subset.py"; fi
 python3 "$HERE/apply-live-serial.py"
+if [ "$K6_REMOTE_UI" = 1 ]; then python3 "$HERE/apply-remote-ui.py"; fi
+if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
+  python3 "$HERE/apply-scan-dsp-api.py"
+  python3 "$HERE/apply-module-remote-ui.py"
+fi
 python3 "$HERE/apply-display-profile.py"
 grep -q 'FD6818B FSK TBD' "$WORK/src/ui/pager.rs" || {
   echo "FD6818B overlay is missing from $WORK; inspect that checkout before building" >&2
@@ -172,6 +203,8 @@ mkdir -p "$WORK/lib"
 cp "$OUT/c-build/libsotto_k6.a" "$WORK/lib/libsotto_k6.a"
 PACK_CFG=""
 if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_live_serial"; fi
+if [ "$K6_REMOTE_UI" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_remote_ui"; fi
+if [ "${K6_SCAN_DSP:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_module_remote"; fi
 if [ "${K6_USER_STORE:-0}" = 1 ]; then
   python3 "$HERE/apply-user-store.py"
   python3 "$HERE/apply-user-restore.py"
@@ -305,6 +338,10 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
     exit 1
   fi
 done
+if [ "${K6_SCAN_DSP:-0}" = 1 ] && [ "$FLASH" -gt 122368 ]; then
+  echo "Scan DSP image needs $FLASH bytes; 512-byte release reserve limits it to 122368 bytes" >&2
+  exit 1
+fi
 if [ "$FLASH" -gt 122880 ]; then
   echo "image needs $FLASH bytes; KD32F328 application limit is 122880 bytes" >&2
   exit 1

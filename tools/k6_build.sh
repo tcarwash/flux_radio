@@ -139,7 +139,13 @@ if [ -n "${K6_CB:-}" ]; then
   CFLAGS="$CFLAGS $CB"
   echo "codebook in SPI flash: $CB"
 fi
-if [ "${K6_CONFIG_FSK:-0}" = 1 ]; then CFLAGS="$CFLAGS -DKM_LEVEL=24"; fi
+if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
+  CFLAGS="$CFLAGS -DKM_LEVEL=34 -DK6_SCAN_DSP_ABI"
+elif [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then
+  CFLAGS="$CFLAGS -DKM_LEVEL=25"
+elif [ "${K6_CONFIG_FSK:-0}" = 1 ]; then
+  CFLAGS="$CFLAGS -DKM_LEVEL=24"
+fi
 KM=
 KM_MODE=
 if [ "${K6_OTA_SERVICE:-1}" = 0 ]; then
@@ -254,6 +260,14 @@ if [ "${K6_SERIAL_LAB:-0}" = 1 ] || [ "${K6_SERIAL_IQ:-0}" = 1 ]; then
     LIBOBJS="$LIBOBJS $OUT/$unit.o"
   done
   fi
+fi
+if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
+  for unit in if_snapshot if_spectrum if_scan if_iq if_cic; do
+    $CC $CFLAGS -Oz -c "$ROOT/c/k6/$unit.c" -o "$OUT/$unit.o"
+    case " $LIBOBJS " in *" $OUT/$unit.o "*) ;; *) LIBOBJS="$LIBOBJS $OUT/$unit.o";; esac
+  done
+  $CC $CFLAGS -Oz -DK6_SCAN_DSP_HOST -DK6_MODULE_LEVEL=34 -c "$ROOT/c/k6/mod/surf.c" -o "$OUT/surf_host.o"
+  LIBOBJS="$LIBOBJS $OUT/surf_host.o"
 fi
 LIBOBJS="$LIBOBJS ${K6_LIBEXTRA:-}"
 # the images' memcpy family (c/k6/k6_mem.c): in the archive only, the bench links shim.c's

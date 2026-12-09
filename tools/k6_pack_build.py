@@ -106,6 +106,8 @@ def main():
     p.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
     p.add_argument('--tx-profile', type=validate_tx_profile, choices=TX_PROFILES, default=DEFAULT_TX_PROFILE)
     args = p.parse_args()
+    if os.environ.get('K6_SCAN_DSP') == '1':
+        p.error('Scan DSP is link-test-only until API34 pack/catalog admission is implemented')
     try:
         spec = json.loads(args.spec.read_text())
         policy = json.loads(POLICY.read_text())
