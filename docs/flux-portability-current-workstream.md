@@ -373,7 +373,7 @@ key PA or speaker. Host services have not been validated on physical
 UV-21 hardware or published as radio-installable signed modules.
 
 **Runtime cost:** U2M2 module UI, with existing live Designer themes:
-37,448 bytes flash, 14,208 bytes static RAM, leaving 23,992 bytes flash
+37,488 bytes flash, 14,208 bytes static RAM, leaving 23,952 bytes flash
 and 2,176 bytes RAM **before** stack and interrupts. Preserving 2 KiB
 runtime headroom is a narrow gate; new module services should avoid
 large static allocations. The 12 KiB shared module/SURF arena is
