@@ -1,0 +1,72 @@
+# Orange-backlit K6 V0.22 — physical original FD6818 hardware
+
+**Date:** 2026-12-08. **Status:** actual read-only diagnostic code
+executed; not a production Flux target, no transmit authorization assumed.
+
+Device: orange backlit, factory V0.22 K6; second All-In-One-Cable
+`usb-AIOC_All-In-One-Cable_2bbaa2ec-if04` currently ttyACM2, separate
+from the first FD6818B Flux K6. No opening of either radio.
+
+## Evidence and reproduction
+
+* Stock CPS ident `PROGRAMBF-K6PROU`, factory V0.22. Two identical
+  reads of all 64 KiB accessible through CPS, calibration unmodified.
+  Private snapshot `~/radio-backups/k6-orange-v022/cps-full-20261208-183057`.
+* KDH bootloader returns `AA 01 06 00 00 C4 14 EF`: valid
+  CRC-16/XMODEM handshake ACK. K6 application begins at 0x08002000,
+  not the UV-21's 0x08001000. On the spare AIOC, unpaced 1032-byte
+  package frame returned E1 even when the declared count was increased
+  from 1 to 113. Correct K6 package ACK was obtained by writing 32-byte
+  chunks with 500 μs spacing. The cause of this timing sensitivity has
+  not been characterized at the electrical/USB level. Keep pacing in
+  any future K6 AIOC flasher rather than calling E1 a chip mismatch.
+* Compiled one-page diagnostic `radios/k6/dumper` 911 bytes, SHA256
+  `ce036b7fb5f1baf400eebd60a17498037d2143e171d4f5d40ed6aebce4998a7e`.
+  It runs physically and prints banner `flux k6 dumper 1`.
+  An opt-in, SHA-gated and port-locked paced research flasher lives
+  in `tools/k6_boot_paced.py`; dry-run by default.
+* **RF register 0x00 reads 0x4819**, three times, confirming FD6818.
+  Jeff's upstream Blowfang K6 also read 0x4819, whereas our main Flux
+  K6 reads 0x4829 (FD6818B).
+* External NOR JEDEC `20 40 15` (2 MiB), same as Jeff's reference.
+  Its 95-glyph CRC-32s reproduce Jeff's documented values:
+  8×16 98F0C02B; 5×7 07ACB73C; 6×12 AFF16628.
+  These are direct physical readings; the screen controller itself
+  has not been independently identified. The SC5260 profile remains
+  a conservative preview assumption.
+* The 128 KiB MCU flash's first read contains the original 8 KiB
+  bootloader; page 0 of the application reads back as the 911-byte
+  diagnostic plus padding. Stock code remains in subsequent pages
+  (74 of the 120 app pages are nonblank, including our page).
+  The original **first application page is irrevocably missing from
+  this readback**, until reconstructed from a matching stock source
+  or independently recovered. Do not call this an exact V0.22 backup
+  or claim a factory restore path.
+* The NOR and MCU read tool is `tools/k6_orange_dump.py`. It sends
+  only T/I/F/S, validates every CRC and monotonically increasing
+  address, writes backups to private files, and compares two complete
+  passes. No RF register writes, RF TX, NOR writes or MCU writes.
+  See private `~/radio-backups/k6-orange-v022/firmware-full-20261208-1852`.
+
+## Candidate original-chip firmware baseline (no physical flash)
+
+Original Aura master pinned at
+`edf3b98c3528f909b0e0f4dda80142a70c194ff0`, isolated worktree
+`/storage5/dev/aura-k6-fd6818-reference-20261208`.
+`cargo +stable build --release --target thumbv6m-none-eabi --offline`
+successfully produced a 115,236-byte binary, leaving 7,644 bytes
+under the nominal 122,880-byte application cap. This is an unmodified
+upstream *reference*, not Flux. The local K6 emulator with FD6818
+register-zero model and a copy of the radio's SPI flash ran 900,000
+instructions without a CPU fault, produced 1,060 LCD SPI operations,
+and issued 41 RF register writes **in simulation only**. The
+emulator does not validate the real RF/audio pins. Do not flash the
+unmodified image to the radio without a separate validation decision.
+
+Next firmware work: port common Flux host code to the pinned original
+FD6818 driver, preserve the distinct RF capability/ABI gates, measure
+headroom, then validate an RX-only minimal image and physical screen.
+Do **not** use an FD6818B build merely because the device says K6.
+
+The original Flux K6 and the UV-21 are intentionally excluded from
+this worktree and from all bench calls.
