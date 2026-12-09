@@ -419,3 +419,44 @@ production RF service still needs an actual asynchronous tune/sample state
 machine and ownership arbitration. No production firmware build inputs changed.
 
 Cortex-M0 scheduler object: 676 bytes text, zero data/BSS, before linking.
+
+### Nonblocking RF scan and cooperative resource ownership
+
+`c/common/flux_lease.h` provides allocation-free, all-or-nothing leases for
+receiver, audio, display and shared bus. A monotonically allocated ticket
+identifies each ownership group; stale tickets and partial releases fail.
+ID exhaustion fails closed. The arbiter is serialized and cooperative, not
+an IRQ lock, security boundary, preemption mechanism or hardware enforcer.
+Every hardware client must participate before resource protection is effective.
+There is no priority inheritance or automatic TX/foreground takeover.
+
+`c/common/flux_scan_async.h` holds RF ownership across a sweep, tunes once,
+returns control to the scheduler while settling, then samples on a later poll.
+It never invokes the blocking wait adapter. Optional bus leases cover only
+individual tune/sample/restore calls, leaving the bus free during settling.
+The caller must arrange a board-specific snapshot under ownership and supply a
+restoration callback. Completion/cancellation restores the receiver before
+releasing ownership; failed restoration retains the receiver lease for retry.
+Poll intervals must obey wrapping 32-bit clock rules. The caller validates
+board frequency ranges, and the existing synchronous tune and read adapter
+must itself be bounded; it cannot yet report hardware I/O errors. No TX path
+or production foreground preemption is introduced.
+
+The virtual display preview uses the new state machine and advances a virtual
+clock externally. The timing lab split strategy now runs the actual virtual
+receiver and scan state machine, with LCD and RF using the same cooperative
+bus lease. It reproduces the previous modeled 265 bins, 400 LCD tiles, 500
+audio jobs, 100 input jobs and no missed deadlines in the default scenario.
+The blocking comparison still uses an assumed blocking cost. No physical bus,
+real audio, interrupt contention or hardware timing is measured.
+
+Validation: 67 focused regression tests passed; ASan/UBSan passed the native
+lease/scan test. A before/after comparison of 1,458 virtual sweep rows across
+scenes, signal levels, settling/dwell/filter parameters and clock wraps was
+byte-identical. The Cortex-M0 wrapper around K6-adapter begin/poll/cancel is
+754 B text and zero static writable data/BSS, before linking; caller-owned
+state costs RAM when instantiated. Existing surf (9060 B), surfauto (9288 B),
+and surfkeys (9288 B) rebuilt with identical SHA-256 to the prior checkpoint.
+The new path is not linked into production firmware. Next: integrate a
+host-level owner and explicit foreground handoff/restore with a real board
+adapter; add fault-reporting and measured callback bounds before deployment.

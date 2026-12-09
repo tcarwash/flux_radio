@@ -51,7 +51,7 @@
 <label>Audio workload<select id="audio"><option value="1">2 ms periodic service</option><option value="0">Disabled</option></select></label>
 <label>Receiver settling strategy<select id="split"><option value="1">Split tune / wait / sample</option><option value="0">Blocking per bin</option></select></label>
 <dl id="schedule-facts"></dl>
-<p class="note">Independent one-second timing model using selected display, tile height, SPI rate and scan dwell. CPU work costs are illustrative, RF and LCD resources assumed independent. No actual audio, bus contention or hardware timing measurement.</p>
+<p class="note">Independent one-second timing model using selected display, tile height, SPI rate and scan dwell. CPU work costs are illustrative, RF and LCD use cooperative bus ownership; no physical bus contention or actual audio/hardware timing measurement.</p>
 <p id="error" role="alert"></p><p class="note">All non-K6 profiles are synthetic. UV-21 specifications are intentionally not assumed.</p>
 </section></div></main>
 <script>
