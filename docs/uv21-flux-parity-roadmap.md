@@ -124,3 +124,33 @@ UV-21 HAL integration. Keep the original custom bring-up image.
    U2M coexistence, and theme/backlight behavior.
 4. K6 regression tests plus UV-21 physical RX-only smoke test;
    commit changes by feature and flash only after verification.
+
+### P0 first slice: new candidate, physical test pending
+
+Shared code in c/common/flux_vfo.c and flux_vfo.h defines two receive-only
+VFOs, bounded step changes and six-digit keypad frequency edits, with
+MENU confirmation, EXIT cancellation, '#' backspace and invalid-band
+rejection. No UV-21 driver duplication and no heap allocation.
+
+The UV-21 home screen now uses that shared state and the existing
+receive-only RF adapter:
+
+- A/B key: select VFO A (default 439.500 MHz) or B (146.520 MHz).
+- VFO/MR key: toggle TUNE versus MENU navigation. UP/DOWN tunes only
+  in TUNE; otherwise UP/DOWN navigate the app menu.
+- * key: cycle 5 kHz, 10 kHz and 25 kHz tuning increments.
+- Numeric keys: six digits MMMmmm enter a candidate frequency.
+  MENU saves after all six valid digits; '#' backspaces and EXIT cancels.
+- EXIT from Flux starts SURF at the selected VFO frequency. Long 0
+  returns from SURF and adopts its current center into the selected VFO.
+  U2M module handoff uses the current selected frequency.
+
+The first allowed RX windows are 108–174, 220–260 and 400–520 MHz,
+matching the earlier bounded scan interface. This is not a claim that
+the physical receiver is calibrated across every window. Numeric
+entry is 1 kHz resolution; VFO state is RAM-only.
+
+The radio still runs the previously validated theme firmware.
+Do not flash a new VFO candidate until emulator tests and real RX
+bring-up gates pass. This completes frequency editing, NOT the
+full P0 app shell, audio, settings and memories milestones.

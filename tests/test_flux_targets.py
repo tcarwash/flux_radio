@@ -37,6 +37,10 @@ def test_registry_matches_k6_and_display_profiles():
     assert reg["uv21"]["physical_evidence"]["rf_id"] == "4829"
     assert reg["uv21"]["display_profile"] == "uv21"
     assert reg["uv21"]["flash_allowed"] is False
+    assert reg["uv21"]["vfo"]["engine"] == "shared-flux-vfo-v1"
+    assert reg["uv21"]["vfo"]["vfos"] == 2
+    assert reg["uv21"]["vfo"]["physical_tested"] is False
+    assert reg["uv21"]["vfo"]["tx_enabled"] is False
     assert reg["uv21"]["color_themes"]["presets"] == [
         "flux-dark","amber","arctic","contrast"]
     assert reg["uv21"]["color_themes"]["selection"] == "runtime-ram"

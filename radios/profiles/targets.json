@@ -86,6 +86,34 @@
         "scope": "native Flux screens and shared widgets; upstream SURF retains its colors",
         "persists_after_reboot": false,
         "custom_palette_upload": false
+      },
+      "vfo": {
+        "engine": "shared-flux-vfo-v1",
+        "vfos": 2,
+        "step_hz": [
+          5000,
+          10000,
+          25000
+        ],
+        "direct_entry": "six-digit MMMmmm MHz",
+        "frequency_persists_after_reboot": false,
+        "emulator_tested": true,
+        "physical_tested": false,
+        "tx_enabled": false,
+        "rx_ranges_hz": [
+          [
+            108000000,
+            174000000
+          ],
+          [
+            220000000,
+            260000000
+          ],
+          [
+            400000000,
+            520000000
+          ]
+        ]
       }
     },
     {

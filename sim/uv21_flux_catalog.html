@@ -58,3 +58,33 @@ firmware and synthetic RF. No hardware is written. K6 modules are not compatible
   }
 })().catch(e=>document.getElementById('flux-module-output').textContent=String(e));
 </script>
+<style>
+/* Upstream SURF control descriptions are not correct for the native Flux home. */
+.help {display:none}
+#flux-vfo-guide{border-top:1px solid #33505c;margin-top:12px;padding-top:12px}
+#flux-vfo-guide strong{color:#8be8ee}
+#flux-vfo-guide p{margin:6px 0;font-size:12px}
+</style>
+<script>
+(function(){
+  document.title='Flux UV-21 · Real-image emulator';
+  const hints={
+    VM:'Toggle native VFO tuning versus menu navigation (V)',
+    AB:'Switch VFO A/B (A)',
+    UP:'Tune one step in VFO TUNE mode, otherwise move menu selection (↑)',
+    DOWN:'Tune one step down or move menu selection (↓)',
+    MENU:'Open selected option, or commit six entered frequency digits (Enter)',
+    EXIT:'Cancel frequency entry, close child screen or enter SURF (Esc)',
+    '*':'Cycle 5/10/25 kHz step',
+    '#':'Delete last frequency-entry digit',
+  };
+  for(const [key,title] of Object.entries(hints)) {
+    const b=document.querySelector('button[data-key="'+key+'"]');
+    if(b)b.title=title;
+  }
+  const guide=document.createElement('div');
+  guide.id='flux-vfo-guide';
+  guide.innerHTML='<strong>Flux RX VFO controls</strong><p>A/B selects VFO; VFO/MR switches menu/tune control. The arrows tune in TUNE mode; * changes the step. Type six digits (example: 162550), MENU to save, # to backspace or EXIT to cancel. EXIT from home enters SURF; hold 0 to return to Flux.</p><p>All RF activity in this emulator is simulated. These controls never transmit or flash hardware.</p>';
+  document.querySelector('#flux-catalog')?.append(guide);
+})();
+</script>

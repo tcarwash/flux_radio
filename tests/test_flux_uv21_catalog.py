@@ -92,7 +92,10 @@ def test_uv21_web_catalog_runs_real_modules():
                     raise AssertionError("emulator startup timeout")
                 time.sleep(.1)
         assert state["error"] is None and state["running"]
-        assert "Flux UV-21 · native U2M catalog" in http(base,"/")
+        homepage=http(base,"/")
+        assert "Flux UV-21 · native U2M catalog" in homepage
+        assert "Flux RX VFO controls" in homepage
+        assert "Type six digits" in homepage
         profile=http(base,"/api/flux/build")
         assert profile["image_bytes"]==result["flash_bytes"]
         assert profile["flashed"] is False
