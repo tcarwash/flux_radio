@@ -17,6 +17,7 @@ void k6_if_scan_levels(k6_complex16_t *x,uint8_t *levels){
   levels[i]=(uint8_t)(v<0?0:v);
  }
 }
+#ifndef K6_SCAN_LEVELS_ONLY
 int k6_if_scan_frame(const k6_api_t *api,k6_if_scan_frame_t *frame,unsigned ratio){
  if(!api||!frame||(ratio!=4&&ratio!=8&&ratio!=16&&ratio!=32))return -3;
  if(km_power_switch_off())return -2;
@@ -40,3 +41,4 @@ done:
  REG(AHB)=ahb;
  return rc;
 }
+#endif
