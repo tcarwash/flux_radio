@@ -27,7 +27,21 @@ def apply(root):
     replace(surf, 'umod_service() || umod_sotto_requested()', 'umod_service() || status_requested')
     replace(surf, '    sotto_say_last();\n', '')
     replace(surf, '  uint32_t hz, listen_s;\n', '')
-    replace(surf, '  if (umod_pending()) {', '  if (umod_pending()) {\n    status_requested=0;')
+    # A module request may arrive while the native Flux front page owns the
+    # display. Enter the existing module session *before* starting SURF so
+    # the first 'um b' receives its acknowledgment without a race.
+    replace(surf, '  px_open = 0;\n  uv_api_t api =',
+            '  px_open = 0;\n'
+            '  if (umod_pending()) {\n'
+            '    home_hz = start_hz;\n'
+            '    umod_run_session(&um_api, surf_check_power_off);\n'
+            '    return start_hz;\n'
+            '  }\n'
+            '  uv_api_t api =')
+
+    replace(surf, '  if (umod_pending()) {\n    home_hz = cen ? cen : start_hz;',
+            '  if (umod_pending()) {\n    status_requested=0;\n'
+            '    home_hz = cen ? cen : start_hz;')
     s = surf.read_text()
     a = s.index('  if (umod_take_sotto(')
     b = s.index('  wake_hz = api.wake_hz;', a)
@@ -36,6 +50,16 @@ def apply(root):
     flux_uv21_home(cen ? cen : start_hz);
   }
 ''' + s[b:])
+    # The stock setting is only 0-4 (always, 5, 10, 15, 20 seconds).
+    # Keep SPI flash read-only and use a longer RAM-only Flux default.
+    main = base / "main.c"
+    replace(main, '#include "hw.h"', '#include "hw.h"\n#include "flux_panel.h"')
+    replace(main, '  surf_backlight_time = nor_read_backlight_setting();',
+            '  (void)nor_read_backlight_setting(); /* preserved on SPI, not used */\n'
+            '  surf_backlight_time = 12u; /* 12 x 5 s = 60 s; 0 = always */')
+    replace(main, '  for (;;) {\n    uint32_t cen = surf_run(start);',
+            '  flux_uv21_home(start); /* native Flux front page on boot */\n'
+            '  for (;;) {\n    uint32_t cen = surf_run(start);')
     umod = base / "umod.c"
     s = umod.read_text()
     a = s.index('  } else if (len[1] == 1 && cmd[0] == \'s\') {')

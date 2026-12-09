@@ -7,6 +7,8 @@
 #include "../../../c/common/flux_input.h"
 #include "../../../c/common/flux_widgets.h"
 
+extern uint32_t surf_backlight_time; /* runtime-only, 5-second units */
+
 const flux_display_caps_t flux_uv21_display={LCD_W,LCD_H,FLUX_PIXEL_RGB565,6,10};
 static void fill(void *ctx,flux_rect_t r,uint16_t color) {
     (void)ctx;
@@ -53,23 +55,60 @@ static void rx_status_draw(uint32_t hz, int dbm) {
     (void)flux_display_status(&flux_uv21_display,&flux_uv21_panel,&view);
 }
 
-static void home_draw(unsigned selected) {
-    static const char *const names[]={"RX STATUS","WATERFALL","RADIO INFO","RETURN SURF"};
-    fill(0,(flux_rect_t){0,0,LCD_W,LCD_H},
-         flux_display_color(&flux_uv21_display,FLUX_UI_BG));
-    (void)flux_display_text(&flux_uv21_display,&flux_uv21_panel,
-        (flux_rect_t){0,0,LCD_W,18},"FLUX RADIO",
-        FLUX_UI_ACCENT,FLUX_UI_BG);
-    for(unsigned i=0;i<4;i++) {
+static const char *light_label(void) {
+    if(!surf_backlight_time)return "LIGHT: ALWAYS";
+    if(surf_backlight_time==6u)return "LIGHT: 30 SEC";
+    if(surf_backlight_time==24u)return "LIGHT: 120 SEC";
+    return "LIGHT: 60 SEC";
+}
+
+static void home_signal(int dbm) {
+    const uint16_t bg=flux_display_color(&flux_uv21_display,FLUX_UI_BG);
+    const uint16_t fg=flux_display_color(&flux_uv21_display,FLUX_UI_TEXT);
+    char label[]="RSSI -000 dBm";
+    label[5]=dbm<0?'-':'+';
+    dec3(label+6,(uint32_t)(dbm<0?-dbm:dbm));
+    fill(0,(flux_rect_t){0,57,LCD_W,22},bg);
+    text_draw(7,57,label,fg,bg,1);
+    /* Relative on-screen strength, not a calibrated S-unit reading. */
+    int n=(dbm+130)*3;
+    uint8_t level=(uint8_t)(n<0?0:n>255?255:n);
+    (void)flux_widget_meter(&flux_uv21_display,&flux_uv21_panel,
+                            (flux_rect_t){7,71,LCD_W-14,5},level);
+}
+
+static void home_draw(uint32_t hz,int dbm,unsigned selected) {
+    static const char *const names[]={
+        "RX STATUS","WATERFALL","DEVICE INFO","ENTER SURF",0
+    };
+    const uint16_t bg=flux_display_color(&flux_uv21_display,FLUX_UI_BG);
+    const uint16_t fg=flux_display_color(&flux_uv21_display,FLUX_UI_TEXT);
+    const uint16_t accent=flux_display_color(&flux_uv21_display,FLUX_UI_ACCENT);
+    const uint16_t bar=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_BG);
+    const uint16_t dim=flux_display_color(&flux_uv21_display,FLUX_UI_MUTED);
+    fill(0,(flux_rect_t){0,0,LCD_W,LCD_H},bg);
+    fill(0,(flux_rect_t){0,0,LCD_W,18},bar);
+    text_draw(6,4,"FLUX",0xffffu,bar,1);
+    /* Three compact signal bars echo the Flux mark. */
+    fill(0,(flux_rect_t){39,11,3,4},0xffffu);
+    fill(0,(flux_rect_t){45,7,3,8},0xffffu);
+    fill(0,(flux_rect_t){51,3,3,12},0xffffu);
+    text_draw(75,4,"UV21 RX",0xffffu,bar,1);
+    char freq[]="000.000";
+    dec3(freq,hz/1000000u);dec3(freq+4,hz/1000u%1000u);
+    text_draw(8,26,freq,fg,bg,2);
+    text_draw(84,34,"MHz",accent,bg,1);
+    text_draw(8,48,"VFO A  /  FM",dim,bg,0);
+    home_signal(dbm);
+    for(unsigned i=0;i<5;i++) {
         const int chosen=i==selected;
-        (void)flux_display_text(&flux_uv21_display,&flux_uv21_panel,
-            (flux_rect_t){0,(uint16_t)(30+i*24),LCD_W,20},names[i],
-            chosen ? FLUX_UI_SELECTED_TEXT:FLUX_UI_TEXT,
-            chosen ? FLUX_UI_SELECTED_BG:FLUX_UI_BG);
+        const uint16_t rowbg=chosen ? bar:bg;
+        const uint16_t rowfg=chosen ? 0xffffu:fg;
+        const unsigned y=83u+i*14u;
+        fill(0,(flux_rect_t){3,(uint16_t)y,LCD_W-6,13},rowbg);
+        text_draw(9,y+1u,i==4 ? light_label():names[i],rowfg,rowbg,1);
     }
-    (void)flux_display_text(&flux_uv21_display,&flux_uv21_panel,
-        (flux_rect_t){0,137,LCD_W,16},"MENU: OPEN EXIT:SURF",
-        FLUX_UI_MUTED,FLUX_UI_BG);
+    text_draw(4,150,"MENU OPEN   EXIT SURF",dim,bg,0);
 }
 
 static void info_draw(void) {
@@ -166,27 +205,48 @@ finished:
 void flux_uv21_home(uint32_t hz) {
     const flux_rf_t rf={0};
     unsigned selected=0,screen=0;
-    uint32_t start=uptime_ticks(),last_sample=0;
-    int dbm=-174;
+    uint32_t last_sample=uptime_ticks(),light_at=last_sample;
+    /* Home is an actual VFO readout: tune before opening the native page. */
+    flux_rf_tune_rx(&rf,hz,FLUX_RF_WIDE);
+    int dbm=flux_rf_rssi_dbm(&rf);
     gpio_set(LCD_BL,1);
-    home_draw(selected);
+    surf_note_activity();
+    home_draw(hz,dbm,selected);
     con_puts("flux home");con_nl();
-    while((uint32_t)(uptime_ticks()-start)<600000u) { /* 60 s failsafe */
+    for(;;) { /* explicit EXIT/SURF; power switch still honored */
         surf_check_power_off();
+        /* A serial U2M request needs the shared SURF module arena. Return
+         * control to its existing upload/session dispatcher without losing
+         * the request; the browser emulator and cable use the same path. */
+        if(umod_service())return;
         keys_poll();
         key_event_t key;
         while(keys_pop(&key)) {
             surf_note_activity();
+            light_at=uptime_ticks();
+            gpio_set(LCD_BL,1);
             flux_key_event_t e=portable_key(key);
             if(e.kind!=FLUX_KEY_PRESS && e.kind!=FLUX_KEY_REPEAT)continue;
             if(e.key==FLUX_KEY_EXIT) {
                 if(screen==0) return;
-                screen=0;home_draw(selected);
+                screen=0;home_draw(hz,dbm,selected);
             } else if(screen==0 && (e.key==FLUX_KEY_UP || e.key==FLUX_KEY_DOWN)) {
-                selected=(selected+(e.key==FLUX_KEY_UP ? 3u : 1u))%4u;
-                home_draw(selected);
+                selected=(selected+(e.key==FLUX_KEY_UP ? 4u : 1u))%5u;
+                home_draw(hz,dbm,selected);
             } else if(screen==0 && e.key==FLUX_KEY_MENU) {
                 if(selected==3)return;
+                if(selected==4) {
+                    surf_backlight_time=surf_backlight_time==12u?0u:
+                        surf_backlight_time==0u?6u:
+                        surf_backlight_time==6u?24u:12u;
+                    surf_note_activity();
+                    gpio_set(LCD_BL,1);
+                    home_draw(hz,dbm,selected);
+                    con_puts("flux backlight");
+                    con_kv_dec("seconds",surf_backlight_time*5u);
+                    con_nl();
+                    continue;
+                }
                 screen=selected==0 ? 1u:(selected==1 ? 3u:2u);
                 if(screen==1) {
                     flux_scan_t scan;
@@ -197,12 +257,12 @@ void flux_uv21_home(uint32_t hz) {
                         con_kv_hex("hz",hz,8);
                         con_kv_hex("dbm",(uint32_t)dbm&0xffffu,4);
                         con_nl();
-                    } else { screen=0;home_draw(selected); }
+                    } else { screen=0;home_draw(hz,dbm,selected); }
                 } else if(screen==3) {
                     /* The scanner owns RF and LCD until it returns, then SURF
                      * or the home shell can safely retune/repaint. */
                     flux_uv21_spectrum(hz);
-                    screen=0;home_draw(selected);
+                    screen=0;home_draw(hz,dbm,selected);
                 } else {
                     info_draw();con_puts("flux device");con_nl();
                 }
@@ -214,9 +274,17 @@ void flux_uv21_home(uint32_t hz) {
             int next=flux_rf_rssi_dbm(&rf);
             if(next!=dbm) {dbm=next;rx_status_draw(hz,dbm);}
         }
+        if(screen==0 && (uint32_t)(now-last_sample)>=3000u) {
+            last_sample=now;
+            int next=flux_rf_rssi_dbm(&rf);
+            if(next!=dbm) {dbm=next;home_signal(dbm);}
+        }
+        /* The Flux foreground screen obeys the same configurable inactivity
+         * timer as SURF. Never modify the factory SPI settings record. */
+        if(surf_backlight_time && (uint32_t)(now-light_at)>=
+           surf_backlight_time*50000u)gpio_set(LCD_BL,0);
         delay_ms(10);
     }
-    con_puts("flux home timeout");con_nl();
 }
 
 /* Backwards-compatible callable one-shot diagnostic, now routed through

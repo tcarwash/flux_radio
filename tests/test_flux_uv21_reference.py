@@ -16,7 +16,7 @@ def test_lean_reference_boot_and_modules():
         pytest.skip("set FLUX_UV21_REFERENCE to the pinned upstream checkout")
     result = uv21.build(source)
     assert not result["sotto_enabled"] and not result["flash_allowed"]
-    assert result["flash_bytes"] < 30000
+    assert result["flash_bytes"] < 33000
     script = r"""
 import pathlib,subprocess,sys,struct
 from sim.uv21 import board
@@ -26,9 +26,12 @@ image=p.read_bytes()
 nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
 syms={l.split()[2]:int(l.split()[0],16) for l in nm.splitlines() if len(l.split())==3}
 assert not any(n.startswith(('uv21_sotto','sp_init','sp_play','sp_packet')) for n in syms)
-from test_uv21_mod import radio,send,upload,MOD,signed,uv21mod
+from test_uv21_mod import send,upload,MOD,signed,uv21mod
 from test_uv21_surf import until,wait
-b=radio((picmod.key_image(image,board.KEY),syms))
+b=board.UV21Board(picmod.key_image(image,board.KEY),syms)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+m,out=until(b,'flux home',5)
+assert m,out[-400:]
 got,_=send(b,'um s 1A46B680 0001')
 assert got.startswith('um bad sotto-disabled')
 got,_=send(b,'um ?',r'um abi=\S+ room=\S+')
@@ -39,12 +42,11 @@ assert ret==0x4829
 assert 'flux_display_status' in syms and 'flux_uv21_status' in syms
 b=board.UV21Board(image,syms,band=[board.Station('test',439500000,-70)],noise_db=0)
 assert 'boot done' in b.run(until='boot done',limit=300000000)
-wait(b,.5)
-b.tap('0',1.3)
 m,out=until(b,r'flux home',5)
 assert m,out[-600:]
 wait(b,.5)
-assert b.lfb[35][120]==0x24af and b.lfb[5][120]==0x08c4
+assert b.lfb[35][120]==0x08c4 and b.lfb[5][120]==0x24af
+assert any(px != 0x08c4 for row in b.lfb[26:46] for px in row[8:80])
 b.tap('MENU',.15)
 m,out=until(b,r'flux status hz=([0-9a-f]+) dbm=([0-9a-f]+)',4)
 assert m,out[-600:]
@@ -96,3 +98,47 @@ def test_uv21_bundle_is_reproducible_and_nonflashing(tmp_path):
     assert __import__("json").loads((tmp_path/"image"/"receipt.json").read_text())["abi"]=="U2M"
     with pytest.raises(ValueError,match="already exists"):
         uv21.bundle(source,tmp_path/"image")
+
+
+def test_uv21_backlight_starts_60s_and_cycles_without_flash_writes():
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE")
+    result=uv21.build(source)
+    script=r"""
+import pathlib,subprocess,sys,struct
+from sim.uv21 import board
+from test_uv21_surf import until,wait
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={l.split()[2]:int(l.split()[0],16) for l in nm.splitlines() if len(l.split())==3}
+b=board.UV21Board(p.read_bytes(),syms)
+b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+def light():return struct.unpack('<I',b.mu.mem_read(syms['surf_backlight_time'],4))[0]
+assert light()==12,light()  # 60 seconds, regardless of stock NOR setting
+assert b.pins.out(board.F,7)
+# Exercise five seconds of virtual time using an injected RAM-only policy:
+# this checks the foreground timer without simulating a whole minute.
+b.mu.mem_write(syms['surf_backlight_time'],struct.pack('<I',1))
+wait(b,5.6)
+assert not b.pins.out(board.F,7)
+# Any key relights the LCD, and can still navigate the Flux menu.
+b.tap('UP',.15)
+wait(b,.2)
+assert b.pins.out(board.F,7)
+b.mu.mem_write(syms['surf_backlight_time'],struct.pack('<I',12))
+# UP at first menu entry wraps directly to backlight on the fifth row
+wait(b,.15)
+for expected in (0,6,24,12):
+    b.tap('MENU',.15)
+    m,out=until(b,r'flux backlight seconds=(\d+)',3)
+    assert m,(expected,out[-400:])
+    assert light()==expected,(expected,light())
+    wait(b,.15)
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
+b.tap('EXIT',.15)
+assert until(b,r'surf 70cm 439\.500',5)[0]
+"""
+    subprocess.run([sys.executable,"-c",script,result["image"]],
+                   cwd=source,check=True,timeout=70)

@@ -621,3 +621,31 @@ startup-page restoration and live-module signing are incomplete. Existing
 bundle directories are never overwritten. This is suitable for offline
 review, emulator inspection and manual, explicitly authorized bench flashing;
 it is not a safe unattended installer or a firmware release package.
+
+
+### UV-21 Flux first-screen / backlight pass
+
+After the first physical full-port boot showed upstream SURF rather than the
+Flux identity, the UV-21 overlay now launches the native **Flux RX dashboard
+at boot**. Its dark RGB565 presentation uses the shared Flux palette, a
+large 439.500 MHz frequency line, receive-only status and RSSI/meter, and
+menu entries for RX STATUS, WATERFALL, DEVICE INFO, ENTER SURF and BACKLIGHT.
+SURF remains the established full receiver: select ENTER SURF or press
+EXIT from Flux to reach it. Holding 0 in SURF returns to Flux. Serial module
+uploads are serviced from either screen and still use the existing guarded
+SURF U2M loader; there is no transmit or SPI flash write.
+
+The upstream factory settings byte supports only 0 (always on) or 1-4
+(5/10/15/20 seconds); with the radio's factory setting 1 the display
+backlight turned off after about 5 seconds. Flux leaves the factory setting
+untouched and defaults to **60 seconds** in RAM (12 x 5-second ticks). On
+the Flux dashboard use UP/DOWN to highlight BACKLIGHT, then MENU to cycle
+60 seconds -> ALWAYS -> 30 seconds -> 120 seconds -> 60 seconds. The chosen
+timeout applies to both the Flux front page and SURF, with keypad events
+waking the screen and resetting inactivity for the current boot. It intentionally does not
+persist across power cycles; an eventual settings store must use a separate,
+safely designed settings migration rather than overwriting factory SPI flash.
+
+The original 29,724-byte first-flashed firmware remains available for
+recovery. This updated image is a new, separately tested candidate and
+must not be described as running on the physical UV-21 until flashed.
