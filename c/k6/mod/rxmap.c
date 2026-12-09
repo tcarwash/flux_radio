@@ -35,6 +35,7 @@
 #define K6_MODULE_OPT z
 #include "../k6_mod.h"
 #include "../../common/flux_rxmap_core.h"
+#include "../flux_k6_rx_backend.h"
 #include "k6ui.h"
 #ifndef K6_NAME
 #define K6_NAME "RX MAP"   /* its name in the MENU list (a file that includes this one may set its own) */
@@ -134,13 +135,13 @@ static void say0(const k6_api_t *api, char *line, char *p) {
   api->say(line);
 }
 
-static int rssi(const k6_api_t *api) { return KM_RSSI_DBM(api->fd_read(0x67)); }
+static int rssi(const k6_api_t *api) { return flux_bk_rx_signal_dbm(api); }
 
 static int key(const k6_api_t *api) { return api->level >= 4 ? api->key_poll() : api->key_down(); }
 
 /* a proper read: tune, wait full_us, the mean of 4 reads 1 ms apart */
-static int full(const k6_api_t *api, const par_t *q, uint32_t hz) {
-  return flux_rxmap_full((const radio_api_t *)api,hz,q->wide,q->full_us);
+static int full(const flux_rx_hal_t *rx, const par_t *q, uint32_t hz) {
+  return flux_rxmap_full(rx,hz,q->wide,q->full_us);
 }
 static int cancel_rxmap(void *ctx) {
   return key((const k6_api_t *)ctx);
@@ -158,10 +159,11 @@ static char ch(uint8_t v) {
 }
 
 /* wait (up to 30 s) for the sender's own carrier on the pager frequency to drop */
-static int clear(const k6_api_t *api, const par_t *q) {
+static int clear(const k6_api_t *api, const flux_rx_hal_t *rx,
+                 const par_t *q) {
   uint32_t t0 = api->ms();
   char line[64], *p;
-  int r = full(api, q, api->rx_hz());
+  int r = full(rx, q, api->rx_hz());
   if (r <= CLEAR_DBM) return 0;
   p = put(line, "rxmap: waiting for the carrier to drop, ");
   p = sdec(p, r);
@@ -194,7 +196,8 @@ static void bar(ui_t *u, uint8_t *wf, const par_t *q, uint32_t b, int pk, int fl
   if (u->on) u->api->lcd_wf(wf, KM_WF_ROWS, 0);
 }
 
-static int map(const k6_api_t *api, const par_t *q, uint8_t *mem, uint32_t room, ui_t *u) {
+static int map(const k6_api_t *api, const flux_rx_hal_t *rx,
+               const par_t *q, uint8_t *mem, uint32_t room, ui_t *u) {
   uint8_t *fl = mem, *pk = mem + q->nbins, *at = mem + 2 * q->nbins;
   uint8_t *wf = mem + ((3u * q->nbins + 3) & ~3u);
   uint32_t b, s, f0 = q->lo_hz, t0 = api->ms();
@@ -205,7 +208,7 @@ static int map(const k6_api_t *api, const par_t *q, uint8_t *mem, uint32_t room,
   for (b = 0; b < q->nbins; b++, f0 += q->bin_hz) {
     flux_rxmap_bin_t measure;
     int rc=flux_rxmap_measure_bin(
-        (const radio_api_t *)api,f0,q->step_hz,q->nsteps,
+        rx,f0,q->step_hz,q->nsteps,
         q->wide,q->quick_us,q->full_us,cancel_rxmap,(void *)api,&measure);
     if(rc)return rc;
     pk[b] = st8(measure.peak_dbm);
@@ -290,7 +293,8 @@ typedef struct {
   uint32_t zsum;
 } pt_t;
 
-static int cal(const k6_api_t *api, const par_t *q, uint8_t *mem, uint32_t room, ui_t *u) {
+static int cal(const k6_api_t *api, const flux_rx_hal_t *rx,
+               const par_t *q, uint8_t *mem, uint32_t room, ui_t *u) {
   pt_t *pt = (pt_t *)mem;
   uint32_t i, k, t0 = api->ms(), last = 0;
   int ev = 0, seen = 0;
@@ -301,7 +305,7 @@ static int cal(const k6_api_t *api, const par_t *q, uint8_t *mem, uint32_t room,
   for (i = 0; i < q->ncal; i++) pt[i].floor = 255, pt[i].n = 0, pt[i].sum = 0, pt[i].zsum = 0, pt[i].max = 0;
   for (k = 0; k < 3; k++)
     for (i = 0; i < q->ncal; i++) {
-      uint8_t r = st8(full(api, q, q->cal_hz[i]));
+      uint8_t r = st8(full(rx, q, q->cal_hz[i]));
       if (r < pt[i].floor) pt[i].floor = r;
     }
   p = put(line, "C");
@@ -321,8 +325,8 @@ static int cal(const k6_api_t *api, const par_t *q, uint8_t *mem, uint32_t room,
       pt_t *x = &pt[i];
       int r, z;
       if (key(api)) return -2;
-      r = full(api, q, q->cal_hz[i]);
-      z = api->fd_read(0x63);
+      r = full(rx, q, q->cal_hz[i]);
+      z = rx->noise_diagnostic(rx->ctx);
       if (r >= dbm8(x->floor) + q->det_db) {
         x->sum += r, x->zsum += (uint32_t)(z & 0xFFFF), x->n++;
         if (st8(r) > x->max) x->max = st8(r);
@@ -355,13 +359,15 @@ static int cal(const k6_api_t *api, const par_t *q, uint8_t *mem, uint32_t room,
 }
 
 int k6_main(const k6_api_t *api) {
+  flux_rx_hal_t rx;
   ui_t *u;
   par_t q;
   uint8_t *mem, *d = (uint8_t *)&q;
   const volatile uint8_t *src = (const volatile uint8_t *)&PAR;
   uint32_t room = 0, i;
   int r;
-  if (api->level < 2) return -3;
+  if (!flux_k6_rx_bind((const radio_api_t *)api,&rx,
+                       FLUX_RX_SCAN|FLUX_RX_NOISE_DIAG)) return -3;
   for (i = 0; i < sizeof q; i++) d[i] = src[i];
   if (q.mode > 1 || q.full_us < 1000 || (q.mode == 0 && (!q.nbins || !q.nsteps || q.nsteps > 127)))
     return -11;
@@ -375,8 +381,9 @@ int k6_main(const k6_api_t *api) {
     if (!q.mode) ui_put(ui_dec(ui_put(p, "+"), ui_udiv(q.nbins * q.bin_hz, 1000000u), 1), "M");
     ui_begin(u, api, t, q.mode ? "WAITING FOR CARRIERS" : "SWEEPING  KEY: STOP");
   }
-  r = clear(api, &q);
-  if (!r) r = q.mode ? cal(api, &q, mem, room, u) : map(api, &q, mem, room, u);
+  r = clear(api, &rx, &q);
+  if (!r) r = q.mode ? cal(api, &rx, &q, mem, room, u) :
+                        map(api, &rx, &q, mem, room, u);
   ui_end(u, r == -2 ? "STOPPED" : r < 0 ? "NO RESULT" : q.mode ? "DONE" : 0, r == -2);
   return r;
 }

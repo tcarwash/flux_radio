@@ -4,12 +4,13 @@
  *
  * This is the short, display-independent RX MAP mode, NOT a copy of K6's
  * interactive chart/calibration module. Shares the same K6 algorithm:
- * quick ranking, properly settled peak/floor and the noise register.
+ * quick ranking, properly settled peak/floor and a backend noise diagnostic.
  * Leave retune restoration to each radio's signed module host.
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 2
 #define K6_MODULE_OPT z /* avoid Armv6-M libcall division in PIC RAM modules */
 #include "../../c/common/flux_module_port.h"
+#include "../../c/common/flux_module_rx.h"
 #include "../../c/common/flux_rxmap_core.h"
 #include "../../c/common/flux_module_view.h"
 
@@ -50,8 +51,10 @@ static int allowed(uint32_t hz) {
            (hz>=430080000u&&hz<=449920000u);
 }
 static int rx_survey(const radio_api_t *api) {
-    if(!api||!api->rx_hz||!api->say||!api->tune||!api->fd_read||
-       !api->delay_us||!api->ms)return -1;
+    if(!api||!api->rx_hz||!api->say||!api->ms)return -1;
+    flux_rx_hal_t rx;
+    if(!flux_module_rx_bind(api,&rx,FLUX_RX_SCAN|FLUX_RX_NOISE_DIAG))
+        return -1;
     const uint32_t center=api->rx_hz();
     if(!allowed(center)) {
         api->say("RXMAP unsupported VFO range");
@@ -71,7 +74,7 @@ static int rx_survey(const radio_api_t *api) {
         flux_rxmap_bin_t m;
         uint32_t hz=start+bin*RX_BIN_HZ;
         int rc=flux_rxmap_measure_bin(
-            api,hz,RX_STEP_HZ,4u,1,3000u,12000u,
+            &rx,hz,RX_STEP_HZ,4u,1,3000u,12000u,
             flux_module_action_cancel,(void *)api,&m);
         if(rc) {
             flux_module_view_line(api,1,rc==-2?"STOPPED":"RX FAILED");

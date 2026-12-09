@@ -12,6 +12,11 @@
  * K6's existing ABI-1 binary layout is preserved verbatim (zero breakage for signed K6 modules).
  * UV-21 Pro adopts this prefix at UM_ABI 2.
  *
+ * IMPORTANT: fd_read/fd_write remain in this immutable legacy binary
+ * prefix for preexisting K6M/U2M modules and native chip backends. NEW
+ * portable userland must not call those pointers directly. Use the
+ * opaque, typed flux_rx_hal_t via flux_module_rx.h instead.
+ *
  * What portable code may count on, on both radios:
  *   abi, level  each radio's own numbers (K6: KM_ABI 1, current KM_LEVEL 23; UV-21: UM_ABI 2, UM_LEVEL 1).
  *               A level on one radio says nothing about the other, so portable code doesn't test

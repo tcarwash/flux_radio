@@ -1,5 +1,5 @@
 /* RF LIMITS across Flux radio backends: the SAME original K6 receive
- * settle/RSSI/REG0C comparison kernel in c/common/flux_rf_limits_core.h.
+ * settle/RSSI/status-diagnostic comparison kernel in c/common/flux_rf_limits_core.h.
  *
  * The K6's full RF LIMITS bench survey probes out-of-band frequencies.
  * This constrained portable module intentionally examines only the three
@@ -10,6 +10,7 @@
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 2
 #include "../../c/common/flux_module_port.h"
+#include "../../c/common/flux_module_rx.h"
 #include "../../c/common/flux_module_view.h"
 #include "../../c/common/flux_rf_limits_core.h"
 
@@ -44,19 +45,22 @@ static char *signed_dec(char *p,int v) {
     return dec(p,(uint32_t)v);
 }
 static int rf_limits(const radio_api_t *api) {
-    if(!api||!api->say||!api->fd_read||!api->tune||!api->delay_us||
-       !api->rx_hz)return -1;
-    uint16_t chip=api->fd_read(0);
-    if(chip!=0x4819u && chip!=0x4829u) {
+    if(!api||!api->say||!api->rx_hz)return -1;
+    flux_rx_hal_t rx;
+    if(!flux_module_rx_bind(api,&rx,FLUX_RX_ID))return -1;
+    uint16_t chip=rx.device_id(rx.ctx);
+    if(!flux_rx_has(&rx,FLUX_RX_SCAN|FLUX_RX_STATUS_DIAG|
+                          FLUX_RX_WIDE_STATE|FLUX_RX_DIAG_CHECK) ||
+       !rx.diagnostics_valid(rx.ctx)) {
         api->say("rf limits: unknown chip");
         return -4;
     }
     uint32_t prior=api->rx_hz();
-    if(!allowed(prior)) {
+    if(!allowed(prior) || !rx.supports_hz(rx.ctx,prior)) {
         api->say("rf limits: unsupported VFO");
         return -4;
     }
-    const int wide=api->fd_read(0x43)==0x3028u;
+    const int wide=rx.wide_enabled(rx.ctx);
     char line[70],*p;
     p=hex(put(line,"rf chip="),chip,4);
     *p=0;api->say(line);
@@ -68,11 +72,13 @@ static int rf_limits(const radio_api_t *api) {
      * tune is ever performed, including if a future catalog changes. */
     for(unsigned i=0;i<N_FREQ+1u;i++) {
         uint32_t hz = i==0 ? prior : k_hz[i-1u];
-        if(!allowed(hz)) {result=-11;break;}
+        if(!allowed(hz) || !rx.supports_hz(rx.ctx,hz) ||
+           hz>UINT32_MAX-30000u || !rx.supports_hz(rx.ctx,hz+30000u))
+            {result=-11;break;}
         if(flux_module_action_cancel((void *)api)) {result=-2;break;}
         uint16_t status,nearby;
-        int signal=flux_rf_limits_read_at(api,hz,&status);
-        int reference=flux_rf_limits_read_at(api,hz+30000u,&nearby);
+        int signal=flux_rf_limits_read_at(&rx,hz,&status);
+        int reference=flux_rf_limits_read_at(&rx,hz+30000u,&nearby);
         p=put(line,"rf hz=");
         p=dec(p,hz);
         p=hex(put(p," st="),status,4);
@@ -86,7 +92,7 @@ static int rf_limits(const radio_api_t *api) {
     }
     /* Original module restores receiver selection itself on *all*
      * bounded exits. This is also safe with the U2M host restore. */
-    api->tune(prior,wide);
+    rx.tune(rx.ctx,prior,wide);
     api->say(result?"rf limits stopped":"rf limits complete");
     flux_module_view_line(api,1,result?"STOPPED":"DONE");
     (void)flux_module_view_flush(api);

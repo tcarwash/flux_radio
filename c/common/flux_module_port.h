@@ -3,9 +3,12 @@
  *
  * Builders MUST select exactly one backend. Distinct K6M/ABI1 and
  * U2M/ABI2 module headers and signed images remain mutually incompatible.
- * The service prefix is the only target-neutral API accessed by modules
- * using FLUX_PORTABLE_MODULE(). Target-only services require additional
- * capability declarations and explicit adapters, never ABI guessing.
+ * The prefix is a compatible LEGACY TRANSPORT, not the full hardware
+ * abstraction. New portable modules use flux_module_rx.h and
+ * flux_rx_hal.h for semantic receiver services, plus the shared module
+ * view adapter. Only generic reporting/clock/current-channel fields
+ * are read directly. Target-only services require explicit adapters
+ * and capability declarations, never ABI guessing.
  * SPDX-License-Identifier: MIT */
 #ifndef FLUX_MODULE_PORT_H
 #define FLUX_MODULE_PORT_H

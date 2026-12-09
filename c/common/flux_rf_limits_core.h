@@ -7,17 +7,17 @@
 #ifndef FLUX_RF_LIMITS_CORE_H
 #define FLUX_RF_LIMITS_CORE_H
 #include <stdint.h>
-#include "radio_api.h"
+#include "flux_rx_hal.h"
 
-static inline int flux_rf_limits_read_at(const radio_api_t *a,uint32_t hz,
+static inline int flux_rf_limits_read_at(const flux_rx_hal_t *rx,uint32_t hz,
                                           uint16_t *status) {
     int s=0;
-    a->tune(hz,0);
-    a->delay_us(40000);
-    *status=a->fd_read(0x0c);
+    rx->tune(rx->ctx,hz,0);
+    rx->delay_us(rx->ctx,40000);
+    *status=rx->status_diagnostic(rx->ctx);
     for(unsigned i=0;i<4;i++) {
-        s+=(int)((a->fd_read(0x67)&0x1ffu)>>1)-174;
-        a->delay_us(1000);
+        s+=rx->signal_dbm(rx->ctx);
+        rx->delay_us(rx->ctx,1000);
     }
     return s/4;
 }

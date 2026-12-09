@@ -77,7 +77,11 @@ def test_builds_small_with_one_block_and_room():
     from modem import k6mod
     code, entry = k6mod.build(SRC)
     assert k6mod.source_level(SRC) == 2 and entry == 16   # after its name (K6_MODULE_NAME)
-    assert code.count(rx.MAGIC) == 1 and len(code) < 5000
+    # Semantic receive HAL adds a small checked service table. Keep a
+    # 5-KiB-class code gate AND a >=6-KiB execution/scratch allowance;
+    # this is a RAM module, not extra K6 firmware flash.
+    assert code.count(rx.MAGIC) == 1 and len(code) < 5120
+    assert 11752 - len(code) >= 6000
     # the most bins pack() allows, the screen's chart and its state fit the library's scratch
     assert 11752 - len(code) >= 3 * 340 + 480 + 120
     blk = rx.seg_block("A")
