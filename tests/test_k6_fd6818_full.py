@@ -134,3 +134,35 @@ def test_full_flux_original_chip_emulation_and_factory_nor_preservation(chip,sho
         assert sum(x.bit_count() for row in b.screen.ram for x in row)>200
     else:
         assert len(b.fd_writes)==0
+
+
+def test_original_source_evidence_survives_shared_stage_reuse(tmp_path,monkeypatch):
+    """B-chip recompiles must not rewrite an original-chip safety record."""
+    source=tmp_path/'historically-shared-stage'
+    output=tmp_path/'original-output'
+    image=output/'flux-fd6818.bin'
+    output.mkdir()
+    image.write_bytes(b'original FD6818 image, never B-chip code')
+    monkeypatch.setattr(full,'BUILD_STAGE',source)
+    monkeypatch.setattr(full,'OUT',output)
+    monkeypatch.setattr(full,'STAGE',output/'source-evidence')
+    monkeypatch.setattr(full,'IMAGE',image)
+    for rel in full.EVIDENCE_FILES:
+        p=source/rel;p.parent.mkdir(parents=True,exist_ok=True)
+        p.write_text('ORIGINAL-PROTECTED: '+rel)
+    full.save_source_evidence()
+    full.verify_source_evidence()
+    original=(full.STAGE/'src/app/pager.rs').read_text()
+    # The exact source of this observed problem: the next build changes
+    # the single shared generated checkout's ABI and RF policies.
+    (source/'src/app/pager.rs').write_text('B-CHIP ABI, NO ORIGINAL GUARD')
+    full.verify_source_evidence()
+    assert (full.STAGE/'src/app/pager.rs').read_text()==original
+    # Tampering with the image or snapshot after evidence capture fails.
+    image.write_bytes(b'the other chip!')
+    with pytest.raises(ValueError,match='does not match this image'):
+        full.verify_source_evidence()
+    image.write_bytes(b'original FD6818 image, never B-chip code')
+    (full.STAGE/'src/app/pager.rs').write_text('tampered')
+    with pytest.raises(ValueError,match='source evidence changed'):
+        full.verify_source_evidence()

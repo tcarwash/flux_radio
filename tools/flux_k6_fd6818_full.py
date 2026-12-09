@@ -10,21 +10,77 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import tempfile
 import struct
 import subprocess
 import shutil
 
 from k6_flash_policy import flash_bytes
 from k6_target_packs import describe
+from k6_build_lock import exclusive_build
 
 ROOT = Path(__file__).resolve().parents[1]
 AURA_SOURCE = Path("/storage5/dev/aura-k6-fd6818-reference-20261208")
 AURA_PIN = "c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac"
 BUILD = ROOT / "firmware/k6-aura/build-fd6818.sh"
-STAGE = ROOT / "firmware/k6-aura/build/aura-fd6818b-port"
+# The build generator still writes to a historically shared Aura worktree.
+# NEVER use it as persistent FD6818 evidence: the next B-chip build
+# resets its generated pager/ABI source. Keep a verified image-bound
+# copy of the original-chip source, and serialize against B builds.
+BUILD_STAGE = ROOT / "firmware/k6-aura/build/aura-fd6818b-port"
 OUT = ROOT / "firmware/k6-aura/out-fd6818"
+STAGE = OUT / "source-evidence"
 IMAGE = OUT / "flux-fd6818.bin"
 LIMIT = 122880
+EVIDENCE_FILES = (
+    "build.rs", "src/main.rs", "src/drivers/norflash.rs",
+    "src/drivers/mod.rs", "src/device/radio.rs",
+    "src/app/pager.rs", "src/app/launcher.rs", "src/app/keyfn.rs",
+)
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def save_source_evidence() -> None:
+    """Snapshot the ACTUAL original-chip compiled source under build lock.
+
+    Other K6 builds may later reuse BUILD_STAGE, but cannot change this
+    image-bound receipt. Never copy source from B-chip output as proof.
+    """
+    OUT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".original-source-", dir=OUT) as tmp:
+        temp = Path(tmp) / "source-evidence"
+        hashes = {}
+        for rel in EVIDENCE_FILES:
+            src = BUILD_STAGE / rel
+            if not src.is_file():
+                raise ValueError(f"original-chip build source missing: {rel}")
+            dest = temp / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            hashes[rel] = _digest(dest)
+        (temp / "evidence.json").write_text(json.dumps({
+            "schema": 1, "target": "k6-fd6818",
+            "image_sha256": _digest(IMAGE),
+            "source_pin": AURA_PIN,
+            "files": hashes,
+        }, sort_keys=True, indent=2) + "\n")
+        if STAGE.exists():
+            shutil.rmtree(STAGE)
+        temp.rename(STAGE)
+
+def verify_source_evidence() -> None:
+    manifest = json.loads((STAGE / "evidence.json").read_text())
+    if (manifest.get("schema") != 1 or
+        manifest.get("target") != "k6-fd6818" or
+        manifest.get("source_pin") != AURA_PIN or
+        manifest.get("image_sha256") != _digest(IMAGE) or
+        set(manifest.get("files", {})) != set(EVIDENCE_FILES)):
+        raise ValueError("original FD6818 source evidence does not match this image")
+    for rel in EVIDENCE_FILES:
+        source = STAGE / rel
+        if not source.is_file() or _digest(source) != manifest["files"][rel]:
+            raise ValueError(f"original FD6818 source evidence changed: {rel}")
 
 def preflight():
     if not BUILD.exists() or not AURA_SOURCE.is_dir():
@@ -42,6 +98,7 @@ def inspect(*, plan=None):
     used=flash_bytes((OUT / "size.txt").read_text())
     if used != len(data) or not 1 <= used <= LIMIT:
         raise ValueError(f"FD6818 linked image flash mismatch/limit: {used}, {len(data)}")
+    verify_source_evidence()
     sp, pc=struct.unpack_from("<II",data)
     if not (0x20001028 <= sp <= 0x20006000 and pc & 1
             and 0x08002000 <= (pc & ~1) < 0x08002000 + len(data)):
@@ -110,17 +167,23 @@ def build(packs=("base",), theme="flux", tx_profile="ce"):
     env.update(plan["build_environment"])
     # The wrapper independently vets firmware feature flags, stock-flash
     # protection and all memory/OTA/FSK/voice gates.
-    subprocess.run(["sh",str(BUILD)],cwd=ROOT,env=env,check=True)
-    receipt=inspect(plan=plan)
-    (OUT / "full-build-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
-    # Distinct immutable-by-convention candidate folders prevent a pack build
-    # from accidentally changing the image under a previous bench flash plan.
-    label="-".join(plan["packs"])
-    folder=OUT / "profiles" / label
-    folder.mkdir(parents=True,exist_ok=True)
-    for name in ("flux-fd6818.bin","size.txt","full-build-receipt.json"):
-        shutil.copyfile(OUT / name, folder / name)
-    receipt["profile_directory"]=str(folder)
+    with exclusive_build():  # same lock used by FD6818B pack compiler
+        subprocess.run(["sh",str(BUILD)],cwd=ROOT,env=env,check=True)
+        save_source_evidence()
+        receipt=inspect(plan=plan)
+        (OUT / "full-build-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
+        # Snapshot this profile's safety evidence in the same folder as
+        # its firmware image; future B-chip builds cannot silently alter it.
+        label="-".join(plan["packs"])
+        folder=OUT / "profiles" / label
+        folder.mkdir(parents=True,exist_ok=True)
+        for name in ("flux-fd6818.bin","size.txt","full-build-receipt.json"):
+            shutil.copyfile(OUT / name, folder / name)
+        profile_stage=folder/"source-evidence"
+        if profile_stage.exists():
+            shutil.rmtree(profile_stage)
+        shutil.copytree(STAGE, profile_stage)
+        receipt["profile_directory"]=str(folder)
     return receipt
 
 if __name__ == "__main__":
