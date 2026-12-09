@@ -420,3 +420,58 @@ assert all(v==0x22 for reg,v in b.tx_watch if reg==0x36)
 """
     subprocess.run([sys.executable,"-c",script,image],
                    cwd=source,check=True,timeout=145)
+
+
+def test_uv21_shared_surf_peaks_confirm_on_actual_arm_image():
+    """A linked UV-21 image uses the K6 peak policy and a real settled RF read.
+
+    This verifies the temporary diagnostic, not full SURF app parity.
+    It never flashes, keys PA, or writes factory storage.
+    """
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE for actual ARM image emulation")
+    image = uv21.build(source)["image"]
+    script = r"""
+import pathlib,re,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={c[2]:int(c[0],16) for line in nm.splitlines() if len(c:=line.split())==3}
+b=board.UV21Board(p.read_bytes(),syms,
+    band=[board.Station('carrier',439500000,-70)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+b.tap('DOWN',.15) # RX STATUS -> experimental waterfall
+wait(b,.15)
+b.tap('MENU',.15)
+assert until(b,'flux scan start',5)[0]
+m,out=until(b,r'flux scan peaks floor_absdbm=(\d+) confirmed=(\d+) remembered=(\d+)',8)
+assert m,out[-500:]
+assert 100<=int(m.group(1))<=150,m.group(0)
+assert int(m.group(2))>=1,m.group(0)   # settled carrier confirmation
+assert int(m.group(3))>=1,m.group(0)   # common retained record
+assert any(b.lfb[98][x]!=b.lfb[98][0] for x in range(1,128))
+assert not b.pins.out(board.B,2)  # speaker amplifier remains disabled
+assert b.regs.get(0x47)==0x6040
+b.tap('EXIT',.15)
+assert until(b,r'flux scan end frames=(\d+)',6)[0]
+assert b.tuned_hz()==439500000
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36) # PA never armed
+# A no-carrier receiver must not invent a confirmed signal or marker.
+quiet=board.UV21Board(p.read_bytes(),syms,band=[],noise_db=0)
+assert 'boot done' in quiet.run(until='boot done',limit=300000000)
+assert until(quiet,'flux home',5)[0]
+quiet.tap('DOWN',.15)
+wait(quiet,.15)
+quiet.tap('MENU',.15)
+assert until(quiet,'flux scan start',5)[0]
+m,out=until(quiet,r'flux scan peaks floor_absdbm=(\d+) confirmed=(\d+) remembered=(\d+)',8)
+assert m,out[-500:]
+assert m.group(2)=='0' and m.group(3)=='0',m.group(0)
+assert not quiet.pins.out(board.B,2)
+assert all(v==0x22 for r,v in quiet.tx_watch if r==0x36)
+"""
+    subprocess.run([sys.executable, "-c", script, image],
+                   cwd=source, check=True, timeout=95)
