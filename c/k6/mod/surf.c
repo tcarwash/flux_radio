@@ -901,16 +901,13 @@ static void floor_q(sf_t *s) {
    bin's width (or a channel), if that is another channel, is the station: the middle moves
    there once more; 1 if it moved */
 static int refine_lens(sf_t *s) {
-  int i, b = C, a, z;
-  uint32_t f;
+  unsigned a, z;
   s->refine = 0;
-  for (i = C - KI; i <= C + KI; i++)
-    if (bin_hz(s, i) && (uint32_t)L_HZ * s->off[dist(i)] <= s->rw && s->lvl[i] > s->lvl[b]) b = i;
-  if (b == C || s->lvl[b] <= s->lvl[C] + 1) return 0;
-  /* a carrier fills the lens's bins inside the wide filter: its flat top's middle */
-  for (a = b; a > C - KI && s->lvl[a - 1] + 2 >= s->lvl[b]; a--) {}
-  for (z = b; z < C + KI && s->lvl[z + 1] + 2 >= s->lvl[b]; z++) {}
-  f = (s->pk[a] + s->pk[z]) >> 1;
+  if (!flux_surf_peak_refine_bins(s->lvl, s->off, NV, C, KI,
+                                   s->cen, s->bd->lo, s->bd->hi, s->rw,
+                                   &a, &z)) return 0;
+  /* Preserve K6's strongest-*read* plateau center and channel raster. */
+  uint32_t f = (s->pk[a] + s->pk[z]) >> 1;
   if (raster(s, f) == s->cen) return 0;
   recentre(s, f);
   moved(s);

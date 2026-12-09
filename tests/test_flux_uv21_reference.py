@@ -525,3 +525,42 @@ assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
 """
     subprocess.run([sys.executable, "-c", script, image], cwd=source,
                    check=True, timeout=95)
+
+
+def test_uv21_shared_surf_refinement_hint_is_receive_only():
+    """A real linked UV-21 image reports K6's shared lens-refinement hint.
+
+    The hint does not retune or open the audio/PA. This is emulated RF,
+    not evidence of physical side-key or SURF interaction parity.
+    """
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE for linked ARM emulation")
+    image = uv21.build(source)["image"]
+    script = r"""
+import pathlib,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={v[2]:int(v[0],16) for line in nm.splitlines() if len(v:=line.split())==3}
+b=board.UV21Board(p.read_bytes(),syms,
+    band=[board.Station('offset',439515000,-70,width_hz=3000)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,'flux home',5)[0]
+b.tap('DOWN',.15)
+wait(b,.15)
+b.tap('MENU',.15)
+assert until(b,'flux scan start',5)[0]
+m,out=until(b,r'flux scan refine candidate_hz=([0-9a-f]+)',8)
+assert m,out[-400:]
+assert abs(int(m.group(1),16)-439515000)<=5000,m.group(0)
+assert not b.pins.out(board.B,2)
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
+b.tap('EXIT',.15)
+assert until(b,r'flux scan end frames=(\d+)',5)[0]
+assert b.tuned_hz()==439500000
+assert not b.pins.out(board.B,2)
+"""
+    subprocess.run([sys.executable, "-c", script, image], cwd=source,
+                   check=True, timeout=100)

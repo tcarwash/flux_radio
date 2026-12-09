@@ -10,6 +10,7 @@
 #define FLUX_SURF_PEAKS_H
 
 #include <stdint.h>
+#include "flux_surf_lens.h"
 
 #define FLUX_SURF_PEAK_MARGIN_DB 6u
 #define FLUX_SURF_PEAK_SETTLED_DB 10u
@@ -280,6 +281,45 @@ static inline int flux_surf_peak_select(
     if (chosen == count) return 0;
     *slot = chosen;
     *selected_hz = best;
+    return 1;
+}
+
+/* The *selection* half of K6 refine_lens(): after jumping to a coarse
+ * remembered peak, find the strongest bin within a bounded +/-20-kHz
+ * detail lens, then choose the flat-top's outer sample positions.
+ *
+ * Returning two bin indices (rather than RF frequencies) lets targets use
+ * their own compact strongest-read storage; K6 has uint32_t pk[], UV-21
+ * has signed 250-Hz offsets. No RF read, tuning or timing occurs here.
+ * An unchanged/insignificant center returns zero, as original K6 did. */
+static inline int flux_surf_peak_refine_bins(
+    const uint8_t *levels, const uint16_t *offsets,
+    unsigned count, unsigned center_bin, unsigned radius,
+    uint32_t center_hz, uint32_t band_lo, uint32_t band_hi,
+    uint32_t max_offset_hz, unsigned *left, unsigned *right)
+{
+    if (!levels || !offsets || !left || !right ||
+        count != FLUX_SURF_LENS_BINS ||
+        center_bin != FLUX_SURF_LENS_HALF_BINS ||
+        radius > FLUX_SURF_LENS_HALF_BINS || band_lo > band_hi)
+        return 0;
+    unsigned low = center_bin - radius, high = center_bin + radius;
+    unsigned best = center_bin;
+    for (unsigned i = low; i <= high; ++i) {
+        unsigned distance = i < center_bin ? center_bin - i : i - center_bin;
+        if (FLUX_SURF_LENS_UNIT_HZ * offsets[distance] > max_offset_hz)
+            continue;
+        if (flux_surf_lens_frequency_valid(center_hz, offsets, i,
+                                            band_lo, band_hi) &&
+            levels[i] > levels[best]) best = i;
+    }
+    if (best == center_bin || (unsigned)levels[best] <=
+        (unsigned)levels[center_bin] + 1u) return 0;
+    unsigned a = best, z = best;
+    while (a > low && (unsigned)levels[a - 1u] + 2u >= levels[best]) --a;
+    while (z < high && (unsigned)levels[z + 1u] + 2u >= levels[best]) ++z;
+    *left = a;
+    *right = z;
     return 1;
 }
 

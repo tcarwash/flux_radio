@@ -323,7 +323,7 @@ static void flux_uv21_spectrum(uint32_t hz) {
         "K6 LENS / EXIT",FLUX_UI_TEXT,FLUX_UI_BG);
     con_puts("flux scan start");con_kv_hex("hz",hz,8);con_nl();
     unsigned head=0,frames=0,prior_floor=0;
-    uint32_t t0=uptime_ticks(),last_decay=t0;
+    uint32_t t0=uptime_ticks(),last_decay=t0,last_refine_hint=0;
     while((uint32_t)(uptime_ticks()-t0)<200000u) { /* max 20 s */
         if(scan_key_exit())break;
         unsigned quick_budget=FLUX_SURF_PEAK_CONFIRM_LIMIT,immediate=0;
@@ -387,6 +387,29 @@ static void flux_uv21_spectrum(uint32_t hz) {
             scan_bins[i]=(uint8_t)(level<1?1:level>255?255:level);
         }
         unsigned floor=flux_surf_floor_quartile(scan_bins,scratch,SCAN_BINS,0u);
+        /* K6's shared refinement decision, as a diagnostic only. It does
+         * not retune, open the speaker, or claim interactive SURF parity. */
+        unsigned refine_a,refine_z;
+        uint32_t refine_hint=0;
+        if(flux_surf_peak_refine_bins(scan_bins,offsets,SCAN_BINS,
+                                      FLUX_SURF_LENS_HALF_BINS,8u,hz,lo,hi,
+                                      20000u,&refine_a,&refine_z)) {
+            uint32_t left=(uint32_t)((int32_t)hz+
+                (int32_t)scan_best_delta[refine_a]*SCAN_BEST_UNIT_HZ);
+            uint32_t right=(uint32_t)((int32_t)hz+
+                (int32_t)scan_best_delta[refine_z]*SCAN_BEST_UNIT_HZ);
+            refine_hint=(left+right)>>1;
+        }
+        /* Repeat a stable hint every fourth frame: an initial console
+         * transition can consume the first line, and a serial client may
+         * attach partway through a sweep. No RF retune is implied. */
+        if(refine_hint && refine_hint!=hz &&
+           (refine_hint!=last_refine_hint || !(frames & 3u))) {
+            con_puts("flux scan refine");
+            con_kv_hex("candidate_hz",refine_hint,8);
+            con_nl();
+        }
+        last_refine_hint=refine_hint;
         for(unsigned i=0;i<SCAN_BINS;i++)scan_prior[i]=scan_bins[i];
         prior_floor=floor;
         int floor_dbm=(int)floor-174;

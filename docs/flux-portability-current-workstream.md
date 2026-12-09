@@ -167,3 +167,37 @@ Next: extract K6's `refine_lens` decision policy into common code while
 keeping tune/ownership/retune timing in adapters. Continue shared Flux
 navigation/VFO and module lifecycle after SURF refinement; Data/Sotto/OTA
 remain deferred. Physical radio gates still apply to every release image.
+
+## December 9 checkpoint: common detail-lens peak refinement
+
+- `flux_surf_peak_refine_bins()` in `c/common/flux_surf_peaks.h` now owns
+  the original K6 `refine_lens` *decision* to choose the strongest
+  significant neighboring bin within the bounded +/-20-kHz detail lens
+  and expand its +/-2-dB plateau. It returns bin indices, allowing each
+  target to store its own strongest-received-frequency representation.
+  This policy performs no retuning, RF reads, waits or audio changes.
+- The real K6 SURF keeps the original raster check, `recentre()`,
+  `moved()` and receiver operations unchanged around this helper. New
+  K6 SURF/SURFAUTO/SURFKEYS module sizes are **9,392 / 9,724 / 9,612 B**
+  (+28 B over the preceding shared-sampling checkpoint). Existing K6
+  module ABI and store-layout limits remain unchanged.
+- The UV-21 *reference diagnostic* consumes the same refinement decision
+  and logs a receive-only candidate (on change and periodically while it
+  remains stable); the hint never retunes or opens audio. A linked ARM
+  emulator scenario with the carrier 15 kHz away from the center observed
+  the candidate in the expected neighborhood and verified PA and speaker
+  stayed disabled. The UV-21 reference shell **does not yet offer the
+  actual K6 side-key jump/interactive refinement workflow**.
+- Native shared lens/peak/sampling/refinement policy tests: **35 passed**.
+  K6 full SURF emulator: **39 passed, same four historical failures**;
+  they remain unresolved. UV-21 shared-SURF linked-image emulator tests
+  cover carrier/no-carrier, controlled onset/unkey and the off-center
+  receive-only refinement hint. These tests cannot substitute for real RF.
+- Latest linked UV-21 candidate: **36,200 B flash**, **14,008 B static
+  RAM**, with **2,376 B before stack and interrupts**; no flash performed.
+  This is still a narrow application budget, especially for stack.
+
+Next: replace the UV-21 temporary diagnostic with actual shared Flux SURF
+navigation/actions under common receiver-ownership services, while keeping
+hardware-dependent RF/audio/display in adapters. Data/Sotto/OTA remain
+explicitly deferred. Do not label emulated diagnostics as physical parity.
