@@ -167,3 +167,26 @@ strong-signal overload, and direct RF remain candidates. Open antenna
 port is not a calibrated 50-ohm noise measurement. Repeat with antenna
 reattached under the same conditions and use a reference receiver if
 possible; do not change the front-end or squelch defaults yet.
+
+## Antenna reattached (20:51 PST): controlled A/B
+
+Operator confirmed antenna reattached. Same five frequencies, 20 samples
+per frequency, same signed module, no firmware or calibration changes.
+
+| MHz | Off median dBm | On median dBm | Increase dB |
+| --- | ---: | ---: | ---: |
+| 146.520 | -126.0 | -81.0 | 45.0 |
+| 160.550 | -113.75 | -79.0 | 34.75 |
+| 162.550 | -114.5 | -73.5 | 41.0 |
+| 163.550 | -118.5 | -78.0 | 40.5 |
+| 439.500 | -142.0 | -117.5 | 24.5 |
+
+All five runs completed; final register diagnostic confirms PA=0022,
+AF=6040, mode=1, home 439.500 MHz and stack spare 0x0800. Raw evidence:
+`~/radio-backups/uv21-pro-v4/antenna-on-UMb06TZo`.
+
+VHF values returned within 1 dB of the initial survey. The elevated RSSI
+is reproducibly antenna-dependent, not a fixed offset. This does not
+rule out receiver overload, gain misconfiguration or antenna-coupled
+local digital noise. Keep mode 1 and AUTO experimental until a reference
+receiver or controlled attenuation test distinguishes these mechanisms.
