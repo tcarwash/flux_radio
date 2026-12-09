@@ -41,7 +41,7 @@ BLOCKERS={
  "alarm": ("clock-and-audio", "UTC wallclock/notification speaker and cancel UI services absent"),
  "clkget": ("wallclock", "K6 host clock_get not in U2M API"),
  "cwkey": ("transmit-disabled", "keyed carrier RF output and PA not qualified"),
- "cwlisten": ("tone-acquisition", "receive tone detector and K6 CW decoder input need native adapter"),
+ "cwlisten": ("uv21-timed-tone-input", "K6 tone-gate polling is now behind a shared timed event interface, and the Morse decoder is common Flux code; UV-21 has NO verified module tone input or live CW receive adapter"),
  "dmrrx": ("chip-specific-if", "K6 GP0 capture/DMA/decoder stream absent on UV-21"),
  "ft8rx": ("chip-specific-if", "K6 GP0 DMA IF stream and phase timing absent on UV-21"),
  "ft8tx": ("transmit-disabled", "TX disabled and K6's bench-specific modulation not portable"),

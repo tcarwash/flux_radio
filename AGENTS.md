@@ -126,3 +126,24 @@
   preclude RX MAP signal observation; RF Limits *does* require a verified
   backend diagnostic. All scan frequencies must be prevalidated before
   hardware tuning and before source modules are staged for signing.
+
+
+## Timed capture integrity and shared Morse decoder
+
+- Do not equate K6 GP0 DMA/1-bit IF, FD6818 tone detector and
+  UV-21 speaker FM monitor. They are different resources. A speaker
+  route is NOT a digital sample provider.
+- `c/common/flux_timed_rx_hal.h` declares formats and explicit
+  timebase/overrun/source-quality flags. The first backend is K6-only
+  `c/k6/flux_k6_tone_backend.h`; its polls carry uncalibrated host
+  timestamps (uncertain), not a disciplined ADC sample clock.
+- CW decoder is now pure common `c/common/flux_cwid.h/.c`, with
+  compatibility K6 wrappers. Keep the recorded-air M0 replays
+  green. UV-21 synthetic U2M decoder tests demonstrate codec
+  source portability, NOT live audio acquisition.
+- Use `required_timed_rx_services` with target-profile
+  `timed_rx_services` for any module depending on a sample source.
+  UV-21 presently advertises ZERO such sources. Never infer
+  availability or introduce dummy/noise fallback to make a module
+  'work'; obtain physical ADC/AF/IF evidence and verify capture
+  provenance first. See `docs/flux-timed-receive.md`.

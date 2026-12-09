@@ -36,6 +36,10 @@ CAPS = ("say", "ticks", "fd_read", "fd_write", "delay_us", "tune", "rx_hz", "ms"
 HAL_CAPS = frozenset(("device-id", "signal-estimate-dbm", "noise-diagnostic",
                       "status-diagnostic", "receiver-wide", "safe-tune",
                       "wait-us"))
+# Timed inputs are distinct from speaker monitor and ordinary RSSI. The
+# contracts support future AF/IF/IQ providers, but no currently attached
+# UV-21 U2M host implements any sample input.
+TIMED_CAPS = frozenset(("tone-gate-poll", "af-pcm-s16", "if-onebit", "iq-s16"))
 CATALOG_PATH = ROOT / "modules/portable/catalog.json"
 TARGETS_PATH = ROOT / "radios/profiles/targets.json"
 
@@ -64,7 +68,10 @@ def catalog(path=CATALOG_PATH):
                 or not item.get("allowed_targets")
                 or not item.get("required_hal_services")
                 or not set(item["required_hal_services"]) <= HAL_CAPS
-                or len(item["required_hal_services"]) != len(set(item["required_hal_services"]))):
+                or len(item["required_hal_services"]) != len(set(item["required_hal_services"]))
+                or not set(item.get("required_timed_rx_services", [])) <= TIMED_CAPS
+                or len(item.get("required_timed_rx_services", [])) !=
+                   len(set(item.get("required_timed_rx_services", [])))):
             raise ValueError("unsupported portable module capability/target")
         found[name] = item
     return found
@@ -128,6 +135,13 @@ def admission(name: str, target: str):
                          set(hardware.get("rx_hal_services", [])))
     if missing_hal:
         raise ValueError(f"{name} not admitted on {target}: missing HAL {missing_hal}")
+    required_timed = set(spec.get("required_timed_rx_services", []))
+    actual_timed = set(hardware.get("timed_rx_services", []))
+    if not actual_timed <= TIMED_CAPS:
+        raise ValueError("unknown timed receive service in target registry")
+    missing_timed = sorted(required_timed - actual_timed)
+    if missing_timed:
+        raise ValueError(f"{name} not admitted on {target}: missing timed RX {missing_timed}")
     if not MODULES[name].is_file():
         raise ValueError("portable source missing")
     validate_portable_source(MODULES[name])
@@ -138,6 +152,9 @@ def admission(name: str, target: str):
         "required_api": list(spec["required_api"]),
         "required_rx_services": list(spec["required_rx_services"]),
         "required_hal_services": list(spec["required_hal_services"]),
+        "required_timed_rx_services": list(spec.get("required_timed_rx_services", [])),
+        "available_timed_rx_services": list(hardware.get("timed_rx_services", [])),
+        "timed_rx_evidence": hardware.get("timed_rx_evidence", "not validated"),
         "hal_boundary_checked": True,
         # Optional host UI is not a hard dependency. A U2M level-1 radio
         # still runs the same module with serial-only reporting, but the

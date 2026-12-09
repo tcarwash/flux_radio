@@ -281,3 +281,27 @@ retain their own runtime until their dependencies are migrated.
 See `docs/flux-hardware-abstraction.md` for the service contract and
 `tests/c/flux_rx_hal_contract_test.c` for a fake non-BK driver proving
 that the measurement algorithms require no FD/BK register interface.
+
+
+## CW and timed receive sample prerequisites
+
+The timed receive contract `flux_timed_rx_hal.h` describes
+different sample formats (AF16, IF1, IQ16, tone events) and clock
+quality, with explicit discontinuity and synthetic flags. The first
+backed service is **K6 FD6818B tone-gate polling**, isolated in
+`c/k6/flux_k6_tone_backend.h`. The original non-B FD6818
+has not had its tone detector physically qualified and does not
+advertise this service. K6 `cwlisten.c` consumes that
+service and the Morse decoder is now in shared
+`c/common/flux_cwid.h/.c` (original K6 include paths preserved).
+
+UV-21 currently has **no verified U2M-accessible audio or timed
+tone input**; the native emulator runs only a deliberately synthetic
+cross-target Morse decoder fixture, not an on-air listener.
+New portable catalog entries may require
+`required_timed_rx_services`; the builder checks these against
+the target's **actual advertised** `timed_rx_services`, rejects
+unknown services and refuses a missing provider before compiling,
+signing or installing. No PCM/IF/IQ capability is advertised merely
+because a chipset or MCU might support one.
+See `docs/flux-timed-receive.md`.

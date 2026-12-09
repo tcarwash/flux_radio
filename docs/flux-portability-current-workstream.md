@@ -428,3 +428,31 @@ module parity still depends on rich UI, audio and timed IF sample
 acquisition, packet/FSK, persistent storage, clock, tone and TX
 services; see `docs/flux-hardware-abstraction.md` and the 33-module
 coverage ledger. No radios flashed.
+
+
+## December 9: timed input and first shared decoder
+
+- Introduced `c/common/flux_timed_rx_hal.h`: typed bounded
+  AF PCM16 / IF1 / IQ16 frames, explicit timebase provenance,
+  drop/discontinuity/synthetic flags and strict metadata validation.
+  **This is not an installed PCM capture API on UV-21.**
+- Added `flux_tone_gate_hal.h` and a real **K6-only** FD6818
+  `flux_k6_tone_backend.h`. Existing CW LISTEN now consumes
+  timed marks + tone indices and no longer accesses RF registers
+  directly; its K6 host still owns receiver restore and output UI.
+  K6 M0 historical over-air CW ID replays, exact 4ms duration
+  comparisons and screen tests preserve original behavior.
+- Extracted K6's pure Morse decoder to shared
+  `c/common/flux_cwid.h/.c`. Compatibility wrapper files preserve
+  `c/k6/cwid.h/.c` for existing K6 binaries and make the same
+  source compile and execute under U2M2 **with synthetic input only**.
+- U2M lacks a physically qualified receive tone/PCM/IF sample
+  service. The manifest lists `timed_rx_services=[]`; the
+  module catalog rejects a new app demanding one at admission.
+  Speaker monitoring is not sample acquisition.
+- Fixed a K6 CW screen *emulator* omission: mapped native PA15
+  power-switch input. The unchanged baseline CW listener also
+  faulted at the previously unmapped GPIOA. This does not affect
+  radio firmware, key scan implementation or on-air RF.
+- Details and next evidence gates:
+  `docs/flux-timed-receive.md`. No radios physically touched.

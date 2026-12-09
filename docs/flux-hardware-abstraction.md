@@ -117,3 +117,43 @@ Review the detailed per-module blockers in
 `docs/flux-uv21-module-coverage.md`; update that ledger whenever a
 real backing service becomes available. **No radio flashed in this
 checkpoint** and no unsigned modules were marked physically installable.
+
+
+## Timed input and CW userland extraction (December 9, 2026)
+
+The receive HAL above remains the frequency/RSSI control service.
+**Receive audio is a separate capability**, not implied by a valid
+receiver, an RSSI estimate, or an enabled speaker amplifier.
+
+The second contract is `c/common/flux_timed_rx_hal.h`, with explicitly
+typed AF S16, 1-bit IF, I/Q S16, and asynchronous tone-gate inputs.
+It distinguishes host polling, estimated sample clocks, counters and
+disciplined clocks, and carries discontinuity, overrun, synthetic-data
+and uncertain-time flags. The contract can be tested with fake producers
+but **there is no module-accessible UV-21 PCM/IF/ARX backend yet**.
+
+The first real semantic source is
+`c/k6/flux_k6_tone_backend.h`: the FD6818 K6 CW LISTEN
+16-tone detector configuration/REG0B polling is isolated from the
+module's CW decoding. It produces timed tone-gate events with
+`HOST_POLL_MS` timestamps and uncertainty flagged. The original CW
+listener consumes the events without reading direct FD registers;
+the unchanged K6 host restores receiver setup when the module exits.
+K6 CPU-emulator tests replay earlier recorded real CW ID events to
+verify decoding timing and call confirmation.
+
+The Morse ID decoder is now pure shared source in
+`c/common/flux_cwid.h/.c`, with compatibility includes at
+`c/k6/cwid.h/.c` preserving original K6 module build and base
+interfaces. A **synthetic** shared CW codec test executes under both
+native K6M and linked UV-21 U2M emulators, without RF activity.
+
+`radios/profiles/targets.json` advertises only
+`tone-gate-poll` for the field-tested K6 FD6818B; the original
+FD6818 remains source-compatible but physically unqualified, and
+UV-21/UV-380 have **no** verified timed RX
+inputs for UV-21 or UV-380. `tools/flux_module_portable.py`
+now checks optional `required_timed_rx_services` before compilation
+and refuses the missing capability. This cannot by itself qualify a
+live APRS/FT8/DMR/AIS/CW capture module. Full evidence is in
+`docs/flux-timed-receive.md`.

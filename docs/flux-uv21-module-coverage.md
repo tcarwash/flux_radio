@@ -36,7 +36,7 @@
 | `alarm` | needs-adapter | UTC wallclock/notification speaker and cancel UI services absent |
 | `clkget` | needs-adapter | K6 host clock_get not in U2M API |
 | `cwkey` | needs-adapter | keyed carrier RF output and PA not qualified |
-| `cwlisten` | needs-adapter | receive tone detector and K6 CW decoder input need native adapter |
+| `cwlisten` | needs-adapter | K6 tone-gate polling is now behind a shared timed event interface, and the Morse decoder is common Flux code; UV-21 has NO verified module tone input or live CW receive adapter |
 | `dmrrx` | needs-adapter | K6 GP0 capture/DMA/decoder stream absent on UV-21 |
 | `ft8rx` | needs-adapter | K6 GP0 DMA IF stream and phase timing absent on UV-21 |
 | `ft8tx` | needs-adapter | TX disabled and K6's bench-specific modulation not portable |
@@ -99,8 +99,8 @@
 | `clkget.c` | clkget | k6-ui, k6-host-service | curated-reviewed |
 | `ctcssprobe.c` | — | k6-host-service, raw-register-write | research-unreviewed |
 | `cwkey.c` | cwkey | transmit-api, k6-ui, k6-host-service | curated-reviewed |
-| `cwlisten.c` | cwlisten | k6-ui, k6-host-service, raw-register-write | curated-reviewed |
-| `cwlisten_lo.c` | — | k6-host-service, raw-register-write | research-unreviewed |
+| `cwlisten.c` | cwlisten | k6-ui, k6-host-service | curated-reviewed |
+| `cwlisten_lo.c` | — | k6-host-service | research-unreviewed |
 | `cwprobe.c` | — | k6-host-service, raw-register-write | research-unreviewed |
 | `dfskcap.c` | — | k6-ui, k6-host-service, raw-register-write | research-unreviewed |
 | `dfskcap_acars.c` | — | k6-ui, k6-host-service, raw-register-write | research-unreviewed |

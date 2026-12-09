@@ -34,7 +34,11 @@
         "safe-tune",
         "wait-us"
       ],
-      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target"
+      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target",
+      "timed_rx_services": [
+        "tone-gate-poll"
+      ],
+      "timed_rx_evidence": "K6 CW LISTEN recorded FD6818B tone-detector events + M0 emulator; poll timestamps uncertain, NOT PCM or IF samples"
     },
     {
       "id": "k6-fd6818",
@@ -97,7 +101,9 @@
         "safe-tune",
         "wait-us"
       ],
-      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target"
+      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target",
+      "timed_rx_services": [],
+      "timed_rx_evidence": "Tone-gate source and K6M compiler shared with B-chip K6, but original FD6818 physical tone detector unverified; do not advertise a native timed input yet"
     },
     {
       "id": "uv380",
@@ -112,7 +118,9 @@
       "flash_limit_bytes": 868352,
       "module_abi": null,
       "rx_services": [],
-      "note": "Legacy research Makefile exists; no integrated Flux RF backend. Use the separate QEMU research workflow."
+      "note": "Legacy research Makefile exists; no integrated Flux RF backend. Use the separate QEMU research workflow.",
+      "timed_rx_services": [],
+      "timed_rx_evidence": "Not integrated; legacy HR-C6000 I2S research is not a Flux module sample provider"
     },
     {
       "id": "uv21",
@@ -233,7 +241,9 @@
         "safe-tune",
         "wait-us"
       ],
-      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target"
+      "rx_hal_provenance": "BK48xx/FD6818 read-only adapter; uncalibrated diagnostics; tuned ranges restricted by target",
+      "timed_rx_services": [],
+      "timed_rx_evidence": "NO VERIFIED MODULE SAMPLE STREAM: speaker FM audio route and RSSI are not accessible PCM/IF/tone-gate acquisitions; tone detector not yet characterized on physical V0.06"
     },
     {
       "id": "display-lab",
