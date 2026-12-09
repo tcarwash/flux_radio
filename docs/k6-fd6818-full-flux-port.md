@@ -327,3 +327,32 @@ has been reclaimed on physical hardware yet. The radio still runs
 the earlier 102,248-byte full-Flux RX-tested image. VFO/settings
 records outside KUL2 are not writable under this first scoped guard;
 those are the next map ranges to validate for complete parity.
+
+## Flux KUL2 candidate — attempted physical deploy (not flashed)
+
+Owner authorized deployment of the **110,900-byte** original-FD6818
+Base + Scan + Designer storage-enabled image (SHA-256
+`8ad75ed37da6cbe96cb33bacad4c3ee0c347ba580bd8e15338d8da993591b020`).
+The dedicated locked flasher is `tools/k6_fd6818_flux_store_flash.py`,
+which verifies the two-pass MCU/NOR backups, exact application vectors,
+109 CRC-framed pages, original orange AIOC identity, KUL2 library write
+allowlist `[0x110000,0x190000)`, TX lockout and fresh build receipt.
+With no arguments the script is a dry run.
+
+On 2026-12-08 evening local time, first attempt on the correct orange
+AIOC `2bbaa2ec` (`/dev/ttyACM2`) returned **no ACK to HELLO**; the
+flasher aborted at the first control frame. **Zero application pages
+were transmitted.** There is no evidence that any NOR sector or MCU
+application page was changed. The radio must first be restarted into
+UPDATE mode. A silent AIOC serial device is insufficient proof that
+bootloader mode is active. Resume, only when UPDATE is confirmed:
+
+```sh
+python3 tools/k6_fd6818_flux_store_flash.py --flash --accept-flux-kul2-conversion
+```
+
+The currently running image remains the 102,248-byte full-Flux build
+previously validated for LCD and RX. Once the 109-page transfer succeeds,
+look for UART `K6 LCD hook registered` **and** `KUL2 format result=0`
+(or `KUL2 open=0` if already converted), and check physical screen and
+reception. Actual physical NOR readback has not yet been performed.
