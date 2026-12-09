@@ -256,6 +256,7 @@ typedef struct {
   uint8_t si, qfl, parked, tuned, check, mon, hold, audio, hush, key, raw, full, refine, stale;
   uint8_t st, gx;               /* the channel step (STEPS index); fixed gain index, 0 auto */
   uint8_t qk, k1, w_down, w_fired; /* key caught mid-sweep; A/B long-press tracking */
+  uint8_t w_preview, w_prev_fall; /* immediate A/B fall-rate preview, reversed on confirmed long tune */
   uint8_t sc;                   /* surfkeys: the script's next key */
   uint8_t fall;                 /* FALL_MS index */
   uint8_t md, zif;              /* key 4: the demodulator (FLUX_RF_FM, FLUX_RF_DSB, FLUX_RF_AM); REG_3D written */
@@ -447,14 +448,18 @@ static int kp_ab_update(sf_t *s, int stable, uint32_t now) {
       s->w_down = 1;
       s->w_fired = 0;
       s->t_w = now;
+      /* React at the *press*, not its release: a 100-ms tap must
+         update the fall-rate note within 100 ms, even during RX sweeps. */
+      return 'W';
     } else if (!s->w_fired && (uint32_t)(now - s->t_w) >= SURF_AB_HOLD_MS) {
       s->w_fired = 1;
       return 'w';
     }
   } else if (s->w_down) {
-    int short_press = !s->w_fired;
     s->w_down = s->w_fired = 0;
-    if (short_press) return 'W';
+    s->w_preview = 0;
+    /* Already delivered W at the debounced press. The next press must
+       keep its own old fall rate for possible long-press rollback. */
   }
   return 0;
 }
@@ -470,7 +475,8 @@ static void kp_peek(sf_t *s) {
       s->key = 0;
     } else if (k != s->key && !s->qk) {
       if (k == 'W') {
-        (void)kp_ab_update(s, k, s->api->ms());
+        int ev = kp_ab_update(s, k, s->api->ms());
+        if (ev && !s->qk) s->qk = (uint8_t)ev;
         s->key = (uint8_t)k;
       } else {
         s->qk = s->key = (uint8_t)k;
@@ -658,6 +664,10 @@ static uint32_t raster(sf_t *s, uint32_t f) {
   return lo + udiv(f - lo + s->ch / 2, s->ch) * s->ch;
 }
 
+static uint32_t peak_raster(void *ctx, uint32_t hz) {
+  return raster((sf_t *)ctx, hz);
+}
+
 /* after a sweep: each peak lifts the caret of the remembered peak it is (the nearest within half
    the wider bin of the two, or a channel), or takes a free entry (else the lowest caret's) once
    a settled read confirms it (SQ_DB over the settled floor; bench run 1 on 2026-11-08 stopped
@@ -677,6 +687,12 @@ static void pm_push(sf_t *s) {
        20-kHz sub-sampling distance. K6's channel may be narrower. */
     w = spu(s, i);
     if (w > SUB_HZ / L_HZ) w = SUB_HZ / L_HZ;
+    /* Two confirmed wide-FM response lobes can straddle one channel.
+       Merge only *resolved* bins, and only on that same channel raster.
+       Coarse (20-kHz-subread) records retain their actual read position. */
+    if (sp(s, i) <= SUB_HZ)
+      f = flux_surf_peak_align_raster(s->pm, (unsigned)s->npm,
+                                     f, s->ch, peak_raster, s);
     flux_surf_offer_t p = flux_surf_peak_offer(s->pm, (unsigned)s->npm,
         f, (uint16_t)w, s->ch, (uint8_t)c, s->sfl, NBAD,
         conf && !s->qk);
@@ -721,10 +737,6 @@ static void pm_fall(sf_t *s) {
 /* a side key: the middle to the nearest remembered peak (caret still up, confirmed, on another
    channel) going d, whether or not it is on the air now: no search, the sweeps go on as they
    were; a caret only a coarse bin heard is refined after the next read of the lens (refine_lens). None that way: "no peak" and the middle stays (the bench build wraps) */
-static uint32_t peak_raster(void *ctx, uint32_t hz) {
-  return raster((sf_t *)ctx, hz);
-}
-
 static void jump(sf_t *s, int d) {
   unsigned slot;
   uint32_t selected;
@@ -779,7 +791,11 @@ static void on_key(sf_t *s, int k) {
     break;
   case 'A': jump(s, 1); break;
   case 'B': jump(s, -1); break;
-  case 'W':                           /* A/B short press: caret fall speed */
+  case 'W':                           /* Debounced A/B press: early fall-rate preview */
+    if (s->w_down && !s->w_preview) {
+      s->w_prev_fall = s->fall;
+      s->w_preview = 1;
+    }
     s->fall = (uint8_t)(s->fall + 1 == NFALL ? 0 : s->fall + 1);
     put(put(s->msg, "fall "), FALL[s->fall])[0] = 0;
     s->t_msg = s->now + MSG_MS;
@@ -1260,12 +1276,22 @@ int k6_main(const k6_api_t *api) {
       uint8_t mode = (uint8_t)(s->md == FLUX_RF_AM ? 1 : s->md == FLUX_RF_DSB ? 2 : 0);
       if (api->level >= 22) api->action_chirp(0);
       if (api->vfo_b_tune(s->cen, mode) == 0) {
+        /* This was a LONG A/B press: retract its visual short-press
+           preview without altering the retained SURF fall setting. */
+        if (s->w_preview) s->fall = s->w_prev_fall;
+        s->w_preview = 0;
+        s->t_msg = 0;
         api->say("surf tuned VFO B");
         break;
       }
     }
     if (k == 'w' && api->level >= 22) api->action_chirp(1);
-    if (k == 'w') k = 'W'; /* no parked signal: retain A/B's existing action */
+    if (k == 'w') {
+      /* An unsupported long tune keeps its initial fall-rate change;
+         do not advance the rate a second time at the hold threshold. */
+      k = s->w_preview ? 0 : 'W';
+      s->w_preview = 0;
+    }
     if (k) {
       on_key(s, k);
       s->now = api->ms();

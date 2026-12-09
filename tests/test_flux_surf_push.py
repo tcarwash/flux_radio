@@ -37,6 +37,11 @@ uint32_t round_native(void *ctx,uint32_t hz) {
   raster_data_t *r=(raster_data_t *)ctx;
   return r->lo + ((hz-r->lo + r->step/2u)/r->step)*r->step;
 }
+uint32_t align_channel(flux_surf_peak_t *p,unsigned n,
+    uint32_t f,uint32_t step,uint32_t lo) {
+  raster_data_t r={lo,step};
+  return flux_surf_peak_align_raster(p,n,f,step,round_native,&r);
+}
 int jump(const flux_surf_peak_t *p,unsigned n,uint32_t center,uint32_t lo,
     uint32_t hi,uint32_t step,int direction,unsigned *slot,uint32_t *hz) {
   raster_data_t r={lo,step};
@@ -57,6 +62,8 @@ unsigned peak_size(void) {return sizeof(flux_surf_peak_t);}
     lib.jump.argtypes=[pp,C.c_uint,C.c_uint32,C.c_uint32,C.c_uint32,
                        C.c_uint32,C.c_int,C.POINTER(C.c_uint),C.POINTER(C.c_uint32)]
     lib.jump.restype=C.c_int
+    lib.align_channel.argtypes=[pp,C.c_uint,C.c_uint32,C.c_uint32,C.c_uint32]
+    lib.align_channel.restype=C.c_uint32
     lib.peak_size.restype=C.c_uint
     return lib
 
@@ -70,10 +77,12 @@ def test_staged_settled_request_then_real_confirmation(policy):
     assert (r.slot,r.needs_read,r.committed)==(0,1,0)
     assert peaks[0].h==0
     policy.finish(peaks,2,r.slot,440_625_000,40,-78,-125,6)
-    assert (peaks[0].f,peaks[0].w,peaks[0].h,peaks[0].bad)==(440_625_000,40,64,0)
+    # A newly *confirmed* peak has two independent observations:
+    # quick spectrum + settled RF; 16px initially, 8px on revisits.
+    assert (peaks[0].f,peaks[0].w,peaks[0].h,peaks[0].bad)==(440_625_000,40,128,0)
     r=policy.push(peaks,2,440_624_000,20,25_000,0,-125,6,0)
     assert r.committed==1 and r.needs_read==0
-    assert (peaks[0].f,peaks[0].w,peaks[0].h)==(440_624_000,20,128)
+    assert (peaks[0].f,peaks[0].w,peaks[0].h)==(440_624_000,20,152)
     # K6 caps repeated caret lifting at 152 (19 pixels).
     assert policy.push(peaks,2,440_624_000,20,25_000,0,-125,6,0).committed
     assert peaks[0].h==152
@@ -92,7 +101,7 @@ def test_noise_bumps_are_bad_until_retries_or_settled_confirm(policy):
     r=policy.push(peaks,1,146_520_000,10,5000,0,-125,6,1)
     assert r.needs_read==1 and r.slot==0
     policy.finish(peaks,1,0,146_520_000,10,-75,-125,6)
-    assert peaks[0].bad==0 and peaks[0].h==64
+    assert peaks[0].bad==0 and peaks[0].h==128
 
 def test_in_sweep_settled_value_confirms_without_extra_read(policy):
     peaks=(Peak*2)()
@@ -101,7 +110,7 @@ def test_in_sweep_settled_value_confirms_without_extra_read(policy):
     peaks[0].bad=6
     # An existing bad caret is confirmed, without increasing height.
     assert policy.push(peaks,2,162_550_000,10,5000,70,-125,6,0).committed
-    assert (peaks[0].bad,peaks[0].h,peaks[0].w)==(0,64,10)
+    assert (peaks[0].bad,peaks[0].h,peaks[0].w)==(0,128,10)
 
 def test_nearest_match_and_first_lowest_replacement(policy):
     peaks=(Peak*3)(Peak(440_600_000,10,64,0),Peak(440_800_000,10,64,0),Peak(441_000_000,10,10,0))
@@ -110,6 +119,25 @@ def test_nearest_match_and_first_lowest_replacement(policy):
     peaks[1].h=10
     assert policy.push(peaks,3,441_500_000,10,25_000,60,-125,6,0).committed
     assert peaks[1].f==441_500_000
+
+def test_two_independently_confirmed_wide_fm_lobes_are_one_channel(policy):
+    # K6's wide RX response to a 440.625 carrier can report strong
+    # actual read positions 19 kHz apart. On the 25-kHz raster, both
+    # indicate 440.625 and should be one hop/caret, not two flanking it.
+    peaks=(Peak*2)(Peak(440_618_000,10,64,0),Peak(0,0,0,0))
+    assert policy.align_channel(peaks,2,440_637_000,25_000,430_000_000)==440_625_000
+    assert peaks[0].f==440_625_000
+    assert peaks[0].w==10  # no invented confidence/precision
+    # A genuinely independent 25-kHz channel stays separate.
+    assert policy.align_channel(peaks,2,440_875_000,25_000,430_000_000)==440_875_000
+    # The same unconfirmed noise bump cannot relocate another signal.
+    peaks[0].bad=6;peaks[0].f=440_618_000
+    assert policy.align_channel(peaks,2,440_637_000,25_000,430_000_000)==440_637_000
+    assert peaks[0].f==440_618_000
+    # Within half-channel, ordinary peak matching already applies.
+    peaks[0].bad=0
+    assert policy.align_channel(peaks,2,440_626_000,25_000,430_000_000)==440_626_000
+
 
 def test_rise_gate_preserves_k6_budget_stale_and_noise_rejection(policy):
     assert policy.rising(-70,89,90,1,4,0,0)==1

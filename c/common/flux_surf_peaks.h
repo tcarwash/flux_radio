@@ -172,9 +172,16 @@ static inline void flux_surf_peak_finish(
     flux_surf_peak_t *p = &peaks[slot];
     p->f = hz;
     p->w = width_units;
-    p->h = FLUX_SURF_PEAK_PUSH;
     p->bad = (uint8_t)(settled_dbm < floor_dbm +
                       (int)FLUX_SURF_PEAK_SETTLED_DB ? bad_retries : 0u);
+    /* The first confirmed carrier has BOTH a quick spectral observation
+     * and an independent settled RF read. Start it at 16 visual pixels,
+     * so a short over seen in just one full sweep stays recognizable.
+     * An unconfirmed noise bump still gets only the ordinary 8px
+     * provisional height and remains invisible/unhoppable. Subsequent
+     * confirmed sweeps push by 8px, as before. */
+    p->h = (uint8_t)(p->bad ? FLUX_SURF_PEAK_PUSH :
+                                 2u * FLUX_SURF_PEAK_PUSH);
 }
 
 static inline flux_surf_offer_t flux_surf_peak_offer(
@@ -282,6 +289,42 @@ static inline int flux_surf_peak_select(
     *slot = chosen;
     *selected_hz = best;
     return 1;
+}
+
+/* An FM-wide 20-kHz response can produce TWO individually settled
+ * local maxima on opposite sides of a single 25-kHz channel. The K6
+ * scan's strongest observed tune positions can be 19 kHz apart even
+ * though both imply the *same* channel-raster center. The existing
+ * offer()/peak_good() matcher intentionally accepts only half-channel
+ * separation; otherwise this one on-air signal becomes two remembered
+ * carets and directional peak jumping misses the actual channel.
+ *
+ * Reconcile only when two *verified* observations map onto the same
+ * channel raster, are farther apart than the ordinary half-channel
+ * matcher, and no more than one channel apart. The caller applies this
+ * only to well-resolved inner lens bins, not coarse wide bins. Keep the
+ * existing uncertainty width; do not fabricate a calibrated carrier
+ * frequency or a stronger reading. All RF reads stay outside common
+ * userland. Future receivers can use the same operation with their own
+ * raster, provided they have verified comparable passband behavior. */
+static inline uint32_t flux_surf_peak_align_raster(
+    flux_surf_peak_t *peaks, unsigned count, uint32_t observed_hz,
+    uint32_t channel_hz, flux_surf_raster_fn raster, void *ctx)
+{
+    if (!peaks || !raster || !channel_hz) return observed_hz;
+    const uint32_t channel = raster(ctx, observed_hz);
+    for (unsigned k = 0; k < count; k++) {
+        flux_surf_peak_t *p = &peaks[k];
+        if (!p->h || p->bad) continue;
+        uint32_t diff = p->f > observed_hz ?
+            p->f - observed_hz : observed_hz - p->f;
+        if (diff > channel_hz / 2u && diff <= channel_hz &&
+            raster(ctx, p->f) == channel) {
+            p->f = channel;
+            return channel;
+        }
+    }
+    return observed_hz;
 }
 
 /* The *selection* half of K6 refine_lens(): after jumping to a coarse

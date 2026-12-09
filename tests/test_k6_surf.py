@@ -919,3 +919,20 @@ def test_carets_stop_falling_while_the_scan_is_paused(key):
     assert h[0] >= 12, h
     assert h[0] == h[1] == h[2], h                            # paused: no fall
     assert 3 <= h[2] - h[3] <= 8, h                           # then on at 15 s for the whole height
+
+
+@need_clang
+def test_a_b_long_hold_without_live_signal_does_not_double_cycle_fall_rate():
+    # Short-press feedback appears on press, not release; the held-key
+    # threshold must NOT repeat the same action when no valid VFO B tune
+    # is available. A second distinct press must advance just once.
+    keys = [(2_000_000, 2_800_000, 'W'),
+            (3_100_000, 3_900_000, 'W'),
+            (4_600_000, 4_900_000, 'X')]
+    ret, said, regs, writes, lcd = go([], keys)
+    frames = lcd['frames']
+    assert at(frames, 2_300_000)['text'][5] == 'fall 5m'
+    assert at(frames, 2_700_000)['text'][5] == 'fall 5m'
+    assert at(frames, 3_400_000)['text'][5] == 'fall 20m'
+    assert at(frames, 3_850_000)['text'][5] == 'fall 20m'
+    assert ret >= 0
