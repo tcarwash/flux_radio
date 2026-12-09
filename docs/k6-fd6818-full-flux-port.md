@@ -125,3 +125,38 @@ audio or transmit behavior on physical hardware.
 4. Once the driver capability matrix is proven, share exact
    per-chip mode and frequency capability declarations with the
    existing multi-device catalog rather than forking the app.
+
+## Physical full-host flashing — current gate
+
+The first full-Flux hardware flash was authorized by the owner, but
+**has not been performed** as of this checkpoint. The orange K6's
+spare AIOC on `usb-AIOC_All-In-One-Cable_2bbaa2ec-if04` (`/dev/ttyACM2`)
+was still streaming `RX 162550000 ...` telemetry from the existing
+RX+LCD application. The deliberately conservative updater refused to
+send **any** bootloader commands or application bytes while that
+running-firmware data was present. Its actual transfer attempt ended
+before the initial handshake.
+
+The locked full-host deployment tool is `tools/k6_fd6818_full_flash.py`.
+It verifies the complete 102,248-byte full-Flux image SHA-256
+`d056d9f2a09596454ede73f5865c93fb95b09220371d0eea31041b545a3aab4e`,
+checks linked-size/ABI, stock-preserve and TX policy, validates the two
+full MCU and SPI NOR backup passes, fixes the original-chip AIOC identity,
+and prepares **100 CRC-framed 1KiB pages**, paced in 32-byte chunks.
+With no flags it performs an offline dry run; actual transfer requires
+`--flash --accept-100-page-overwrite`. It refuses any mismatched digest,
+unknown serial port, untrusted image, or active application traffic.
+The already verified RX+LCD prototype remains the physical running
+firmware until the orange radio is placed in its UPDATE bootloader.
+
+Once UPDATE mode has been entered, the authorized physical command is:
+
+```sh
+python3 tools/k6_fd6818_full_flash.py --flash --accept-100-page-overwrite
+```
+
+This command runs only from the isolated K6 original-chip research
+worktree, never from the UV-21 or production FD6818B builds. Its 100
+application-page ACKs and any post-END UART are recorded privately.
+Even after full-host startup, screen visibility, keypad, audio and
+on-air RX will need a separate physical check.

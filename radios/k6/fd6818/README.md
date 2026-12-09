@@ -176,3 +176,10 @@ read-only factory NOR, no TX, no factory formatting, verified ABI 23.
 The orange K6 still runs this folder's RX/LCD prototype until the
 full-host image passes a separate hardware deployment review.
 Details: `docs/k6-fd6818-full-flux-port.md`.
+
+The full-host 100-page bench updater is `tools/k6_fd6818_full_flash.py`.
+Its dry run and byte-exact CRC/framing tests pass. It will refuse to
+flash while the orange K6 is still running its RX+LCD firmware, which
+is the last observed hardware state. Put only this radio into UPDATE
+mode before invoking the explicit guarded flash command described in
+`docs/k6-fd6818-full-flux-port.md`.
