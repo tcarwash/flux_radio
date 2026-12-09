@@ -73,6 +73,19 @@
         "firmware_backup": "two agreeing passes, private",
         "supply_mv": 3324,
         "external_oscillator": "not started in diagnostic test"
+      },
+      "color_themes": {
+        "backend": "shared-flux-rgb565-v1",
+        "selection": "runtime-ram",
+        "presets": [
+          "flux-dark",
+          "amber",
+          "arctic",
+          "contrast"
+        ],
+        "scope": "native Flux screens and shared widgets; upstream SURF retains its colors",
+        "persists_after_reboot": false,
+        "custom_palette_upload": false
       }
     },
     {
@@ -106,7 +119,20 @@
       "rx_services": [],
       "flash_allowed": false,
       "upstream_revision": "e8de83fa0574040a6309ad1a6a295b3977690027",
-      "note": "Pinned V0.07 upstream source implementation, also used for the physically observed V0.06 experimental target. The build CLI never flashes radios."
+      "note": "Pinned V0.07 upstream source implementation, also used for the physically observed V0.06 experimental target. The build CLI never flashes radios.",
+      "color_themes": {
+        "backend": "shared-flux-rgb565-v1",
+        "selection": "runtime-ram",
+        "presets": [
+          "flux-dark",
+          "amber",
+          "arctic",
+          "contrast"
+        ],
+        "scope": "native Flux screens and shared widgets; upstream SURF retains its colors",
+        "persists_after_reboot": false,
+        "custom_palette_upload": false
+      }
     }
   ]
 }

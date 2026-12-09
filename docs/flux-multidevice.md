@@ -649,3 +649,41 @@ safely designed settings migration rather than overwriting factory SPI flash.
 The original 29,724-byte first-flashed firmware remains available for
 recovery. This updated image is a new, separately tested candidate and
 must not be described as running on the physical UV-21 until flashed.
+
+### Portable Flux RGB565 theme system
+
+The shared C display/widget renderer has an opt-in FLUX_ENABLE_RGB565_THEMES
+backend with no additional dependency in the existing K6/monochrome builds.
+c/common/flux_theme.c and flux_theme.h define four named RGB565 palettes:
+
+* **Flux Dark** retains the exact earlier Flux semantic colors and waterfall.
+* **Amber** uses warm amber and orange on dark brown.
+* **Arctic** uses pale cyan/ice on midnight blue.
+* **High Contrast** uses black/white selections and explicit bright RX/TX
+  and warning colors.
+
+Themes cover *all* semantic roles (background, primary/muted text, accent,
+selection, RX, TX and warning) plus a 16-step waterfall gradient. All existing
+mono/gray layouts, values and binaries are unaffected when the feature macro
+is omitted. The UV-21 build opts in without changing the K6 target.
+
+The UV-21 Flux home menu now contains THEME immediately above BACKLIGHT.
+Highlight with the arrows and press MENU to cycle through four palettes.
+The current color selection affects the home dashboard, RX status, spectrum,
+waterfall and all native Flux widgets immediately. The LCD redraw uses the
+theme's own selection foreground rather than hard-coded white, preserving
+legibility in High Contrast. The current theme is RAM-only and resets to
+Flux Dark on reboot, exactly as the current backlight selection resets to
+60 seconds. Neither changes factory calibration, nor NOR/SPI settings.
+
+The browser Display Lab's color-theme selector previews the shared RGB565
+renderer and synthetic waterfall for any RGB565 geometry. All choices are
+ignored visually on K6 mono/gray profiles, and simultaneous preview requests
+serialize theme setting plus drawing to avoid cross-request color mixing.
+The emulator executes the actual linked Flux firmware and can validate theme
+menu key events and LCD pixels; unlike Display Lab, this models the native
+ST7735 controller and the radio's keypad.
+
+This is a preset-based foundation for a future user-designer/editor/pack
+workflow. No custom theme file is accepted or stored on the physical UV-21 yet,
+and there is no unsafe SPI settings write.

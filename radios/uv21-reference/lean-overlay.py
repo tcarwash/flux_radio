@@ -71,7 +71,7 @@ def apply(root):
     s = mf.read_text()
     a = s.index('SOTTO_LIB :=')
     b = s.index('# (base.bin', a)
-    s = s[:a] + '''LEAN_OBJ := build/base/common_flux_widgets.o build/base/common_flux_display.o build/base/common_mod_core.o build/base/k6_mem.o build/base/k6_uldiv.o
+    s = s[:a] + '''CFLAGS += -DFLUX_ENABLE_RGB565_THEMES\nLEAN_OBJ := build/base/common_flux_theme.o build/base/common_flux_widgets.o build/base/common_flux_display.o build/base/common_mod_core.o build/base/k6_mem.o build/base/k6_uldiv.o
 build/base/k6_%.o: ../../c/k6/k6_%.c | build/base
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections -c -o $@ $<
 build/base.elf: $(BASE_OBJ) base/base.ld $(LEAN_OBJ)

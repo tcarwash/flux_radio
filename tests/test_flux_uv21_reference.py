@@ -142,3 +142,57 @@ assert until(b,r'surf 70cm 439\.500',5)[0]
 """
     subprocess.run([sys.executable,"-c",script,result["image"]],
                    cwd=source,check=True,timeout=70)
+
+
+def test_uv21_theme_menu_cycles_shared_rgb565_palettes_and_waterfall():
+    source = os.environ.get("FLUX_UV21_REFERENCE")
+    if not source:
+        pytest.skip("set FLUX_UV21_REFERENCE for native image emulation")
+    image = uv21.build(source)["image"]
+    script=r"""
+import pathlib,subprocess,sys
+from sim.uv21 import board
+from test_uv21_surf import until,wait
+p=pathlib.Path(sys.argv[1])
+nm=subprocess.check_output(['llvm-nm',str(p.with_suffix('.elf'))],text=True)
+syms={a[2]:int(a[0],16) for line in nm.splitlines()
+      if len(a:=line.split())==3}
+b=board.UV21Board(p.read_bytes(),syms,
+                  band=[board.Station('test',439500000,-70)],noise_db=0)
+assert 'boot done' in b.run(until='boot done',limit=300000000)
+assert until(b,r'flux home',5)[0]
+wait(b,.3)
+assert b.lfb[20][1]==0x08c4
+b.tap('UP',.15) # LIGHT
+wait(b,.25)
+b.tap('UP',.15) # THEME
+wait(b,.25)
+for theme_id,background in ((1,0x1000),(2,0x0029),(3,0x0000),(0,0x08c4)):
+    b.tap('MENU',.15)
+    m,out=until(b,r'flux theme id=(\d+)',5)
+    assert m,(theme_id,out[-400:])
+    assert int(m.group(1))==theme_id
+    wait(b,.25)
+    assert b.lfb[20][1]==background,(theme_id,hex(b.lfb[20][1]))
+    if theme_id==3:
+        assert b.lfb[1][1]==0xffff
+b.tap('MENU',.15) # return to amber to test recolored waterfall
+assert until(b,r'flux theme id=1',5)[0]
+b.tap('DOWN',.15) # LIGHT
+wait(b,.25)
+b.tap('DOWN',.15) # RX STATUS
+wait(b,.25)
+b.tap('DOWN',.15) # WATERFALL
+wait(b,.25)
+b.tap('MENU',.15)
+assert until(b,'flux scan start',7)[0]
+wait(b,.6)
+colors={v for row in b.lfb[79:95] for v in row if v is not None}
+assert len(colors)>=3,colors
+assert 0x1000 in colors,colors
+b.tap('EXIT',.15)
+assert until(b,r'flux scan end frames=(\d+)',7)[0]
+assert all(v==0x22 for r,v in b.tx_watch if r==0x36)
+"""
+    subprocess.run([sys.executable,"-c",script,image],
+                   cwd=source,check=True,timeout=90)

@@ -6,6 +6,7 @@
 #include "../../../c/common/flux_scan.h"
 #include "../../../c/common/flux_input.h"
 #include "../../../c/common/flux_widgets.h"
+#include "../../../c/common/flux_theme.h"
 
 extern uint32_t surf_backlight_time; /* runtime-only, 5-second units */
 
@@ -79,34 +80,41 @@ static void home_signal(int dbm) {
 
 static void home_draw(uint32_t hz,int dbm,unsigned selected) {
     static const char *const names[]={
-        "RX STATUS","WATERFALL","DEVICE INFO","ENTER SURF",0
+        "RX STATUS","WATERFALL","DEVICE INFO","ENTER SURF",0,0
     };
+    char theme_label[21]="THEME: ";
+    const char *theme=flux_theme_name(flux_theme_current());
+    unsigned k=7;
+    while(theme && *theme && k<sizeof(theme_label)-1u)theme_label[k++]=*theme++;
+    theme_label[k]=0;
     const uint16_t bg=flux_display_color(&flux_uv21_display,FLUX_UI_BG);
     const uint16_t fg=flux_display_color(&flux_uv21_display,FLUX_UI_TEXT);
     const uint16_t accent=flux_display_color(&flux_uv21_display,FLUX_UI_ACCENT);
     const uint16_t bar=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_BG);
+    const uint16_t selected_fg=flux_display_color(&flux_uv21_display,FLUX_UI_SELECTED_TEXT);
     const uint16_t dim=flux_display_color(&flux_uv21_display,FLUX_UI_MUTED);
     fill(0,(flux_rect_t){0,0,LCD_W,LCD_H},bg);
     fill(0,(flux_rect_t){0,0,LCD_W,18},bar);
-    text_draw(6,4,"FLUX",0xffffu,bar,1);
+    text_draw(6,4,"FLUX",selected_fg,bar,1);
     /* Three compact signal bars echo the Flux mark. */
-    fill(0,(flux_rect_t){39,11,3,4},0xffffu);
-    fill(0,(flux_rect_t){45,7,3,8},0xffffu);
-    fill(0,(flux_rect_t){51,3,3,12},0xffffu);
-    text_draw(75,4,"UV21 RX",0xffffu,bar,1);
+    fill(0,(flux_rect_t){39,11,3,4},selected_fg);
+    fill(0,(flux_rect_t){45,7,3,8},selected_fg);
+    fill(0,(flux_rect_t){51,3,3,12},selected_fg);
+    text_draw(75,4,"UV21 RX",selected_fg,bar,1);
     char freq[]="000.000";
     dec3(freq,hz/1000000u);dec3(freq+4,hz/1000u%1000u);
     text_draw(8,26,freq,fg,bg,2);
     text_draw(84,34,"MHz",accent,bg,1);
     text_draw(8,48,"VFO A  /  FM",dim,bg,0);
     home_signal(dbm);
-    for(unsigned i=0;i<5;i++) {
+    for(unsigned i=0;i<6;i++) {
         const int chosen=i==selected;
         const uint16_t rowbg=chosen ? bar:bg;
-        const uint16_t rowfg=chosen ? 0xffffu:fg;
-        const unsigned y=83u+i*14u;
-        fill(0,(flux_rect_t){3,(uint16_t)y,LCD_W-6,13},rowbg);
-        text_draw(9,y+1u,i==4 ? light_label():names[i],rowfg,rowbg,1);
+        const uint16_t rowfg=chosen ? selected_fg:fg;
+        const unsigned y=79u+i*12u;
+        fill(0,(flux_rect_t){3,(uint16_t)y,LCD_W-6,12},rowbg);
+        const char *title=i==4 ? theme_label : i==5 ? light_label():names[i];
+        text_draw(9,y+1u,title,rowfg,rowbg,1);
     }
     text_draw(4,150,"MENU OPEN   EXIT SURF",dim,bg,0);
 }
@@ -231,11 +239,19 @@ void flux_uv21_home(uint32_t hz) {
                 if(screen==0) return;
                 screen=0;home_draw(hz,dbm,selected);
             } else if(screen==0 && (e.key==FLUX_KEY_UP || e.key==FLUX_KEY_DOWN)) {
-                selected=(selected+(e.key==FLUX_KEY_UP ? 4u : 1u))%5u;
+                selected=(selected+(e.key==FLUX_KEY_UP ? 5u : 1u))%6u;
                 home_draw(hz,dbm,selected);
             } else if(screen==0 && e.key==FLUX_KEY_MENU) {
                 if(selected==3)return;
                 if(selected==4) {
+                    (void)flux_theme_select((flux_theme_current()+1u)%FLUX_THEME_COUNT);
+                    home_draw(hz,dbm,selected);
+                    con_puts("flux theme");
+                    con_kv_dec("id",flux_theme_current());
+                    con_nl();
+                    continue;
+                }
+                if(selected==5) {
                     surf_backlight_time=surf_backlight_time==12u?0u:
                         surf_backlight_time==0u?6u:
                         surf_backlight_time==6u?24u:12u;
