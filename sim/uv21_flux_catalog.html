@@ -84,7 +84,7 @@ firmware and synthetic RF. No hardware is written. K6 modules are not compatible
   }
   const guide=document.createElement('div');
   guide.id='flux-vfo-guide';
-  guide.innerHTML='<strong>Flux RX VFO controls</strong><p>A/B selects VFO; VFO/MR switches menu/tune control. The arrows tune in TUNE mode; * changes the step. Type six digits (example: 162550), MENU to save, # to backspace or EXIT to cancel. EXIT from home enters SURF; hold 0 to return to Flux.</p><p>RX AUDIO defaults OFF; select MON for manual FM receive audio through the simulated squelch and speaker. WATERFALL temporarily mutes that monitor and restores it on exit. Battery shows raw ADC and factory threshold bars, not measured volts.</p><p>All RF activity in this emulator is simulated. These controls never transmit or flash hardware.</p>';
+  guide.innerHTML='<strong>Flux RX VFO controls</strong><p>A/B selects VFO; VFO/MR switches menu/tune control. The arrows tune in TUNE mode; * changes the step. Type six digits (example: 162550), MENU to save, # to backspace or EXIT to cancel. EXIT from home enters SURF; hold 0 to return to Flux.</p><p>RX AUDIO defaults OFF; MENU cycles OFF, MON, experimental AUTO (RSSI-only). In AUTO, # cycles -110/-100/-90 dBm thresholds (default -100). Open and close are debounced; WATERFALL suspends audio and rearms AUTO on return. No TX, no software volume, no measured battery volts. Battery bars use factory thresholds.</p><p>All RF activity in this emulator is simulated. These controls never transmit or flash hardware.</p>';
   document.querySelector('#flux-catalog')?.append(guide);
 })();
 </script>

@@ -194,3 +194,52 @@ is set. Capabilities remain emulator-tested and physical test pending.
 Further work: voltage calibration, automatic FM squelch, audio levels,
 sound device binding, common ownership/leases, physical bench validation.
 Factory NOR remains read-only.
+
+### P1 follow-up: experimental automatic RSSI squelch (offline iteration)
+
+The common C radio services now contain flux_rx_squelch.c and
+flux_rx_squelch.h, a receive-only no-heap squelch state machine
+independent of UV-21/K6. It opens after two consecutive RSSI samples
+above a threshold, closes after three samples below threshold minus
+6 dB, and fails closed on out-of-range RSSI. Open/close decisions are
+separate from the hardware amplifier driver; the existing BK4829
+squelch save/restore and PB2 AF amp gate implement the UV-21 transition.
+
+The UV-21 Flux audio menu cycles OFF -> MON -> AUTO -> OFF. OFF is
+the cold boot/default and always mutes the amplifier. MON manually opens
+FM reception for diagnostics. AUTO is experimental RSSI-only receive
+gating, not CTCSS/DCS, voice-activity detection or factory squelch.
+Its initial threshold is -100 dBm (an uncalibrated RSSI estimate).
+In AUTO, the # key cycles -110 / -100 / -90 dBm presets, closing and
+rearming the audio gate on every change. RSSI samples occur at about
+300 ms on home, 400 ms on RX status, and 300 ms on device-info screens.
+The gate stays closed during waterfall scanning. Retunes close/rearm
+the gate before changing VFO; SURF or U2M releases Flux audio ownership.
+
+Only simulated RSSI/noise, amplifier switching and BK register restoration
+have been tested so far. Real false-open thresholds and volume behavior
+require physical bench work after charging. RSSI calibration, CTCSS/DCS,
+FM/AM switching, AF gain, volume pot versus chip control, and shared
+receiver leases remain future work. This stays RX-only with no NOR writes.
+
+#### Offline squelch threshold research
+
+Run the deterministic model with:
+python tools/flux_rx_squelch_lab.py --seconds 120
+
+The simulator links the exact shared C gate into ctypes and feeds
+seeded synthetic Gaussian RSSI samples every 300 ms. At sigma=3 dB,
+its 120-second seeded model found:
+- floor -125 dBm: 0% open without a signal at all three presets.
+- floor -115 dBm: 5% false-open time at -110; 0% at -100/-90.
+- floor -105 dBm: 99.8% open at -110, 5% at -100, 0% at -90.
+- floor -95 dBm: 99.8% open at -110/-100, 5% at -90.
+- an isolated 6-second -95 dBm signal over a -125 dBm floor was
+  open for about 95% of its duration at -110/-100, but never at -90.
+
+This is NOT hardware measurement, nor a validation of absolute RSSI
+accuracy. Noise and interference may be non-Gaussian and correlated,
+and the RSSI values may be biased; calibration must use actual radio
+levels. Adjustable presets prevent locking all boards to a threshold
+that could leave the speaker open continuously. Real field behavior,
+hysteresis timings, voice quieting and receiver gain still need tests.

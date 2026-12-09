@@ -60,7 +60,8 @@
         "battery-adc-counts",
         "factory-battery-bars",
         "manual-fm-monitor",
-        "speaker-amp-gate"
+        "speaker-amp-gate",
+        "rssi-squelch-experimental"
       ],
       "note": "Physical V0.06 UV-21 Pro V4: custom bring-up booted, screen/backlight and RF ID observed; pinned base and emulator are experimental. No integrated safe flash command; stock page-0 recovery outstanding; board-specific performance and audio unmeasured. Native Flux also exposes raw battery/threshold bars and opt-in manual FM monitoring via upstream BK audio/squelch routines. Automatic squelch, voltage conversion and volume control remain unverified.",
       "ram_limit_bytes": 16384,
@@ -120,13 +121,22 @@
         ]
       },
       "rx_audio": {
-        "mode": "manual monitor only",
-        "hardware": "upstream BK4829 squelch registers and speaker amplifier GPIO",
-        "default": "muted",
-        "squelch_automatic": false,
+        "mode": "OFF, manual MON and experimental RSSI AUTO",
+        "hardware": "existing upstream BK4829 squelch save/restore and PB2 speaker amplifier",
+        "default": "OFF, muted",
+        "auto_rssi_thresholds_dbm": [
+          -110,
+          -100,
+          -90
+        ],
+        "auto_default_threshold_dbm": -100,
+        "auto_hysteresis_db": 6,
+        "auto_open_samples": 2,
+        "auto_close_samples": 3,
+        "auto_sample_interval_ms": 300,
+        "auto_validated_with_hardware": false,
         "af_volume_software": false,
-        "safe_exit": "mute and restore squelch before SURF/U2M",
-        "physical_tested": false
+        "safe_exit": "mute and restore squelch before SURF/U2M"
       },
       "battery": {
         "status": "raw adc and bars from strictly rising factory thresholds",

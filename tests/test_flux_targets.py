@@ -41,6 +41,14 @@ def test_registry_matches_k6_and_display_profiles():
     assert reg["uv21"]["vfo"]["vfos"] == 2
     assert reg["uv21"]["vfo"]["physical_tested"] is False
     assert reg["uv21"]["vfo"]["tx_enabled"] is False
+    audio=reg["uv21"]["rx_audio"]
+    assert audio["default"]=="OFF, muted"
+    assert audio["auto_rssi_thresholds_dbm"]==[-110,-100,-90]
+    assert audio["auto_default_threshold_dbm"]==-100
+    assert audio["auto_hysteresis_db"]==6
+    assert audio["auto_open_samples"]==2 and audio["auto_close_samples"]==3
+    assert audio["auto_validated_with_hardware"] is False
+    assert audio["af_volume_software"] is False
     assert reg["uv21"]["color_themes"]["presets"] == [
         "flux-dark","amber","arctic","contrast"]
     assert reg["uv21"]["color_themes"]["selection"] == "runtime-ram"
