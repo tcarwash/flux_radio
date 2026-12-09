@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "targets": [
+    {
+      "id": "k6-fd6818b",
+      "status": "supported",
+      "mcu": "KD32F328",
+      "cpu": "cortex-m0",
+      "compiler_target": "thumbv6m-none-eabi",
+      "rf": "FD6818B",
+      "display_profile": "k6-fd6818b",
+      "builder": "k6-packs",
+      "pack_target": "fd6818b",
+      "flash_limit_bytes": 122880,
+      "module_abi": "k6-v1",
+      "rx_services": ["tune", "relative-bandwidth", "rssi-estimate", "fm", "am", "dsb", "gain", "monitor", "speaker"],
+      "note": "Established K6 platform; list describes the SURF adapter, not every installed firmware capability."
+    },
+    {
+      "id": "uv380",
+      "status": "experimental",
+      "mcu": "STM32F405",
+      "cpu": "cortex-m4",
+      "compiler_target": "arm-none-eabi",
+      "rf": "AT1846S / HR_C6000",
+      "display_profile": null,
+      "builder": null,
+      "pack_target": null,
+      "flash_limit_bytes": 868352,
+      "module_abi": null,
+      "rx_services": [],
+      "note": "Legacy research Makefile exists; no integrated Flux RF backend. Use the separate QEMU research workflow."
+    },
+    {
+      "id": "uv21",
+      "status": "unidentified",
+      "mcu": null,
+      "cpu": null,
+      "compiler_target": null,
+      "rf": null,
+      "display_profile": null,
+      "builder": null,
+      "pack_target": null,
+      "flash_limit_bytes": null,
+      "module_abi": null,
+      "rx_services": [],
+      "note": "Identify physical hardware, memory map and recovery path before enabling a builder."
+    },
+    {
+      "id": "display-lab",
+      "status": "simulation-only",
+      "mcu": null,
+      "cpu": null,
+      "compiler_target": "native-host",
+      "rf": null,
+      "display_profile": null,
+      "builder": null,
+      "pack_target": null,
+      "flash_limit_bytes": null,
+      "module_abi": null,
+      "rx_services": [],
+      "note": "Native host display preview; synthetic panels are not radio firmware targets."
+    }
+  ]
+}

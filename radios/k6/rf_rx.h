@@ -5,6 +5,10 @@
 #include "../../c/common/flux_rf.h"
 #include "../../c/k6/k6_mod.h"
 
+#define FLUX_RF_RX_CAPS (FLUX_RF_CAP_TUNE | FLUX_RF_CAP_BANDWIDTH | FLUX_RF_CAP_RSSI | \
+                         FLUX_RF_CAP_FM | FLUX_RF_CAP_AM | FLUX_RF_CAP_DSB | \
+                         FLUX_RF_CAP_GAIN | FLUX_RF_CAP_MONITOR | FLUX_RF_CAP_SPEAKER)
+
 typedef k6_api_t flux_rf_t;
 
 static inline __attribute__((always_inline)) void flux_rf_tune_rx(

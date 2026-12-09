@@ -17,6 +17,18 @@ typedef enum {
     FLUX_RF_AM = 2
 } flux_rf_mode_t;
 
+/* Compile-time adapter capability flags, not a runtime radio probe.
+ * No TX or calibration claims are implied by these receive services. */
+#define FLUX_RF_CAP_TUNE       (1u << 0)
+#define FLUX_RF_CAP_BANDWIDTH  (1u << 1)
+#define FLUX_RF_CAP_RSSI       (1u << 2)
+#define FLUX_RF_CAP_FM         (1u << 3)
+#define FLUX_RF_CAP_AM         (1u << 4)
+#define FLUX_RF_CAP_DSB        (1u << 5)
+#define FLUX_RF_CAP_GAIN       (1u << 6)
+#define FLUX_RF_CAP_MONITOR    (1u << 7)
+#define FLUX_RF_CAP_SPEAKER    (1u << 8)
+
 /* RX tuning is restricted to the range validated by the caller and board.
  * Bandwidth is relative to the target's receive filters, not a fixed Hz value.
  * RSSI is a signed dBm estimate at the current tuning; it may be unsettled.

@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Explicit Flux target selection; never flashes hardware."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGETS = ROOT / "radios/profiles/targets.json"
+
+
+def targets():
+    data = json.loads(TARGETS.read_text())
+    if data["schema"] != 1:
+        raise ValueError("unsupported target manifest schema")
+    result = {}
+    for target in data["targets"]:
+        name = target["id"]
+        if name in result:
+            raise ValueError(f"duplicate hardware target {name}")
+        result[name] = target
+    return result
+
+
+def build_target(name):
+    target = targets()[name]
+    if target["status"] != "supported" or target["builder"] != "k6-packs":
+        raise ValueError(f"{name} is {target['status']}: {target['note']}")
+    # Do not let registry changes silently redirect a K6 pack to another board.
+    if name != "k6-fd6818b" or target["pack_target"] != "fd6818b":
+        raise ValueError("unrecognized K6 builder/board pairing")
+    return target
+
+
+def linked_sizes(path):
+    """Read the K6 ELF section report, excluding debug and nonallocated data."""
+    sections = {}
+    for line in Path(path).read_text().splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[0].startswith("."):
+            if fields[0] in sections:
+                raise ValueError(f"duplicate ELF section {fields[0]}")
+            sections[fields[0]] = int(fields[1])
+    required = {".vector_table", ".text", ".rodata", ".data", ".bss"}
+    if not required <= sections.keys() or any(n < 0 for n in sections.values()):
+        raise ValueError("incomplete or invalid K6 linked size report")
+    flash = sum(sections.get(s, 0) for s in
+                (".vector_table", ".text", ".rodata", ".gnu.sgstubs", ".k6_id", ".data"))
+    ram = sum(sections.get(s, 0) for s in (".data", ".bss", ".uninit", ".ram0"))
+    if flash <= 0:
+        raise ValueError("invalid empty firmware")
+    return {"flash_bytes": flash, "static_ram_bytes": ram}
+
+
+def compare_sizes(target, baseline, candidate, *, flash_growth=0, ram_growth=0, min_free=512):
+    if min(flash_growth, ram_growth, min_free) < 0:
+        raise ValueError("size budgets must be nonnegative")
+    before, after = linked_sizes(baseline), linked_sizes(candidate)
+    delta = {k: after[k] - before[k] for k in before}
+    free = target["flash_limit_bytes"] - after["flash_bytes"]
+    return {"target": target["id"], "before": before, "after": after,
+            "delta": delta, "flash_free_bytes": free,
+            "limits": {"flash_growth": flash_growth, "ram_growth": ram_growth,
+                       "min_free": min_free},
+            "pass": free >= min_free and delta["flash_bytes"] <= flash_growth
+                    and delta["static_ram_bytes"] <= ram_growth}
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    sub = p.add_subparsers(dest="verb", required=True)
+    sub.add_parser("targets", help="list hardware targets and their evidence/status")
+    show = sub.add_parser("target", help="describe one target")
+    show.add_argument("target", choices=targets())
+    for verb in ("plan", "build"):
+        cmd = sub.add_parser(verb, help=f"{verb} feature packs for a specific hardware target")
+        cmd.add_argument("--target", required=True, choices=targets())
+        cmd.add_argument("packs", nargs="+")
+        cmd.add_argument("--theme")
+        cmd.add_argument("--tx-profile")
+        if verb == "build":
+            cmd.add_argument("--output", type=Path)
+            cmd.add_argument("--iq", action=argparse.BooleanOptionalAction, default=None)
+    check = sub.add_parser("size-check", help="compare matched linked K6 size reports")
+    check.add_argument("--target", required=True, choices=targets())
+    check.add_argument("--baseline", required=True, type=Path)
+    check.add_argument("--candidate", required=True, type=Path)
+    check.add_argument("--flash-growth", type=int, default=0)
+    check.add_argument("--ram-growth", type=int, default=0)
+    check.add_argument("--min-free", type=int, default=512)
+    args = p.parse_args(argv)
+    try:
+        if args.verb in ("targets", "target"):
+            registry = targets()
+            value = list(registry.values()) if args.verb == "targets" else registry[args.target]
+            print(json.dumps(value, indent=2))
+            return 0
+        target = build_target(args.target)
+        if args.verb == "size-check":
+            result = compare_sizes(target, args.baseline, args.candidate,
+                                   flash_growth=args.flash_growth, ram_growth=args.ram_growth,
+                                   min_free=args.min_free)
+            print(json.dumps(result, indent=2))
+            return 0 if result["pass"] else 1
+        cmd = [sys.executable, str(ROOT / "tools/k6.py"), args.verb, *args.packs]
+        if args.theme is not None:
+            cmd += ["--theme", args.theme]
+        if args.tx_profile is not None:
+            cmd += ["--tx-profile", args.tx_profile]
+        if args.verb == "build":
+            if args.output is not None:
+                cmd += ["--output", str(args.output.expanduser().resolve())]
+            if args.iq is not None:
+                cmd += ["--iq" if args.iq else "--no-iq"]
+        return subprocess.call(cmd, cwd=ROOT)
+    except (ValueError, OSError, KeyError) as exc:
+        p.error(str(exc))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

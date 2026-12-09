@@ -271,3 +271,48 @@ paused caret height in hold and monitor) also fail on the original
 byte-verified 9,104-byte SURF baseline. These existing issues remain open.
 The host adapter tests verify mode, register restore, gain and monitor
 behavior; physical radio and full-feature linked firmware are not tested.
+
+## Explicit hardware target and memory gates
+
+`radios/profiles/targets.json` separates board/CPU/RF identity, build support,
+legacy module ABI, flash application limit and known RX adapter services
+from the display-only preview profiles. The UV-21 remains unidentified.
+UV-380 remains an experimental separate Makefile/QEMU research project;
+neither target nor the display lab can emit a firmware pack through the
+new selector. The K6 pack builder and lockfile target ID remain unchanged.
+
+    python tools/flux.py targets
+    python tools/flux.py target k6-fd6818b
+    python tools/flux.py plan --target k6-fd6818b base scan
+    python tools/flux.py build --target k6-fd6818b base scan designer data
+
+The selector requires an explicit board and routes only the supported K6
+target to its existing feature-pack builder. No hardware access occurs.
+The starter CI build matrix now uses that selector; tooling CI tests its
+routing and memory-gate logic. A second target needs an actual compiler,
+linker and board backend, not just a new JSON record.
+
+`FLUX_RF_RX_CAPS` is a compile-time adapter mask. SURF declares its required
+services and compilation fails if its backend lacks them. The mask describes
+implemented adapter operations, not a connected radio's live service state,
+calibration, TX authorization or cross-target binary module compatibility.
+The check preserves the exact three compiled module binaries from the
+previous checkpoint. Runtime capability negotiation remains separate work.
+
+To compare matched builds, retain each ELF section report (size.txt) before
+another build overwrites it, then run:
+
+    python tools/flux.py size-check --target k6-fd6818b \
+      --baseline before/size.txt --candidate after/size.txt
+
+Default limits: zero added linked flash, zero added static RAM and at
+least 512 bytes free in the K6's 122,880-byte application region. Explicit
+growth overrides are available for intentional changes. It rejects missing
+core sections and malformed reports. Static RAM sums data/BSS/uninit/RAM0;
+it does not measure stack, heap, DMA timing or per-bank headroom. The
+caller must supply matched target, toolchain, features and linker reports.
+The check is a callable gate, not yet an automatic matched-build CI job.
+
+Historical matched default reports from the earlier K6 geometry checkpoint
+pass: 105,840 B flash, 17,216 B combined static RAM (including 12 B data),
+17,040 B free. No new full-feature host firmware rebuild was run here.

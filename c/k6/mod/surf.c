@@ -105,6 +105,12 @@
 #include "../k6_mod.h"
 #include "../rt.h"
 #include "../../../radios/k6/rf_rx.h"
+#define SURF_RF_REQUIRED (FLUX_RF_CAP_TUNE | FLUX_RF_CAP_BANDWIDTH | FLUX_RF_CAP_RSSI | \
+                          FLUX_RF_CAP_FM | FLUX_RF_CAP_AM | FLUX_RF_CAP_DSB | \
+                          FLUX_RF_CAP_GAIN | FLUX_RF_CAP_MONITOR | FLUX_RF_CAP_SPEAKER)
+#if (FLUX_RF_RX_CAPS & SURF_RF_REQUIRED) != SURF_RF_REQUIRED
+#error "SURF requires the full legacy receive service"
+#endif
 #ifndef K6_NAME
 #define K6_NAME "SURF"   /* its name in the MENU list (a file that includes this one may set its own) */
 #endif
