@@ -38,6 +38,10 @@ if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan DSP requires FD6818B" >&2; exit 2;; esac
 fi
 export K6_REMOTE_UI
+if [ "${K6_FOREGROUND_PAGES:-0}" = 1 ]; then
+  [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ] && [ "${K6_CHANNEL_PAGE:-0}" = 1 ] && [ "${K6_SETTINGS_PAGE:-0}" = 1 ] || { echo "Foreground pages require FFT research and both legacy field pages" >&2; exit 2; }
+fi
+
 if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ]; then
   [ "${K6_SCAN_DSP:-0}" = 1 ] && [ "${K6_SYSTEM_INSTALL:-0}" = 1 ] && [ "${K6_IQ_PAGE:-0}" = 0 ] || { echo "FFT page requires Scan DSP and system installer, no legacy IQ page" >&2; exit 2; }
   case ,$FEATURES, in *,lean,*) ;; *) echo "FFT page requires lean stack layout" >&2; exit 2;; esac
@@ -246,6 +250,7 @@ if [ "${K6_LIVE_SERIAL:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_live_serial
 if [ "$K6_REMOTE_UI" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_remote_ui"; fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_module_remote"; fi
 if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_scan_fft_page"; fi
+if [ "${K6_FOREGROUND_PAGES:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_foreground_pages"; fi
 if [ "${K6_USER_STORE:-0}" = 1 ]; then
   python3 "$HERE/apply-user-store.py"
   python3 "$HERE/apply-user-restore.py"
@@ -256,7 +261,7 @@ if [ "${K6_MEMORY_BANK:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_memory_bank"
 fi
 if [ "${K6_CHANNEL_PAGE:-0}" = 1 ]; then
-  [ "${K6_RAM0:-0}" = 1 ] && [ "${K6_SYSTEM_INSTALL:-0}" = 1 ] && [ "${K6_SYSTEM_DEMO:-0}" = 0 ] && [ "${K6_VFO_PROBE:-0}" = 0 ] && [ "$K6_SOTTO_SERVICE" = 0 ] || { echo "Channel page requires expanded cable-only arena and installer (no resident probe/demo)" >&2; exit 1; }
+  { [ "${K6_RAM0:-0}" = 1 ] || { [ "${K6_RAM0:-0}" = stack ] && [ "${K6_FOREGROUND_PAGES:-0}" = 1 ]; }; } && [ "${K6_SYSTEM_INSTALL:-0}" = 1 ] && [ "${K6_SYSTEM_DEMO:-0}" = 0 ] && [ "${K6_VFO_PROBE:-0}" = 0 ] && [ "$K6_SOTTO_SERVICE" = 0 ] || { echo "Channel page requires expanded cable-only arena and installer (no resident probe/demo)" >&2; exit 1; }
   PACK_CFG="$PACK_CFG --cfg k6_channel_page"
 fi
 if [ "${K6_SYSTEM_DEMO:-0}" = 1 ]; then

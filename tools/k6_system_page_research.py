@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Build exact protected-Scan three-page offline research bank, never install."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from k6_pages import build_id
+from k6_scan_fft_page import arena_layout,placement,envelope
+from k6_system_page_layout import layout,pack_research_bank
+from k6_channel_page import build as channel
+from k6_settings_page import build as settings
+
+
+def build(elf,generated,output):
+    identity=build_id(elf);base,arena=arena_layout(elf);ring=placement(base,arena)
+    output.mkdir(parents=True,exist_ok=False)
+    a=output/'page18.k6s';b=output/'page20.k6s';c=output/'page21.k6s'
+    channel(None,elf,a,identity=identity,settings_source=generated/'src/app/settings.rs')
+    settings(None,elf,b,identity=identity)
+    c.write_bytes(envelope(ring,identity))
+    images=[p.read_bytes() for p in (a,b,c)];bank=pack_research_bank(images,base,identity)
+    (output/'research-bank.bin').write_bytes(bank)
+    receipt={'research_only':True,'catalog_admitted':False,'build_id':identity.hex(),'arena_base':base,'arena_bytes':arena,'bank_sha256':hashlib.sha256(bank).hexdigest(),'pages':[{'id':p[18],'bytes':len(p),'sha256':hashlib.sha256(p).hexdigest()} for p in images]}
+    (output/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt,indent=2))
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('elf',type=Path);p.add_argument('generated',type=Path);p.add_argument('output',type=Path);a=p.parse_args();build(a.elf,a.generated,a.output)

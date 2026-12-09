@@ -62,7 +62,7 @@ def test_research_profile_never_emits_installable_binary():
     assert builder.index(guard)<builder.index('llvm-objcopy -O binary "$ELF"')
     assert 'exit 1' in builder[builder.index(guard):builder.index('llvm-objcopy -O binary "$ELF"')]
     overlay=(AURA/'apply-system-page-runtime.py').read_text()
-    assert 'super::system_page_runtime::load(app,ring,21,1)' in overlay
+    assert 'super::system_page_runtime::registered(app,21,1)' in overlay
     assert 'km_reset' not in (AURA/'system-page-runtime.rs').read_text()
     scan=(AURA/'apply-scan-dsp-api.py').read_text()
     assert 'if rc!=0{return rc;}' in scan and scan.index('if rc!=0{return rc;}')<scan.index('km_call_host_stack(scan_fft_on_stack')

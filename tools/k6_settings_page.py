@@ -7,7 +7,7 @@ from modem import k6mod
 from k6_build_identity import image_build_id
 # IDs are independent of cfg-dependent Rust enum discriminants.
 NAMES='Sql Step Tot Tdr Save Abr BusyLock TxForbid Wn TxPr RxCts TxCts Sftd Offse Beep ActionBeep AutoLk Vox VoxLv VoxDly Scrm Rtone Tail Rptrl Contrast Theme Roge ScanMd Rit ChDisp AniTx AniCall Side1Short Side1Long Side2Short Side2Long BandShort BandLong BkIn BootMode BootSnd BattCal FLock Info ChipId Reset AprsCall AprsFreq AprsLat AprsLon AprsPath AprsDevInfo AprsDevName AprsBatVolt AprsComment AprsSsid AprsSymbol AprsPower'.split()
-def build(image,elf,output):
+def build(image,elf,output,*,identity=None):
     rows=subprocess.check_output(['llvm-nm','-S',str(elf)],text=True).splitlines()
     base=int(next(l.split()[0] for l in rows if l.split()[-1].endswith('arena5ARENA')),16)
     with tempfile.TemporaryDirectory() as td:
@@ -17,7 +17,7 @@ def build(image,elf,output):
         subprocess.run(['llvm-objcopy','-O','binary','--only-section=.page',str(d/'page.elf'),str(d/'page.bin')],check=True)
         code=(d/'page.bin').read_bytes()
     magic,org,entry=struct.unpack_from('<III',code);assert magic==0x0114504b and org==base+16 and entry&1 and org+12<=entry-1<org+len(code)
-    page=k6mod.image(code+bytes.fromhex(image_build_id(image.read_bytes())),0,1,None,level=1,lib=0,page=True,magic=b'K6S')
+    page=k6mod.image(code+(identity if identity is not None else bytes.fromhex(image_build_id(image.read_bytes()))),0,1,None,level=1,lib=0,page=True,magic=b'K6S')
     if len(page)>8192:raise ValueError('settings page exceeds arena')
     output.write_bytes(page);print(f'Settings page: {len(page)} bytes')
 if __name__=='__main__':
