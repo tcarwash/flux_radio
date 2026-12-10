@@ -15,9 +15,12 @@ def bank(tmp_path_factory):
     elf=os.environ.get('K6_LINKED_PAGE_ELF');path=os.environ.get('K6_LINKED_PAGE_BANK')
     if not elf or not path:pytest.skip('set K6_LINKED_PAGE_ELF and K6_LINKED_PAGE_BANK to matching offline research artifacts')
     elf=Path(elf);path=Path(path);base,size=arena_layout(elf);identity=build_id(elf)
-    raw=(path/'research-bank.bin').read_bytes();pages=[(path/f'page{i}.k6s').read_bytes() for i in (18,20,21)]
-    validate_pages(pages,base,identity)
-    assert raw==pack_research_bank(pages,base,identity)
+    raw=(path/'research-bank.bin').read_bytes()
+    draw=(path/'page22.k6s').is_file();theme=(path/'page23.k6s').is_file()
+    ids=[18,20,21]+([22] if draw else [])+([23] if theme else [])
+    pages=[(path/f'page{i}.k6s').read_bytes() for i in ids]
+    validate_pages(pages,base,identity,include_draw=draw,include_theme=theme)
+    assert raw==pack_research_bank(pages,base,identity,include_draw=draw,include_theme=theme)
     d=tmp_path_factory.mktemp('actual-bank');k=ROOT/'c/k6';src=d/'host.c';src.write_text('''#include "system_page.h"
 static const uint8_t build[8]={'''+','.join(str(x) for x in identity)+'''};
 static int read_spi(uint32_t addr,void *buf,uint32_t n){
@@ -68,3 +71,26 @@ def test_linked_bank_pages(bank):
     assert bytes(m.mem_read(ring+2048,644))==b'\0'*512+struct.pack('<I',11000)+b'\0'*128
     # Exact-address and expected-count rejection.
     assert call(m,load,21,base,1)<0 and call(m,load,18,base,1)<0
+
+def test_extended_settings_page_actual_bank(bank):
+    m,load,base,size=bank
+    elf=os.environ['K6_LINKED_PAGE_ELF']
+    if not any(l.split()[-1]=='flux_settings_view_v2' for l in subprocess.check_output(['llvm-nm',elf],text=True).splitlines() if l.split()):pytest.skip('legacy scalar page')
+    from test_flux_settings_view import CASES
+    from k6_settings_page import NAMES
+    out=0x20006040
+    assert call(m,load,20,base,1)>0
+    (fn,)=struct.unpack('<I',m.mem_read(base+24,4))
+    for name,v,aux,expected in CASES:
+        m.mem_write(out-8,b'\xa5'*8+b'\x99'*32+b'\x5a'*8)
+        n=call(m,fn,NAMES.index(name),v,aux,out)
+        assert n==len(expected) and bytes(m.mem_read(out,n))==expected.encode()
+        assert bytes(m.mem_read(out-8,8))==b'\xa5'*8
+        assert bytes(m.mem_read(out+n,32-n))==b'\x99'*(32-n)
+        assert bytes(m.mem_read(out+32,8))==b'\x5a'*8
+    # Evict the settings page with channel editor, reload rather than reuse a pointer.
+    assert call(m,load,18,base,2)>0
+    assert call(m,load,20,base,1)>0
+    (fn,)=struct.unpack('<I',m.mem_read(base+24,4))
+    assert call(m,fn,NAMES.index('RxCts'),0o23,3,out)==5
+    assert bytes(m.mem_read(out,5))==b'D023I'

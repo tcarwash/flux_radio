@@ -106,7 +106,7 @@ def main():
     p.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
     p.add_argument('--tx-profile', type=validate_tx_profile, choices=TX_PROFILES, default=DEFAULT_TX_PROFILE)
     args = p.parse_args()
-    if os.environ.get('K6_SHARED_SETTINGS') == '1' or os.environ.get('K6_SETTINGS_FIELD_TABLE') == '1' or os.environ.get('K6_SHARED_EDITORS') == '1':
+    if os.environ.get('K6_SHARED_SETTINGS') == '1' or os.environ.get('K6_SETTINGS_FIELD_TABLE') == '1' or os.environ.get('K6_SHARED_EDITORS') == '1' or os.environ.get('K6_SHARED_SETTINGS_VIEW') == '1':
         p.error('Shared settings is link-test-only until parity and acceptance are implemented')
     if os.environ.get('K6_SCAN_FFT_PAGE') == '1' or os.environ.get('K6_FOREGROUND_PAGES') == '1' or os.environ.get('K6_SURF_DRAW_PAGE') == '1' or os.environ.get('K6_THEME_PAGE') == '1':
         p.error('FFT system page is link-test-only until provisioning and acceptance are implemented')
