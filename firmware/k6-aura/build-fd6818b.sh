@@ -38,6 +38,10 @@ if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan DSP requires FD6818B" >&2; exit 2;; esac
 fi
 export K6_REMOTE_UI
+if [ "${K6_THEME_PAGE:-0}" = 1 ]; then
+  [ "${K6_SURF_DRAW_PAGE:-0}" = 1 ] && [ "${K6_DESIGNER_SERVICE:-0}" = 1 ] && [ "${K6_USER_STORE:-0}" = 1 ] || { echo "Theme page requires four-page research, Designer and KUL2" >&2; exit 2; }
+fi
+
 if [ "${K6_SURF_DRAW_PAGE:-0}" = 1 ]; then
   [ "${K6_FOREGROUND_PAGES:-0}" = 1 ] || { echo "SURF draw page requires foreground research profile" >&2; exit 2; }
 fi
@@ -261,6 +265,11 @@ if [ "${K6_USER_STORE:-0}" = 1 ]; then
   python3 "$HERE/apply-user-restore.py"
   PACK_CFG="$PACK_CFG --cfg k6_user_store"
 fi
+if [ "${K6_THEME_PAGE:-0}" = 1 ]; then
+  python3 "$HERE/apply-theme-page-runtime.py"
+  PACK_CFG="$PACK_CFG --cfg k6_theme_page"
+fi
+
 if [ "${K6_MEMORY_BANK:-0}" = 1 ]; then
   python3 "$HERE/apply-memory-bank.py"
   PACK_CFG="$PACK_CFG --cfg k6_memory_bank"

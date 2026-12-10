@@ -45,6 +45,14 @@
       "offset": 7664,
       "capacity": 3072,
       "lease": "wide-surf"
+    },
+    {
+      "id": 23,
+      "name": "designer-theme-parser",
+      "functions": 1,
+      "offset": 0,
+      "capacity": 4096,
+      "lease": "theme-parse"
     }
   ],
   "staging": {

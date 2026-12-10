@@ -42,3 +42,14 @@ def test_foreground_profile_gate():
     assert r.returncode==2 and 'Foreground pages require FFT research' in r.stderr
     r=subprocess.run([sys.executable,str(ROOT/'tools/k6_pack_build.py'),'base'],env=env,capture_output=True,text=True)
     assert r.returncode!=0 and 'FFT system page is link-test-only' in r.stderr
+
+
+def test_designer_page_requires_complete_registered_profile():
+    from k6_theme_page_probe import build
+    p=layout(True,True)[1][23]
+    assert p['offset']==0 and p['capacity']==4096 and p['lease']=='theme-parse'
+    image=k6mod.image(build(BASE+16)+BUILD,0,1,None,level=1,lib=0,page=True,magic=b'K6S')
+    assert validate_pages([image],BASE,BUILD,require_complete=False,include_draw=True,include_theme=True)=={23}
+    with pytest.raises(ValueError):validate_pages([image],BASE,BUILD,require_complete=False,include_draw=True)
+    with pytest.raises(ValueError):layout(False,True)
+    with pytest.raises(ValueError):pack_research_bank([page(18),page(20),page(21)],BASE,BUILD,include_draw=True,include_theme=True)
