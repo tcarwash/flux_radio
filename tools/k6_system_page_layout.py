@@ -13,6 +13,7 @@ def layout(include_draw=False):
     d=json.loads(MANIFEST.read_text())
     if d['schema']!=1 or d['arena_bytes']!=11776 or d['catalog_admitted'] is not False:raise ValueError('unexpected research layout')
     if d['bank']!={'base':0x19c000,'end':0x200000,'directory_bytes':4096}:raise ValueError('unexpected bank')
+    if d['staging']!={'base':0x1fc000,'end':0x200000,'executable':False,'max_envelope':8216}:raise ValueError('unexpected staging region')
     pages={p['id']:p for p in d['pages']}
     if len(pages)!=len(d['pages']) or set(pages)!={18,20,21}:raise ValueError('invalid page registry')
     for id,p in pages.items():
@@ -60,7 +61,7 @@ def pack_research_bank(images,arena_base,identity,*,include_draw=False):
     bank=bytearray(b'\xff'*(end-base));bank[:12]=b'KSD1'+identity
     pos=d['bank']['directory_bytes']
     for image in sorted(images,key=lambda x:x[18]):
-        if pos+len(image)>len(bank):raise ValueError('bank full')
+        if pos+len(image)>d['staging']['base']-base:raise ValueError('bank full')
         struct.pack_into('<II',bank,16+8*image[18],base+pos,len(image))
         bank[pos:pos+len(image)]=image;pos=(pos+len(image)+3)&~3
     return bytes(bank)

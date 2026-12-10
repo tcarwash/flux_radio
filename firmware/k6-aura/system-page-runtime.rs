@@ -4,7 +4,7 @@
 pub(crate) fn load(app:&mut super::App,dst:&mut [u8],id:u32,functions:u32)->i32 {
     if !(1..=255).contains(&id) || dst.len()>8192 || (dst.as_ptr() as usize)&3!=0 {return -10;}
     unsafe extern "C" {
-        fn ks_entry(h:*const u8,e:*const u8,build:*const u8,cap:u32)->i32;
+        fn ks_entry_research(h:*const u8,e:*const u8,build:*const u8,cap:u32)->i32;
         fn ks_validate(slot:u32,dst:*mut u8,total:u32,id:u32,functions:u32,build:*const u8)->i32;
         static k6_build_id:[u8;8];
     }
@@ -12,7 +12,7 @@ pub(crate) fn load(app:&mut super::App,dst:&mut [u8],id:u32,functions:u32)->i32 
     let nor=&mut app.storage_mut().norflash;
     let mut hdr=[0u8;12];let mut entry=[0u8;8];
     if !nor.read_bytes_checked(0x19c000,&mut hdr) || !nor.read_bytes_checked(0x19c010+id*8,&mut entry){return -10;}
-    let n=unsafe{ks_entry(hdr.as_ptr(),entry.as_ptr(),build,dst.len() as u32)};
+    let n=unsafe{ks_entry_research(hdr.as_ptr(),entry.as_ptr(),build,dst.len() as u32)};
     if n<0{return n;}
     let address=u32::from_le_bytes([entry[0],entry[1],entry[2],entry[3]]);
     if !nor.read_bytes_checked(address,&mut dst[..n as usize]){return -10;}

@@ -28,6 +28,12 @@ int ks_entry(const uint8_t h[12],const uint8_t e[8],const uint8_t build[8],unsig
   if(addr<KS_PAYLOAD || addr>=KS_END || (addr&3) || n<46 || n>cap || n>KS_END-addr)return KL_BAD_HDR;
   return (int)n;
 }
+int ks_entry_research(const uint8_t h[12],const uint8_t e[8],const uint8_t build[8],unsigned cap){
+  int n=ks_entry(h,e,build,cap);unsigned addr=word(e);
+  if(n<0)return n;
+  if(addr>=KS_STAGE_BASE || (unsigned)n>KS_STAGE_BASE-addr)return KL_BAD_HDR;
+  return n;
+}
 int ks_load(unsigned slot,const kl_flash_t *fl,uint8_t *dst,unsigned cap,unsigned id,unsigned functions,const uint8_t build[8]){
   uint8_t h[12],e[8];int n;
   if(slot!=0 || !id || id>KS_MAX_ID || !fl || !fl->read || !dst || !build)return KL_BAD_HDR;

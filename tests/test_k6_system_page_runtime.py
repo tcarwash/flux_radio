@@ -42,6 +42,7 @@ fn main(){
  let mut a=app(&p);assert_eq!(system_page_runtime::load(&mut a,&mut dst.0,21,1),22);assert_eq!(&dst.0[..p.len()],&p);assert_eq!(a.storage.norflash.reads,vec![(BASE,12),(BASE+16+8*21,8),(PAYLOAD,46)]);assert!(dst.0[p.len()..].iter().all(|&v|v==0xaa));
  for fail in 1..=3{let mut a=app(&p);a.storage.norflash.fail=fail;assert!(system_page_runtime::load(&mut a,&mut dst.0,21,1)<0);assert_eq!(a.storage.norflash.reads.len(),fail);}
  for case in 0..5{let mut a=app(&p);match case{0=>a.storage.norflash.bank[4]^=1,1=>a.storage.norflash.bank[16+8*21]^=1,2=>a.storage.norflash.bank[4096+28]^=1,3=>a.storage.norflash.bank[4096+20]^=4,_=>a.storage.norflash.bank[16+8*21+4..16+8*21+8].copy_from_slice(&4096u32.to_le_bytes())};assert!(system_page_runtime::load(&mut a,&mut dst.0,21,1)<0);}
+ for address in [0x1fc000u32,0x1fbffcu32]{let mut a=app(&p);a.storage.norflash.bank[16+8*21..20+8*21].copy_from_slice(&address.to_le_bytes());assert!(system_page_runtime::load(&mut a,&mut dst.0,21,1)<0);assert_eq!(a.storage.norflash.reads.len(),2);}
  let mut a=app(&p);assert!(system_page_runtime::load(&mut a,&mut dst.0,256,1)<0);assert!(a.storage.norflash.reads.is_empty());
  assert!(system_page_runtime::load(&mut a,&mut dst.0[1..],21,1)<0);assert!(a.storage.norflash.reads.is_empty());
  assert!(system_page_runtime::load(&mut a,&mut dst.0[..44],21,1)<0);assert_eq!(a.storage.norflash.reads.len(),2);

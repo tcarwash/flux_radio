@@ -633,6 +633,7 @@ void km_report_text(uint8_t out[64], uint8_t seq, uint8_t part, uint8_t parts, c
    km_run for a checked image already in the block (air 0: from the library, no serial check and
    no upload reply: k6_lib.h) */
 int km_tag_check(const uint8_t *a, unsigned code);
+int km_tag_check_reader(int (*read)(void *,unsigned,void *,unsigned),void *ctx,unsigned code);
 /* Exact standalone live RAM envelope (API 1–2); typed KUL2 mutation. */
 int km_live_verify(const uint8_t *a, unsigned n);
 int km_live_lib_verify(const uint8_t *a, unsigned n);

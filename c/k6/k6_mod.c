@@ -196,6 +196,40 @@ int km_tag_check(const uint8_t *a, unsigned code) {
 #endif
 }
 
+/* Read-only staged-envelope verification. Shares the exact SipHash rounds and
+ * provisioned key with the existing contiguous verifier. No execution, signing
+ * oracle, or replay-state mutation. Reader offsets are relative to the image. */
+int km_tag_check_reader(int (*read)(void *,unsigned,void *,unsigned),void *ctx,unsigned code) {
+  uint8_t buf[64],tag[8];unsigned n=KM_HDR+code,at=0;
+  if(!read || code>8192u || !code)return KM_BAD_HDR;
+#ifdef KM_CABLE_ONLY
+  uint32_t crc=0xffffffffu;
+  while(at<n){unsigned m=n-at<sizeof buf?n-at:sizeof buf;
+    if(read(ctx,at,buf,m))return KM_BAD_TAG;
+    for(unsigned i=0;i<m;i++){crc^=buf[i];for(unsigned j=0;j<8;j++)crc=(crc>>1)^(0xedb88320u&(0u-(crc&1)));}
+    at+=m;
+  }
+  crc=~crc;if(read(ctx,n,tag,8))return KM_BAD_TAG;
+  for(unsigned i=0;i<4;i++)if(tag[i]!=(uint8_t)(crc>>(8*i))||tag[i+4]!=(uint8_t)(~crc>>(8*i)))return KM_BAD_TAG;
+#else
+  uint8_t key[16];const volatile uint8_t *kp=key_store;unsigned same=1;
+  for(unsigned i=0;i<16;i++){key[i]=kp[i];same&=key[i]==(uint8_t)~placeholder_inv[i];}
+  if(same)return KM_NO_KEY;
+  uint64_t k0=le64(key),k1=le64(key+8),b=(uint64_t)n<<56,v[4];
+  v[0]=k0^0x736f6d6570736575ULL;v[1]=k1^0x646f72616e646f6dULL;
+  v[2]=k0^0x6c7967656e657261ULL;v[3]=k1^0x7465646279746573ULL;
+  while(at<n){unsigned m=n-at<sizeof buf?n-at:sizeof buf,i=0;
+    if(read(ctx,at,buf,m))return KM_BAD_TAG;
+    for(;i+8<=m;i+=8){uint64_t x=le64(buf+i);v[3]^=x;rounds(v,2);v[0]^=x;}
+    for(unsigned j=0;i+j<m;j++)b|=(uint64_t)buf[i+j]<<(8*j);
+    at+=m;
+  }
+  v[3]^=b;rounds(v,2);v[0]^=b;v[2]^=0xff;rounds(v,4);
+  if(read(ctx,n,tag,8)|| (v[0]^v[1]^v[2]^v[3])!=le64(tag))return KM_BAD_TAG;
+#endif
+  return 0;
+}
+
 void km_arm(const uint8_t *a, int air) {
   uint32_t serial = (uint32_t)a[8] | (uint32_t)a[9] << 8 | (uint32_t)a[10] << 16 | (uint32_t)a[11] << 24;
   if (serial > K.serial) K.serial = serial;   /* a slot's older serial never reopens a replay */

@@ -46,5 +46,11 @@
       "capacity": 3072,
       "lease": "wide-surf"
     }
-  ]
+  ],
+  "staging": {
+    "base": 2080768,
+    "end": 2097152,
+    "executable": false,
+    "max_envelope": 8216
+  }
 }
