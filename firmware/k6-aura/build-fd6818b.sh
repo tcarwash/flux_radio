@@ -38,6 +38,10 @@ if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan DSP requires FD6818B" >&2; exit 2;; esac
 fi
 export K6_REMOTE_UI
+if [ "${K6_SHARED_EDITORS:-0}" = 1 ]; then
+  [ "${K6_SHARED_SETTINGS:-0}" = 1 ] && [ "${K6_SETTINGS_FIELD_TABLE:-0}" = 1 ] || { echo "Shared editors require shared settings field-table research" >&2; exit 2; }
+fi
+
 if [ "${K6_SETTINGS_FIELD_TABLE:-0}" = 1 ]; then
   [ "${K6_SHARED_SETTINGS:-0}" = 1 ] || { echo "Field table requires shared settings research" >&2; exit 2; }
 fi
@@ -276,6 +280,8 @@ fi
 if [ "${K6_SHARED_SETTINGS:-0}" = 1 ]; then
   python3 "$ROOT/tools/flux_settings_schema.py" --check
   python3 "$HERE/apply-shared-settings.py"
+  if [ "${K6_SHARED_EDITORS:-0}" = 1 ]; then python3 "$HERE/apply-shared-settings-edit.py"; fi
+
 fi
 if [ "${K6_THEME_PAGE:-0}" = 1 ]; then
   python3 "$HERE/apply-theme-page-runtime.py"
