@@ -6,7 +6,8 @@ ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from modem import k6mod
 from k6_build_identity import image_build_id
 # IDs are independent of cfg-dependent Rust enum discriminants.
-NAMES='Sql Step Tot Tdr Save Abr BusyLock TxForbid Wn TxPr RxCts TxCts Sftd Offse Beep ActionBeep AutoLk Vox VoxLv VoxDly Scrm Rtone Tail Rptrl Contrast Theme Roge ScanMd Rit ChDisp AniTx AniCall Side1Short Side1Long Side2Short Side2Long BandShort BandLong BkIn BootMode BootSnd BattCal FLock Info ChipId Reset AprsCall AprsFreq AprsLat AprsLon AprsPath AprsDevInfo AprsDevName AprsBatVolt AprsComment AprsSsid AprsSymbol AprsPower'.split()
+from flux_settings_schema import load as load_settings_schema
+NAMES=[x['name'] for x in load_settings_schema()['items']]
 def build(image,elf,output,*,identity=None):
     rows=subprocess.check_output(['llvm-nm','-S',str(elf)],text=True).splitlines()
     base=int(next(l.split()[0] for l in rows if l.split()[-1].endswith('arena5ARENA')),16)

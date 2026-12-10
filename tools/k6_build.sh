@@ -231,6 +231,10 @@ if [ "${K6_EXPLORE_HOST:-0}" = 1 ]; then
   fi
 fi
 LIBOBJS="$LIBOBJS $OUT/system_page.o $OUT/user_store.o $OUT/k6_lib.o $OUT/card_record.o $OUT/card_store.o $OUT/card_air.o"
+if [ "${K6_SHARED_SETTINGS:-0}" = 1 ]; then
+  $CC $CFLAGS -Oz -c "$ROOT/c/common/flux_settings.c" -o "$OUT/flux_settings.o"
+  LIBOBJS="$LIBOBJS $OUT/flux_settings.o"
+fi
 if [ -n "$LR" ]; then     # not hot (field unpacking and shape sums once per 40 ms): -Oz
   $CC $CFLAGS -Oz -Dcalloc=sp_calloc -Dfree=sp_free -c "$ROOT/c/fixed/sotto_fx_lr.c" -o "$OUT/sotto_fx_lr.o"
   LIBOBJS="$LIBOBJS $OUT/sotto_fx_lr.o"

@@ -1,0 +1,746 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "name": "Radio",
+      "label": "RADIO",
+      "items": [
+        "Sql",
+        "Step",
+        "Tot",
+        "Tdr",
+        "Save",
+        "BusyLock",
+        "TxForbid",
+        "Wn",
+        "TxPr",
+        "RxCts",
+        "TxCts",
+        "Sftd",
+        "Offse",
+        "Scrm",
+        "ScanMd",
+        "Rit",
+        "ChDisp",
+        "BkIn"
+      ]
+    },
+    {
+      "name": "Sig",
+      "label": "AUDIO",
+      "items": [
+        "Beep",
+        "ActionBeep",
+        "Vox",
+        "VoxLv",
+        "VoxDly",
+        "Rtone",
+        "Tail",
+        "Rptrl",
+        "Roge"
+      ]
+    },
+    {
+      "name": "Display",
+      "label": "DISP",
+      "items": [
+        "Abr",
+        "AutoLk",
+        "Contrast",
+        "Theme"
+      ]
+    },
+    {
+      "name": "Keys",
+      "label": "KEYS",
+      "items": [
+        "Side1Short",
+        "Side1Long",
+        "Side2Short",
+        "Side2Long",
+        "BandShort",
+        "BandLong"
+      ]
+    },
+    {
+      "name": "Ani",
+      "label": "ANI",
+      "items": [
+        "AniTx",
+        "AniCall"
+      ]
+    },
+    {
+      "name": "Aprs",
+      "label": "DIGI",
+      "items": [
+        "AprsCall",
+        "AprsFreq",
+        "AprsLat",
+        "AprsLon",
+        "AprsPath",
+        "AprsDevInfo",
+        "AprsDevName",
+        "AprsBatVolt",
+        "AprsComment",
+        "AprsSsid",
+        "AprsSymbol",
+        "AprsPower"
+      ]
+    },
+    {
+      "name": "System",
+      "label": "SYSTEM",
+      "items": [
+        "FLock",
+        "BattCal",
+        "BootMode",
+        "BootSnd",
+        "Info",
+        "ChipId",
+        "Reset"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": 0,
+      "name": "Sql",
+      "label": "SQL",
+      "group": "Radio",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 9,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 1,
+      "name": "Step",
+      "label": "STEP",
+      "group": "Radio",
+      "policy": "step",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 2,
+      "name": "Tot",
+      "label": "TOT",
+      "group": "Radio",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 12,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 3,
+      "name": "Tdr",
+      "label": "TDR",
+      "group": "Radio",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 4,
+      "name": "Save",
+      "label": "SAVE",
+      "group": "Radio",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 4,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 5,
+      "name": "Abr",
+      "label": "ABR",
+      "group": "Display",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 4,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 6,
+      "name": "BusyLock",
+      "label": "BCL",
+      "group": "Radio",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 7,
+      "name": "TxForbid",
+      "label": "TXINH",
+      "group": "Radio",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 8,
+      "name": "Wn",
+      "label": "W/N",
+      "group": "Radio",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 9,
+      "name": "TxPr",
+      "label": "PWR",
+      "group": "Radio",
+      "policy": "power",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 10,
+      "name": "RxCts",
+      "label": "R-CTC",
+      "group": "Radio",
+      "policy": "subaudio",
+      "lo": 0,
+      "hi": 0,
+      "floor": -1,
+      "editor": "scalar"
+    },
+    {
+      "id": 11,
+      "name": "TxCts",
+      "label": "T-CTC",
+      "group": "Radio",
+      "policy": "subaudio",
+      "lo": 0,
+      "hi": 0,
+      "floor": -1,
+      "editor": "scalar"
+    },
+    {
+      "id": 12,
+      "name": "Sftd",
+      "label": "SHIFT",
+      "group": "Radio",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 2,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 13,
+      "name": "Offse",
+      "label": "OFFSET",
+      "group": "Radio",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "offset"
+    },
+    {
+      "id": 14,
+      "name": "Beep",
+      "label": "BEEP",
+      "group": "Sig",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 15,
+      "name": "ActionBeep",
+      "label": "ACTBEEP",
+      "group": "Sig",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 16,
+      "name": "AutoLk",
+      "label": "AUTOLK",
+      "group": "Display",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 3,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 17,
+      "name": "Vox",
+      "label": "VOX",
+      "group": "Sig",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 18,
+      "name": "VoxLv",
+      "label": "VOXLV",
+      "group": "Sig",
+      "policy": "clamp",
+      "lo": 1,
+      "hi": 9,
+      "floor": 1,
+      "editor": "scalar"
+    },
+    {
+      "id": 19,
+      "name": "VoxDly",
+      "label": "VOXDLY",
+      "group": "Sig",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 15,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 20,
+      "name": "Scrm",
+      "label": "SCRM",
+      "group": "Radio",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 3,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 21,
+      "name": "Rtone",
+      "label": "RTONE",
+      "group": "Sig",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 3,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 22,
+      "name": "Tail",
+      "label": "STE",
+      "group": "Sig",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 23,
+      "name": "Rptrl",
+      "label": "RPTRL",
+      "group": "Sig",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 10,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 24,
+      "name": "Contrast",
+      "label": "CONTR",
+      "group": "Display",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 4,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 25,
+      "name": "Theme",
+      "label": "THEME",
+      "group": "Display",
+      "policy": "theme",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar",
+      "capability": "designer"
+    },
+    {
+      "id": 26,
+      "name": "Roge",
+      "label": "ROGER",
+      "group": "Sig",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 2,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 27,
+      "name": "ScanMd",
+      "label": "SCANMD",
+      "group": "Radio",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 2,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 28,
+      "name": "Rit",
+      "label": "RIT",
+      "group": "Radio",
+      "policy": "clamp",
+      "lo": -127,
+      "hi": 127,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 29,
+      "name": "ChDisp",
+      "label": "CHDISP",
+      "group": "Radio",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 2,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 30,
+      "name": "AniTx",
+      "label": "ANI-TX",
+      "group": "Ani",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 31,
+      "name": "AniCall",
+      "label": "CALL",
+      "group": "Ani",
+      "policy": "contacts",
+      "lo": 0,
+      "hi": 0,
+      "floor": -1,
+      "editor": "scalar"
+    },
+    {
+      "id": 32,
+      "name": "Side1Short",
+      "label": "S1-SH",
+      "group": "Keys",
+      "policy": "assignment",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 33,
+      "name": "Side1Long",
+      "label": "S1-LG",
+      "group": "Keys",
+      "policy": "assignment",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 34,
+      "name": "Side2Short",
+      "label": "S2-SH",
+      "group": "Keys",
+      "policy": "assignment",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 35,
+      "name": "Side2Long",
+      "label": "S2-LG",
+      "group": "Keys",
+      "policy": "assignment",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 36,
+      "name": "BandShort",
+      "label": "BND-SH",
+      "group": "Keys",
+      "policy": "assignment",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 37,
+      "name": "BandLong",
+      "label": "BND-LG",
+      "group": "Keys",
+      "policy": "assignment",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 38,
+      "name": "BkIn",
+      "label": "BK-IN",
+      "group": "Radio",
+      "policy": "cw_break_in",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 39,
+      "name": "BootMode",
+      "label": "BOOTSCR",
+      "group": "System",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 3,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 40,
+      "name": "BootSnd",
+      "label": "BOOTSND",
+      "group": "System",
+      "policy": "boot_sound",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 41,
+      "name": "BattCal",
+      "label": "BATCAL",
+      "group": "System",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "battery"
+    },
+    {
+      "id": 42,
+      "name": "FLock",
+      "label": "FLOCK",
+      "group": "System",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 9,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 43,
+      "name": "Info",
+      "label": "ABOUT",
+      "group": "System",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "info"
+    },
+    {
+      "id": 44,
+      "name": "ChipId",
+      "label": "CHIPID",
+      "group": "System",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "chip_id"
+    },
+    {
+      "id": 45,
+      "name": "Reset",
+      "label": "RESET",
+      "group": "System",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "reset"
+    },
+    {
+      "id": 46,
+      "name": "AprsCall",
+      "label": "CALLSIGN",
+      "group": "Aprs",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "callsign"
+    },
+    {
+      "id": 47,
+      "name": "AprsFreq",
+      "label": "FREQ",
+      "group": "Aprs",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "frequency"
+    },
+    {
+      "id": 48,
+      "name": "AprsLat",
+      "label": "LAT",
+      "group": "Aprs",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "latitude"
+    },
+    {
+      "id": 49,
+      "name": "AprsLon",
+      "label": "LON",
+      "group": "Aprs",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "longitude"
+    },
+    {
+      "id": 50,
+      "name": "AprsPath",
+      "label": "PATH",
+      "group": "Aprs",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 3,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 51,
+      "name": "AprsDevInfo",
+      "label": "NAME-EN",
+      "group": "Aprs",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 52,
+      "name": "AprsDevName",
+      "label": "DEVNAME",
+      "group": "Aprs",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "device_name"
+    },
+    {
+      "id": 53,
+      "name": "AprsBatVolt",
+      "label": "BATT-EN",
+      "group": "Aprs",
+      "policy": "toggle",
+      "lo": 0,
+      "hi": 1,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 54,
+      "name": "AprsComment",
+      "label": "COMMENT",
+      "group": "Aprs",
+      "policy": "none",
+      "lo": 0,
+      "hi": 0,
+      "floor": 0,
+      "editor": "comment"
+    },
+    {
+      "id": 55,
+      "name": "AprsSsid",
+      "label": "SSID",
+      "group": "Aprs",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 15,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 56,
+      "name": "AprsSymbol",
+      "label": "SYMBOL",
+      "group": "Aprs",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 10,
+      "floor": 0,
+      "editor": "scalar"
+    },
+    {
+      "id": 57,
+      "name": "AprsPower",
+      "label": "POWER",
+      "group": "Aprs",
+      "policy": "clamp",
+      "lo": 0,
+      "hi": 2,
+      "floor": 0,
+      "editor": "scalar"
+    }
+  ]
+}
