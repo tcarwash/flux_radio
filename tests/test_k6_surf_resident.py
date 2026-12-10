@@ -101,3 +101,21 @@ def test_resident_preserves_fixed_peak_and_pause_regressions(resident, monkeypat
     if case=='refresh': legacy.test_keys_answer_at_once_even_during_a_refresh_sweep()
     elif case=='pulses': legacy.test_a_station_that_pulses_gets_its_caret_from_the_sweep_that_heard_it()
     else: legacy.test_carets_stop_falling_while_the_scan_is_paused('0' if case=='hold' else '*')
+
+@need_clang
+def test_missing_draw_page_restores_receiver_and_returns_error(tmp_path,resident):
+    src=tmp_path/'missing_draw.c'
+    src.write_text(f'''#define K6_MODULE_OPT z
+#define K6_SCAN_DSP_HOST
+#define K6_MODULE_LEVEL 34
+#define K6_SURF_DRAW_PAGE
+#pragma clang diagnostic ignored "-Wunused-function"
+#include "{K6 / 'mod/surf.c'}"
+int k6_scan_draw_overlay(void *state,const uint16_t *glyphs) {{(void)state;(void)glyphs;return -10;}}
+#undef k6_main
+int k6_main(const k6_api_t *api) {{return k6_scan_surf_main(api,0,0);}}
+''')
+    code=k6mod.build(str(src))
+    ret,_,regs,_,lcd=run_resident((code,resident[1]),[],[])
+    assert ret==-10 and not lcd.get('frames')
+    assert all(regs[r]==legacy.AURA[r] for r in (0x13,0x73,0x7e))

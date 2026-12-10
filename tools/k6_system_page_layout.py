@@ -9,7 +9,7 @@ from modem import k6mod
 MANIFEST=ROOT/'config/k6-system-page-layout.json'
 
 
-def layout():
+def layout(include_draw=False):
     d=json.loads(MANIFEST.read_text())
     if d['schema']!=1 or d['arena_bytes']!=11776 or d['catalog_admitted'] is not False:raise ValueError('unexpected research layout')
     if d['bank']!={'base':0x19c000,'end':0x200000,'directory_bytes':4096}:raise ValueError('unexpected bank')
@@ -17,15 +17,18 @@ def layout():
     if len(pages)!=len(d['pages']) or set(pages)!={18,20,21}:raise ValueError('invalid page registry')
     for id,p in pages.items():
         if p['functions']!=(2 if id==18 else 1) or p['capacity']!=2048 or p['offset']!=(8044 if id==21 else 0) or p['lease']!=('retired-dma-ring' if id==21 else 'foreground'):raise ValueError('invalid page placement')
+    optional=d['optional_pages']
+    if optional!=[{'id':22,'name':'surf-wide-render','functions':1,'offset':7664,'capacity':3072,'lease':'wide-surf'}]:raise ValueError('invalid wide SURF lease')
+    if include_draw:pages[22]=optional[0]
     return d,pages
 
 
-def validate_pages(images,arena_base,identity,*,require_complete=True):
+def validate_pages(images,arena_base,identity,*,require_complete=True,include_draw=False):
     """Validate exact build, executable bounds, placement and registered page set.
 
     CRC only (legacy cable-only format). Not a signing or installation action.
     """
-    d,pages=layout();seen=set()
+    d,pages=layout(include_draw);seen=set()
     if len(identity)!=8 or arena_base%4 or not 0x20000000<=arena_base<=0x20008000-d['arena_bytes']:raise ValueError('invalid build or arena')
     for image in images:
         image=bytes(image)
@@ -44,16 +47,16 @@ def validate_pages(images,arena_base,identity,*,require_complete=True):
     return seen
 
 
-def rust_registry():
-    _,pages=layout()
+def rust_registry(include_draw=False):
+    _,pages=layout(include_draw)
     return '\n'.join(f'    {p["id"]} => Some(({p["offset"]},{p["capacity"]},{p["functions"]})), ' for p in pages.values()).rstrip()+ '\n'
 
 
-def pack_research_bank(images,arena_base,identity):
+def pack_research_bank(images,arena_base,identity,*,include_draw=False):
     """Produce a complete offline research bank, not a provisioning command."""
     images=[bytes(x) for x in images]
-    validate_pages(images,arena_base,identity)
-    d,_=layout();base,end=d['bank']['base'],d['bank']['end']
+    validate_pages(images,arena_base,identity,include_draw=include_draw)
+    d,_=layout(include_draw);base,end=d['bank']['base'],d['bank']['end']
     bank=bytearray(b'\xff'*(end-base));bank[:12]=b'KSD1'+identity
     pos=d['bank']['directory_bytes']
     for image in sorted(images,key=lambda x:x[18]):

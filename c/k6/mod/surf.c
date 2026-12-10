@@ -1205,7 +1205,16 @@ static int bar_h(sf_t *s, int i) {
   return h;
 }
 
+#if defined(K6_SCAN_DSP_HOST) && defined(K6_SURF_DRAW_PAGE)
+extern int k6_scan_draw_overlay(void *state, const uint16_t *glyphs);
+static int draw(sf_t *s) {return k6_scan_draw_overlay(s, GLYPHS);}
+#else
+#ifdef K6_SURF_DRAW_PAGE_CODE
+static int draw(sf_t *s, const uint16_t *glyphs) {
+#else
 static int draw(sf_t *s) {
+  const uint16_t *glyphs=GLYPHS;
+#endif
   const k6_api_t *api = s->api;
   uint8_t *b = s->bmp;
   int i, r, x, k;
@@ -1286,7 +1295,7 @@ static int draw(sf_t *s) {
      columns). The glyphs need API level 9; before it '~' is the surfer, '*' MON (its key) and
      '=' HLD. Short of room the gain drops its G, then goes (line 5 said it when it was set) */
   x = api->level >= 9;
-  if (x) api->lcd_glyphs(GLYPHS, 3);
+  if (x) api->lcd_glyphs(glyphs, 3);
   p = s->ln;
   *p++ = x ? (char)0x80 : '~';
   p = put(p, s->bd->name);
@@ -1338,7 +1347,9 @@ static int draw(sf_t *s) {
   api->lcd_wf(b, ROWS, 0);
   return api->lcd_flush();
 }
+#endif
 
+#ifndef K6_SURF_DRAW_PAGE_CODE
 #ifdef K6_SCAN_DSP_HOST
 _Static_assert(sizeof(sf_t)+sizeof(pm_t)*NPM<=KM_SURF_HOST_RESERVE,
                "SURF host scratch overlaps IQ workspace");
@@ -1351,6 +1362,9 @@ int k6_main(const k6_api_t *api) {
   uint8_t *z;
   unsigned i;
   int k;
+#if defined(K6_SCAN_DSP_HOST) && defined(K6_SURF_DRAW_PAGE)
+  int draw_error=0;
+#endif
 #ifndef K6_SCAN_DSP_HOST
   int first_sweep = 1;
 #endif
@@ -1419,7 +1433,11 @@ int k6_main(const k6_api_t *api) {
   /* Show the module UI before the first receiver scan. The ordinary loop draws only after its
      first tune/read/keypad cycle; if that hardware path hangs, the user otherwise sees no screen. */
 #ifdef K6_SCAN_DSP_HOST
+#ifdef K6_SURF_DRAW_PAGE
+  if ((draw_error=draw(s)) < 0) goto surf_cleanup;
+#else
   (void)draw(s); /* keep screen, omit one-off bench diagnostics from Flash */
+#endif
 #else
   api->say("surf screen begin");
   if (draw(s) < 0) api->say("surf screen unavailable");
@@ -1497,7 +1515,11 @@ int k6_main(const k6_api_t *api) {
     if (k) {
       on_key(s, k);
       s->now = api->ms();
+#ifdef K6_SURF_DRAW_PAGE
+      if ((draw_error=draw(s)) < 0) goto surf_cleanup;
+#else
       draw(s);                        /* (at once: the press shows before the next read) */
+#endif
     }
 #ifdef K6_SCAN_DSP_HOST
     if (s->qk) continue; /* process the IQ-return event before another RF sweep */
@@ -1515,7 +1537,11 @@ int k6_main(const k6_api_t *api) {
 #endif
     }
     s->now = api->ms();
+#ifdef K6_SURF_DRAW_PAGE
+    if (s->now - s->t_flush >= FLUSH_MS && (draw_error=draw(s))<0) goto surf_cleanup;
+#else
     if (s->now - s->t_flush >= FLUSH_MS) draw(s);
+#endif
   }
 #ifdef K6_SCAN_DSP_HOST
 surf_cleanup:
@@ -1546,5 +1572,9 @@ surf_cleanup:
   p = put(s->ln, "end sw=");
   say_end(s, fix(p, (uint32_t)s->sweeps, 0));
 #endif
+#if defined(K6_SCAN_DSP_HOST) && defined(K6_SURF_DRAW_PAGE)
+  if(draw_error<0)return draw_error;
+#endif
   return s->sweeps;
 }
+#endif /* !K6_SURF_DRAW_PAGE_CODE */

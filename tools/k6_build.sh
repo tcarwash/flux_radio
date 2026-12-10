@@ -274,7 +274,9 @@ if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
     $CC $CFLAGS -Oz -c "$ROOT/c/k6/$unit.c" -o "$OUT/$unit.o"
     case " $LIBOBJS " in *" $OUT/$unit.o "*) ;; *) LIBOBJS="$LIBOBJS $OUT/$unit.o";; esac
   done
-  $CC $CFLAGS -Oz -DK6_SCAN_DSP_HOST -DK6_MODULE_LEVEL=34 -c "$ROOT/c/k6/mod/surf.c" -o "$OUT/surf_host.o"
+  DRAW_PAGE=
+  if [ "${K6_SURF_DRAW_PAGE:-0}" = 1 ]; then DRAW_PAGE=-DK6_SURF_DRAW_PAGE; fi
+  $CC $CFLAGS -Oz $DRAW_PAGE -DK6_SCAN_DSP_HOST -DK6_MODULE_LEVEL=34 -c "$ROOT/c/k6/mod/surf.c" -o "$OUT/surf_host.o"
   LIBOBJS="$LIBOBJS $OUT/surf_host.o"
 fi
 LIBOBJS="$LIBOBJS ${K6_LIBEXTRA:-}"

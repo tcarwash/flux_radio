@@ -2,12 +2,49 @@
   "schema": 1,
   "profile": "fd6818b-protected-scan-research",
   "arena_bytes": 11776,
-  "bank": {"base": 1687552, "end": 2097152, "directory_bytes": 4096},
+  "bank": {
+    "base": 1687552,
+    "end": 2097152,
+    "directory_bytes": 4096
+  },
   "pages": [
-    {"id": 18, "name": "channel-fields", "functions": 2, "offset": 0, "capacity": 2048, "lease": "foreground"},
-    {"id": 20, "name": "settings-values", "functions": 1, "offset": 0, "capacity": 2048, "lease": "foreground"},
-    {"id": 21, "name": "scan-fft", "functions": 1, "offset": 8044, "capacity": 2048, "lease": "retired-dma-ring"}
+    {
+      "id": 18,
+      "name": "channel-fields",
+      "functions": 2,
+      "offset": 0,
+      "capacity": 2048,
+      "lease": "foreground"
+    },
+    {
+      "id": 20,
+      "name": "settings-values",
+      "functions": 1,
+      "offset": 0,
+      "capacity": 2048,
+      "lease": "foreground"
+    },
+    {
+      "id": 21,
+      "name": "scan-fft",
+      "functions": 1,
+      "offset": 8044,
+      "capacity": 2048,
+      "lease": "retired-dma-ring"
+    }
   ],
-  "legacy_excluded_ids": [19],
-  "catalog_admitted": false
+  "legacy_excluded_ids": [
+    19
+  ],
+  "catalog_admitted": false,
+  "optional_pages": [
+    {
+      "id": 22,
+      "name": "surf-wide-render",
+      "functions": 1,
+      "offset": 7664,
+      "capacity": 3072,
+      "lease": "wide-surf"
+    }
+  ]
 }
