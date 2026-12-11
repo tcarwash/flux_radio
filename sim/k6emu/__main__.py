@@ -649,7 +649,10 @@ class K6Board:
         address = page + offset
         if self.collect_mmio:
             self._trace("write", address, value, size)
-        if address == 0xE000E018:             # writing SysTick VAL clears COUNTFLAG
+        if self.rx_dma is not None and DMA <= address < DMA + 0x18:
+            # Route both directions to the same opt-in DMA register model.
+            self.rx_dma.write(address, value)
+        elif address == 0xE000E018:             # writing SysTick VAL clears COUNTFLAG
             self.systick_last_read = self.cycles
             self.systick_pending = True
             self.regs[address] = 0

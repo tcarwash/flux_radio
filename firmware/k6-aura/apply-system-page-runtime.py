@@ -3,8 +3,8 @@
 from pathlib import Path
 here=Path(__file__).resolve().parent
 root=here/'build/aura-fd6818b-port/src/app'
-p=root/'mod.rs';s=p.read_text();marker='#[cfg(k6_scan_fft_page)]\nmod system_page_runtime;\n'
-if marker in s:raise SystemExit('FFT page requires clean generated source')
+p=root/'mod.rs';s=p.read_text();marker='#[cfg(any(k6_scan_fft_page,k6_channel_page,k6_theme_page,k6_foreground_pages))]\nmod system_page_runtime;\n'
+if marker in s:raise SystemExit('system page runtime requires clean generated source')
 p.write_text(s+'\n'+marker)
 import os,sys
 sys.path.insert(0,str(here.parents[1]/'tools'))

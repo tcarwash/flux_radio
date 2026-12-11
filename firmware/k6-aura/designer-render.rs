@@ -81,7 +81,7 @@ pub fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &mut App) -> b
             CACHED = open_theme(app,slot);
             if let Some(t)=CACHED {
                 // Load the immutable descriptor table and optional font once.
-                for (i,chunk) in (&mut *core::ptr::addr_of_mut!(RECORDS))[..if t.separate_names {170}else{160}].chunks_mut(40).enumerate(){
+                for (i,chunk) in (&mut *core::ptr::addr_of_mut!(RECORDS))[..if cfg!(k6_theme_v9_only)||t.separate_names {170}else{160}].chunks_mut(40).enumerate(){
                     if !read(app,slot,t.flat_offset+i as u16*40,chunk){CACHED=None;break;}
                 }
                 if t.font_offset!=0 && CACHED.is_some(){
@@ -123,7 +123,7 @@ pub fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &mut App) -> b
     let modes=[standby::mode_fields(app,0),standby::mode_fields(app,1)];
     let records=unsafe{&*core::ptr::addr_of!(RECORDS)};
     let font=unsafe{&*core::ptr::addr_of!(FONT)};
-    for chunk in records[..if theme.separate_names {170}else{160}].chunks_exact(5) {
+    for chunk in records[..if cfg!(k6_theme_v9_only)||theme.separate_names {170}else{160}].chunks_exact(5) {
         let w:&[u8;5]=chunk.try_into().unwrap();
         standby::draw_flat_widget(lcd,app,w,&theme,&glyph,&meter,font,&modes);
     }

@@ -224,3 +224,131 @@ def test_delete_newer_api_without_enabling_execution_or_replacement(live_lib):
         before=bytes(n.data)
         assert remove(slot,100+slot)<0
         assert bytes(n.data)==before
+
+
+def test_recovery_refuses_valid_but_substituted_compact_bank(tmp_path):
+    from k6_user_store_restore import prepare,load_recovery
+    from k6_user_store_migrate import compact
+    from hashlib import sha256
+    import json
+    from types import SimpleNamespace
+    raw=compact({3:b"must preserve",200:b"opaque"})[0]
+    c=SimpleNamespace(read=lambda a,n:raw if a==BASE else b"x"*n)
+    bank,journal=prepare(c,tmp_path,'1234','test',lambda *_:None)
+    assert load_recovery(journal,c,'1234','test')==bank
+    substituted=compact({3:b"must preserve"})[0]
+    record=json.loads(journal.read_text())
+    (journal.parent/record['packed']).write_bytes(substituted)
+    record['packed_sha256']=sha256(substituted).hexdigest()
+    journal.write_text(json.dumps(record))
+    with pytest.raises(ValueError,match='canonical migration'):
+        load_recovery(journal,c,'1234','test')
+
+
+def test_factory_recovery_binds_full_original(tmp_path):
+    from k6_user_store_restore import prepare_first_install,load_recovery
+    from k6_user_store_migrate import END,objects
+    from types import SimpleNamespace
+    raw=bytearray(b'\xff'*0x200000)
+    raw[BASE:BASE+4]=b"ROM!"
+    original=tmp_path/'factory.spi';original.write_bytes(raw)
+    c=SimpleNamespace(read=lambda a,n:bytes(raw[a:a+n]))
+    journal=prepare_first_install(c,tmp_path,'1234','test',original,lambda *_:None)
+    assert objects(load_recovery(journal,c,'1234','test'))=={}
+    changed=bytearray(raw);changed[0x100]=0
+    original.write_bytes(changed)
+    with pytest.raises(ValueError,match='factory backup checksum'):
+        load_recovery(journal,c,'1234','test')
+
+
+def test_real_backup_replacements_survive_each_mutation_cut(lib):
+    import os,json
+    from pathlib import Path
+    from k6_live_catalog_plan import catalog_inputs
+    from k6_retained_upgrade import digest
+    from k6_install import sign
+    from k6_user_store_migrate import BASE,END,objects
+    path=os.environ.get('K6_RETAINED_SPI');catalog=os.environ.get('K6_RESIDENT_CATALOG')
+    if not path or not catalog:pytest.skip('set K6_RETAINED_SPI and K6_RESIDENT_CATALOG')
+    full=Path(path).read_bytes()
+    assert digest(full)=='d6699a6e867e83a6b3699fc6f757b8e2177f73cd853de22723cf15e28ba5f957'
+    raw=full[BASE:END];expected=objects(raw)
+    catalog=Path(catalog);lock=json.loads((catalog/'research-catalog.json').read_text())
+    entries,_=catalog_inputs(catalog,lock,expected_build=lock['firmware_build_id'])
+    total=0
+    for entry,slot in zip(entries,(0,8)):
+        img=sign(dict(entry,slot=slot,_auto=True),100+slot,None)
+        probe=Nor(lib,raw);assert probe.call('open')==0 and probe.put(slot,img)==0
+        new={**expected,slot:img}
+        assert objects(probe.data)==new
+        for cut in range(1,probe.ops+1):
+            failed=Nor(lib,raw);assert failed.call('open')==0;failed.limit=cut
+            failed.put(slot,img)
+            recovered=Nor(lib,failed.data);assert recovered.call('open')==0
+            assert objects(recovered.data) in (expected,new)
+            total+=1
+        raw=bytes(probe.data);expected=new
+    print('real-bank copy-on-write interruption cases',total)
+    assert total>=40
+
+
+def test_current_packed_loader_rejects_obsolete_types(tmp_path):
+    from modem import k6mod
+    from host_link import gc_sections,exported_symbols
+    flags=exported_symbols(tmp_path/'exports',('ku_*','kl_info','kl_load','kl_page','km_init','km_armed'))
+    so=tmp_path/'current.so'
+    subprocess.run(['cc','-shared','-fPIC','-O2','-ffunction-sections','-fdata-sections',
+        gc_sections(),flags,'-DKM_USER_STORE','-DKM_CURRENT_MODULES','-DKM_CABLE_ONLY',
+        *(str(ROOT/'c/k6'/f) for f in ('user_store.c','k6_lib.c','k6_mod.c')),
+        '-o',str(so)],check=True)
+    l=C.CDLL(str(so));n=Nor(l);assert n.call('format')==0
+    dst=C.create_string_buffer(8192)
+    def load(slot,fn='kl_load'):
+        l.km_init()
+        return getattr(l,fn)(slot,C.byref(n.flash),dst,len(dst))
+    def image(slot,**kw):return k6mod.image(b'\x2a\x20\x70\x47',0,1,None,lib=slot,level=1,**kw)
+    assert load(0)==-1
+    assert n.put(0,b'\xff'*64)==0 and load(0)==-2
+    assert n.put(1,image(1))==0 and load(1)==4 and l.km_armed()
+    assert n.put(2,image(2,page=True))==0
+    assert load(2)==-2 and not l.km_armed()
+    assert load(2,'kl_page')==-2 and not l.km_armed()
+    # Invalid flag combos are rejected even when correctly tagged.
+    assert n.put(3,image(3,remove=True))==0
+    assert load(3)==-2 and not l.km_armed()
+    bad=bytearray(image(4));bad[-1]^=1
+    assert n.put(4,bytes(bad))==0 and load(4)==-3 and not l.km_armed()
+
+
+def test_extended_ids_catalog_and_typed_objects(tmp_path):
+    from modem import k6mod
+    from host_link import gc_sections,exported_symbols
+    flags=exported_symbols(tmp_path/'exports',('ku_*','kl_*','km_init','km_armed','km_live_lib_verify'))
+    so=tmp_path/'extended.so'
+    subprocess.run(['cc','-shared','-fPIC','-O2','-ffunction-sections','-fdata-sections',
+        gc_sections(),flags,'-DKM_USER_STORE','-DKM_CURRENT_MODULES','-DKM_CABLE_ONLY','-DKM_EXTENDED_IDS',
+        *(str(ROOT/'c/k6'/f) for f in ('user_store.c','k6_lib.c','k6_mod.c')),
+        '-o',str(so)],check=True)
+    l=C.CDLL(str(so));n=Nor(l);assert n.call('format')==0
+    from k6_theme_package import pack
+    theme=pack('flux',v9_only=True)
+    assert n.put(254,theme)==0 and n.put(9,b'opaque')==0
+    def image(slot,serial=1):return k6mod.image(b'\x2a\x20\x70\x47',0,serial,None,lib=slot,level=1)
+    l.km_init()
+    for serial,i in enumerate((32,100,253,10),1):
+        blob=image(i,serial);assert l.kl_live_mutate(blob,len(blob),C.byref(n.flash))==len(blob)
+    ids=(C.c_uint8*126)();actions=(C.c_uint8*126)()
+    assert l.kl_catalog(C.byref(n.flash),ids,actions)==4
+    assert list(ids)[:4]==[10,32,100,253]
+    assert l.kl_next_theme(C.byref(n.flash),255,1)==254
+    assert l.kl_next_theme(C.byref(n.flash),254,1)==255
+    assert l.kl_next_theme(C.byref(n.flash),255,0)==254
+    dst=C.create_string_buffer(8192)
+    assert l.kl_load(253,C.byref(n.flash),dst,len(dst))==4
+    assert l.kl_load(254,C.byref(n.flash),dst,len(dst))<0
+    for i in (9,254):
+        blob=image(i,5+i)
+        assert l.kl_live_mutate(blob,len(blob),C.byref(n.flash))<0
+    assert l.kl_remove(254,C.byref(n.flash))<0
+    assert l.kl_remove(253,C.byref(n.flash))==0
+    assert n.call('open')==0 and n.get(253) is None and n.get(254)==theme and n.get(9)==b'opaque'

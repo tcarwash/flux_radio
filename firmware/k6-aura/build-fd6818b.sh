@@ -34,10 +34,15 @@ if [ "$K6_REMOTE_UI" = 1 ]; then
   [ "${K6_LIVE_SERIAL:-0}" = 1 ] || { echo "Remote UI requires live serial" >&2; exit 2; }
 fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
-  [ "${K6_SCAN_SERVICE:-1}" = 1 ] && [ "${K6_LIVE_SERIAL:-0}" = 1 ] && [ "$K6_REMOTE_UI" = 1 ] && [ "${K6_RAM0:-0}" = stack ] && [ "$K6_SOTTO_SERVICE" = 0 ] || { echo "Scan DSP requires Scan, live UI, RAM0 stack and no Sotto" >&2; exit 2; }
-  case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan DSP requires FD6818B" >&2; exit 2;; esac
+  [ "${K6_LIVE_SERIAL:-0}" = 1 ] && [ "$K6_REMOTE_UI" = 1 ] && [ "${K6_RAM0:-0}" = stack ] && [ "$K6_SOTTO_SERVICE" = 0 ] || { echo "Scan API layout requires live UI, RAM0 stack and no Sotto" >&2; exit 2; }
+  case ,$FEATURES, in *,fd6818b,*) ;; *) echo "Scan API layout requires FD6818B" >&2; exit 2;; esac
 fi
 export K6_REMOTE_UI
+# This experimental writer must never appear in an installable image.
+if [ "${K6_LIVE_SYSTEM_RESEARCH:-0}" = 1 ]; then
+  [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ] && [ "${K6_SURF_DRAW_PAGE:-0}" = 1 ] && [ "${K6_THEME_PAGE:-0}" = 1 ] && [ "${K6_SHARED_SETTINGS_VIEW:-0}" = 1 ] && [ "${K6_LIVE_SERIAL:-0}" = 1 ] && [ "$K6_OTA_SERVICE" = 0 ] && [ "${K6_LEGACY_HOST_RUNTIME:-1}" = 0 ] || { echo "Live system provisioning requires research-only five-page profile" >&2; exit 2; }
+  case ,$FEATURES, in *,spilib,*) ;; *) exit 2;; esac
+fi
 if [ "${K6_SHARED_SETTINGS_VIEW:-0}" = 1 ]; then
   [ "${K6_SHARED_EDITORS:-0}" = 1 ] || { echo "Shared settings view requires shared editors research" >&2; exit 2; }
 fi
@@ -55,7 +60,7 @@ if [ "${K6_SHARED_SETTINGS:-0}" = 1 ]; then
 fi
 
 if [ "${K6_THEME_PAGE:-0}" = 1 ]; then
-  [ "${K6_SURF_DRAW_PAGE:-0}" = 1 ] && [ "${K6_DESIGNER_SERVICE:-0}" = 1 ] && [ "${K6_USER_STORE:-0}" = 1 ] || { echo "Theme page requires four-page research, Designer and KUL2" >&2; exit 2; }
+  [ "${K6_DESIGNER_SERVICE:-0}" = 1 ] && [ "${K6_USER_STORE:-0}" = 1 ] || { echo "Theme page requires Designer and KUL2" >&2; exit 2; }
 fi
 
 if [ "${K6_SURF_DRAW_PAGE:-0}" = 1 ]; then
@@ -63,7 +68,7 @@ if [ "${K6_SURF_DRAW_PAGE:-0}" = 1 ]; then
 fi
 
 if [ "${K6_FOREGROUND_PAGES:-0}" = 1 ]; then
-  [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ] && [ "${K6_CHANNEL_PAGE:-0}" = 1 ] && [ "${K6_SETTINGS_PAGE:-0}" = 1 ] || { echo "Foreground pages require FFT research and both legacy field pages" >&2; exit 2; }
+  [ "${K6_CHANNEL_PAGE:-0}" = 1 ] && [ "${K6_SETTINGS_PAGE:-0}" = 1 ] || { echo "Foreground pages require channel and settings pages" >&2; exit 2; }
 fi
 
 if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ]; then
@@ -245,7 +250,12 @@ fi
 if [ "${K6_SCAN_DSP:-0}" = 1 ]; then
   python3 "$HERE/apply-scan-dsp-api.py"
   python3 "$HERE/apply-module-remote-ui.py"
-  if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ]; then python3 "$HERE/apply-system-page-runtime.py"; fi
+fi
+if [ "${K6_SCAN_FFT_PAGE:-0}" = 1 ] || [ "${K6_FOREGROUND_PAGES:-0}" = 1 ] || [ "${K6_THEME_PAGE:-0}" = 1 ]; then
+  python3 "$HERE/apply-system-page-runtime.py"
+fi
+if [ "${K6_LIVE_SYSTEM_RESEARCH:-0}" = 1 ]; then
+  python3 "$HERE/apply-system-provision-io.py"
 fi
 python3 "$HERE/apply-display-profile.py"
 grep -q 'FD6818B FSK TBD' "$WORK/src/ui/pager.rs" || {
@@ -265,7 +275,17 @@ K6_EXPLORE_HOST="$K6_EXPLORE_HOST" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_PK
   K6_OUT="$OUT/c-build" sh "$ROOT/tools/k6_build.sh"
 mkdir -p "$WORK/lib"
 cp "$OUT/c-build/libsotto_k6.a" "$WORK/lib/libsotto_k6.a"
+if [ "${K6_PLUGIN_LTO:-0}" = 1 ]; then
+  [ "${K6_C_LTO:-0}" = 2 ] || { echo "Plugin LTO requires C LTO=2" >&2; exit 2; }
+  cp "$WORK/lib/libsotto_k6.a" "$OUT/libsotto_k6.plugin-lto-backup.a"
+  restore_plugin_lto_archive() {
+    cp "$OUT/libsotto_k6.plugin-lto-backup.a" "$WORK/lib/libsotto_k6.a"
+  }
+  trap restore_plugin_lto_archive EXIT HUP INT TERM
+  llvm-ar d "$WORK/lib/libsotto_k6.a" k6_mem.o
+fi
 PACK_CFG=""
+if [ "${K6_LIVE_SYSTEM_RESEARCH:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_live_system_research"; fi
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_mode_registry --cfg k6_packet_mailbox --cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox"
 fi
@@ -330,6 +350,10 @@ if [ "${K6_HEALTH_TELEMETRY:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_health
 if [ "${K6_NATIVE_FM:-1}" = 0 ]; then PACK_CFG="$PACK_CFG --cfg k6_no_native_fm"; fi
 if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_font_subset"; fi
 if [ "${K6_RASTER_BOOT:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_raster_boot"; fi
+if [ "${K6_UNIFIED_BULK:-0}" = 1 ]; then
+  [ "${K6_SERIAL_TRANSPORT:-0}" = 1 ] && [ "${K6_LIVE_SERIAL:-0}" = 1 ] || { echo "Unified bulk requires live serial transport" >&2; exit 2; }
+  PACK_CFG="$PACK_CFG --cfg k6_unified_bulk"
+fi
 if [ "${K6_SERIAL_TRANSPORT:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_serial_transport"
 fi
@@ -376,6 +400,11 @@ fi
 if [ "${K6_SCAN_SERVICE:-1}" = 0 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_no_scan"
 fi
+case "${K6_LEGACY_HOST_RUNTIME:-1}" in
+  1) ;;
+  0) PACK_CFG="$PACK_CFG --cfg k6_no_legacy_host_runtime" ;;
+  *) echo "Invalid legacy host runtime profile" >&2; exit 2 ;;
+esac
 if [ "$K6_SOTTO_SERVICE" = 0 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_no_sotto"
 fi
@@ -411,8 +440,47 @@ apply_size_ui() {
   fi
 }
 apply_size_ui
+if [ "${K6_EXTENDED_IDS:-0}" = 1 ]; then
+  [ "${K6_USER_STORE:-0}:${K6_LIVE_V2_ONLY:-0}:${K6_CURRENT_MODULES:-0}" = 1:1:1 ] || { echo "Extended IDs require current packed V2 profile" >&2; exit 2; }
+  PACK_CFG="$PACK_CFG --cfg k6_extended_ids"
+  python3 "$HERE/apply-extended-object-ids.py" "$WORK"
+fi
+if [ "${K6_CURRENT_FSK:-0}" = 1 ]; then
+  [ "${K6_CONFIG_FSK:-0}:${K6_FSK_RX_SERVICE:-0}:${K6_LIVE_SYSTEM_RESEARCH:-0}" = 1:1:1 ] || { echo "Current FSK requires configurable Data and research profile" >&2; exit 2; }
+  python3 "$HERE/apply-current-fsk-api.py" "$WORK"
+fi
+if [ "${K6_SHARED_WEAR_LEVEL:-0}" = 1 ]; then
+  python3 "$HERE/apply-shared-wear-level.py" "$WORK"
+fi
+if [ "${K6_THEME_V9_ONLY:-0}" = 1 ]; then
+  [ "${K6_THEME_PAGE:-0}:${K6_LIVE_SYSTEM_RESEARCH:-0}" = 1:1 ] || { echo "V9-only themes require the experimental parser page" >&2; exit 2; }
+  PACK_CFG="$PACK_CFG --cfg k6_theme_v9_only"
+  touch "$WORK/.flux-theme-v9-only"
+fi
+if [ "${K6_CURRENT_MODULES:-0}" = 1 ]; then
+  [ "${K6_USER_STORE:-0}:${K6_LEGACY_HOST_RUNTIME:-1}:${K6_SCAN_DSP:-0}:${K6_LIVE_SYSTEM_RESEARCH:-0}" = 1:0:1:1 ] || { echo "Current modules require packed storage, Scan and experimental system pages" >&2; exit 2; }
+  python3 "$HERE/apply-current-module-api.py" "$WORK"
+fi
+if [ "${K6_LIVE_V2_ONLY:-0}" = 1 ]; then
+  [ "${K6_LIVE_SERIAL:-0}:${K6_LEGACY_HOST_RUNTIME:-1}:${K6_SCAN_DSP:-0}:${K6_REMOTE_UI:-0}" = 1:0:1:1 ] || { echo "V2-only requires live, Scan, remote UI and no legacy runtime" >&2; exit 2; }
+  python3 "$HERE/apply-live-v2-only.py" "$WORK"
+fi
+if [ "${K6_LIVE_SERIAL:-0}" = 1 ] && [ "${K6_LEGACY_HOST_RUNTIME:-1}" = 0 ]; then
+  python3 "$ROOT/tools/k6_host_dispatch_audit.py" "$WORK/src/main.rs" "${K6_LIVE_V2_ONLY:-0}"
+fi
+RUST_LINK_FLAGS=$(env | awk -F= '$1=="RUSTFLAGS" { sub(/^[^=]*=/, ""); print }')
+PLUGIN_LTO=$(env | sed -n 's/^K6_PLUGIN_LTO=//p')
+if [ "$PLUGIN_LTO" = 1 ]; then
+  C_LTO=$(env | sed -n 's/^K6_C_LTO=//p')
+  [ "$C_LTO" = 2 ] || { echo "Plugin LTO requires C LTO=2" >&2; exit 2; }
+  K6_CC_BIN=$(env | sed -n 's/^K6_CC=//p')
+  [ -n "$K6_CC_BIN" ] || K6_CC_BIN=clang
+  PLUGIN_LTO_SHIM="$OUT/c-build/k6_aeabi_mem_lto_shim.o"
+  "$K6_CC_BIN" --target=thumbv6m-none-eabi -mcpu=cortex-m0 -mthumb -mfloat-abi=soft -ffreestanding -fno-builtin -ffunction-sections -fdata-sections -std=c99 -Oz -fno-lto -c "$ROOT/c/k6/k6_aeabi_mem_lto_shim.c" -o "$PLUGIN_LTO_SHIM"
+  RUST_LINK_FLAGS="$RUST_LINK_FLAGS -C linker-plugin-lto -C link-arg=--icf=safe -C link-arg=$PLUGIN_LTO_SHIM"
+fi
 if [ -n "$PACK_CFG" ]; then
-  (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
+  (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="$RUST_LINK_FLAGS -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
 fi
@@ -425,7 +493,7 @@ for pass in 1 2 3; do
 K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
   apply_size_ui
   if [ -n "$PACK_CFG" ]; then
-    (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
+    (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="$RUST_LINK_FLAGS -C link-arg=-Tlink.x$PACK_CFG" "$K6_CARGO" build --release --features "$FEATURES")
   else
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
   fi

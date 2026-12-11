@@ -714,7 +714,7 @@ def create_app(store: ModuleStore | None = None):
         from k6_theme_package import pack, unpack
         try:
             token = request.form.get("theme", "")
-            blob = pack(token, request.form.get('name', ''))
+            blob = pack(token, request.form.get('name', ''), v9_only=os.environ.get('K6_THEME_V9_ONLY')=='1')
             unpack(blob)
             return Response(blob, mimetype="application/octet-stream",
                             headers={"Content-Disposition": "attachment; filename=flux-theme.fluxtheme"})
@@ -987,7 +987,7 @@ def create_app(store: ModuleStore | None = None):
             abort(404)
         try:
             with tempfile.NamedTemporaryFile(suffix=".fluxtheme") as file:
-                file.write(pack(item["token"], name))
+                file.write(pack(item["token"], name, v9_only=os.environ.get('K6_THEME_V9_ONLY')=='1'))
                 file.flush()
                 command = cable_command("install-theme", file.name, "--yes")
                 result = subprocess.run(command, text=True, capture_output=True, timeout=300)

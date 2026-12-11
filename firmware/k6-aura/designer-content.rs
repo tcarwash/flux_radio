@@ -73,7 +73,7 @@ pub(super) fn draw_flat_widget<D:DrawTarget<Color=BinaryColor>>(
                 }
                 3=>{
                     let channel_name=app.side_name_str(side);
-                    let show_name=!theme.separate_names && app.side_is_channel_mode(side) && !channel_name.is_empty()
+                    let show_name=!cfg!(k6_theme_v9_only) && !theme.separate_names && app.side_is_channel_mode(side) && !channel_name.is_empty()
                         && app.channel_display_mode()!=app::ChannelDisplayMode::Frequency;
                     if show_name {
                         let shown=channel_name.get(..channel_name.len().min(12)).unwrap_or(channel_name);

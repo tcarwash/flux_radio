@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Non-rebooting Flux live control. Requires a K6_LIVE_SERIAL=1 host image."""
 import argparse
+import os
 import json
 import secrets
 import struct
@@ -29,7 +30,7 @@ WATERMARK = 0x6f
 RAM_STATUS = 0x75
 BAUDS = (115200, 192000, 500000)
 CHIP_BYTES = 0x200000
-FEATURES = ("status", "read", "tune", "run", "mode", "vfo", "health", "bulk_read", "info", "v2", "ram_run", "ram_status", "fast_upload", "lib_mutate", "module_caps", "lib_large", "bulk_stream", "coop_cancel", "ptt", "screenshot", "virtual_keys", "module_ui")
+FEATURES = ("status", "read", "tune", "run", "mode", "vfo", "health", "bulk_read", "info", "v2", "ram_run", "ram_status", "fast_upload", "lib_mutate", "module_caps", "lib_large", "bulk_stream", "coop_cancel", "ptt", "screenshot", "virtual_keys", "module_ui", "unified_bulk", "v2_only")
 MODES = ("FM", "AM", "USB", "CW", "CWF")
 ERRORS = {1: "Radio busy; return to standby, release PTT or disable the conflicting mode.",
           2: "Unsupported command, address or frequency.", 3: "SPI read failed."}
@@ -66,13 +67,15 @@ def decode_status(d):
 
 
 class LiveLink(CpsLink):
-    def __init__(self, port, timeout=1.0, *, initial_seq=None):
+    def __init__(self, port, timeout=1.0, *, initial_seq=None, wire_v2=None):
         super().__init__(port, log=lambda *_: None, timeout=timeout)
         self.seq = secrets.randbelow(256) if initial_seq is None else initial_seq
+        self.wire_v2 = (os.environ.get("K6_LIVE_V2_ONLY")=="1") if wire_v2 is None else bool(wire_v2)
         self._bulk_cap = None
         self._download_rate = None
         self._upload_rate = None
         self._stream_advertised = False
+        self._unified_bulk = False
         self._stream_enabled = False
         self._ui_run_seq = None
         self._ui_run_events = []
@@ -102,6 +105,7 @@ class LiveLink(CpsLink):
         return events
 
     def request(self, cmd, arg=0):
+        if self.wire_v2:return self.request_v2(cmd,arg)
         return self._exchange(cmd, lambda seq: request_bytes(cmd,seq,arg))
 
     def request_v2(self, cmd, arg=0, payload=b""):
@@ -348,8 +352,8 @@ class LiveLink(CpsLink):
 
     def run_module(self, slot, *, timeout=30.0, allow_higher_api=False, on_report=None):
         """Queue exactly once; collect framed reports and completion without more writes."""
-        if isinstance(slot, bool) or not isinstance(slot, int) or not 0 <= slot < 32:
-            raise ValueError("Module slot must be an integer from 0 to 31")
+        if isinstance(slot, bool) or not isinstance(slot, int) or not 0 <= slot < (self.info()["slots"] if slot >= 32 and self.wire_v2 and slot<255 else 32):
+            raise ValueError("Module slot ID outside advertised library")
         if not 0 < timeout <= 3600:
             raise ValueError("Module wait timeout must be in (0, 3600] seconds")
         try:
@@ -367,8 +371,8 @@ class LiveLink(CpsLink):
         this never forcefully unwinds a stack or considers timeout a stop.
         """
         from k6_live_v2 import RUN_COOP
-        if isinstance(slot,bool) or not isinstance(slot,int) or not 0<=slot<32:
-            raise ValueError("Module slot must be 0–31")
+        if isinstance(slot,bool) or not isinstance(slot,int) or not 0<=slot<(self.info()["slots"] if slot >= 32 and self.wire_v2 and slot<255 else 32):
+            raise ValueError("Module slot ID outside advertised library")
         if not 0 < timeout <= 3600:
             raise ValueError("Module wait timeout must be in (0,3600] seconds")
         if cancel_after is not None and not 0 <= cancel_after < timeout:
@@ -502,7 +506,7 @@ class LiveLink(CpsLink):
             raise ValueError("Expected K6M envelope up to 7168 bytes")
         code,entry,serial,level,flags,tlm,slot=struct.unpack_from("<HHIBBBB",image,4)
         if (code+24!=len(image) or entry>=code or entry&1 or not serial
-            or not level or tlm or flags not in (1,9) or slot not in (*range(9),*range(16,32))
+            or not level or tlm or flags not in (1,9) or slot>=255
             or (flags==9 and (entry or image[16:-8]!=b"K6ERASE"))):
             raise ValueError("Expected ordinary module or exact removal envelope in a user slot")
         return image,slot,serial,flags
@@ -510,6 +514,8 @@ class LiveLink(CpsLink):
     def verify_library_mutation(self,image):
         """Read-only comparison to a saved transaction, not proof of execution."""
         image,slot,serial,flags=self._library_envelope(image)
+        if slot>=32 or 9<=slot<16:
+            if self.info()["slots"]!=255:raise InstallError("object ID outside advertised library")
         if self.info()["protocol"]!=5:
             raise InstallError("Verification requires packed KUL2 firmware")
         self.__dict__.pop("_library_directory",None)
@@ -530,6 +536,7 @@ class LiveLink(CpsLink):
         """
         from k6_live_v2 import LIB_BEGIN,LIB_FAST_BEGIN,LIB_COMMIT
         image,slot,serial,flags=self._library_envelope(image)
+        if (slot>=32 or 9<=slot<16) and self.info()["slots"]!=255:raise InstallError("object ID outside advertised library")
         features=self.capabilities()["features"]
         if "lib_mutate" not in features or self.info()["protocol"]!=5:
             raise InstallError("Live mutation requires packed KUL2 firmware")
@@ -669,7 +676,7 @@ class LiveLink(CpsLink):
     def info(self):
         if not hasattr(self, "_info"):
             d = self.request(INFO)
-            if len(d) != 16 or d[:4] != b"BLWF" or d[4] not in (2,4,5) or d[5]!=32:
+            if len(d) != 16 or d[:4] != b"BLWF" or d[4] not in (2,4,5) or d[5] not in (32,255):
                 raise InstallError("Unexpected live library info")
             self._info = dict(protocol=d[4],slots=d[5],arena=struct.unpack_from("<H",d,6)[0],
                               build_id=d[8:] if any(d[8:]) else None)
@@ -677,6 +684,8 @@ class LiveLink(CpsLink):
 
     # The library parsers are transport-independent; reuse the exact packed
     # directory, fixed-slot and typed theme validation from the installer.
+    object_ids = Cable.object_ids
+    occupied_object_ids = Cable.occupied_object_ids
     library_directory = Cable.library_directory
     library_read = Cable.library_read
     slot_head = Cable.slot_head
@@ -688,6 +697,7 @@ class LiveLink(CpsLink):
                 features = self.capabilities()["features"]
                 self._bulk_cap = "bulk_read" in features
                 self._stream_advertised = "bulk_stream" in features
+                self._unified_bulk = "unified_bulk" in features
             except InstallError as exc:
                 if str(exc) != ERRORS[2]:
                     raise
@@ -700,9 +710,10 @@ class LiveLink(CpsLink):
                 or (stream and rate != 500000) or start+count*256 > CHIP_BYTES):
             raise ValueError("Invalid bulk read bounds")
         seq = (self.seq + 1) % 256
+        extended = stream or self._unified_bulk
         arg = (start//64 | (count << 15) |
-               (BAUDS.index(rate) << (23 if stream else 20)))
-        cmd = BURST_LONG if stream else BURST
+               (BAUDS.index(rate) << (23 if extended else 20)))
+        cmd = BURST_LONG if extended else BURST
         bad = self.bad_response_crcs
         try:
             ack = self.request(cmd, arg)
@@ -720,10 +731,10 @@ class LiveLink(CpsLink):
                 if f is None or f[1] != seq:
                     raise LiveBulkError("Missing or mismatched bulk frame")
                 if f[0] == BURST_END:
-                    if len(f[2]) != (19 if stream else 18):
+                    if len(f[2]) != (19 if extended else 18):
                         raise LiveBulkError("Malformed bulk completion")
                     result, sent, *errors = struct.unpack(
-                        "<BH4I" if stream else "<BB4I", f[2])
+                        "<BH4I" if extended else "<BB4I", f[2])
                     if result:
                         raise InstallError(ERRORS.get(result,"Bulk read refused"))
                     if sent != count or len(data) != count*256 or any(errors) or self.bad_response_crcs != bad:
@@ -795,7 +806,7 @@ class LiveLink(CpsLink):
         old_range = addr+n <= 0xb040 or (addr >= 0xf000 and addr+n <= 0x10000)
         if not n:
             return b""
-        if (n >= 4096 or not old_range) and self._bulk_supported():
+        if self._bulk_supported() and (self._unified_bulk or n >= 4096 or not old_range):
             rate = self.negotiate_download(addr) if n >= 4096 else 115200
             start = addr & ~255
             end = (addr+n+255) & ~255
@@ -884,7 +895,7 @@ def main():
     ram.add_argument("--baseline-upload",action="store_true",help="skip fast upload negotiation")
     for name in ("install-module","remove-module"):
         lib=sub.add_parser(name,help="authenticated live packed-library mutation")
-        lib.add_argument("slot",type=int,choices=(*range(9),*range(16,32)))
+        lib.add_argument("slot",type=int,choices=range(255))
         if name=="install-module":
             lib.add_argument("source")
         auth=lib.add_mutually_exclusive_group(required=True)

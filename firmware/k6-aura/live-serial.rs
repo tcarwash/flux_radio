@@ -209,8 +209,19 @@ fn reply(req: &Request, data: &[u8]) {
 fn spi_burst(app: &mut App, req: &Request) {
     use crate::hal::{clock::SYSCLK_HZ, uptime};
     let start = (req.arg & 0x7fff) * 64;
+    #[cfg(k6_unified_bulk)]
+    let long = true;
+    #[cfg(not(k6_unified_bulk))]
     let long = req.cmd == BURST_LONG;
     let count = if long {(req.arg >> 15) & 255} else {(req.arg >> 15) & 31};
+    // One bounded wire shape for all rates. Slow links still work, without
+    // retaining the short-header/completion compatibility path.
+    #[cfg(k6_unified_bulk)]
+    let rate = match req.arg >> 23 {
+        0 => 115200, 1 => 192000, 2 => 500000,
+        _ => {reply(req,&[INVALID]);return;}
+    };
+    #[cfg(not(k6_unified_bulk))]
     let rate = if long {
         // 32 KiB at 500kbaud is a bounded ~700 ms foreground pause.
         if req.arg >> 25 != 0 || ((req.arg >> 23) & 3) != 2 {
@@ -225,6 +236,7 @@ fn spi_burst(app: &mut App, req: &Request) {
     };
     if count == 0 || count > (if long {128} else {16})
         || (rate==115200 && count>4)
+        || (rate==192000 && count>16)
         || start + count*256 > 0x200000 {reply(req,&[INVALID]);return;}
     if !app.live_bulk_idle() || uart::binary_mode() {reply(req,&[BUSY]);return;}
     let prior = uart::cable_stats();
@@ -614,6 +626,142 @@ fn upload_probe(app:&mut App,req:&Request,payload:&[u8]) {
     uart::set_binary_mode(false);
 }
 
+// Research-only provisioning transport. The whole transaction holds the
+// foreground arena lease, never dispatches normal UI/RF requests, and
+// stages at most 4096 bytes below the borrowed stack.
+#[cfg(k6_live_system_research)]
+mod system_research {
+    use super::*;
+    use crate::hal::{arena,uptime};
+    use crate::drivers::norflash::NorFlash;
+    #[repr(C)]
+    struct State { next:u32, erased:u32, arena:u32, build:[u8;8], index:u8, active:u8 }
+    #[repr(C)]
+    struct Flash {
+        read:unsafe extern "C" fn(u32,*mut u8,u32)->i32,
+        prog:unsafe extern "C" fn(u32,*const u8,u32)->i32,
+        erase:unsafe extern "C" fn(u32)->i32,
+    }
+    static mut NOR:*mut NorFlash<'static>=core::ptr::null_mut();
+    static mut USER:bool=false;
+    unsafe extern "C" {
+        static k6_build_id:[u8;8];
+        fn ks_provision_begin(s:*mut State,f:*const Flash,arena:u32,build:*const u8)->i32;
+        fn ks_provision_page(s:*mut State,f:*const Flash,p:*const u8,n:u32)->i32;
+        fn ks_provision_finish(s:*mut State,f:*const Flash)->i32;
+        fn ku_theme_put(f:*const Flash,id:u32,p:*const u8,n:u32)->i32;
+    }
+    fn allowed(a:u32,n:u32)->bool {
+        let gpio=unsafe{&*kd32f328_pac::Gpioa::ptr()};
+        let (lo,hi)=if unsafe{USER}{(0x110000,0x190000)}else{(0x19c000,0x1fc000)};
+        a>=lo && a<hi && n<=hi-a &&
+            crate::board::read_ptt(gpio) && !crate::board::power_switch_off(gpio)
+    }
+    unsafe extern "C" fn read(a:u32,p:*mut u8,n:u32)->i32 {
+        if !allowed(a,n) || NOR.is_null(){return -1;}
+        if (*NOR).read_bytes_checked(a,core::slice::from_raw_parts_mut(p,n as usize)){0}else{-1}
+    }
+    unsafe extern "C" fn prog(a:u32,p:*const u8,n:u32)->i32 {
+        if !allowed(a,n) || NOR.is_null() || n==0 || (a&255)+n>256{return -1;}
+        if (*NOR).checked_mutate(a,core::slice::from_raw_parts(p,n as usize)){0}else{-1}
+    }
+    unsafe extern "C" fn erase(a:u32)->i32 {
+        if !allowed(a,4096) || NOR.is_null() || a&4095!=0{return -1;}
+        if (*NOR).checked_mutate(a,&[]){0}else{-1}
+    }
+    static FLASH:Flash=Flash{read,prog,erase};
+    fn result(r:&Request,n:i32){
+        let mut d=[0u8;5];d[1..].copy_from_slice(&n.to_le_bytes());reply(r,&d);
+    }
+    fn next(app:&mut App)->Option<V2Frame>{
+        let t=uptime::now();
+        let mut low=None;
+        for &want in MAGIC_V2 {
+            loop {
+                let now=uptime::now();
+                if now.wrapping_sub(t)>=5000 || crate::board::power_switch_off(unsafe{&*kd32f328_pac::Gpioa::ptr()}){return None;}
+                if app.radio_mut().ptt_asserted(){
+                    if now.wrapping_sub(*low.get_or_insert(now))>=100{return None;}
+                }else{low=None;}
+                if let Some(b)=uart::take_byte(){if b!=want{return None;}break;}
+            }
+        }
+        receive_v2()
+    }
+    pub(super) fn run(app:&mut App,req:&Request,payload:&[u8]){
+        let build=unsafe{&*core::ptr::addr_of!(k6_build_id)};
+        let theme=req.cmd==0x8c;
+        if payload!=build || (if theme {!(if cfg!(k6_extended_ids){req.arg<255}else{req.arg<=8 || (16..32).contains(&req.arg)})}else{req.arg!=0}) {
+            reply(req,&[INVALID]);return;
+        }
+        if !app.live_cat_idle() || uart::binary_mode() || !app.live_ram_begin(){
+            reply(req,&[BUSY]);return;
+        }
+        uart::set_binary_mode(true);
+        let mut state=State{next:0,erased:0,arena:0,build:[0;8],index:0,active:0};
+        let stage=unsafe{arena::base().add(if theme{4096}else{0})};
+        let cap=if theme{1024}else{4096};
+        let rc=if theme{0}else{unsafe{
+            NOR=&mut app.storage_mut().norflash;
+            let rc=ks_provision_begin(&mut state,&FLASH,arena::base() as u32,build.as_ptr());
+            NOR=core::ptr::null_mut();rc
+        }};
+        result(req,rc);
+        if rc==0 {
+            let mut n=0usize;
+            let mut seq=req.seq;
+            // Five registered pages, <= 10.5 KiB total in this build.
+            // Bound malformed/slow transactions independently of uptime wrap.
+            for _ in 0..128 {
+                let Some(f)=next(app) else{break;};
+                let r=f.req();let p=f.payload();
+                seq=seq.wrapping_add(1);
+                if r.seq!=seq || !ram_allowed(app){reply(&r,&[BUSY]);break;}
+                match r.cmd{
+                    0x89 if r.arg as usize==n && !p.is_empty() && n+p.len()<=cap=>{
+                        unsafe{core::ptr::copy_nonoverlapping(p.as_ptr(),stage.add(n),p.len());}
+                        n+=p.len();reply(&r,&[OK]);
+                    }
+                    0x8a if theme && r.arg as usize==n && n>=12 && p.is_empty()=>{
+                        let rc=unsafe{
+                            let declared=u16::from_le_bytes([*stage.add(4),*stage.add(5)]) as usize;
+                            if declared+12!=n || crate::app::theme_page_runtime::open(
+                                &mut app.storage_mut().norflash,stage as u32,n as u32).is_none(){-2}
+                            else if !ram_allowed(app){-4}
+                            else {
+                                USER=true;NOR=&mut app.storage_mut().norflash;
+                                let rc=ku_theme_put(&FLASH,req.arg,stage,n as u32);
+                                NOR=core::ptr::null_mut();USER=false;rc
+                            }
+                        };
+                        result(&r,rc);break;
+                    }
+                    0x8a if !theme && r.arg as usize==n && n!=0 && p.is_empty()=>{
+                        let rc=unsafe{
+                            NOR=&mut app.storage_mut().norflash;
+                            let rc=ks_provision_page(&mut state,&FLASH,arena::base(),n as u32);
+                            NOR=core::ptr::null_mut();rc
+                        };
+                        result(&r,rc);if rc<0{break;}n=0;
+                    }
+                    0x8b if !theme && r.arg==0 && n==0 && p.is_empty()=>{
+                        let rc=unsafe{
+                            NOR=&mut app.storage_mut().norflash;
+                            let rc=ks_provision_finish(&mut state,&FLASH);
+                            NOR=core::ptr::null_mut();rc
+                        };
+                        result(&r,rc);break;
+                    }
+                    RAM_ABORT if r.arg==0 && p.is_empty()=>{reply(&r,&[OK]);break;}
+                    _=>{reply(&r,&[INVALID]);break;}
+                }
+            }
+        }
+        unsafe{NOR=core::ptr::null_mut();}
+        uart::flush();uart::set_binary_mode(false);app.live_ram_abort();
+    }
+}
+
 struct V2Args {app:*mut App,syst:*mut SYST,job:Option<(u8,i32)>}
 unsafe extern "C" fn dispatch_v2_on_stack(raw: *mut core::ffi::c_void) {
     let Some(f)=receive_v2() else {return;};
@@ -621,6 +769,8 @@ unsafe extern "C" fn dispatch_v2_on_stack(raw: *mut core::ffi::c_void) {
     let args=unsafe{&mut *raw.cast::<V2Args>()};
     match req.cmd {
         V2_ECHO if req.arg==0 => reply_v2(&req,f.payload()),
+        #[cfg(k6_live_system_research)]
+        0x88|0x8c=>system_research::run(unsafe{&mut *args.app},&req,f.payload()),
         #[cfg(k6_live_serial)]
         PTT_LEASE if req.arg==800 && f.payload().len()==8
             && f.payload().iter().any(|&b|b!=0)=>{
@@ -677,7 +827,7 @@ unsafe extern "C" fn dispatch_v2_on_stack(raw: *mut core::ffi::c_void) {
         #[cfg(all(feature="spilib",k6_ram0_stack,k6_user_store,k6_serial_transport))]
         LIB_FAST_BEGIN=>{args.job=ram_upload(unsafe{&mut *args.app},&req,f.payload(),true,true);}
         #[cfg(feature="spilib")]
-        RUN_COOP if req.arg & !0x11f == 0 && f.payload().len()==8
+        RUN_COOP if req.arg & !(if cfg!(k6_extended_ids){0x1ff}else{0x11f}) == 0 && f.payload().len()==8
             && f.payload().iter().any(|&b|b!=0) => {
             let app=unsafe{&mut *args.app};
             if !app.live_module_idle() {
@@ -804,6 +954,7 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
             d[26] = app.side_wide_band(1) as u8;
             reply(req, &d);
         }
+        #[cfg(not(k6_unified_bulk))]
         READ if req.arg % 64 == 0 && (req.arg <= 0xb000 || (0xf000..=0xffc0).contains(&req.arg)) => {
             if !idle { reply(req, &[BUSY]); return; }
             let mut d = [0u8; 65];
@@ -812,7 +963,7 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
             } else { reply(req, &[IO]); }
         }
         #[cfg(feature = "spilib")]
-        RUN if req.arg & !0x11f == 0 => {
+        RUN if req.arg & !(if cfg!(k6_extended_ids){0x1ff}else{0x11f}) == 0 => {
             if !idle || app.power_save_is_asleep() {
                 reply(req, &[BUSY]); return;
             }
@@ -831,6 +982,7 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
                 | if cfg!(all(feature="spilib",k6_ram0_stack,k6_user_store)) {8192 | 32768} else {0}
                 | if cfg!(feature="spilib") {16384} else {0}
                 | if cfg!(k6_serial_transport) {65536} else {0}
+                | if cfg!(k6_unified_bulk) {4194304} else {0}
                 | if cfg!(feature="spilib") {131072} else {0}
                 | if cfg!(all(k6_live_serial,k6_lean_txdog)) {262144} else {0}
                 | if cfg!(k6_remote_ui) {524288 | 1048576} else {0};
@@ -851,7 +1003,9 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
             reply(req,&d);
         }
         #[cfg(k6_serial_transport)]
-        BURST | BURST_LONG => spi_burst(app,req),
+        BURST_LONG => spi_burst(app,req),
+        #[cfg(all(k6_serial_transport,not(k6_unified_bulk)))]
+        BURST => spi_burst(app,req),
         #[cfg(all(feature="spilib",k6_ram0_stack))]
         WATERMARK if req.arg==0 => {
             unsafe extern "C" {fn km_serial_highwater()->u32;}
@@ -878,7 +1032,7 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
             let mut d=[0u8;17];
             d[1..5].copy_from_slice(b"BLWF");
             d[5]=if cfg!(k6_user_store) {5} else if cfg!(k6_designer) {4} else {2};
-            d[6]=32;
+            d[6]=if cfg!(k6_extended_ids){255}else{32};
             d[7..9].copy_from_slice(&(crate::hal::arena::ARENA_BYTES as u16).to_le_bytes());
             #[cfg(any(feature="voice-explore",feature="spilib"))]
             {

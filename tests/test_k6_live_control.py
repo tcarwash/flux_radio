@@ -42,14 +42,14 @@ def test_wire_format_and_status():
 
 
 def test_read_bounds_and_busy():
-    p = Port(lambda d: cps_frame(d[6], d[7], b"\x00" + bytes(range(64))))
+    p = Port(lambda d: cps_frame(d[6], d[7], b"\x02" if d[6]==0x68 else b"\x00" + bytes(range(64))))
     link = LiveLink(p)
     assert link.read(0xb000, 64) == bytes(range(64))
-    assert len(p.writes) == 1
+    assert [d[6] for d in p.writes] == [0x68,0x61]
     # New live transport extends the legacy 0xB040 read ceiling through
     # a capability-gated bulk path. This synthetic old-radio fixture
     # rejects CAPS; it must NOT attempt a blind unrestricted SPI read.
-    with pytest.raises(InstallError, match="capability"):
+    with pytest.raises(InstallError, match="lacks live bulk"):
         link.read(0xb040, 1)
     with pytest.raises(ValueError): link.read(1, 64)
     p.reply = lambda d: cps_frame(d[6], d[7], b"\x01")

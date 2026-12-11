@@ -35,12 +35,16 @@ if "live::decode(" not in cps.read_text():
             if self.len >= HANDSHAKE.len()''')
 main = src / "main.rs"
 if "Some(cps::HostHandshake::Live(req))" not in main.read_text():
-    insert(main, "            Some(cps::HostHandshake::Aura) =>",
+    # Preserve the cfg attached to the legacy Aura arm.
+    aura_arm = "            Some(cps::HostHandshake::Aura) =>"
+    legacy_guard = "            #[cfg(not(k6_no_legacy_host_runtime))]\n"
+    anchor = legacy_guard + aura_arm if legacy_guard + aura_arm in main.read_text() else aura_arm
+    insert(main, anchor,
        '''            #[cfg(k6_live_serial)]
             Some(cps::HostHandshake::Live(req)) => {
                 cps::live::dispatch(&mut app, &mut cp.SYST, req);
             }
-            Some(cps::HostHandshake::Aura) =>''')
+''' + anchor)
 app = src / "app/mod.rs"
 if "pub fn live_tune(" not in app.read_text():
     insert(app, "    pub fn master_index(&self) -> usize {",

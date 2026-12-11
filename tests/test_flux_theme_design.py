@@ -109,3 +109,14 @@ def test_device_profiles_match_actual_hardware_and_display_roles():
         "width": 128, "height": 160, "format": "rgb565",
         "cell_w": 6, "cell_h": 10}
     assert set(design.DEFAULT_PALETTE) == set(design.ROLES)
+
+
+def test_current_designer_export(monkeypatch):
+    from k6_theme_package import unpack
+    from k6_feature_packs import theme_widgets
+    monkeypatch.setenv("K6_THEME_V9_ONLY","1")
+    client=k6_store.create_app().test_client()
+    r=client.post("/themes/export",data={"theme":token(),"name":"Current"})
+    assert r.status_code==200 and r.data[:4]==b"K6T\x09"
+    layout,name=unpack(r.data,include_name=True)
+    assert name=="Current" and len(theme_widgets(layout))==170

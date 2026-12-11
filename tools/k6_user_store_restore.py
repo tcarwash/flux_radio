@@ -59,19 +59,43 @@ def prepare(cable,directory,build,port,log=print):
     original=Path(original);packed=original.with_suffix('.kul2');journal=original.with_suffix('.json')
     persist(packed,bank)
     # Fingerprint calibration independently of firmware identity, port and library contents.
-    fingerprint=hashlib.sha256(cable.read(0xf000,4096)).hexdigest()
+    calibration=cable.read(0xf000,4096)
+    if len(calibration)!=4096:raise ValueError('short calibration read')
+    fingerprint=hashlib.sha256(calibration).hexdigest()
     record={'version':1,'build':build,'port':str(port),'original':original.name,'packed':packed.name,'packed_sha256':hashlib.sha256(bank).hexdigest(),'original_sha256':hashlib.sha256(original.read_bytes()).hexdigest(),'calibration_sha256':fingerprint,'status':'pending'}
     persist(journal,json.dumps(record,indent=2).encode());log(f'  recovery journal: {journal}')
     return bank,journal
 
 
+def expected_recovery_bank(raw, *, first_install=False):
+    """Re-derive a canonical bank from the original; checksums alone are not equivalence."""
+    from k6_user_store_migrate import compact,is_packed
+    if len(raw)!=END-BASE:raise ValueError('expected exact original user library')
+    if first_install and not is_packed(raw) and not any(
+        raw[i:i+3] in (b'K6M',b'K6T') for i in range(0,len(raw),16384)):
+        return compact({})[0]
+    return upgrade(raw,preserve_opaque=True)[0]
+
+
 def load_recovery(journal,cable,build,port):
     journal=Path(journal);r=json.loads(journal.read_text())
     if r['version']!=1 or r['status']!='pending' or r['build']!=build or r['port']!=str(port):raise ValueError('recovery journal does not match pending upgrade')
-    if hashlib.sha256(cable.read(0xf000,4096)).hexdigest()!=r['calibration_sha256']:raise ValueError('recovery radio calibration does not match')
+    calibration=cable.read(0xf000,4096)
+    if len(calibration)!=4096 or hashlib.sha256(calibration).hexdigest()!=r['calibration_sha256']:raise ValueError('recovery radio calibration does not match')
     if Path(r['packed']).name!=r['packed'] or Path(r['original']).name!=r['original']:raise ValueError('invalid recovery file names')
     raw=(journal.parent/r['original']).read_bytes();bank=(journal.parent/r['packed']).read_bytes()
     if hashlib.sha256(bank).hexdigest()!=r['packed_sha256'] or hashlib.sha256(raw).hexdigest()!=r['original_sha256']:raise ValueError('recovery backup checksum mismatch')
+    first=r.get('first_install',False)
+    if type(first) is not bool:raise ValueError('invalid first-install recovery mode')
+    if first:
+        factory=Path(r['factory_backup']).read_bytes()
+        if (len(factory)!=0x200000 or factory[BASE:END]!=raw or
+            factory[0xf000:0x10000]!=calibration):
+            raise ValueError('first-install recovery does not match complete factory backup')
+        if r.get('factory_sha256') and hashlib.sha256(factory).hexdigest()!=r['factory_sha256']:
+            raise ValueError('factory backup checksum mismatch')
+    if bank!=expected_recovery_bank(raw,first_install=first):
+        raise ValueError('recovery bank is not the canonical migration of its original')
     locations(bank);return bank
 
 
@@ -97,13 +121,10 @@ def prepare_first_install(cable, directory, build, port, full_backup, log=print)
     # A genuine factory image may occupy the entire future library with voice data.
     # Never silently discard a recognizable Flux library or opaque data: the full
     # factory backup remains recoverable and initialization is explicitly authorized.
-    from k6_user_store_migrate import compact,is_packed
     original=raw[BASE:END]
-    if is_packed(original) or any(original[i:i+3] in (b'K6M',b'K6T') for i in range(0,len(original),16384)):
-        bank,_=upgrade(original,preserve_opaque=True)
-    else:bank,_=compact({})
+    bank=expected_recovery_bank(original,first_install=True)
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     fd,name=tempfile.mkstemp(prefix='flux-library-',suffix='.spi',dir=directory);os.close(fd)
     path=Path(name);persist(path,original);packed=path.with_suffix('.kul2');persist(packed,bank)
-    record={'version':1,'build':build,'port':str(port),'original':path.name,'packed':packed.name,'packed_sha256':hashlib.sha256(bank).hexdigest(),'original_sha256':hashlib.sha256(original).hexdigest(),'calibration_sha256':hashlib.sha256(raw[0xf000:0x10000]).hexdigest(),'status':'pending','first_install':True,'factory_backup':str(Path(full_backup).resolve())}
+    record={'version':1,'build':build,'port':str(port),'original':path.name,'packed':packed.name,'packed_sha256':hashlib.sha256(bank).hexdigest(),'original_sha256':hashlib.sha256(original).hexdigest(),'calibration_sha256':hashlib.sha256(raw[0xf000:0x10000]).hexdigest(),'status':'pending','first_install':True,'factory_backup':str(Path(full_backup).resolve()),'factory_sha256':hashlib.sha256(raw).hexdigest()}
     journal=path.with_suffix('.json');persist(journal,json.dumps(record,indent=2).encode());log(f'  first-install recovery journal: {journal}');return journal

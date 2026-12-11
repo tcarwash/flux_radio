@@ -105,3 +105,56 @@ def test_radio_preflight_closes_session_on_error(tmp_path, monkeypatch):
     with pytest.raises(PackError, match='legacy firmware'):
         radio_preflight(root, SPEC, '/dev/fake')
     assert events == ['end', 'close']
+
+
+@pytest.mark.parametrize('damage', [None,'flash','system'])
+def test_retained_packed_upgrade_verifies_payload_and_calibration(tmp_path,monkeypatch,damage):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from hashlib import sha256
+    import k6_pack_install as packs
+    import k6_install as radio
+    import k6_system_install
+    from k6_user_store_migrate import BASE,END,compact,locations
+    original=compact({0:b'original module',200:b'opaque data'})[0]
+    state={'full':bytearray(b'\xff'*0x200000),'build':'old'}
+    state['full'][BASE:END]=original
+    page=tmp_path/'page.bin';page.write_bytes(b'fixture page')
+    lock={'packs':['base'],'storage':{'format':2,'system_pages':[
+        {'path':page.name,'sha256':sha256(page.read_bytes()).hexdigest()}]}}
+    events=[]
+    class FakeCable:
+        def read(self,a,n):return bytes(state['full'][a:a+n])
+        def info(self):return {'protocol':5}
+        def capabilities(self):return {'build_id':state['build'],'cable_only':True}
+        def library_directory(self):return locations(state['full'][BASE:END])
+        def end(self):events.append('end')
+    cable=FakeCable()
+    def corrupt():
+        off=locations(original)[0][0]
+        state['full'][BASE+off]^=1
+        assert cable.library_directory()==locations(original)
+    def flash(*a,**kw):
+        events.append('flash')
+        assert list((tmp_path/'.local/share/flux/backups').glob('flux-retained-*/full-spi.bin'))
+        state['build']='new'
+        if damage=='flash':corrupt()
+    def system(*a,**kw):
+        events.append('system')
+        if damage=='system':state['full'][0xf000]^=1
+    monkeypatch.setenv('HOME',str(tmp_path))
+    monkeypatch.setattr(packs,'provision_artifacts',lambda *_:(lock,b'fixture firmware','new',None))
+    monkeypatch.setattr(packs,'pack_port',lambda *_:nullcontext())
+    monkeypatch.setattr(packs,'compatibility_report',lambda *a,**kw:{'build_id_match':True,'capabilities_match':True})
+    monkeypatch.setattr(radio,'open_port',lambda *_:SimpleNamespace(close=lambda:None))
+    monkeypatch.setattr(radio,'open_cable',lambda *a,**kw:cable)
+    monkeypatch.setattr(radio,'flash',flash)
+    monkeypatch.setattr(k6_system_install,'install',system)
+    if damage:
+        with pytest.raises(PackError,match='retention'):
+            packs.provision_pack(tmp_path,{},'test',action='flash',log=lambda *_:None)
+        assert ('system' in events)==(damage=='system')
+    else:
+        packs.provision_pack(tmp_path,{},'test',action='flash',log=lambda *_:None)
+        assert events[:2]==['flash','system']
+        assert state['full'][BASE:END]==original

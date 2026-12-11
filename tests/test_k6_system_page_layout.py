@@ -37,9 +37,9 @@ def test_duplicate_and_missing():
 
 
 def test_foreground_profile_gate():
-    env={**os.environ,'K6_FOREGROUND_PAGES':'1','K6_SCAN_FFT_PAGE':'0','K6_SCAN_DSP':'0','K6_LIVE_SERIAL':'0'}
+    env={**os.environ,'K6_FOREGROUND_PAGES':'1','K6_CHANNEL_PAGE':'0','K6_SETTINGS_PAGE':'0','K6_SCAN_FFT_PAGE':'0','K6_SCAN_DSP':'0','K6_LIVE_SERIAL':'0'}
     r=subprocess.run(['sh',str(ROOT/'firmware/k6-aura/build-fd6818b.sh')],env=env,capture_output=True,text=True)
-    assert r.returncode==2 and 'Foreground pages require FFT research' in r.stderr
+    assert r.returncode==2 and 'Foreground pages require channel and settings pages' in r.stderr
     r=subprocess.run([sys.executable,str(ROOT/'tools/k6_pack_build.py'),'base'],env=env,capture_output=True,text=True)
     assert r.returncode!=0 and 'FFT system page is link-test-only' in r.stderr
 
@@ -53,3 +53,11 @@ def test_designer_page_requires_complete_registered_profile():
     with pytest.raises(ValueError):validate_pages([image],BASE,BUILD,require_complete=False,include_draw=True)
     with pytest.raises(ValueError):layout(False,True)
     with pytest.raises(ValueError):pack_research_bank([page(18),page(20),page(21)],BASE,BUILD,include_draw=True,include_theme=True)
+
+
+def test_live_system_writer_research_only():
+    env={**os.environ,'K6_LIVE_SYSTEM_RESEARCH':'1','K6_SCAN_FFT_PAGE':'0'}
+    r=subprocess.run(['sh',str(ROOT/'firmware/k6-aura/build-fd6818b.sh')],env=env,capture_output=True,text=True)
+    assert r.returncode==2 and 'Live system provisioning requires research-only' in r.stderr
+    r=subprocess.run([sys.executable,str(ROOT/'tools/k6_pack_build.py'),'base'],env=env,capture_output=True,text=True)
+    assert r.returncode!=0 and 'FFT system page is link-test-only' in r.stderr

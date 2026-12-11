@@ -42,10 +42,10 @@ def test_wire_format_and_status():
 
 
 def test_read_bounds_and_busy():
-    p = Port(lambda d: cps_frame(d[6], d[7], b"\x00" + bytes(range(64))))
+    p = Port(lambda d: cps_frame(d[6], d[7], b"\x02" if d[6]==0x68 else b"\x00" + bytes(range(64))))
     link = LiveLink(p)
     assert link.read(0xb000, 64) == bytes(range(64))
-    assert len(p.writes) == 1
+    assert [d[6] for d in p.writes] == [0x68,0x61]
     p.reply = lambda d: cps_frame(d[6],d[7],b"\2")
     with pytest.raises(InstallError, match="lacks live bulk"): link.read(0xb040, 1)
     with pytest.raises(ValueError): link.read(1, 64)
@@ -725,3 +725,33 @@ def test_coop_is_feature_gated_and_input_validated():
     with pytest.raises(ValueError,match="slot"):
         link.run_module_cooperative(32)
     assert len(p.writes)==1
+
+
+def test_unified_bulk_single_wire_shape_and_slow_fallback(monkeypatch):
+    import k6_live as live
+    from k6_live import CAPS,BURST_LONG,BURST_DATA,BURST_END
+    class BulkPort(Port):
+        baudrate=115200
+        def reset_input_buffer(self):self.buf=b''
+    port=BulkPort()
+    data=bytes((i*37+i//256)&255 for i in range(16384))
+    requests=[]
+    def responder(d):
+        op,seq,arg=struct.unpack_from('<BBI',d,6)
+        assert port.baudrate==115200
+        if op==CAPS:return cps_frame(op,seq,b'\0FLCP\x01'+struct.pack('<I',(1<<7)|(1<<16)|(1<<22)))
+        if op==STATUS:return cps_frame(op,seq,b'\0'+status_data())
+        assert op==BURST_LONG
+        start=(arg&0x7fff)*64;count=(arg>>15)&255;rate=live.BAUDS[arg>>23]
+        requests.append((start,count,rate))
+        ack=cps_frame(op,seq,b'\0'+struct.pack('<I',96000000//round(96000000/rate)))
+        frames=[cps_frame(BURST_DATA,seq,struct.pack('<I',start+i*256)+data[start+i*256:start+(i+1)*256]) for i in range(count)]
+        if rate==500000 or (rate==192000 and start>=4096):frames=frames[1:]
+        return ack+b''.join(frames)+cps_frame(BURST_END,seq,struct.pack('<BH4I',0,count,0,0,0,0))
+    port.reply=responder
+    monkeypatch.setattr(live.time,'sleep',lambda _:None)
+    link=LiveLink(port,timeout=.01)
+    assert link.read(0,8192)==data[:8192]
+    assert link._unified_bulk and link._download_rate==115200
+    assert {r for _,_,r in requests}=={115200,192000,500000}
+    assert port.baudrate==115200

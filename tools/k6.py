@@ -35,6 +35,7 @@ def command(argv):
         cmd_parser.add_argument('--tx-profile', type=validate_tx_profile, choices=TX_PROFILES, default=DEFAULT_TX_PROFILE)
     build.add_argument('--iq', action=argparse.BooleanOptionalAction, default=None, help='serial IQ (default on for compatible Base profiles)')
     build.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
+    build.add_argument('--size-profile', help='select an exact, measured K6 release size profile')
     starter = sub.add_parser('starter-install', help='guided first install with SPI backup and format confirmation')
     starter.add_argument('pack', type=lambda value: Path(value).expanduser().resolve())
     starter.add_argument('--port', required=True)
@@ -44,6 +45,7 @@ def command(argv):
     preflight = sub.add_parser('preflight', help='read-only connected-radio compatibility check; restarts radio on session close')
     preflight.add_argument('pack', type=Path)
     preflight.add_argument('--port', required=True)
+    preflight.add_argument('--transport', choices=('cable', 'live'), default='cable', help='live queries without restarting the radio')
     preflight.add_argument('--spec', type=Path)
     preflight.add_argument('--key-file', type=Path, help='authenticate capability report using an existing key')
     for verb in ('flash-pack', 'install-pack', 'flash-install-pack'):
@@ -99,13 +101,14 @@ def command(argv):
         cmd = ['k6_pack_build.py', *args.packs, '--tx-profile', args.tx_profile, '--theme', args.theme]
         if args.iq is not None: cmd += ['--iq' if args.iq else '--no-iq']
         if args.theme_name: cmd += ['--theme-name', args.theme_name]
+        if args.size_profile: cmd += ['--size-profile', args.size_profile]
         if args.output: cmd += ['--output', str(args.output.expanduser().resolve())]
         if args.spec: cmd += ['--spec', str(args.spec.expanduser().resolve())]
     elif args.command == 'inspect':
         cmd = ['k6_pack_install.py', str(args.pack.expanduser().resolve()), '--inspect-unverified']
         if args.spec: cmd += ['--spec', str(args.spec.expanduser().resolve())]
     elif args.command == 'preflight':
-        cmd = ['k6_pack_install.py', str(args.pack.expanduser().resolve()), '--radio-preflight', '--port', args.port]
+        cmd = ['k6_pack_install.py', str(args.pack.expanduser().resolve()), '--radio-preflight', '--port', args.port, '--transport', args.transport]
         if args.key_file: cmd += ['--key-file', str(args.key_file.expanduser().resolve())]
         if args.spec: cmd += ['--spec', str(args.spec.expanduser().resolve())]
     elif args.command == 'matrix':

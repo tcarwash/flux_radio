@@ -138,3 +138,17 @@ def test_separate_memory_names(reader,tmp_path):
         assert check(reader,tmp_path,blob).returncode==0
     bad=bytearray(raw);bad[-5]=32
     with pytest.raises(ValueError):pack(token.rsplit('-w',1)[0]+'-w'+bad.hex())
+
+
+@pytest.mark.parametrize('preset',['flux','classic','minimal'])
+def test_current_v9_export(preset):
+    from k6_theme_package import current_layout
+    from k6_feature_packs import theme_widgets
+    blob=pack(preset,v9_only=True)
+    assert blob[:4]==b'K6T\x09'
+    layout=unpack(blob)
+    assert len(theme_widgets(layout))==170
+    assert current_layout(layout)==layout
+    assert pack(layout)==blob
+    named=pack(preset,'My Theme',v9_only=True)
+    assert unpack(named,include_name=True)==(layout,'My Theme')

@@ -197,10 +197,10 @@ assert s.count(anchor)==1
 s=s.replace(anchor,anchor+'\n        pub scan_key: unsafe extern "C" fn()->i32,')
 anchor='    scan_surf: mod_scan_surf,'
 assert s.count(anchor)==1
-s=s.replace(anchor,anchor+'\n    scan_key: mod_scan_key,')
-anchor='    level: 33,'
+s=s.replace(anchor,anchor+'\n    #[cfg(not(k6_no_scan))]\n    scan_key: mod_scan_key,\n    #[cfg(k6_no_scan)]\n    scan_key: scan_key_unavailable,')
+anchor='    level: if cfg!(k6_no_scan) { 27 } else { 33 },'
 assert s.count(anchor)==1
-s=s.replace(anchor,'    level: 34,')
+s=s.replace(anchor,'    level: if cfg!(k6_no_scan) { 28 } else { 34 },')
 # Called by both modules' GPIO keypad scanner after physical keys are checked.
 s+='''
 
@@ -259,6 +259,9 @@ anchor='    rl!("K6 MOD ret={} ({:#x}) in {} ms stack_free={} B", ret, ret, ms, 
 assert s.count(anchor)==1
 s=s.replace(anchor,'    #[cfg(k6_module_remote)]\n    crate::cps::live::module_ui_clear();\n'+anchor,1)
 s += '''
+#[cfg(k6_no_scan)]
+unsafe extern "C" fn scan_key_unavailable()->i32{-1}
+
 const _: () = {
     assert!(core::mem::offset_of!(ffi::K6Api, cancel_poll) == 252);
     assert!(core::mem::offset_of!(ffi::K6Api, scan_resource_open) == 288);

@@ -95,7 +95,7 @@ def test_largest_module_fits_a_slot():
     with pytest.raises(ValueError):
         k6mod.image(code(SLOT - 23), 0, 1, KEY, lib=0)
     with pytest.raises(ValueError):
-        k6mod.image(code(100), 0, 1, KEY, lib=32)
+        k6mod.image(code(100), 0, 1, KEY, lib=255)
 
 
 def test_worn_slot_is_refused():

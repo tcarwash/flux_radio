@@ -12,7 +12,12 @@ fn decode(w:&[u8;48])->Theme{
 }
 unsafe extern "C" fn read(raw:*mut c_void,off:u16,dst:*mut u8,n:usize)->bool{
     let c=unsafe{&mut *raw.cast::<Call>()};let off=u32::from(off);
-    n<=48 && off<=c.len && n as u32<=c.len-off && unsafe{(&mut *c.nor).read_bytes_checked(c.addr+off,core::slice::from_raw_parts_mut(dst,n))}
+    if n>48 || off>c.len || n as u32>c.len-off{return false;}
+    #[cfg(k6_live_system_research)]
+    if c.addr==arena::base() as u32+CAP as u32 {
+        unsafe{core::ptr::copy_nonoverlapping((c.addr+off) as *const u8,dst,n)};return true;
+    }
+    unsafe{(&mut *c.nor).read_bytes_checked(c.addr+off,core::slice::from_raw_parts_mut(dst,n))}
 }
 unsafe extern "C" fn execute(raw:*mut c_void){
     let c=unsafe{&mut *raw.cast::<Call>()};
@@ -30,12 +35,18 @@ unsafe extern "C" fn execute(raw:*mut c_void){
 // it and demand 4 KiB of measured separation from the 4 KiB page.
 #[inline(never)]
 pub(crate) unsafe fn open(nor:&mut NorFlash<'static>,addr:u32,len:u32)->Option<Theme>{
-    if !(12..=8192).contains(&len) || addr.checked_add(len)? > 0x200000 || arena::ARENA_BYTES!=11776{return None;}
+    #[cfg(k6_live_system_research)]
+    let staged=addr==arena::base() as u32+CAP as u32 && len<=1024;
+    #[cfg(not(k6_live_system_research))]
+    let staged=false;
+    if !(12..=8192).contains(&len) || (!staged && addr.checked_add(len)? > 0x200000) || arena::ARENA_BYTES!=11776{return None;}
     let mut call=Call{nor,addr,len,result:None};
     let sp=cortex_m::register::msp::read() as usize;let base=arena::base() as usize;
     unsafe extern "C" {static _stack_start:u32;static _stack_end:u32;fn km_call_on_stack(top:*mut u8,f:unsafe extern "C" fn(*mut c_void),arg:*mut c_void);}
     let raw=core::ptr::addr_of_mut!(call).cast();
-    if sp>=base+CAP+4096 && sp<=arena::end(){unsafe{execute(raw)};}
+    // Small live data is above the parser, below the audited stack guard.
+    if sp>=base+CAP+4096+if staged{1024}else{0} && sp<=arena::end(){unsafe{execute(raw)};}
+    else if staged{return None;}
     else if sp>=core::ptr::addr_of!(_stack_end) as usize+256 && sp<=core::ptr::addr_of!(_stack_start) as usize{
         unsafe{km_call_on_stack(arena::end() as *mut u8,execute,raw)};
     }else{return None;}

@@ -75,7 +75,9 @@ def editor(request,tmp_path_factory):
         lib=C.CDLL(str(so));mem=C.create_string_buffer(128);state=C.addressof(mem)+16;output=state+40;initial=state+80;P=C.c_void_p;U=C.c_uint32
         for name,args,result in [("begin",[P,U,P,U,U],None),("event",[P,U],U),("tick",[P],None),("display",[P,P],U),("text",[P,P,U],None),("value",[P],U)]:
             f=getattr(lib,"flux_edit_"+name);f.argtypes=args;f.restype=result
-        def call(name,*args):return getattr(lib,"flux_edit_"+name)(state,*args)
+        # Keep native storage alive for the entire lifetime of the fixture.
+        # Capturing only its integer address leaves a dangling ctypes pointer.
+        def call(name,*args,_backing=mem):return getattr(lib,"flux_edit_"+name)(state,*args)
         def write(a,b):C.memmove(a,b,len(b))
         def read(a,n):return C.string_at(a,n)
     else:

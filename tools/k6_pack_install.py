@@ -49,6 +49,30 @@ def verify_pack(root, spec, *, require_attested=True):
     fw = checked_file(root, firmware['path'], firmware['sha256'])
     if fw.stat().st_size != firmware['bytes']:
         raise PackError('firmware byte count mismatch')
+    size_profile = None
+    if lock.get('size_profile') is not None:
+        from k6_size_profiles import get as get_size_profile, validate as validate_size_profile, receipt_gates
+        try:
+            size_profile = get_size_profile(lock['size_profile'])
+            validate_size_profile(lock['size_profile'], plan, iq=False,
+                                  theme=lock.get('theme', 'flux'),
+                                  tx_profile=lock.get('tx_profile', 'ce'))
+        except ValueError as exc:
+            raise PackError(str(exc)) from exc
+        if firmware['bytes'] > size_profile['flash_limit_bytes']:
+            raise PackError('firmware exceeds named size profile flash budget')
+        if not isinstance(lock.get('storage'), dict):
+            raise PackError('named size profile is missing its packed system pages')
+        budget = lock.get('flash_budget', {})
+        if budget.get('limit') != size_profile['flash_limit_bytes'] or budget.get('used') != firmware['bytes'] or not budget.get('pass'):
+            raise PackError('flash budget receipt differs from named size profile')
+        receipt_path = root / 'firmware.receipt.json'
+        try:
+            receipt = json.loads(receipt_path.read_text())
+            from k6_capability_receipt import verify
+            verify(receipt, fw, plan, receipt_gates())
+        except (OSError, ValueError) as exc:
+            raise PackError(f'named size profile receipt is missing or invalid: {exc}') from exc
     optional=lock.get('optional_services',[])
     if optional not in ([],['serial-iq']):raise PackError('invalid optional services')
     if optional:
@@ -60,6 +84,8 @@ def verify_pack(root, spec, *, require_attested=True):
         pages=storage.get('system_pages',[])
         if storage.get('format')!=2 or not isinstance(pages,list) or (pages and 'ota' in lock['packs']):
             raise PackError('unsupported packed storage plan')
+        if size_profile and {page.get('path') for page in pages} != {'channel-system.bin', 'settings-system.bin'}:
+            raise PackError('three-pack profile requires the channel and settings system pages')
         images=[]
         for page in pages:
             path=checked_file(root,page['path'],page['sha256']);data=path.read_bytes()
@@ -67,6 +93,8 @@ def verify_pack(root, spec, *, require_attested=True):
             images.append(data)
         if images:pack_system(fw.read_bytes(),images,8192)
         if optional and {p[18] for p in images}!={18,19,20}:raise PackError('missing IQ/channel/settings system pages')
+        if size_profile and {p[18] for p in images}!={18,20}:
+            raise PackError('three-pack profile requires the channel and settings system pages')
     elif optional:raise PackError('IQ requires packed system pages')
     splash = lock.get('boot_splash')
     if splash is not None:
@@ -105,7 +133,8 @@ def verify_pack(root, spec, *, require_attested=True):
                 raise PackError(f'module manifest hash differs from lockfile: {mod["name"]}')
         if manifest.get('build_id', '0000000000000000') != '0000000000000000':
             raise PackError(f'module bundle unexpectedly bound to firmware build: {mod["name"]}')
-        if not 1 <= mod['api_level'] <= 24:
+        api_max = size_profile['module_api_max'] if size_profile else 24
+        if not 1 <= mod['api_level'] <= api_max:
             raise PackError(f'unsupported module API level: {mod["name"]}')
     return lock
 
@@ -142,8 +171,10 @@ def compatibility_report(lock, capabilities, expected_build_id=None):
             'build_identity_verified': False, 'install_ready': False}
 
 
-def radio_preflight(root, spec, port, key_file=None):
+def radio_preflight(root, spec, port, key_file=None, *, transport="cable"):
     from k6_install import open_port, open_cable, InstallError
+    if transport not in ("cable", "live"):
+        raise PackError("invalid preflight transport")
     lock = verify_pack(root, spec, require_attested=False)
     firmware = Path(root) / lock['firmware']['path']
     try:
@@ -161,19 +192,25 @@ def radio_preflight(root, spec, port, key_file=None):
         connection = open_port(SimpleNamespace(port=port))
         cable = None
         try:
-            cable = open_cable(connection, lambda *_: None, wait=3.0)
-            if cable is None:
-                raise PackError('no Flux module-host cable session')
-            caps = cable.capabilities()
-            proven = key is not None and not caps.get('cable_only')
-            if proven:
-                caps = cable.authenticated_capabilities(key)
+            if transport == "live":
+                from k6_live import LiveLink
+                caps = LiveLink(connection, timeout=3.0).module_capabilities(key)
+                proven = caps.get("authenticated") is True
+            else:
+                cable = open_cable(connection, lambda *_: None, wait=3.0)
+                if cable is None:
+                    raise PackError('no Flux module-host cable session')
+                caps = cable.capabilities()
+                proven = key is not None and not caps.get('cable_only')
+                if proven:
+                    caps = cable.authenticated_capabilities(key)
             report = compatibility_report(lock, caps, expected_build_id)
             report['key_possession_verified'] = proven
             report['capability_report_authenticated'] = proven
             # A holder of the shared key can impersonate firmware; no secure boot or
             # hardware measurement is available. Never enable installation here.
             report['packs'] = lock['packs']
+            report['transport'] = transport
             return report
         except InstallError as exc:
             raise PackError(str(exc)) from exc
@@ -204,12 +241,19 @@ def provision_artifacts(root, spec, key_file):
     from k6_pack_policy import POLICY, gate_environment, storage_environment, validate
 
     lock = verify_pack(root, spec, require_attested=False)
+    if lock.get("size_profile") is not None:
+        raise PackError("named size profile is not admitted for provisioning; independent qualification required")
     firmware = Path(root) / lock['firmware']['path']
     plan = resolve(spec, lock['packs'], lock.get('theme', 'flux'), lock.get('tx_profile', 'ce'))
     policy = json.loads(POLICY.read_text())
     validate(spec, policy)
     receipt = json.loads((Path(root) / 'firmware.receipt.json').read_text())
-    verify(receipt, firmware, plan, {**gate_environment(plan, policy),**(storage_environment(plan,iq=bool(lock.get('optional_services'))) if lock.get('storage') else {})})
+    if lock.get('size_profile'):
+        from k6_size_profiles import receipt_gates
+        receipt_environment = receipt_gates()
+    else:
+        receipt_environment = {**gate_environment(plan, policy),**(storage_environment(plan,iq=bool(lock.get('optional_services'))) if lock.get('storage') else {})}
+    verify(receipt, firmware, plan, receipt_environment)
     data = firmware.read_bytes()
     if hashlib.sha256(data).hexdigest() != lock['firmware']['sha256']:
         raise PackError('firmware changed during verification')
@@ -262,11 +306,14 @@ def provision_pack(root, spec, port, key_file=None, *, action, mode='cable', log
                             'kind': 'module', 'level': module['api_level']})
 
     retained_directory = None
+    retained_backup = None
 
     def prepare_upgrade(cable):
-        nonlocal retained_directory
+        nonlocal retained_directory,retained_backup
         if recovery is not None:return load_recovery(recovery,cable,identity,port),Path(recovery)
-        fingerprint=hashlib.sha256(cable.read(0xf000,4096)).hexdigest()
+        calibration=cable.read(0xf000,4096)
+        if len(calibration)!=4096:raise PackError('short pre-flash calibration read')
+        fingerprint=hashlib.sha256(calibration).hexdigest()
         for candidate in backup_dir.glob('flux-library-*.json'):
             rec=json.loads(candidate.read_text())
             if rec.get('status')=='pending' and rec.get('calibration_sha256')==fingerprint:
@@ -277,7 +324,16 @@ def provision_pack(root, spec, port, key_file=None, *, action, mode='cable', log
             except radio.InstallError:
                 raise PackError('invalid packed directory; explicit recovery required')
             if directory is not None:
+                from k6_retained_upgrade import snapshot,reported_build
+                from uuid import uuid4
+                retained_backup=backup_dir/('flux-retained-'+uuid4().hex)
+                try:
+                    snapshot(cable,retained_backup,radio_id=str(port),
+                             source_build=reported_build(cable),target_build=identity)
+                except (ValueError,OSError) as exc:
+                    raise PackError(f'packed retention backup failed: {exc}') from exc
                 retained_directory = directory
+                log(f'  full SPI backup verified: {retained_backup}')
                 log('  compatible packed storage: retaining library in place (no erase or migration)')
                 return None, None
         return prepare(cable,backup_dir,identity,port,log)
@@ -351,13 +407,23 @@ def provision_pack(root, spec, port, key_file=None, *, action, mode='cable', log
             if packed and (is_flash or first_install is not None):
                 if prepared is not None:
                     restore(cable,bytes.fromhex(identity),prepared,log,key=key)
-                elif cable.info()['protocol'] != 5 or retained_directory is None or cable.library_directory() != retained_directory:
+                elif cable.info()['protocol'] != 5 or retained_directory is None or retained_backup is None or cable.library_directory() != retained_directory:
                     raise PackError('packed upgrade did not preserve the original directory')
+                else:
+                    from k6_retained_upgrade import verify_retention
+                    try:verify_retention(cable,retained_backup,radio_id=str(port),target_build=identity)
+                    except (ValueError,OSError) as exc:
+                        raise PackError(f'packed retention verification failed: {exc}') from exc
                 if pages:
                     install_system(cable,firmware,pages,log=log)
                     cable=radio.open_cable(connection,log,wait=30.0)
                     if cable is None:raise PackError('system pages installed but module session did not return')
                     if cable.capabilities().get('build_id')!=identity:raise PackError('firmware identity changed after system provisioning')
+                    if retained_backup is not None:
+                        from k6_retained_upgrade import verify_retention
+                        try:verify_retention(cable,retained_backup,radio_id=str(port),target_build=identity)
+                        except (ValueError,OSError) as exc:
+                            raise PackError(f'packed retention changed during system provisioning: {exc}') from exc
                 if prepared is not None:complete(journal)
             if firmware_only:return
             serials = radio.Serials()
@@ -437,9 +503,12 @@ def main():
     parser.add_argument('--inspect-unverified', action='store_true', help='inspect only; never install')
     parser.add_argument('--radio-preflight', action='store_true', help='query compatibility only; no flash writes (ends cable session with restart)')
     parser.add_argument('--port', help='explicit radio serial port')
+    parser.add_argument('--transport', choices=('cable', 'live'), default='cable', help='preflight transport; live does not restart radio')
     parser.add_argument('--key-file', type=Path, help='explicit existing key for fresh read-only capability challenge')
     parser.add_argument('--recover',type=Path,help='resume a pending packed upgrade using its recovery journal (writes radio)')
     args = parser.parse_args()
+    if args.transport != "cable" and not args.radio_preflight:
+        parser.error("--transport live requires --radio-preflight")
     if args.radio_preflight and (not args.port or args.inspect_unverified):
         parser.error('--radio-preflight requires --port and cannot be combined with --inspect-unverified')
     if args.recover and (not args.port or args.radio_preflight or args.inspect_unverified):
@@ -454,7 +523,7 @@ def main():
             provision_pack(args.pack,spec,args.port,args.key_file,action='flash-install',recovery=args.recover)
             return 0
         if args.radio_preflight:
-            report = radio_preflight(args.pack, spec, args.port, args.key_file)
+            report = radio_preflight(args.pack, spec, args.port, args.key_file, transport=args.transport)
             print(json.dumps(report, indent=2))
             return 0 if report['capabilities_match'] and report['build_id_match'] else 1
         lock = verify_pack(args.pack, spec, require_attested=not args.inspect_unverified)

@@ -3,15 +3,15 @@
 static unsigned word(const uint8_t *p) {
   return (unsigned)p[0] | (unsigned)p[1]<<8 | (unsigned)p[2]<<16 | (unsigned)p[3]<<24;
 }
-int ks_validate(unsigned slot, uint8_t *dst, unsigned total,
-                unsigned id, unsigned functions, const uint8_t build[8]) {
+int ks_validate_at(unsigned slot, const uint8_t *dst, unsigned total,
+                   unsigned id, unsigned functions, const uint8_t build[8], uint32_t origin) {
   unsigned n, i, table, base;
-  if (slot!=0 || !dst || ((uintptr_t)dst&3) || !build || id==0 || id>255 || !functions || functions>255 || total<KM_HDR+KM_TAG || total>KL_SLOT_BYTES) return KL_BAD_HDR;
+  if (slot!=0 || !dst || ((uintptr_t)dst&3) || !build || (origin&3) || origin>UINT32_MAX-total || id==0 || id>255 || !functions || functions>255 || total<KM_HDR+KM_TAG || total>KL_SLOT_BYTES) return KL_BAD_HDR;
   n=total-KM_HDR-KM_TAG; table=8+4*functions;
   if (n<table+2+8) return KL_BAD_HDR;
   if (word(dst)!=(0x0053364bu | (unsigned)KM_ABI<<24) || (dst[4]|(unsigned)dst[5]<<8)!=n || dst[6] || dst[7] || dst[12]>KM_LEVEL || dst[13]!=(KM_F_LIB|KM_F_PAGE) || dst[14] || dst[15]!=slot) return KL_BAD_HDR;
   if (km_tag_check(dst,n)) return KL_BAD_TAG;
-  dst+=KM_HDR; base=(unsigned)(uintptr_t)dst;
+  dst+=KM_HDR; base=origin+KM_HDR;
   if (word(dst)!=(0x504bu|id<<16|functions<<24) || word(dst+4)!=base) return KL_BAD_HDR;
   for(i=0;i<8;i++) if(dst[n-8+i]!=build[i]) return KL_BAD_HDR;
   for(i=0;i<functions;i++) {
@@ -19,6 +19,12 @@ int ks_validate(unsigned slot, uint8_t *dst, unsigned total,
     if (!(f&1) || f-1<base+table || f-1>base+n-10) return KL_BAD_HDR;
   }
   return (int)n;
+}
+
+/* Runtime loader always validates the actual execution address. */
+int ks_validate(unsigned slot, uint8_t *dst, unsigned total,
+                unsigned id, unsigned functions, const uint8_t build[8]) {
+  return ks_validate_at(slot,dst,total,id,functions,build,(uint32_t)(uintptr_t)dst);
 }
 
 /* Directory stores absolute SPI address and image length. Erased entries fail bounds. */

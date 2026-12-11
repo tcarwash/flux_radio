@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install opt-in Data-only native lifecycle probe in the Aura main loop."""
 from pathlib import Path
+import os
 import re
 here = Path(__file__).parent
 src = here / 'build/aura-fd6818b-port/src'
@@ -53,6 +54,16 @@ if "resident_probe.stop();" in text:
     text = text.replace(plain, "")
 if text.count("match host_handshake.poll() {") != 1:
     raise SystemExit("expected exactly one host handshake dispatcher")
+if os.environ.get("K6_LEGACY_HOST_RUNTIME", "1") == "0":
+    for route in (
+        "            Some(cps::HostHandshake::Aura) => {",
+        "            Some(cps::HostHandshake::Cable) if !app.is_transmitting() => {",
+    ):
+        guarded = "            #[cfg(not(k6_no_legacy_host_runtime))]\n" + route
+        if guarded not in text:
+            if text.count(route) != 1:
+                raise SystemExit(f"expected one legacy host route: {route}")
+            text = text.replace(route, guarded, 1)
 text = text.replace('        #[cfg(not(feature = "blowfang-host"))]\n        #[cfg(not(feature = "blowfang-host"))]\n', '        #[cfg(not(feature = "blowfang-host"))]\n')
 # Earlier diagnostics overlays may reinsert an unguarded queue poll on rebuild.
 # Normalize the entire adjacent block: exactly one stop check and one queue poll.

@@ -9,12 +9,12 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/'firmware/k6-aura/theme-page-probe.rs'
 
 
-def build(origin):
+def build(origin, *, v9_only=False):
     if origin%4 or not 0x20000000<=origin<0x20008000:raise ValueError('bad probe origin')
     with tempfile.TemporaryDirectory() as tmp:
         d=Path(tmp);a=d/'lib.a';src=d/'table.c';o=d/'table.o';elf=d/'probe.elf';binary=d/'code.bin'
         src.write_text('#include <stdint.h>\nextern int theme_page_open(void*,void*,void*);\n__attribute__((section(".kp_tab"),used)) const uintptr_t kp_tab[]={0x0117504bu,(uintptr_t)kp_tab,(uintptr_t)theme_page_open};\n')
-        subprocess.run(['rustc','--edition=2021','--target','thumbv6m-none-eabi','--crate-type','staticlib','-C','opt-level=z','-C','lto=fat','-C','codegen-units=1','-C','panic=abort',str(SOURCE),'-o',str(a)],check=True)
+        subprocess.run(['rustc','--edition=2021',*(['--cfg','k6_theme_v9_only'] if v9_only else []),'--target','thumbv6m-none-eabi','--crate-type','staticlib','-C','opt-level=z','-C','lto=fat','-C','codegen-units=1','-C','panic=abort',str(SOURCE),'-o',str(a)],check=True)
         subprocess.run(['clang','--target=thumbv6m-none-eabi','-mcpu=cortex-m0','-mthumb','-Oz','-ffreestanding','-c',str(src),'-o',str(o)],check=True)
         subprocess.run(['ld.lld','--gc-sections','-T',str(ROOT/'c/k6/kp.ld'),f'--defsym=KP_ORG={origin:#x}','-e','kp_tab','-o',str(elf),str(o),str(a)],check=True)
         subprocess.run(['llvm-objcopy','-O','binary','--only-section=.page',str(elf),str(binary)],check=True)

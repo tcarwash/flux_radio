@@ -204,8 +204,8 @@ def image(code, entry, serial, key, level=LEVEL, tlm=0, lib=None, page=False, ma
         raise ValueError("bad entry offset or code length")
     if not 0 <= tlm <= TLM_MAX:
         raise ValueError(f"telemetry parts 0..{TLM_MAX}")
-    if lib is not None and not 0 <= lib < LIB_SLOTS:
-        raise ValueError(f"library slot 0..{LIB_SLOTS - 1}")
+    if lib is not None and not 0 <= lib < 255:
+        raise ValueError("library object ID 0..254")
     if lib is not None and 16 + len(code) + 8 > LIB_SLOT_BYTES:
         raise ValueError(f"{16 + len(code) + 8} bytes is more than a library slot ({LIB_SLOT_BYTES})")
     if (page or cards or remove) and lib is None:

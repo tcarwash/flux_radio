@@ -1,4 +1,4 @@
-// K6T v6-v8 data-only reader. Relative offsets; no allocation or executable code.
+// K6T v6-v9 data-only reader. Relative offsets; no allocation or executable code.
 // Shared between host tests and FD6818B; caller owns the slot and its read callback.
 pub const MAX_BYTES: u16 = 8192;
 const HEADER: u16 = 12;
@@ -48,7 +48,7 @@ fn take(
 #[inline(never)]
 pub fn open(read: &mut dyn FnMut(u16, &mut [u8]) -> bool) -> Option<Theme> {
     let mut header = [0u8; 12];
-    if !read(0, &mut header) || (&header[..3] != b"K6T" || !matches!(header[3],6|7|8|9))
+    if !read(0, &mut header) || (&header[..3] != b"K6T" || !(if cfg!(k6_theme_v9_only){header[3]==9}else{matches!(header[3],6|7|8|9)}))
         || header[6] != 1 || header[7] != 0 { return None; }
     let end = HEADER.checked_add(word(&header[4..]))?;
     if end > MAX_BYTES || end < HEADER + 23 { return None; }
@@ -69,11 +69,11 @@ pub fn open(read: &mut dyn FnMut(u16, &mut [u8]) -> bool) -> Option<Theme> {
     let mut meta = [0u8;14];
     take(read,&mut at,end,&mut meta)?;
     if meta[0] > 3 || meta[1] > 1 || meta[2] > 3 || meta[3] > 3 ||
-        meta[4] > (if header[3]>=7 {3} else {2}) || meta[5] > 1 || meta[6..].iter().any(|b| b & 1 != 0) { return None; }
+        meta[4] > (if cfg!(k6_theme_v9_only) || header[3]>=7 {3} else {2}) || meta[5] > 1 || meta[6..].iter().any(|b| b & 1 != 0) { return None; }
     let mut t = Theme {
         flags: meta[0], font: meta[1], inset: meta[2], meter: meta[3], splash: meta[4], logo_offset: 0,
         name_offset: 0, name_len: 0,
-        marker: [0;8], meter_offset: 0, battery_offset: 0, layers: [EMPTY;3], flat_offset: 0,font_offset:0,separate_names:header[3]==9,
+        marker: [0;8], meter_offset: 0, battery_offset: 0, layers: [EMPTY;3], flat_offset: 0,font_offset:0,separate_names:cfg!(k6_theme_v9_only)||header[3]==9,
     };
     t.marker.copy_from_slice(&meta[6..]);
     if t.meter == 3 {
@@ -96,10 +96,10 @@ pub fn open(read: &mut dyn FnMut(u16, &mut [u8]) -> bool) -> Option<Theme> {
         take(read,&mut at,end,&mut buf[..32])?;
         if !buf[..32].iter().any(|&b| b != 0) { return None; }
     }
-    if header[3]>=8 {
+    if cfg!(k6_theme_v9_only)||header[3]>=8 {
         take(read,&mut at,end,&mut buf[..1])?;
         let n=buf[0];
-        if n>14 || (n==0 && header[3]==8){return None;}
+        if n>14 || (!cfg!(k6_theme_v9_only) && n==0 && header[3]==8){return None;}
         t.name_offset=at;
         t.name_len=n;
         take(read,&mut at,end,&mut buf[..usize::from(n)])?;
@@ -140,7 +140,7 @@ pub fn open(read: &mut dyn FnMut(u16, &mut [u8]) -> bool) -> Option<Theme> {
             (t.flags == 0 && !t.marker.iter().any(|&b| b != 0) && !ink)) { return None; }
         t.layers[i] = layer;
     }
-    if header[3]>=6 {
+    if cfg!(k6_theme_v9_only)||header[3]>=6 {
         take(read,&mut at,end,&mut buf[..1])?;
         if buf[0]>1{return None;}
         if buf[0]==1 {
@@ -149,7 +149,7 @@ pub fn open(read: &mut dyn FnMut(u16, &mut [u8]) -> bool) -> Option<Theme> {
         }
         t.flat_offset=at;
         let mut seen=[0u32;2];
-        let count=if t.separate_names {34} else {32};
+        let count=if cfg!(k6_theme_v9_only)||t.separate_names {34} else {32};
         for _ in 0..count {
             take(read,&mut at,end,&mut buf[..5])?;
             let (width,height)=widget_size(buf[0],buf[3])?;

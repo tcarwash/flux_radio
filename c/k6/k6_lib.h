@@ -42,8 +42,14 @@ extern "C" {
 
 #define KL_BASE 0x110000u
 #define KL_SLOT_BYTES 0x4000u
+#ifdef KM_EXTENDED_IDS
+#define KL_SLOTS 255
+#define KL_USER_ID(id) ((unsigned)(id)<255u)
+#else
 #define KL_SLOTS 32
-#define KL_END (KL_BASE + KL_SLOTS * KL_SLOT_BYTES)   /* 0x190000 */
+#define KL_USER_ID(id) ((unsigned)(id)<=8u || ((unsigned)(id)>=16u && (unsigned)(id)<32u))
+#endif
+#define KL_END (KL_BASE + 32u * KL_SLOT_BYTES)   /* 0x190000 */
 #define KL_SECTOR 4096u
 #define KL_PAGE 256u
 
@@ -132,7 +138,11 @@ typedef struct {
   uint8_t level, flags;
   char name[KL_NAME];
 } kl_info_t;
-int kl_info(int slot, const kl_flash_t *fl, kl_info_t *out);   /* 0, or KL_* */
+int kl_info(int slot, const kl_flash_t *fl, kl_info_t *out);
+#ifdef KM_EXTENDED_IDS
+int kl_catalog(const kl_flash_t *fl,uint8_t *ids,uint8_t *actions);
+int kl_next_theme(const kl_flash_t *fl,unsigned current,int up);
+#endif   /* 0, or KL_* */
 
 #ifdef __cplusplus
 }

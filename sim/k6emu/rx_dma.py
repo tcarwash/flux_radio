@@ -67,7 +67,9 @@ class GpioRxDma:
             return
         if self.regs.get(0x10) != GPIOB_IDR:
             return
-        for _ in range(due):
+        # The board uses fractional cycles-per-instruction; keep fractional
+        # phase but iterate the whole transfer count.
+        for _ in range(int(due)):
             try:
                 bit = int(next(self.samples)) & 1
             except StopIteration:

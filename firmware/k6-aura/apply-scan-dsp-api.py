@@ -39,12 +39,18 @@ s=s.replace(anchor,anchor+('' if mailbox else '''
     scan_fsk_async: scan_fsk_async_unavailable,
     scan_mic_stream: scan_mic_stream_unavailable,
     scan_fsk4800_rx: scan_fsk4800_rx_unavailable,
+    #[cfg(not(k6_no_scan))]
     scan_iq: mod_scan_iq,
-    scan_surf: mod_scan_surf,''')
+    #[cfg(k6_no_scan)]
+    scan_iq: scan_iq_unavailable,
+    #[cfg(not(k6_no_scan))]
+    scan_surf: mod_scan_surf,
+    #[cfg(k6_no_scan)]
+    scan_surf: scan_surf_unavailable,''')
 a='    level: if '
 assert s.count(a)==1
 start=s.index(a);end=s.index('\n',start)
-s=s[:start]+'    level: 33,'+s[end:]
+s=s[:start]+'    level: if cfg!(k6_no_scan) { 27 } else { 33 },'+s[end:]
 s+='''
 unsafe extern "C" fn scan_resource_open_unavailable(_:u32)->i32{-1}
 unsafe extern "C" fn scan_resource_read_unavailable(_:u32,_:u32,_:*mut u8,_:u32)->i32{-1}
@@ -92,5 +98,12 @@ unsafe extern "C" fn mod_scan_surf(zoom_hook:usize,flags:u32)->i32{
     unsafe extern "C" {fn k6_scan_surf_main(api:*const ffi::K6Api,zoom_hook:usize,flags:u32)->i32;}
     unsafe{k6_scan_surf_main(&MOD_API,zoom_hook,flags)}
 }
+'''
+s+='''
+
+#[cfg(k6_no_scan)]
+unsafe extern "C" fn scan_iq_unavailable(_: *mut u8, _:u32, _:u32)->i32{-1}
+#[cfg(k6_no_scan)]
+unsafe extern "C" fn scan_surf_unavailable(_:usize, _:u32)->i32{-1}
 '''
 p.write_text(s)

@@ -38,7 +38,7 @@ static int remove_ordinary(int slot,const kl_flash_t *fl) {
   uint8_t h[KM_HDR];
   unsigned extent;
   uint32_t addr;
-  if (!(slot>=0 && (slot<=8 || (slot>=16 && slot<KL_SLOTS)))) return KL_SLOT;
+  if (!KL_USER_ID(slot)) return KL_SLOT;
   int r=ku_open(&d,fl);if(r)return r;
   r=ku_lookup(&d,slot,&addr,&extent);if(r)return r;
   if(extent<KM_HDR+KM_TAG+1)return KL_NOT_MODULE;
@@ -87,7 +87,9 @@ int kl_remove(int slot, const kl_flash_t *fl) {
   uint32_t base;
   unsigned off, i;
   if (slot < 0 || slot >= KL_SLOTS) return KL_SLOT;
-#ifdef KM_USER_STORE
+#if defined(KM_USER_STORE) && defined(KM_CURRENT_MODULES)
+  return remove_ordinary(slot,fl);
+#elif defined(KM_USER_STORE)
   if (slot<=8 || slot>=16) {
     int r=remove_ordinary(slot,fl);
     if(r!=KL_NOT_MODULE)return r;
@@ -125,6 +127,17 @@ int kl_live_mutate(const uint8_t *img, unsigned n, const kl_flash_t *fl) {
   if(r<=0)return r-100; /* distinguish envelope validation from storage errors */
   slot=img[15];
   if(img[13] & KM_F_REMOVE) return remove_ordinary(slot,fl);
+#ifdef KM_EXTENDED_IDS
+  ku_dir_t d;uint8_t h[KM_HDR];
+  r=ku_open(&d,fl);if(r)return r;
+  r=ku_lookup(&d,slot,&addr,&extent);
+  if(!r){
+    if(extent<KM_HDR+KM_TAG+1)return KL_NOT_MODULE;
+    if(fl->read(addr,h,KM_HDR))return KL_IO;
+    if(h[13]!=KM_F_LIB || h[15]!=slot || !h[12] || hdr_shape(h)!=extent)return KL_NOT_MODULE;
+  }else if(r!=KL_EMPTY)return r;
+  r=ku_put(&d,fl,slot,img,n);return r?r:(int)n;
+#else
   r=kl_locate(slot,fl,&addr,&extent);
   if(r==0) {
     r=kl_info(slot,fl,&info);
@@ -132,6 +145,7 @@ int kl_live_mutate(const uint8_t *img, unsigned n, const kl_flash_t *fl) {
        extent!=KM_HDR+info.code_len+KM_TAG) return KL_NOT_MODULE;
   } else if(r!=KL_EMPTY) return r;
   return kl_install(img,fl);
+#endif
 }
 #endif
 
@@ -142,8 +156,10 @@ int kl_info(int slot, const kl_flash_t *fl, kl_info_t *out) {
   uint32_t base;unsigned extent;int r=kl_locate(slot,fl,&base,&extent);if(r)return r;
   if(extent<KM_HDR)return KL_BAD_HDR;
   if (fl->read(base, h, KM_HDR)) return KL_IO;
+#if !defined(KM_CURRENT_MODULES) || !defined(KM_USER_STORE)
   for (i = 0; i < KM_HDR; i++) blank &= h[i] == 0xFF;
   if (blank) return KL_EMPTY;
+#endif
   if (!hdr_len(h) || hdr_len(h)>extent || h[15]!=slot) return KL_BAD_HDR;
   out->code_len = (uint16_t)u16le(h + 4), out->entry = (uint16_t)u16le(h + 6);
   out->serial = (uint32_t)h[8] | (uint32_t)h[9] << 8 | (uint32_t)h[10] << 16 | (uint32_t)h[11] << 24;
@@ -170,17 +186,27 @@ static int load(int slot, const kl_flash_t *fl, uint8_t *dst, unsigned cap, unsi
   if(extent<KM_HDR)return KL_BAD_HDR;
   if (fl->read(base, dst, KM_HDR)) return KL_IO;
   total = hdr_len(dst);
+#if defined(KM_CURRENT_MODULES) && defined(KM_USER_STORE)
+  /* KUL2 lookup already distinguishes absent objects. An allocated but
+     blank extent is malformed, not a second representation of empty. */
+  if (!total) return KL_BAD_HDR;
+#else
   if (!total) {
     unsigned i;
     for (i = 0; i < KM_HDR; ++i) if (dst[i] != 0xff) return KL_BAD_HDR;
     return KL_EMPTY;
   }
+#endif
   code = u16le(dst + 4);
   flags = dst[13];
+#ifdef KM_CURRENT_MODULES
+  if (page != 0 || flags != KM_F_LIB) return KL_BAD_HDR;
+#else
   if (page == 2) {
     if (flags != KL_RESIDENT_FLAGS) return KL_BAD_HDR;
   } else if (!!(flags & KM_F_PAGE) != !!page ||
              (flags & (KM_F_CARDS | KM_F_THEME | KM_F_RESIDENT))) return KL_BAD_HDR;
+#endif
   if (total > cap || total > extent || dst[15] != slot) return KL_BAD_HDR;
   if (fl->read(base, dst, total)) return KL_IO;
   if (hdr_len(dst) != total || u16le(dst + 4) != code || dst[13] != flags)
@@ -205,6 +231,40 @@ int kl_action(int slot, const kl_flash_t *fl) {
   if (!hdr_len(h) || hdr_len(h)>extent || h[15]!=slot) return KL_BAD_HDR;
   return action_id(h);
 }
+#ifdef KM_EXTENDED_IDS
+/* One directory scan, at most one header read per occupied extent.
+   The caller provides KU_SECTORS entries in both arrays. */
+int kl_catalog(const kl_flash_t *fl,uint8_t *ids,uint8_t *actions) {
+  ku_dir_t d;
+  int r=ku_open(&d,fl);if(r)return r;
+  unsigned count=0;
+  for(unsigned id=0;id<KU_IDS;id++){
+    uint32_t a;unsigned n;uint8_t h[40];
+    if(ku_lookup(&d,id,&a,&n) || n<KM_HDR+KM_TAG+1)continue;
+    unsigned k=n<sizeof h?n:sizeof h;
+    if(fl->read(a,h,k))return KL_IO;
+    if(h[13]!=KM_F_LIB || h[15]!=id || hdr_len(h)!=n)continue;
+    if(count>=KU_SECTORS)return KL_BAD_HDR;
+    ids[count]=id;
+    int action=k==sizeof h?action_id(h):0;
+    actions[count++]=action>=32&&action<255?action:0;
+  }
+  return count;
+}
+/* Advisory typed discovery; the theme parser still validates full CRC/shape. */
+int kl_next_theme(const kl_flash_t *fl,unsigned current,int up){
+  ku_dir_t d;if(ku_open(&d,fl))return 255;
+  int id=current==255?(up?-1:255):(int)current;
+  for(id+=up?1:-1;id>=0&&id<255;id+=up?1:-1){
+    uint32_t a;unsigned n;uint8_t h[4];
+    if(ku_lookup(&d,id,&a,&n)||n<12)continue;
+    if(fl->read(a,h,4))return 255;
+    if(h[0]=='K'&&h[1]=='6'&&h[2]=='T'&&h[3]==9)return id;
+  }
+  return 255;
+}
+#endif
+
 int kl_load_action(int slot, const kl_flash_t *fl, uint8_t *dst, unsigned cap, unsigned action) {
   int r=load(slot,fl,dst,cap,0);
   if (r<=0) return r;

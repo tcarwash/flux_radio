@@ -165,7 +165,7 @@ int km_live_lib_verify(const uint8_t *a, unsigned n) {
   if (n < KM_HDR + KM_TAG + 1 || n > 7168 || a[12] < 1 || a[14])
     return KM_BAD_HDR;
   slot = a[15];
-  if (!(slot <= 8 || (slot >= 16 && slot < KL_SLOTS))) return KM_BAD_HDR;
+  if (!KL_USER_ID(slot)) return KM_BAD_HDR;
   code = a[4] | a[5] << 8;
   if (a[13] == (KM_F_LIB | KM_F_REMOVE)) {
     static const uint8_t del[7] = {'K','6','E','R','A','S','E'};

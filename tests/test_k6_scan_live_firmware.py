@@ -56,4 +56,4 @@ def test_invalid_scan_profile_refuses_before_overlay():
     env={**os.environ,'K6_SCAN_DSP':'1','K6_LIVE_SERIAL':'0'}
     r=subprocess.run(['sh',str(ROOT/'firmware/k6-aura/build-fd6818b.sh')],
                      env=env,capture_output=True,text=True)
-    assert r.returncode!=0 and 'Scan DSP requires' in r.stderr
+    assert r.returncode==2 and 'Scan API layout requires live UI, RAM0 stack and no Sotto' in r.stderr

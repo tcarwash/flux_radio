@@ -80,8 +80,25 @@ def display_name(name):
     return ascii_name if any(ch.isalnum() for ch in ascii_name) else ("Theme" if name else "")
 
 
-def pack(theme, name=None):
-    theme = migrate(theme)
+def current_layout(theme):
+    """Use the editor's separate-name layout convention for the current target."""
+    theme=migrate(theme)
+    old=theme_widgets(theme)
+    if len(old)==170:return theme
+    if len(old)!=160:raise ValueError("expected flat theme layout")
+    raw=bytearray(old)
+    for source,name_id in ((8,32),(13,33)):
+        i=next(i for i in range(0,len(raw),5) if raw[i]==source)
+        x,y=raw[i+1:i+3]
+        # Same geometry as the editor's separate-name preset. Compact the
+        # default large frequency; custom layouts should be reviewed visually.
+        if raw[i+3]==0:raw[i+3]=1
+        raw.extend((name_id,min(x,68),min(y+10,56),0,0))
+    return validate_theme(theme.rsplit('-w',1)[0]+'-w'+raw.hex())
+
+
+def pack(theme, name=None, *, v9_only=False):
+    theme = current_layout(theme) if v9_only else migrate(theme)
     parts = theme.split('-')
     flags = int(parts[1][0]) | (int(parts[1][1]) << 1)
     layout = theme_layout(theme)
@@ -172,12 +189,12 @@ def unpack(blob, include_name=False):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest='action',required=True)
-    e=sub.add_parser('export');e.add_argument('theme');e.add_argument('output', type=Path)
+    e=sub.add_parser('export');e.add_argument('theme');e.add_argument('output', type=Path);e.add_argument('--v9-only',action='store_true')
     i=sub.add_parser('inspect');i.add_argument('input',type=Path)
     a=p.parse_args()
     try:
         if a.action=='export':
-            blob=pack(a.theme);unpack(blob);a.output.write_bytes(blob);print(f'{len(blob)} bytes')
+            blob=pack(a.theme,v9_only=a.v9_only);unpack(blob);a.output.write_bytes(blob);print(f'{len(blob)} bytes')
         else: print(unpack(a.input.read_bytes()))
     except (ValueError,OSError) as exc: p.error(str(exc))
 

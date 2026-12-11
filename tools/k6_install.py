@@ -490,6 +490,14 @@ class Cable(CpsLink):
             return self._library_directory.copy()
         except ValueError as exc:raise InstallError(str(exc)) from exc
 
+    def object_ids(self):
+        """Advertised namespace; 255 remains the no-object sentinel."""
+        return range(255) if self.info()['slots']==255 else AUTO_SLOTS
+
+    def occupied_object_ids(self):
+        directory=self.library_directory()
+        return sorted(directory) if directory is not None else self.object_ids()
+
     def library_read(self,slot,n):
         directory=self.library_directory()
         if directory is None:return self.read(LIB_BASE+slot*LIB_SLOT,n)
@@ -509,7 +517,7 @@ class Cable(CpsLink):
     def theme_at(self, slot):
         """Read a validated, typed theme; never interpret a module as a theme."""
         from k6_theme_package import unpack
-        if slot not in AUTO_SLOTS:
+        if slot not in self.object_ids():
             return None
         address = LIB_BASE + slot * LIB_SLOT
         header = self.library_read(slot,12)
@@ -960,13 +968,16 @@ def allocate_slots(c, entries, info, key):
     if len(set(fixed)) != len(fixed):
         raise InstallError("duplicate fixed slot in bundle")
     free, matches = [], {m: [] for m in markers}
-    for slot in AUTO_SLOTS:
+    directory=c.library_directory() if hasattr(c,'library_directory') else None
+    for slot in (range(255) if info["slots"]==255 else AUTO_SLOTS):
         if slot >= info["slots"] or slot in fixed:
             continue
         address = LIB_BASE + slot * LIB_SLOT
         head = library_read(c,slot,64)
+        if directory is not None and slot not in directory:
+            free.append(slot);continue
         if head == b"\xff" * 64:
-            free.append(slot)
+            if directory is None:free.append(slot)
             continue
         if head[:4] != b"K6M" + bytes([k6mod.ABI]) or head[13] != k6mod.LIB_FLAG:
             continue
@@ -1265,7 +1276,7 @@ def select_theme_install(link, blob, requested_slot=None):
     existing = {}
     # Some legacy test/transport implementations cannot enumerate typed themes.
     if callable(getattr(link, 'theme_at', None)):
-        for slot in AUTO_SLOTS:
+        for slot in (link.occupied_object_ids() if hasattr(link,'occupied_object_ids') else AUTO_SLOTS):
             item = link.theme_at(slot)
             if item is not None:
                 existing[slot] = item
@@ -1280,7 +1291,8 @@ def select_theme_install(link, blob, requested_slot=None):
         slot = requested_slot
         if slot in existing and existing[slot][1] == blob:
             return slot, blob, True
-    if library_read(link,slot,LIB_SLOT) != b'\xff'*LIB_SLOT:
+    directory=link.library_directory() if hasattr(link,'library_directory') else None
+    if (slot in directory if directory is not None else library_read(link,slot,LIB_SLOT)!=b'\xff'*LIB_SLOT):
         raise InstallError("theme slot is not entirely erased")
     if name and any(label.casefold() == name.casefold() or label.casefold() == revision_theme_name(name, old_slot).casefold()
                     for old_slot,(label,_) in existing.items()):
@@ -1297,6 +1309,12 @@ def revision_theme_name(name, slot):
 
 def find_empty_theme_slot(link):
     """Choose a fully erased non-reserved library slot without overwriting data."""
+    directory=link.library_directory() if hasattr(link,'library_directory') else None
+    if directory is not None:
+        order=link.object_ids()
+        for slot in order:
+            if slot not in directory:return slot
+        raise InstallError("no free object ID")
     for slot in (*range(16, 32), *range(0, 9)):
         address=LIB_BASE+slot*LIB_SLOT
         if library_read(link,slot,LIB_SLOT)==b"\xff"*LIB_SLOT:

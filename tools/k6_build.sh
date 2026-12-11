@@ -165,9 +165,11 @@ elif [ -n "${K6_MOD_KEY_FILE:-}" ]; then
 else
   echo "module loader: no K6_MOD_KEY_FILE, so it refuses every module"
 fi
+[ "${K6_EXTENDED_IDS:-0}" = 1 ] && CFLAGS="$CFLAGS -DKM_EXTENDED_IDS"
 $CC $CFLAGS -Oz $KM_MODE ${KM:+-DKM_KEY=$KM} -c "$ROOT/c/k6/k6_mod.c" -o "$OUT/k6_mod.o"
 # the SPI module library (k6_lib.h): install / load a module image in its SPI slot
 [ "${K6_USER_STORE:-0}" = 1 ] && CFLAGS="$CFLAGS -DKM_USER_STORE"
+[ "${K6_CURRENT_MODULES:-0}" = 1 ] && CFLAGS="$CFLAGS -DKM_CURRENT_MODULES"
 $CC $CFLAGS -Oz -c "$ROOT/c/k6/user_store.c" -o "$OUT/user_store.o"
 $CC $CFLAGS -Oz -c "$ROOT/c/k6/k6_lib.c" -o "$OUT/k6_lib.o"
 $CC $CFLAGS -Oz -c "$ROOT/c/k6/system_page.c" -o "$OUT/system_page.o"
@@ -231,6 +233,10 @@ if [ "${K6_EXPLORE_HOST:-0}" = 1 ]; then
   fi
 fi
 LIBOBJS="$LIBOBJS $OUT/system_page.o $OUT/user_store.o $OUT/k6_lib.o $OUT/card_record.o $OUT/card_store.o $OUT/card_air.o"
+if [ "${K6_LIVE_SYSTEM_RESEARCH:-0}" = 1 ]; then
+  $CC $CFLAGS -Oz -c "$ROOT/c/k6/system_provision_research.c" -o "$OUT/system_provision_research.o"
+  LIBOBJS="$LIBOBJS $OUT/system_provision_research.o"
+fi
 if [ "${K6_SHARED_SETTINGS:-0}" = 1 ]; then
   $CC $CFLAGS -Oz -c "$ROOT/c/common/flux_settings.c" -o "$OUT/flux_settings.o"
   LIBOBJS="$LIBOBJS $OUT/flux_settings.o"

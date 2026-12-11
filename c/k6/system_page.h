@@ -16,4 +16,8 @@ int ks_entry(const uint8_t header[12], const uint8_t entry[8], const uint8_t bui
 int ks_load(unsigned slot, const kl_flash_t *fl, uint8_t *dst, unsigned cap,
             unsigned id, unsigned functions, const uint8_t build[8]);
 int ks_validate(unsigned slot, uint8_t *dst, unsigned total, unsigned id, unsigned functions, const uint8_t build[8]);
+/* Provisioning validation only: origin is the registered future envelope
+   address. Never execute from the temporary buffer. */
+int ks_validate_at(unsigned slot, const uint8_t *dst, unsigned total,
+                   unsigned id, unsigned functions, const uint8_t build[8], uint32_t origin);
 #endif

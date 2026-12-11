@@ -52,3 +52,15 @@ def test_dma_fractional_cycle_accumulation():
     for _ in range(10):
         dma.advance(1)
     assert dma.transfers == 3
+
+
+def test_fractional_board_cpi_preserves_transfer_phase():
+    ram={}
+    dma=GpioRxDma(lambda a,v:ram.__setitem__(a,v),[1]*16,3,10)
+    dma.write(DMA_BASE+0x10,GPIOB_IDR)
+    dma.write(DMA_BASE+0x14,0x20001000)
+    dma.write(DMA_BASE+0x0c,16)
+    dma.write(DMA_BASE+0x08,1|(1<<7))
+    for _ in range(10):
+        dma.advance(1.5)
+    assert dma.transfers==4 and dma.phase==5
