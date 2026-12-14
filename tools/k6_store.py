@@ -934,7 +934,7 @@ def create_app(store: ModuleStore | None = None):
         for p in (str(uv21_root), str(uv21_root / "tools")):
             if p not in sys.path: sys.path.insert(0, p)
         import struct, zlib, flux_uv21_library as lib
-        from modem import picmod
+        from modem import k6mod
         raw = u2m_path.read_bytes()
         magic, _ver, clen, entry, mod_ser, level, _kind, _res, _oid = struct.unpack("<3sBHHIBBBB", raw[:16])
         if magic != b"U2M" or len(raw) != 16 + clen + 8:
@@ -943,7 +943,7 @@ def create_app(store: ModuleStore | None = None):
         label = name.upper()[:12]
         if not code.startswith(b"K6NM"):
             code, entry = lib.named_code(code, entry, label)
-        signed = lib.envelope(code, entry, mod_ser, picmod.read_key(str(key_path)), slot_id, level=level)
+        signed = lib.envelope(code, entry, mod_ser, k6mod.read_key(str(key_path)), slot_id, level=level)
         crc = zlib.crc32(signed) & 0xFFFFFFFF
         def crc16_xmodem(buf):
             c = 0
