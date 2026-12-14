@@ -109,6 +109,8 @@ class DeviceError(RuntimeError):
 
 
 class Bridge:
+    family = "k6"
+
     def __init__(self, device: str, python: str = sys.executable):
         self.device = device
         self.python = python
@@ -153,6 +155,74 @@ class Bridge:
             if is_long:
                 args.append("--long")
             return json.loads(self._execute(*args))
+
+
+class UV21Bridge:
+    family = "uv21"
+
+    def __init__(self, device: str):
+        self.device = device
+        self.lock = threading.Lock()
+
+    def _open_link(self):
+        uv21_tools = Path("/home/tyler/dev/flux-uv21-consolidated-20261212/tools")
+        if str(uv21_tools) not in sys.path:
+            sys.path.insert(0, str(uv21_tools))
+        import serial
+        from flux_live_serial import UV21Link
+        s = serial.Serial(port=None, baudrate=115200, timeout=0.1, exclusive=True)
+        s.dtr = False; s.rts = False; s.port = self.device; s.open()
+        time.sleep(0.15)
+        s.reset_input_buffer()
+        return s, UV21Link(s, timeout=5.0)
+
+    def status(self) -> dict:
+        with self.lock:
+            s, link = self._open_link()
+            try:
+                return link.status()
+            finally:
+                s.close()
+
+    def caps(self) -> dict:
+        with self.lock:
+            s, link = self._open_link()
+            try:
+                return link.ui_caps()
+            finally:
+                s.close()
+
+    def screenshot(self) -> bytes:
+        import io
+        from PIL import Image
+        with self.lock:
+            s, link = self._open_link()
+            try:
+                raw = link.screenshot()
+            finally:
+                s.close()
+        img = Image.new("RGB", (128, 160))
+        px = img.load()
+        for y in range(160):
+            for x in range(128):
+                i = (y * 128 + x) * 2
+                v = (raw[i] << 8) | raw[i + 1]
+                px[x, y] = (((v >> 11) & 0x1F) * 255 // 31, ((v >> 5) & 0x3F) * 255 // 63, (v & 0x1F) * 255 // 31)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue()
+
+    def key(self, key: str, is_long: bool) -> dict:
+        uv21_map = {"*": "STAR", "#": "POUND", "V/M": "VM", "A/B": "AB"}
+        mapped = uv21_map.get(key, key)
+        if mapped not in KEYS and mapped not in ("STAR", "POUND", "VM", "AB"):
+            raise ValueError("Invalid UV-21 key request.")
+        with self.lock:
+            s, link = self._open_link()
+            try:
+                return link.virtual_key(mapped, long=is_long)
+            finally:
+                s.close()
 
 
 class Server(ThreadingHTTPServer):
@@ -209,9 +279,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply_json(200, {
                 "auth_required": self.server.token is not None,
                 "device": self.server.bridge.device,
+                "family": getattr(self.server.bridge, "family", "k6"),
                 "keys": sorted(KEYS),
                 "poll_ms": 2800,
             })
+        if path == "/api/radios":
+            if not self.authorized():
+                return
+            from k6_radio_discovery import discover_radios
+            return self.reply_json(200, {"radios": discover_radios()})
         if path in ("/", "/index.html", "/style.css", "/app.js"):
             filename = {
                 "/": "index.html", "/index.html": "index.html",
@@ -245,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
         # second HTTP request if the body was deliberately left unread.
         self.close_connection = True
         path = urlsplit(self.path).path
-        if path not in ("/api/key", "/api/digital/stage", "/api/digital/clear"):
+        if path not in ("/api/key", "/api/digital/stage", "/api/digital/clear", "/api/radios/select"):
             return self.reply_json(404, {"error": "Not found"})
         origin = self.headers.get("Origin")
         host = self.headers.get("Host", "")
@@ -263,6 +339,13 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 1024:
                 raise ValueError("Invalid request length.")
             data = json.loads(self.rfile.read(size))
+            if path == "/api/radios/select":
+                port = str(data.get("port", "")).strip()
+                family = str(data.get("family", "k6")).strip().lower()
+                if not port or family not in ("k6", "uv21"):
+                    return self.reply_json(400, {"error": "Expected valid port and family (k6/uv21)."})
+                self.server.bridge = UV21Bridge(port) if family == "uv21" else Bridge(port)
+                return self.reply_json(200, {"ok": True, "device": port, "family": family})
             if path == "/api/digital/stage":
                 if not isinstance(data, dict):
                     raise ValueError("Expected JSON object.")

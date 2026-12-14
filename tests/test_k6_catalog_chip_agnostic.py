@@ -54,3 +54,26 @@ def test_catalog_chip_agnostic_k6_gating_and_naming(tmp_path):
     assert r_sel_b.get_json()["k6_target"] == "k6-fd6818b"
     r_ok_b = client.post("/profiles", data={"pack": ["data"], "theme": "flux", "tx_profile": "ce"})
     assert r_ok_b.status_code == 200
+
+
+def test_uv21_area_and_companion_bridge(tmp_path):
+    app = k6_store.create_app()
+    app.config["TESTING"] = True
+    app.config["device_settings_path"] = tmp_path / "device-settings.json"
+    client = app.test_client()
+
+    r_page = client.get("/uv21")
+    assert r_page.status_code == 200
+    assert b"UV-21 Remote Panel" in r_page.data
+    assert b"Installed UV-21 Modules" in r_page.data
+
+    # CSRF-gated POST endpoints reject missing token cleanly
+    for endpoint in ("/api/uv21/key", "/api/uv21/format", "/api/uv21/modules/install",
+                     "/api/uv21/modules/remove", "/api/uv21/modules/run"):
+        res = client.post(endpoint, json={"key": "MENU", "id": 1, "name": "explore"})
+        assert res.status_code == 403
+
+    import k6_companion
+    bridge = k6_companion.UV21Bridge("/dev/null")
+    assert bridge.family == "uv21"
+    assert bridge.device == "/dev/null"

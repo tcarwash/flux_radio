@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import hashlib
 import io
 import zipfile
@@ -14,6 +15,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -787,8 +789,41 @@ def create_app(store: ModuleStore | None = None):
         from k6_feature_packs import TX_PROFILES, DEFAULT_TX_PROFILE
         all_targets = load_targets().get("targets", {})
         uv21_targets = {k: v for k, v in all_targets.items() if k.startswith("uv21")}
+        u2m_dir = ROOT / "build" / "uv21" / "uv21-slim"
+        built_modules = sorted(p.stem for p in u2m_dir.glob("*.u2m")) if u2m_dir.is_dir() else []
         return render_template("uv21.html", settings=radio_settings(), uv21_targets=uv21_targets,
-                               tx_profiles=TX_PROFILES, selected_tx_profile=session.get("uv21_tx_profile", DEFAULT_TX_PROFILE))
+                               tx_profiles=TX_PROFILES, selected_tx_profile=session.get("uv21_tx_profile", DEFAULT_TX_PROFILE),
+                               built_modules=built_modules,
+                               live_token=session.setdefault("live_radio_token", secrets.token_urlsafe(32)))
+
+    @contextlib.contextmanager
+    def _uv21_open_link(port: str):
+        uv21_tools = Path("/home/tyler/dev/flux-uv21-consolidated-20261212/tools")
+        if str(uv21_tools) not in sys.path:
+            sys.path.insert(0, str(uv21_tools))
+        import serial
+        from flux_live_serial import UV21Link
+        s = serial.Serial(port=None, baudrate=115200, timeout=0.1, exclusive=True)
+        s.dtr = False; s.rts = False; s.port = port; s.open()
+        try:
+            time.sleep(0.15)
+            s.reset_input_buffer()
+            yield UV21Link(s, timeout=5.0)
+        finally:
+            s.close()
+
+    def _uv21_post_guard():
+        if not coop_allowed():
+            return None, (jsonify(error="Restricted to local Catalog clients"), 403)
+        data = request.get_json(silent=True) or {}
+        tok = str(request.form.get("token", "") or data.get("token", ""))
+        expected = session.get("live_radio_token", "")
+        if not expected or not secrets.compare_digest(expected, tok):
+            return None, (jsonify(error="Invalid CSRF token"), 403)
+        port = str(data.get("port", "") or request.form.get("port", "") or radio_settings().get("port", "")).strip()
+        if not port:
+            return None, (jsonify(error="No UV-21 serial port selected"), 400)
+        return (port, data), None
 
     @app.post("/uv21/build")
     def uv21_build_target():
@@ -824,19 +859,10 @@ def create_app(store: ModuleStore | None = None):
         port = request.args.get("port", "").strip() or radio_settings().get("port", "")
         if not port:
             return jsonify(error="No UV-21 serial port selected"), 400
-        uv21_tools = Path("/home/tyler/dev/flux-uv21-consolidated-20261212/tools")
-        if str(uv21_tools) not in sys.path:
-            sys.path.insert(0, str(uv21_tools))
-        import io, serial
+        import io
         from PIL import Image
-        from flux_live_serial import UV21Link
-        s = serial.Serial(port=None, baudrate=115200, timeout=0.1, exclusive=True)
-        s.dtr = False; s.rts = False; s.port = port; s.open()
-        try:
-            link = UV21Link(s, timeout=5.0)
+        with _uv21_open_link(port) as link:
             raw = link.screenshot()
-        finally:
-            s.close()
         img = Image.new("RGB", (128, 160))
         px = img.load()
         for y in range(160):
@@ -848,6 +874,115 @@ def create_app(store: ModuleStore | None = None):
         img.resize((256, 320), Image.NEAREST).save(buf, format="PNG")
         from flask import Response
         return Response(buf.getvalue(), mimetype="image/png")
+
+    @app.post("/api/uv21/key")
+    def uv21_key():
+        ctx, err = _uv21_post_guard()
+        if err: return err
+        port, data = ctx
+        key = str(data.get("key", "")).strip().upper()
+        is_long = bool(data.get("long", False))
+        with _uv21_open_link(port) as link:
+            return jsonify(link.virtual_key(key, long=is_long))
+
+    @app.get("/api/uv21/modules")
+    def uv21_modules():
+        if not coop_allowed():
+            return jsonify(error="Restricted to local Catalog clients"), 403
+        port = request.args.get("port", "").strip() or radio_settings().get("port", "")
+        if not port:
+            return jsonify(error="No UV-21 serial port selected"), 400
+        with _uv21_open_link(port) as link:
+            st = link.status()
+            link.send("fs list")
+            items = []
+            deadline = time.monotonic() + 3.0
+            while True:
+                ln = link.read_line(deadline)
+                m = re.match(r"fs object id=([0-9a-f]{2}) len=(\d+) kind=(\S+)", ln)
+                if m:
+                    items.append({"id": int(m[1], 16), "len": int(m[2]), "kind": m[3]})
+                if ln.startswith("fs list") or ln.startswith("fs bad"):
+                    break
+        return jsonify(status=st, modules=items)
+
+    @app.post("/api/uv21/format")
+    def uv21_format():
+        ctx, err = _uv21_post_guard()
+        if err: return err
+        port, _ = ctx
+        with _uv21_open_link(port) as link:
+            r = link.exchange("fs format", r"fs ok format|fs bad .*", "fs").group(0)
+        return jsonify(ok=r.startswith("fs ok"), reply=r)
+
+    @app.post("/api/uv21/modules/install")
+    def uv21_module_install():
+        ctx, err = _uv21_post_guard()
+        if err: return err
+        port, data = ctx
+        name = str(data.get("name", "") or request.form.get("name", "")).strip().lower()
+        slot_id = int(data.get("id", 0) or (1 if name == "explore" else 2 if name == "surf" else 3))
+        if not re.fullmatch(r"[a-z0-9_-]+", name) or not 0 <= slot_id < 255:
+            return jsonify(error="Invalid module name or id"), 400
+        u2m_path = ROOT / "build" / "uv21" / "uv21-slim" / f"{name}.u2m"
+        if not u2m_path.is_file():
+            return jsonify(error=f"Built module {name}.u2m not found"), 404
+        key_path = Path.home() / ".config" / "flux" / "k6-mod.key"
+        if not key_path.is_file():
+            return jsonify(error="Signing key ~/.config/flux/k6-mod.key missing"), 400
+        uv21_root = Path("/home/tyler/dev/flux-uv21-consolidated-20261212")
+        for p in (str(uv21_root), str(uv21_root / "tools")):
+            if p not in sys.path: sys.path.insert(0, p)
+        import struct, zlib, flux_uv21_library as lib
+        from modem import picmod
+        raw = u2m_path.read_bytes()
+        magic, _ver, clen, entry, mod_ser, level, _kind, _res, _oid = struct.unpack("<3sBHHIBBBB", raw[:16])
+        if magic != b"U2M" or len(raw) != 16 + clen + 8:
+            return jsonify(error="Invalid U2M envelope"), 400
+        code = raw[16:16 + clen]
+        label = name.upper()[:12]
+        if not code.startswith(b"K6NM"):
+            code, entry = lib.named_code(code, entry, label)
+        signed = lib.envelope(code, entry, mod_ser, picmod.read_key(str(key_path)), slot_id, level=level)
+        crc = zlib.crc32(signed) & 0xFFFFFFFF
+        def crc16_xmodem(buf):
+            c = 0
+            for b in buf:
+                c ^= b << 8
+                for _ in range(8):
+                    c = ((c << 1) ^ 0x1021) & 0xFFFF if (c & 0x8000) else (c << 1) & 0xFFFF
+            return c
+        with _uv21_open_link(port) as link:
+            link.exchange(f"um b {len(signed):04x}", r"um ok b", "um")
+            for off in range(0, len(signed), 48):
+                chunk = signed[off:off + 48]
+                link.exchange(f"um w {off:04x} {chunk.hex()} {crc16_xmodem(chunk):04x}", rf"um ok {off:04x}", "um")
+            reply = link.exchange(f"fs put {slot_id:02x} {crc:08x}", r"fs ok put .*|fs bad .*", "fs").group(0)
+        return jsonify(ok=reply.startswith("fs ok"), id=slot_id, len=len(signed), reply=reply)
+
+    @app.post("/api/uv21/modules/remove")
+    def uv21_module_remove():
+        ctx, err = _uv21_post_guard()
+        if err: return err
+        port, data = ctx
+        slot_id = int(data.get("id", -1))
+        if not 0 <= slot_id < 255:
+            return jsonify(error="Invalid slot id"), 400
+        with _uv21_open_link(port) as link:
+            r = link.exchange(f"fs remove {slot_id:02x}", r"fs ok remove .*|fs bad .*", "fs").group(0)
+        return jsonify(ok=r.startswith("fs ok"), reply=r)
+
+    @app.post("/api/uv21/modules/run")
+    def uv21_module_run():
+        ctx, err = _uv21_post_guard()
+        if err: return err
+        port, data = ctx
+        slot_id = int(data.get("id", -1))
+        if not 0 <= slot_id < 255:
+            return jsonify(error="Invalid slot id"), 400
+        with _uv21_open_link(port) as link:
+            r = link.exchange(f"fs run {slot_id:02x}", r"fs run .*|fs bad .*", "fs").group(0)
+        return jsonify(ok=r.startswith("fs run"), reply=r)
 
     @app.post("/settings/sdr")
     def save_sdr_settings():

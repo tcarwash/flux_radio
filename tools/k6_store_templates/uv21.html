@@ -47,25 +47,119 @@
     </section>
 
     <section class="panel">
-      <div class="section-heading"><div><p class="eyebrow">LIVE DISPLAY</p><h2>UV-21 Screen Capture</h2></div><button type="button" id="uv21-snap-btn">Capture UV-21 Screen</button></div>
+      <div class="section-heading"><div><p class="eyebrow">LIVE DISPLAY &amp; KEYPAD</p><h2>UV-21 Remote Panel</h2></div><button type="button" id="uv21-snap-btn">Capture UV-21 Screen</button></div>
       {% if settings.port %}
         <p class="radio-note">Active port: <code>{{ settings.port }}</code>{% if settings.radio_name %} ({{ settings.radio_name }}){% endif %}.</p>
-        <div id="uv21-snap-wrap"><img id="uv21-snap-img" alt="UV-21 LCD" style="display:none;image-rendering:pixelated;border:1px solid #334;"></div>
+        <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+          <div id="uv21-snap-wrap"><img id="uv21-snap-img" alt="UV-21 LCD" style="display:none;image-rendering:pixelated;border:1px solid #334;"></div>
+          <div id="uv21-keypad" style="display:grid;grid-template-columns:repeat(4,minmax(56px,auto));gap:6px;">
+            {% for k in ['MENU','UP','DOWN','EXIT','1','2','3','AB','4','5','6','VM','7','8','9','0','STAR','POUND'] %}
+            <button type="button" class="uv21-key-btn" data-key="{{ k }}">{{ k }}</button>
+            {% endfor %}
+          </div>
+        </div>
       {% else %}
         <p class="radio-note">Select a UV-21 port in <a href="{{ url_for('settings_page') }}">Device settings</a> first.</p>
       {% endif %}
     </section>
+
+    <section class="panel">
+      <div class="section-heading"><div><p class="eyebrow">NOR USER STORE (0x160000..0x1E0000)</p><h2>Installed UV-21 Modules</h2></div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="uv21-mod-refresh">Refresh List</button>
+          <button type="button" id="uv21-mod-format">Format User Store</button>
+        </div>
+      </div>
+      {% if built_modules %}
+      <p class="radio-note">Install built <code>uv21-slim</code> module:
+        {% for mod in built_modules %}
+        <button type="button" class="uv21-install-btn" data-name="{{ mod }}">Install {{ mod|upper }}</button>
+        {% endfor %}
+      </p>
+      {% endif %}
+      <pre id="uv21-mod-status" class="radio-note" style="min-height:1.4em;"></pre>
+      <div class="slot-table-wrap">
+        <table class="slot-table">
+          <thead><tr><th>ID</th><th>Kind</th><th>Bytes</th><th>Actions</th></tr></thead>
+          <tbody id="uv21-mod-tbody"><tr><td colspan="4">Click Refresh List to query NOR user store.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
   </main>
   <script>
   document.addEventListener('DOMContentLoaded', function() {
+    var token = {{ live_token|tojson }};
     var btn = document.getElementById('uv21-snap-btn');
     var img = document.getElementById('uv21-snap-img');
-    if (btn && img) {
-      btn.addEventListener('click', function() {
-        img.src = '/uv21/screenshot?t=' + Date.now();
-        img.style.display = 'block';
+    var modStatus = document.getElementById('uv21-mod-status');
+    var modBody = document.getElementById('uv21-mod-tbody');
+    function snap() {
+      if (!img) return;
+      img.src = '/uv21/screenshot?t=' + Date.now();
+      img.style.display = 'block';
+    }
+    if (btn) btn.addEventListener('click', snap);
+    document.querySelectorAll('.uv21-key-btn').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        await fetch('/api/uv21/key', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({token: token, key: b.dataset.key})
+        });
+        setTimeout(snap, 180);
+      });
+    });
+    async function refreshModules() {
+      if (!modBody) return;
+      modStatus.textContent = 'Querying UV-21 NOR user store...';
+      var r = await fetch('/api/uv21/modules');
+      var d = await r.json();
+      if (d.error) { modStatus.textContent = d.error; return; }
+      modStatus.textContent = 'Build ' + (d.status && d.status.build || '?') + ' · Stack spare ' + (d.status && d.status.stack_spare_bytes || '?') + ' B';
+      if (!d.modules || !d.modules.length) {
+        modBody.innerHTML = '<tr><td colspan="4">No installed objects.</td></tr>';
+        return;
+      }
+      modBody.innerHTML = d.modules.map(function(m) {
+        return '<tr><td><code>' + m.id + '</code></td><td>' + m.kind + '</td><td>' + m.len + '</td><td>' +
+          '<button type="button" class="uv21-run" data-id="' + m.id + '">Run</button> ' +
+          '<button type="button" class="uv21-rm" data-id="' + m.id + '">Remove</button></td></tr>';
+      }).join('');
+      modBody.querySelectorAll('.uv21-run').forEach(function(b) {
+        b.addEventListener('click', async function() {
+          var res = await fetch('/api/uv21/modules/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, id:Number(b.dataset.id)})});
+          var j = await res.json();
+          modStatus.textContent = j.reply || j.error || 'done';
+        });
+      });
+      modBody.querySelectorAll('.uv21-rm').forEach(function(b) {
+        b.addEventListener('click', async function() {
+          var res = await fetch('/api/uv21/modules/remove', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, id:Number(b.dataset.id)})});
+          var j = await res.json();
+          modStatus.textContent = j.reply || j.error || 'done';
+          refreshModules();
+        });
       });
     }
+    var refBtn = document.getElementById('uv21-mod-refresh');
+    if (refBtn) refBtn.addEventListener('click', refreshModules);
+    var fmtBtn = document.getElementById('uv21-mod-format');
+    if (fmtBtn) fmtBtn.addEventListener('click', async function() {
+      modStatus.textContent = 'Formatting 0x160000..0x1E0000...';
+      var r = await fetch('/api/uv21/format', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token})});
+      var j = await r.json();
+      modStatus.textContent = j.reply || j.error || 'done';
+      refreshModules();
+    });
+    document.querySelectorAll('.uv21-install-btn').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        modStatus.textContent = 'Installing ' + b.dataset.name + '...';
+        var r = await fetch('/api/uv21/modules/install', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, name:b.dataset.name})});
+        var j = await r.json();
+        modStatus.textContent = j.reply || j.error || 'done';
+        refreshModules();
+      });
+    });
   });
   </script>
 </body>
