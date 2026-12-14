@@ -485,6 +485,8 @@ static void frame(const k6_api_t *api, st_t *s) {
     if(ap_kiss_send(api->serial_write,f,(unsigned)n)==0)s->kiss_sent++;
     else s->kiss_failed++;
   }
+  if(api->level>=27&&api->publish_rx&&n>0&&n<=128)
+    (void)api->publish_rx(1u,f,(uint16_t)n);
   return;
 #endif
   for (a = 0; a < n && !(f[a] & 1); a++) {} /* the address field ends at a byte with bit 0 set */
@@ -498,6 +500,8 @@ static void frame(const k6_api_t *api, st_t *s) {
     unsigned j,k;
     for(k=0;k<sizeof entry;k++)((volatile uint8_t *)&entry)[k]=0;
     if (!ap_parse(&entry, f, (unsigned)n)) return;
+    if(api->level>=27&&api->publish_rx&&n>0&&n<=128)
+      (void)api->publish_rx(1u,f,(uint16_t)n);
     if(s->hist_n<6)s->hist_n++;
     for(j=s->hist_n-1;j>0;j--)
       for(k=0;k<sizeof entry;k++)((volatile uint8_t *)&s->history[j])[k]=((const uint8_t *)&s->history[j-1])[k];

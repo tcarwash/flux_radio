@@ -18,6 +18,13 @@
       {% if messages %}<section class="messages">{% for category, message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}</section>{% endif %}
     {% endwith %}
 
+    <section class="panel radio-connect session-settings" aria-label="Auto-detect plugged-in radios">
+      <div class="section-heading"><div><p class="eyebrow">AUTO-DETECT</p><h2>Plugged-in radios</h2></div><button type="button" id="radio-discover-btn">Scan plugged-in radios</button></div>
+      <p class="summary">Automatically detects connected K6 (FD6818 / FD6818B treated identically) and UV-21 radios, and lets you assign friendly names.</p>
+      <p id="radio-discover-status" role="status">Click scan to probe connected USB serial cables.</p>
+      <div id="radio-discover-list"></div>
+    </section>
+
     <section class="panel radio-connect session-settings">
       <div class="section-heading"><div><p class="eyebrow">K6 PROGRAMMING CABLE</p><h2>Connection defaults</h2></div></div>
       <form method="post" action="{{ url_for('save_settings') }}" class="settings-form">
@@ -67,5 +74,55 @@
     <footer><span class="footer-brand"><span class="brand-mark">F</span> FLUX</span><span>Connection preferences stay on this computer.</span></footer>
   </main>
 <script src="{{ url_for('static', filename='sdr-device-settings.js') }}" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var btn = document.getElementById('radio-discover-btn');
+  var status = document.getElementById('radio-discover-status');
+  var list = document.getElementById('radio-discover-list');
+  if (!btn || !status || !list) return;
+  function render(radios) {
+    if (!radios.length) { list.innerHTML = '<p class="radio-note">No Flux radios answered on USB serial.</p>'; return; }
+    var html = '<table class="slot-table"><thead><tr><th>Name</th><th>Family</th><th>Build</th><th>Port</th><th>Actions</th></tr></thead><tbody>';
+    radios.forEach(function(r) {
+      html += '<tr>' +
+        '<td><input type="text" value="' + (r.custom_name || r.name).replace(/"/g, '&quot;') + '" data-rename-id="' + r.id + '" style="max-width:160px"> ' +
+        '<button type="button" class="quiet" data-save-name="' + r.id + '">Save</button></td>' +
+        '<td><span class="type-pill">' + r.family_label + '</span></td>' +
+        '<td><code>' + (r.build_id || '—') + '</code></td>' +
+        '<td><code>' + r.real_port + '</code></td>' +
+        '<td><button type="button" data-use-port="' + r.port + '" data-use-family="' + r.family + '" data-use-id="' + r.id + '">Use this radio</button></td>' +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+    list.innerHTML = html;
+    list.querySelectorAll('[data-save-name]').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var id = b.getAttribute('data-save-name');
+        var inp = list.querySelector('[data-rename-id="' + id + '"]');
+        await fetch('/api/radios/rename', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id, name: inp.value})});
+        status.textContent = 'Saved name for ' + id;
+      });
+    });
+    list.querySelectorAll('[data-use-port]').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        var payload = {port: b.getAttribute('data-use-port'), family: b.getAttribute('data-use-family'), id: b.getAttribute('data-use-id')};
+        await fetch('/api/radios/select', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+        window.location.reload();
+      });
+    });
+  }
+  btn.addEventListener('click', async function() {
+    status.textContent = 'Scanning USB serial ports…';
+    try {
+      var res = await fetch('/api/radios/discover');
+      var data = await res.json();
+      if (data.ok) {
+        status.textContent = 'Found ' + data.radios.length + ' radio(s).';
+        render(data.radios);
+      } else { status.textContent = data.error || 'Scan failed'; }
+    } catch (e) { status.textContent = 'Scan error: ' + e; }
+  });
+});
+</script>
 </body>
 </html>

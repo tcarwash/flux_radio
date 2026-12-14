@@ -39,10 +39,10 @@ RX_BODY = '''        bus.rx_count += 1;
         #[cfg(k6_shared_resident)]
         if mode_id != 0 && mode_id != 0xffff {
             unsafe extern "C" {
-                fn k6_shared_notice_radio_frame(mode_id: u16, generation: u32) -> i32;
+                fn k6_shared_notice_radio_frame_payload(mode_id: u16, generation: u32, frame: *const u8, len: u32) -> i32;
             }
             let _ = unsafe {
-                k6_shared_notice_radio_frame(mode_id, bus.rx[slot].generation)
+                k6_shared_notice_radio_frame_payload(mode_id, bus.rx[slot].generation, bytes, len as u32)
             };
         }
         0

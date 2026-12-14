@@ -266,6 +266,54 @@
     }
   });
 
+  function renderDeskQueue(items) {
+    const list = $("desk-queue");
+    if (!list) return;
+    list.innerHTML = "";
+    for (const it of (items || []).slice().reverse()) {
+      const li = document.createElement("li");
+      li.textContent = `[${it.mode}] ${it.callsign}: ${it.text} -> ${it.preview}`;
+      list.appendChild(li);
+    }
+  }
+
+  async function refreshDesk() {
+    try {
+      const res = await apiFetch("/api/digital/queue");
+      renderDeskQueue(res.items);
+    } catch (_) {}
+  }
+
+  if ($("desk-form")) {
+    $("desk-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await apiFetch("/api/digital/stage", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            mode: $("desk-mode").value,
+            callsign: $("desk-call").value,
+            text: $("desk-text").value,
+            wpm: Number($("desk-wpm").value || 18),
+          }),
+        });
+        $("desk-text").value = "";
+        await refreshDesk();
+        setActivity("Staged digital frame (local queue only, no RF TX).");
+      } catch (err) { setActivity("Stage failed: " + describeError(err)); }
+    });
+  }
+  if ($("desk-clear")) {
+    $("desk-clear").addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/digital/clear", {method: "POST"});
+        renderDeskQueue([]);
+        setActivity("Cleared staged digital queue.");
+      } catch (err) { setActivity("Clear failed: " + describeError(err)); }
+    });
+  }
+
   async function init() {
     try {
       const resp = await fetch("/api/config", {cache:"no-store"});
@@ -275,6 +323,7 @@
       requiresAuth = !!config.auth_required;
       if (requiresAuth && !token) return showAuth();
       startPolling();
+      refreshDesk();
     } catch (err) {
       setConnection(false, describeError(err));
       setActivity("Cannot reach companion server.");

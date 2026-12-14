@@ -131,6 +131,26 @@
           <div class="shortcut"><span>Numbers / Symbols</span><div><kbd>0–9</kbd><kbd>*</kbd><kbd>#</kbd></div></div>
         </div>
 
+        <div class="panel digital-desk-panel">
+          <div class="panel-heading"><span>04 / DIGITAL DESK</span><small>STAGED · NO TX</small></div>
+          <form id="desk-form" class="desk-form">
+            <select id="desk-mode" aria-label="Digital mode">
+              <option value="kiss-chat">KISS Chat</option>
+              <option value="aprs-msg">APRS Message</option>
+              <option value="cw">CW Keyer</option>
+              <option value="cwf">CWF Keyer</option>
+            </select>
+            <input type="text" id="desk-call" maxlength="8" placeholder="Callsign (e.g. AG7SU)" value="NOCALL" aria-label="Callsign">
+            <input type="text" id="desk-text" maxlength="120" placeholder="Message or CW text…" aria-label="Digital message" required>
+            <input type="number" id="desk-wpm" min="5" max="40" value="18" aria-label="CW WPM">
+            <div class="desk-actions">
+              <button type="submit" class="wide-action dark">Stage frame</button>
+              <button type="button" class="wide-action" id="desk-clear">Clear</button>
+            </div>
+          </form>
+          <ul id="desk-queue" class="desk-queue" aria-live="polite"></ul>
+        </div>
+
         <div class="security-note"><span class="security-icon">⌁</span><p>Physical PTT, power and volume are not controllable here. Your radio remains in charge of transmission safety.</p></div>
       </aside>
     </main>

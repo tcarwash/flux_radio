@@ -411,10 +411,18 @@ class K6Workbench:
                     "rf_backend": b.rf_backend.status() if b and b.rf_backend else None,
                     "modules": self.modules(), "keys": list(KEYS)}
 
-    def screen_svg(self):
+    DISPLAY_PALETTES = {
+        "mono-k6": ("#dddcc8", "#182319"),
+        "uv21-cyan": ("#0a1418", "#5ef2d6"),
+        "uv21-amber": ("#140e06", "#ffb84d"),
+        "uv21-phosphor": ("#09110a", "#c8f169"),
+    }
+
+    def screen_svg(self, palette="mono-k6"):
+        bg, fg = self.DISPLAY_PALETTES.get(palette, self.DISPLAY_PALETTES["mono-k6"])
         with self.lock:
             if self.board.powered_off:
-                return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 64"><rect width="128" height="64" fill="#dddcc8"/></svg>'
+                return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 64"><rect width="128" height="64" fill="{bg}"/></svg>'
             ram, reverse = self.board.screen.snapshot()
         pixels = []
         for y in range(64):
@@ -422,9 +430,9 @@ class K6Workbench:
                 col = 4 + (x if reverse else 127 - x)
                 if ram[y // 8][col] & (1 << (y & 7)):
                     pixels.append(f'<rect x="{x}" y="{y}" width="1" height="1"/>')
-        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 64" '
-                'shape-rendering="crispEdges"><rect width="128" height="64" fill="#dddcc8"/>'
-                '<g fill="#182319">' + ''.join(pixels) + '</g></svg>')
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 64" '
+                f'shape-rendering="crispEdges"><rect width="128" height="64" fill="{bg}"/>'
+                f'<g fill="{fg}">' + ''.join(pixels) + '</g></svg>')
 
 
 class RadioAdapter(Protocol):
@@ -557,7 +565,13 @@ def create_app(workbench: RadioAdapter, *, sotto_lab=None):
     @app.get("/api/screen.svg")
     def api_screen():
         from flask import Response
-        return Response(workbench.screen_svg(), mimetype="image/svg+xml")
+        palette = request.args.get("palette", "mono-k6")
+        return Response(workbench.screen_svg(palette=palette), mimetype="image/svg+xml")
+
+    @app.get("/api/targets")
+    def api_targets():
+        from k6_targets import load_targets
+        return jsonify(load_targets())
 
     @app.post("/api/key")
     def api_key():

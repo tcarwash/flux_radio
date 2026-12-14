@@ -26,6 +26,82 @@ KEYS = {str(n) for n in range(10)} | {
     "VM", "AB", "BAND", "SIDE1", "SIDE2",
 }
 UNSUPPORTED_LONG = {str(n) for n in range(1, 10)}
+DIGITAL_MODES = ("kiss-chat", "aprs-msg", "cw", "cwf")
+MORSE_TABLE = {
+    "A": ".-", "B": "-...", "C": "-.-.", "D": "-..", "E": ".", "F": "..-.",
+    "G": "--.", "H": "....", "I": "..", "J": ".---", "K": "-.-", "L": ".-..",
+    "M": "--", "N": "-.", "O": "---", "P": ".--.", "Q": "--.-", "R": ".-.",
+    "S": "...", "T": "-", "U": "..-", "V": "...-", "W": ".--", "X": "-..-",
+    "Y": "-.--", "Z": "--..", "0": "-----", "1": ".----", "2": "..---",
+    "3": "...--", "4": "....-", "5": ".....", "6": "-....", "7": "--...",
+    "8": "---..", "9": "----.", "/": "-..-.", "?": "..--..", "-": "-....-",
+}
+
+
+class DigitalDesk:
+    """Thread-safe staging queue for KISS chat, APRS, and CW/CWF keying (no RF TX)."""
+
+    def __init__(self, capacity: int = 32):
+        self.capacity = capacity
+        self.lock = threading.Lock()
+        self._seq = 0
+        self._items: list[dict] = []
+
+    def stage(self, mode: str, text: str, callsign: str = "NOCALL", wpm: int = 18) -> dict:
+        if mode not in DIGITAL_MODES:
+            raise ValueError("Unsupported digital mode.")
+        if not isinstance(text, str) or not (1 <= len(text.strip()) <= 120):
+            raise ValueError("Message text must be 1 to 120 characters.")
+        clean_text = text.strip()
+        if any(ord(ch) < 32 or ord(ch) > 126 for ch in clean_text):
+            raise ValueError("Message text must be printable ASCII.")
+        clean_call = (callsign or "NOCALL").strip().upper()
+        if not (1 <= len(clean_call) <= 8) or not clean_call.isalnum():
+            raise ValueError("Callsign must be 1 to 8 alphanumeric characters.")
+        if not isinstance(wpm, int) or not (5 <= wpm <= 40):
+            raise ValueError("WPM must be an integer between 5 and 40.")
+
+        if mode in ("cw", "cwf"):
+            codes = [MORSE_TABLE[c] for c in clean_text.upper() if c in MORSE_TABLE]
+            pattern = " ".join(codes)
+            dit_ms = 1200 // wpm
+            dits = sum(1 if ch == "." else 3 for code in codes for ch in code) + max(0, len(codes) - 1) * 3
+            preview = f"{pattern} (~{dits * dit_ms} ms @ {wpm} WPM)"
+        else:
+            payload = f"{clean_call}>{clean_text}".encode("ascii")
+            escaped = bytearray([0xC0, 0x00])
+            for b in payload:
+                if b == 0xC0:
+                    escaped.extend((0xDB, 0xDC))
+                elif b == 0xDB:
+                    escaped.extend((0xDB, 0xDD))
+                else:
+                    escaped.append(b)
+            escaped.append(0xC0)
+            preview = " ".join(f"{b:02X}" for b in escaped[:24]) + (" …" if len(escaped) > 24 else "")
+
+        with self.lock:
+            self._seq += 1
+            item = {
+                "id": self._seq,
+                "mode": mode,
+                "callsign": clean_call,
+                "text": clean_text,
+                "wpm": wpm,
+                "preview": preview,
+            }
+            self._items.append(item)
+            if len(self._items) > self.capacity:
+                self._items = self._items[-self.capacity:]
+            return dict(item)
+
+    def list(self) -> list[dict]:
+        with self.lock:
+            return [dict(it) for it in self._items]
+
+    def clear(self) -> None:
+        with self.lock:
+            self._items.clear()
 
 
 class DeviceError(RuntimeError):
@@ -56,6 +132,10 @@ class Bridge:
         with self.lock:
             return json.loads(self._execute("status"))
 
+    def caps(self) -> dict:
+        with self.lock:
+            return json.loads(self._execute("caps"))
+
     def screenshot(self) -> bytes:
         with self.lock:
             with tempfile.TemporaryDirectory(prefix="flux-k6-screen-") as folder:
@@ -81,6 +161,7 @@ class Server(ThreadingHTTPServer):
         super().__init__(address, Handler)
         self.bridge = bridge
         self.token = token
+        self.desk = DigitalDesk()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -142,13 +223,19 @@ class Handler(BaseHTTPRequestHandler):
                 "app.js": "application/javascript; charset=utf-8",
             }[filename]
             return self.respond(200, (STATIC / filename).read_bytes(), mime)
-        if path not in ("/api/status", "/api/screen"):
+        if path == "/api/digital/queue":
+            if not self.authorized():
+                return
+            return self.reply_json(200, {"items": self.server.desk.list(), "modes": list(DIGITAL_MODES)})
+        if path not in ("/api/status", "/api/screen", "/api/caps"):
             return self.reply_json(404, {"error": "Not found"})
         if not self.authorized():
             return
         try:
             if path == "/api/status":
                 return self.reply_json(200, self.server.bridge.status())
+            if path == "/api/caps":
+                return self.reply_json(200, self.server.bridge.caps())
             return self.respond(200, self.server.bridge.screenshot(), "image/png")
         except (DeviceError, OSError, ValueError) as exc:
             return self.reply_json(502, {"error": str(exc)})
@@ -157,21 +244,35 @@ class Handler(BaseHTTPRequestHandler):
         # Close POST connections so rejected requests cannot be parsed as a
         # second HTTP request if the body was deliberately left unread.
         self.close_connection = True
-        if urlsplit(self.path).path != "/api/key":
+        path = urlsplit(self.path).path
+        if path not in ("/api/key", "/api/digital/stage", "/api/digital/clear"):
             return self.reply_json(404, {"error": "Not found"})
         origin = self.headers.get("Origin")
         host = self.headers.get("Host", "")
         if origin and urlsplit(origin).netloc != host:
-            return self.reply_json(403, {"error": "Cross-origin key presses are forbidden."})
+            return self.reply_json(403, {"error": "Cross-origin requests are forbidden."})
         if not self.authorized():
             return
+        if path == "/api/digital/clear":
+            self.server.desk.clear()
+            return self.reply_json(200, {"ok": True, "items": []})
         if self.headers.get("Content-Type", "").split(";", 1)[0].strip() != "application/json":
             return self.reply_json(415, {"error": "Expected application/json"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 512:
+            if not 0 < size <= 1024:
                 raise ValueError("Invalid request length.")
             data = json.loads(self.rfile.read(size))
+            if path == "/api/digital/stage":
+                if not isinstance(data, dict):
+                    raise ValueError("Expected JSON object.")
+                item = self.server.desk.stage(
+                    mode=str(data.get("mode", "")),
+                    text=str(data.get("text", "")),
+                    callsign=str(data.get("callsign", "NOCALL")),
+                    wpm=int(data.get("wpm", 18)),
+                )
+                return self.reply_json(200, {"ok": True, "item": item})
             if not isinstance(data, dict) or set(data) != {"key", "long"}:
                 raise ValueError("Expected key and long fields.")
             result = self.server.bridge.key(data["key"], data["long"])

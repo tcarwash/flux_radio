@@ -6,7 +6,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 REPO=${AURA_REPO:-https://github.com/sophiel-meow/bf-k61-firmware-aura}
 REV=${AURA_FD6818B_REV:-c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac}
-WORK="$HERE/build/aura-fd6818b-port"
+WORK=${K6_AURA_WORK:-"$HERE/build/aura-fd6818b-port"}
 OUT=${K6_OUT:-"$HERE/out-fd6818b"}
 FEATURES=${K6_AURA_FEATURES:-blowfang-host,fd6818b,lean,spilib,txdog-quiet}
 IMAGE=${K6_IMAGE_NAME:-flux-fd6818b}
@@ -469,6 +469,7 @@ mkdir -p "$WORK/lib"
 cp "$OUT/c-build/libsotto_k6.a" "$WORK/lib/libsotto_k6.a"
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   python3 "$HERE/apply-native-inbox-build.py" "$WORK"
+  python3 "$HERE/apply-memory-categories.py" "$WORK"
 fi
 if [ "${K6_INBOX_SERIAL_TEST:-0}" = 1 ]; then
   python3 "$HERE/apply-inbox-serial-test.py" "$WORK"

@@ -4,6 +4,7 @@
  * Not enabled in normal packs or hardware-qualified for field use.
  * SPDX-License-Identifier: MIT */
 #include "k6_shared_host_events.h"
+#include "k6_rx_inbox_bridge.h"
 #include "k6_notification_engine.h"
 k6ss_bus_t K6_SHARED_RESIDENT;
 /* Read-only desired pattern, not a second LED writer or a module API. */
@@ -58,6 +59,33 @@ int k6_shared_notice_radio_frame(uint16_t mode_id, uint32_t generation) {
       serial_radio_mode=mode_id; /* no RF data ever enters serial log */
     return rc;
   }
+}
+/* Forward decoded APRS-1200 UI frames with valid ASCII info to K6SN_INBOX;
+ * binary/unknown-mode frames fall back to the metadata-only RX FRAME notice. */
+int k6_shared_notice_radio_frame_payload(uint16_t mode_id, uint32_t generation,
+                                         const uint8_t *frame, unsigned len) {
+  if (!mode_id || mode_id==0xffffu || !generation ||
+      !(k6ne_route(K6NE_F_RADIO,K6NE_NOTICE)&K6NE_TO_INBOX))
+    return K6SN_E_INVALID;
+  if (mode_id==K6_MODE_ID_APRS_1200 && frame && len) {
+    uint8_t callsign[8];
+    const uint8_t *info=0;
+    unsigned info_len=0;
+    if (k6rx_extract_ax25_aprs(frame,len,callsign,&info,&info_len)==0) {
+      uint8_t preview[K6SN_TEXT_MAX];
+      unsigned plen=k6rx_sanitize_preview(info,info_len,preview);
+      if (plen>0u) {
+        uint32_t seq;
+        const uint8_t *cs=k6sn_call_valid(callsign)?callsign:0;
+        int rc=k6sn_publish(&K6_SHARED_RESIDENT.notifications,sample_clock,
+                            mode_id,K6SN_INBOX,K6SN_ACT_OPEN,0,cs,
+                            preview,plen,generation,3600000u,&seq);
+        if (rc==K6SN_OK || rc==K6SN_E_FULL) serial_radio_mode=mode_id;
+        return rc;
+      }
+    }
+  }
+  return k6_shared_notice_radio_frame(mode_id,generation);
 }
 /* One notification attempt per actual finished-and-failed TX generation.
  * Do not take a reason, text, or arbitrary packet from an external module. */

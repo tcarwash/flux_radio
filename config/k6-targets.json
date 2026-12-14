@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "default_target": "k6-fd6818b",
+  "targets": {
+    "k6-fd6818b": {
+      "display_name": "Baofeng UV-K6 / K61 (FD6818B)",
+      "aliases": ["fd6818b", "k6", "uv-k6", "k61", "uv-k61"],
+      "rf_chip": "FD6818B",
+      "rf_chip_id": "0x4829",
+      "mcu": "KD32F328CB",
+      "rust_target": "thumbv6m-none-eabi",
+      "flash_limit_bytes": 122880,
+      "base_flash_goal_bytes": 98304,
+      "build_script": "firmware/k6-aura/build-fd6818b.sh",
+      "status": "experimental",
+      "display": {
+        "width": 128,
+        "height": 64,
+        "cols": 21,
+        "rows": 6,
+        "format": "1bpp",
+        "color": false
+      },
+      "capabilities": [
+        "fsk_raw",
+        "afsk",
+        "txdog",
+        "spilib",
+        "hw_pwm_led",
+        "native_inbox"
+      ]
+    },
+    "k6-fd6818": {
+      "display_name": "Baofeng UV-K6 / K61 (Original FD6818)",
+      "aliases": ["fd6818", "k6-orig"],
+      "rf_chip": "FD6818",
+      "rf_chip_id": "0x4819",
+      "mcu": "KD32F328CB",
+      "rust_target": "thumbv6m-none-eabi",
+      "flash_limit_bytes": 122880,
+      "base_flash_goal_bytes": 98304,
+      "build_script": "firmware/k6-aura/build-fd6818.sh",
+      "status": "experimental",
+      "display": {
+        "width": 128,
+        "height": 64,
+        "cols": 21,
+        "rows": 6,
+        "format": "1bpp",
+        "color": false
+      },
+      "capabilities": [
+        "txdog",
+        "spilib",
+        "native_inbox"
+      ]
+    },
+    "uv21-generic": {
+      "display_name": "Baofeng UV-21 Pro V4 (AT32F421 + FD6818B + ST7735)",
+      "aliases": ["uv21", "uv-21", "uv21-pro-v4", "uv21-full"],
+      "rf_chip": "FD6818B",
+      "rf_chip_id": "0x4829",
+      "mcu": "AT32F421",
+      "rust_target": "thumbv7em-none-eabi",
+      "flash_limit_bytes": 61440,
+      "base_flash_goal_bytes": 49152,
+      "build_script": "firmware/uv21/build-uv21.sh",
+      "profile": "full",
+      "status": "experimental",
+      "display": {
+        "width": 128,
+        "height": 160,
+        "cols": 21,
+        "rows": 16,
+        "format": "rgb565",
+        "color": true
+      },
+      "capabilities": [
+        "color_display",
+        "semantic_palette",
+        "dual_pane_vfo",
+        "fsk_raw",
+        "spilib",
+        "modular_apps"
+      ]
+    },
+    "uv21-slim": {
+      "display_name": "Baofeng UV-21 Pro V4 Slim Modular (SURF & Explore as .u2m)",
+      "aliases": ["uv21-modular"],
+      "rf_chip": "FD6818B",
+      "rf_chip_id": "0x4829",
+      "mcu": "AT32F421",
+      "rust_target": "thumbv7em-none-eabi",
+      "flash_limit_bytes": 61440,
+      "base_flash_goal_bytes": 40960,
+      "build_script": "firmware/uv21/build-uv21.sh",
+      "profile": "slim",
+      "status": "experimental",
+      "display": {
+        "width": 128,
+        "height": 160,
+        "cols": 21,
+        "rows": 16,
+        "format": "rgb565",
+        "color": true
+      },
+      "capabilities": [
+        "color_display",
+        "semantic_palette",
+        "dual_pane_vfo",
+        "fsk_raw",
+        "spilib",
+        "modular_apps"
+      ]
+    }
+  }
+}

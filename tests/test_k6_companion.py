@@ -29,6 +29,9 @@ class FakeBridge:
         self.presses.append((key, is_long))
         return {"key": key, "gesture": "long" if is_long else "short", "queued": True}
 
+    def caps(self):
+        return {"version": 1, "flags": 1986367, "features": ["status", "screenshot", "virtual_keys"]}
+
 
 class BridgeTests(unittest.TestCase):
     def test_cli_command_invocation(self):
@@ -126,6 +129,36 @@ class WebTests(unittest.TestCase):
     def test_no_anonymous_key(self):
         code, _, _ = self.http("POST", "/api/key", {"key": "EXIT", "long": False})
         self.assertEqual(code, 401)
+
+    def test_digital_desk_stage_queue_and_clear(self):
+        headers = {"X-K6-Token": "test-secret-token"}
+        self.assertEqual(self.http("GET", "/api/digital/queue")[0], 401)
+
+        code, _, data = self.http("POST", "/api/digital/stage", {
+            "mode": "cw", "callsign": "ag7su", "text": "CQ", "wpm": 20,
+        }, headers)
+        self.assertEqual(code, 200)
+        staged = json.loads(data)["item"]
+        self.assertEqual(staged["callsign"], "AG7SU")
+        self.assertIn("-.-. --.-", staged["preview"])
+
+        code, _, data = self.http("POST", "/api/digital/stage", {
+            "mode": "kiss-chat", "callsign": "k7xyz", "text": "73",
+        }, headers)
+        self.assertEqual(code, 200)
+        self.assertIn("C0 00", json.loads(data)["item"]["preview"])
+
+        code, _, data = self.http("GET", "/api/digital/queue", headers=headers)
+        self.assertEqual(code, 200)
+        self.assertEqual(len(json.loads(data)["items"]), 2)
+
+        self.assertEqual(self.http("POST", "/api/digital/stage", {
+            "mode": "bogus", "text": "hi",
+        }, headers)[0], 400)
+
+        code, _, data = self.http("POST", "/api/digital/clear", {}, headers)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(data)["items"], [])
 
 
 if __name__ == "__main__":

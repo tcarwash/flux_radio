@@ -3,6 +3,9 @@
  * No serial disclosure, SPI access, GPIO, TX, heap or radio action.
  * SPDX-License-Identifier: MIT */
 #include "k6_shared_services.h"
+#include "k6_rx_inbox_bridge.h"
+#include "../k6_widget_pane.h"
+#include "k6_mem_groups.h"
 
 extern k6ss_bus_t K6_SHARED_RESIDENT;
 _Static_assert(sizeof(k6sn_notice_t) == 56, "shared notice ABI changed");
@@ -50,4 +53,77 @@ int k6_inbox_local_action(uint32_t sequence,unsigned requested) {
     return K6SN_OK;
   }
   return K6SN_E_NOT_FOUND;
+}
+
+/* Bridge a host-accepted provider RX frame into K6_SHARED_RESIDENT. */
+int k6_inbox_bridge_rx(uint32_t now_ms, uint16_t mode_id,
+                       const uint8_t *frame, unsigned len) {
+  uint32_t gen = 0;
+  int notice_rc = 0;
+  return k6rx_bridge_packet(&K6_SHARED_RESIDENT, now_ms, mode_id,
+                            frame, len, &gen, &notice_rc);
+}
+
+static uint8_t k6_widget_pane_state;
+
+unsigned k6_widget_pane_mode(void) {
+  return (unsigned)(k6_widget_pane_state % K6_PANE_MODE_COUNT);
+}
+
+unsigned k6_widget_pane_cycle(void) {
+  k6_widget_pane_state = (uint8_t)((k6_widget_pane_state + 1u) % K6_PANE_MODE_COUNT);
+  return (unsigned)k6_widget_pane_state;
+}
+
+int k6_widget_pane_format(unsigned rx_active, unsigned tx_active,
+                          int peak_dbm, char *out, unsigned out_cap) {
+  k6wp_state_t s;
+  const k6sn_box_t *b = &K6_SHARED_RESIDENT.notifications;
+  unsigned i;
+  k6wp_init(&s);
+  s.mode = (uint8_t)k6_widget_pane_mode();
+  s.unread_count = b->unread;
+  s.rx_active = (uint8_t)(rx_active ? 1u : 0u);
+  s.tx_active = (uint8_t)(tx_active ? 1u : 0u);
+  s.peak_dbm = (int16_t)peak_dbm;
+  for (i = 0; i < b->count && i < K6SN_DEPTH; i++) {
+    const k6sn_notice_t *n = &b->queue[i];
+    if (n->unread && n->callsign[0]) {
+      unsigned j;
+      for (j = 0; j < 8u && n->callsign[j]; j++) s.sender[j] = (char)n->callsign[j];
+      s.sender[j] = '\0';
+      break;
+    }
+  }
+  if (s.mode == K6_PANE_MODEM_STATUS) {
+    const char *m = "READY";
+    unsigned j;
+    for (j = 0; m[j] && j + 1u < sizeof(s.mode_name); j++) s.mode_name[j] = m[j];
+  }
+  return k6wp_format_line(&s, out, out_cap);
+}
+
+int k6_mg_init_blob(const uint8_t *blob, unsigned len) {
+  unsigned ng = 0;
+  if (k6mg_validate_blob(blob, len, &ng, 0, 0) != 0) return -1;
+  return (int)ng;
+}
+
+int k6_mg_group_name(const uint8_t *blob, unsigned len, unsigned group_id,
+                     char *out, unsigned out_cap) {
+  if (!out || out_cap < 4u) return -1;
+  if (group_id == 0u) {
+    out[0] = 'A'; out[1] = 'L'; out[2] = 'L'; out[3] = '\0';
+    return 3;
+  }
+  return k6mg_group_name(blob, len, group_id, out, out_cap);
+}
+
+unsigned k6_mg_slot_matches(const uint8_t *blob, unsigned len, unsigned group_id,
+                            uint16_t slot, const uint8_t *raw32) {
+  uint32_t crc;
+  if (group_id == 0u) return 1u;
+  if (!raw32) return 0u;
+  crc = k6mg_crc32(raw32, 32u);
+  return k6mg_slot_group(blob, len, slot, crc) == group_id ? 1u : 0u;
 }

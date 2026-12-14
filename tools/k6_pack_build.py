@@ -148,8 +148,11 @@ def main():
                    help='explicit compatibility opt-out: remove native Inbox from Base and the build capability receipt')
     p.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
     p.add_argument('--tx-profile', type=validate_tx_profile, choices=TX_PROFILES, default=DEFAULT_TX_PROFILE)
+    p.add_argument('--target', default=None, help='hardware target ID or alias (default k6-fd6818b)')
     args = p.parse_args()
     try:
+        from k6_targets import check_packs_for_target
+        target_id, _ = check_packs_for_target(args.target, args.packs)
         spec = json.loads(args.spec.read_text())
         policy = json.loads(POLICY.read_text())
         validate(spec, policy)
@@ -190,7 +193,7 @@ def main():
                 env.update(K6_CONFIG_FSK="1", K6_LEAN_TXDOG="1", K6_NATIVE_FM="0",
                            K6_RASTER_BOOT="1")
             with exclusive_build():
-                subprocess.run(['sh', str(ROOT / 'firmware/k6-aura/build-fd6818b.sh')],
+                subprocess.run(['sh', str(ROOT / 'firmware/k6-aura/build-target.sh'), '--target', target_id],
                                cwd=ROOT, env=env, check=True)
                 image = ROOT / 'firmware/k6-aura/out-fd6818b/flux-fd6818b-pack.bin'
                 size_file = ROOT / 'firmware/k6-aura/out-fd6818b/size.txt'

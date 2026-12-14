@@ -15,10 +15,10 @@ from k6_feature_packs import DEFAULT, resolve, THEMES, DEFAULT_THEME, validate_t
 def command(argv):
     argv = list(sys.argv[1:] if argv is None else argv)
     # Delegate legacy flags verbatim, including --port before the radio verb.
-    if argv and argv[0] in ('radio', 'catalog'):
-        tool = 'k6_install.py' if argv[0] == 'radio' else 'k6_store.py'
+    if argv and argv[0] in ('radio', 'catalog', 'targets'):
+        tool = {'radio': 'k6_install.py', 'catalog': 'k6_store.py', 'targets': 'k6_targets.py'}[argv[0]]
         rest = argv[1:] or (['serve'] if argv[0] == 'catalog' else [])
-        if not rest:
+        if argv[0] == 'radio' and not rest:
             raise ValueError('radio requires a subcommand (status, backup, flash, load, ...)')
         return subprocess.call([sys.executable, str(ROOT / 'tools' / tool), *rest], cwd=ROOT)
     p = argparse.ArgumentParser(description=__doc__)
@@ -26,6 +26,7 @@ def command(argv):
     plan = sub.add_parser('plan', help='resolve capability packs without building')
     plan.add_argument('packs', nargs='+')
     plan.add_argument('--spec', type=Path, default=DEFAULT)
+    plan.add_argument('--target', default=None, help='hardware target ID or alias (default k6-fd6818b)')
     build = sub.add_parser('build', help='build firmware and modules; no radio writes')
     build.add_argument('packs', nargs='+')
     build.add_argument('--output', type=Path)
@@ -36,6 +37,7 @@ def command(argv):
     build.add_argument('--iq', action=argparse.BooleanOptionalAction, default=None, help='experimental serial IQ (requires --no-inbox; off by default)')
     build.add_argument('--no-inbox', action='store_true', help='explicitly omit the standard Base Inbox for an incompatible profile')
     build.add_argument('--theme-name', default='', help='optional display name carried by the theme package')
+    build.add_argument('--target', default=None, help='hardware target ID or alias (default k6-fd6818b)')
     starter = sub.add_parser('starter-install', help='guided first install with SPI backup and format confirmation')
     starter.add_argument('pack', type=lambda value: Path(value).expanduser().resolve())
     starter.add_argument('--port', required=True)
@@ -80,7 +82,14 @@ def command(argv):
             p.error(str(exc))
         return 0
     if args.command == 'plan':
-        print(json.dumps(resolve(json.loads(args.spec.read_text()), args.packs, args.theme, args.tx_profile), indent=2))
+        from k6_targets import check_packs_for_target
+        try:
+            tid, _ = check_packs_for_target(args.target, args.packs)
+        except (KeyError, ValueError) as exc:
+            p.error(str(exc))
+        resolved = resolve(json.loads(args.spec.read_text()), args.packs, args.theme, args.tx_profile)
+        resolved['hardware_target'] = tid
+        print(json.dumps(resolved, indent=2))
         return 0
     if args.command in ('flash-pack', 'install-pack', 'flash-install-pack'):
         from k6_pack_install import provision_pack

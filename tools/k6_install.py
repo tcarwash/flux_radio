@@ -587,6 +587,8 @@ def boot_answer(port, timeout, trace=None):
                 break
             f = buf[i:i + 8 + n]
             if f[-1] == 0xEF and crc16_xmodem(f[1:5 + n]) == (f[5 + n] << 8 | f[6 + n]):
+                if trace:
+                    trace(f"  bootloader RX frame: cmd={f[1]:#04x} arg={f[2]:#04x} len={n}")
                 return f[1], f[2]
             i = buf.find(b"\xaa", i + 1)
     if trace:
@@ -595,9 +597,16 @@ def boot_answer(port, timeout, trace=None):
 
 
 def boot_call(port, cmd, arg, data, retries=5, timeout=2.0, quiet_ok=False, trace=None):
+    frame = boot_frame(cmd, arg, data)
     for _ in range(retries):
         port.reset_input_buffer()
-        port.write(boot_frame(cmd, arg, data))
+        if len(frame) > 64:
+            for off in range(0, len(frame), 64):
+                port.write(frame[off:off + 64])
+                port.flush()
+                time.sleep(0.006)
+        else:
+            port.write(frame)
         a = boot_answer(port, timeout, trace)
         if a is None:
             continue
@@ -605,7 +614,7 @@ def boot_call(port, cmd, arg, data, retries=5, timeout=2.0, quiet_ok=False, trac
             return
         if a[0] == 0xE2:
             continue
-        raise InstallError(f"the bootloader refused command {cmd:#04x}: {BOOT_ERRORS.get(a[0], hex(a[0]))}")
+        raise InstallError(f"the bootloader refused command {cmd:#04x}: {BOOT_ERRORS.get(a[1], hex(a[1]))}")
     if quiet_ok:
         return
     raise InstallError(f"no answer from the bootloader to command {cmd:#04x}")

@@ -454,17 +454,24 @@ def create_app(store: ModuleStore | None = None):
     app.config["sdr_settings_path"] = Path(getattr(catalog, "config", default_config())).with_name("rtl-sdr-settings.json")
 
     def saved_port():
-        try:
-            data = json.loads(app.config["device_settings_path"].read_text())
-            port = data.get("port", "")
-            return port if isinstance(port, str) else ""
-        except (OSError, ValueError, AttributeError):
-            return ""
+        from k6_radio_discovery import load_device_prefs
+        return load_device_prefs(app.config["device_settings_path"]).get("port", "")
 
     def radio_settings() -> dict:
-        return {"port": session.get("radio_port", ""),
-                "saved_port": saved_port(),
-                "key_file": session.get("radio_key_file", "")}
+        from k6_radio_discovery import load_device_prefs, stable_port_id
+        prefs = load_device_prefs(app.config["device_settings_path"])
+        port = session.get("radio_port", "")
+        rid = session.get("radio_id", "") or (stable_port_id(port) if port else "")
+        names = prefs.get("names", {})
+        families = prefs.get("families", {})
+        family = session.get("radio_family", "") or families.get(rid, "k6")
+        name = names.get(rid, "") if rid else ""
+        return {"port": port,
+                "saved_port": prefs.get("port", ""),
+                "key_file": session.get("radio_key_file", ""),
+                "radio_id": rid,
+                "radio_name": name,
+                "radio_family": family}
 
     def sdr_settings():
         saved = {}
@@ -716,26 +723,131 @@ def create_app(store: ModuleStore | None = None):
         session["radio_port"] = port
         session["radio_key_file"] = key_file
         if request.form.get("remember_port") == "yes":
-            import tempfile
-            path = app.config["device_settings_path"]
+            from k6_radio_discovery import save_device_prefs
             try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as out:
-                    temporary = Path(out.name)
-                    json.dump({"port": port}, out)
-                try:
-                    temporary.replace(path)
-                finally:
-                    temporary.unlink(missing_ok=True)
+                save_device_prefs(app.config["device_settings_path"], port=port)
             except OSError:
                 flash("Port selected for this session, but could not save it for next time.", "error")
         elif request.form.get("remember_port") == "no":
+            from k6_radio_discovery import save_device_prefs
             try:
-                app.config["device_settings_path"].unlink(missing_ok=True)
+                save_device_prefs(app.config["device_settings_path"], port="")
             except OSError:
                 flash("Could not clear the remembered port.", "error")
         flash("Radio port selected. Confirm the cable is still connected before writing.", "success")
         return redirect(url_for("build_status", job_id=return_job)) if return_job else redirect(url_for("settings_page"))
+
+    @app.get("/api/radios/discover")
+    def api_radios_discover():
+        if not coop_allowed():
+            return jsonify(error="Radio discovery is restricted to local Catalog clients"), 403
+        from k6_radio_discovery import discover_radios
+        radios = discover_radios(app.config["device_settings_path"], timeout=0.6)
+        return jsonify(ok=True, radios=radios, active=radio_settings())
+
+    @app.post("/api/radios/select")
+    def api_radios_select():
+        if not coop_allowed():
+            return jsonify(error="Radio selection is restricted to local Catalog clients"), 403
+        from k6_radio_discovery import detect_k6_chip_target, save_device_prefs, stable_port_id
+        data = request.get_json(silent=True) or request.form
+        port = str(data.get("port", "")).strip()
+        family = str(data.get("family", "k6")).strip() or "k6"
+        rid = str(data.get("id", "")).strip() or (stable_port_id(port) if port else "")
+        chip_target = str(data.get("chip_target", "")).strip()
+        if not port:
+            return jsonify(error="Missing port"), 400
+        if family == "k6" and not chip_target:
+            chip_target = detect_k6_chip_target(port, info=data if "protocol" in data or "chip" in data else None)
+        session["radio_port"] = port
+        session["radio_family"] = family
+        session["radio_id"] = rid
+        if chip_target:
+            session["k6_chip_target"] = chip_target
+        save_device_prefs(app.config["device_settings_path"], port=port, radio_id=rid,
+                          family=(chip_target if family == "k6" and chip_target else family))
+        return jsonify(ok=True, active=radio_settings(), k6_target=active_k6_target())
+
+    @app.post("/api/radios/rename")
+    def api_radios_rename():
+        if not coop_allowed():
+            return jsonify(error="Radio naming is restricted to local Catalog clients"), 403
+        from k6_radio_discovery import save_device_prefs
+        data = request.get_json(silent=True) or request.form
+        rid = str(data.get("id", "")).strip()
+        name = str(data.get("name", "")).strip()
+        if not rid:
+            return jsonify(error="Missing radio id"), 400
+        prefs = save_device_prefs(app.config["device_settings_path"], radio_id=rid, name=name)
+        return jsonify(ok=True, id=rid, name=prefs.get("names", {}).get(rid, ""))
+
+    @app.get("/uv21")
+    def uv21_area():
+        from k6_targets import load_targets
+        from k6_feature_packs import TX_PROFILES, DEFAULT_TX_PROFILE
+        all_targets = load_targets().get("targets", {})
+        uv21_targets = {k: v for k, v in all_targets.items() if k.startswith("uv21")}
+        return render_template("uv21.html", settings=radio_settings(), uv21_targets=uv21_targets,
+                               tx_profiles=TX_PROFILES, selected_tx_profile=session.get("uv21_tx_profile", DEFAULT_TX_PROFILE))
+
+    @app.post("/uv21/build")
+    def uv21_build_target():
+        if not coop_allowed():
+            return jsonify(error="Local builds are restricted to local Catalog clients"), 403
+        from k6_feature_packs import validate_tx_profile, DEFAULT_TX_PROFILE
+        target = request.form.get("target", "uv21-slim").strip()
+        tx_profile = request.form.get("tx_profile", DEFAULT_TX_PROFILE).strip()
+        try:
+            tx_profile = validate_tx_profile(tx_profile)
+        except ValueError:
+            flash("Unsupported transmit band profile.", "error")
+            return redirect(url_for("uv21_area"))
+        session["uv21_tx_profile"] = tx_profile
+        if target not in ("uv21-slim", "uv21-generic"):
+            flash("Unsupported UV-21 build target.", "error")
+            return redirect(url_for("uv21_area"))
+        env = dict(os.environ, K6_TX_PROFILE=tx_profile)
+        proc = subprocess.run(
+            ["sh", str(ROOT / "firmware" / "k6-aura" / "build-target.sh"), "--target", target],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=120,
+        )
+        if proc.returncode == 0:
+            flash(f"Built {target}: " + (proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else "ok"), "success")
+        else:
+            flash(f"Build {target} failed: " + (proc.stderr or proc.stdout)[-300:], "error")
+        return redirect(url_for("uv21_area"))
+
+    @app.get("/uv21/screenshot")
+    def uv21_screenshot():
+        if not coop_allowed():
+            return jsonify(error="Restricted to local Catalog clients"), 403
+        port = request.args.get("port", "").strip() or radio_settings().get("port", "")
+        if not port:
+            return jsonify(error="No UV-21 serial port selected"), 400
+        uv21_tools = Path("/home/tyler/dev/flux-uv21-consolidated-20261212/tools")
+        if str(uv21_tools) not in sys.path:
+            sys.path.insert(0, str(uv21_tools))
+        import io, serial
+        from PIL import Image
+        from flux_live_serial import UV21Link
+        s = serial.Serial(port=None, baudrate=115200, timeout=0.1, exclusive=True)
+        s.dtr = False; s.rts = False; s.port = port; s.open()
+        try:
+            link = UV21Link(s, timeout=5.0)
+            raw = link.screenshot()
+        finally:
+            s.close()
+        img = Image.new("RGB", (128, 160))
+        px = img.load()
+        for y in range(160):
+            for x in range(128):
+                i = (y * 128 + x) * 2
+                v = (raw[i] << 8) | raw[i + 1]
+                px[x, y] = (((v >> 11) & 0x1F) * 255 // 31, ((v >> 5) & 0x3F) * 255 // 63, (v & 0x1F) * 255 // 31)
+        buf = io.BytesIO()
+        img.resize((256, 320), Image.NEAREST).save(buf, format="PNG")
+        from flask import Response
+        return Response(buf.getvalue(), mimetype="image/png")
 
     @app.post("/settings/sdr")
     def save_sdr_settings():
@@ -870,17 +982,37 @@ def create_app(store: ModuleStore | None = None):
             flash(str(exc), "error")
         return render_template("index.html", repos=repos, catalog_themes=theme_library.list())
 
+    def active_k6_target() -> str:
+        from k6_radio_discovery import load_device_prefs
+        s = radio_settings()
+        prefs = load_device_prefs(app.config["device_settings_path"])
+        rid = s.get("radio_id", "")
+        saved_fam = prefs.get("families", {}).get(rid, "") if rid else ""
+        if saved_fam in ("k6-fd6818", "k6-fd6818b"):
+            return saved_fam
+        return session.get("k6_chip_target", "k6-fd6818b")
+
     def profile_plan(selected, theme, tx_profile, iq=None):
         from k6_feature_packs import DEFAULT, resolve, DEFAULT_TX_PROFILE
         from k6_pack_policy import POLICY, validate, gate_environment
+        from k6_targets import check_packs_for_target
         spec = json.loads(DEFAULT.read_text())
         policy = json.loads(POLICY.read_text())
+        k6_target = active_k6_target()
         choices = {name: dict(item) for name, item in spec['packs'].items() if name != 'base'}
         if 'sotto' in choices:
             choices['sotto']['status'] = 'WIP — not ready for installation'
+        for name in list(choices):
+            if choices[name].get('status'):
+                continue
+            try:
+                check_packs_for_target(k6_target, ['base', name])
+            except ValueError as exc:
+                choices[name]['status'] = f"Unavailable on {k6_target}: {exc}"
         try:
             if any(name not in choices or choices[name].get('status') for name in selected):
-                raise ValueError('unknown feature pack')
+                raise ValueError('unknown or unsupported feature pack for active K6')
+            check_packs_for_target(k6_target, selected or ['base'])
             validate(spec, policy)
             plan = resolve(spec, selected or ['base'], theme, tx_profile)
             from k6_flash_estimate import estimate

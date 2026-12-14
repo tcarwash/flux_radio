@@ -1,0 +1,52 @@
+#!/bin/sh
+# Build the Flux firmware for the original FD6818 (0x4819, OrangeK6) target.
+# Stages an isolated workspace so build/aura-fd6818b-port and apply-*.py stay untouched.
+set -eu
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+WORK_REAL=${K6_AURA_WORK:-"$HERE/build/aura-fd6818-port"}
+OUT_REAL=${K6_OUT:-"$HERE/out-fd6818"}
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/flux-fd6818-stage.XXXXXX")
+trap 'rm -rf "$STAGE"' EXIT
+
+mkdir -p "$OUT_REAL" "$STAGE/firmware/k6-aura/build"
+for entry in "$ROOT"/*; do
+  name=$(basename "$entry")
+  [ "$name" = "firmware" ] && continue
+  ln -s "$entry" "$STAGE/$name"
+done
+mkdir -p "$STAGE/firmware"
+for entry in "$ROOT/firmware"/*; do
+  name=$(basename "$entry")
+  [ "$name" = "k6-aura" ] && continue
+  ln -s "$entry" "$STAGE/firmware/$name"
+done
+for entry in "$HERE"/*; do
+  name=$(basename "$entry")
+  case "$name" in
+    build|out-*) continue ;;
+    *.py|*.sh|*.patch|*.inc) cp "$entry" "$STAGE/firmware/k6-aura/$name" ;;
+    *) ln -s "$entry" "$STAGE/firmware/k6-aura/$name" ;;
+  esac
+done
+if [ ! -d "$WORK_REAL/.git" ]; then
+  rm -rf "$WORK_REAL"
+fi
+ln -s "$WORK_REAL" "$STAGE/firmware/k6-aura/build/aura-fd6818b-port"
+
+if [ -d "$HERE/build/aura-fd6818b-port/.git" ] && [ -z "${AURA_REPO:-}" ]; then
+  export AURA_REPO="$HERE/build/aura-fd6818b-port"
+fi
+
+export K6_AURA_FEATURES="${K6_AURA_FEATURES:-blowfang-host,lean,spilib,txdog-quiet}"
+export K6_AURA_WORK="$STAGE/firmware/k6-aura/build/aura-fd6818b-port"
+export K6_OUT="$OUT_REAL"
+export K6_IMAGE_NAME="${K6_IMAGE_NAME:-flux-fd6818}"
+export K6_CONFIG_FSK=0
+export K6_FSK_RX_SERVICE=0
+export K6_PA_BIAS_BENCH=0
+export K6_LIVE_SERIAL="${K6_LIVE_SERIAL:-1}"
+export K6_REMOTE_UI="${K6_REMOTE_UI:-1}"
+export K6_AURA_RESET_GENERATED="${K6_AURA_RESET_GENERATED:-1}"
+
+sh "$STAGE/firmware/k6-aura/build-fd6818b.sh" "$@"

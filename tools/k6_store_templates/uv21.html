@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UV-21 / Future Radios · Flux Catalog</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='store.css') }}">
+</head>
+<body>
+  {% with nav_section = 'uv21' %}{% include '_navbar.html' %}{% endwith %}
+  <main class="layout detail-layout">
+    <p class="eyebrow">NON-K6 PLATFORMS</p>
+    <div class="detail-title"><div><h1>UV-21 &amp; Future Radios</h1><p class="summary">Dedicated area for UV-21 (128×160 RGB565, AT32F421) and upcoming non-K6 targets. All K6s (FD6818 and FD6818B) share the main Catalog.</p></div></div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<section class="messages">{% for category, message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}</section>{% endif %}
+    {% endwith %}
+
+    <section class="panel">
+      <div class="section-heading"><div><p class="eyebrow">TARGETS</p><h2>Build UV-21 Firmware</h2></div></div>
+      <div class="slot-table-wrap">
+        <table class="slot-table">
+          <thead><tr><th>Target</th><th>Description</th><th>Flash Limit</th><th>Build</th></tr></thead>
+          <tbody>
+            {% for tid, spec in uv21_targets.items() %}
+            <tr>
+              <td><code>{{ tid }}</code></td>
+              <td>{{ spec.display_name }}</td>
+              <td>{{ spec.flash_limit_bytes or '—' }} B</td>
+              <td>
+                <form method="post" action="{{ url_for('uv21_build_target') }}">
+                  <input type="hidden" name="target" value="{{ tid }}">
+                  <select name="tx_profile" aria-label="Transmit band profile">
+                    {% for pid, pinfo in tx_profiles.items() %}
+                    <option value="{{ pid }}"{% if pid == selected_tx_profile %} selected{% endif %}>{{ pinfo.name }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit">Build {{ tid }}</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading"><div><p class="eyebrow">LIVE DISPLAY</p><h2>UV-21 Screen Capture</h2></div><button type="button" id="uv21-snap-btn">Capture UV-21 Screen</button></div>
+      {% if settings.port %}
+        <p class="radio-note">Active port: <code>{{ settings.port }}</code>{% if settings.radio_name %} ({{ settings.radio_name }}){% endif %}.</p>
+        <div id="uv21-snap-wrap"><img id="uv21-snap-img" alt="UV-21 LCD" style="display:none;image-rendering:pixelated;border:1px solid #334;"></div>
+      {% else %}
+        <p class="radio-note">Select a UV-21 port in <a href="{{ url_for('settings_page') }}">Device settings</a> first.</p>
+      {% endif %}
+    </section>
+  </main>
+  <script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('uv21-snap-btn');
+    var img = document.getElementById('uv21-snap-img');
+    if (btn && img) {
+      btn.addEventListener('click', function() {
+        img.src = '/uv21/screenshot?t=' + Date.now();
+        img.style.display = 'block';
+      });
+    }
+  });
+  </script>
+</body>
+</html>

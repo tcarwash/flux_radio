@@ -122,6 +122,71 @@ THEMED_BADGE_CALL = '''            if !themed { draw_standby(display.as_draw_tar
             #[cfg(k6_shared_vfo_badge)]
             if themed { standby::draw_unread_badge(display.as_draw_target()); }'''
 
+WIDGET_VFO_ANCHOR = '    draw_vfo_band(lcd, app, 1, top1);'
+WIDGET_VFO_CALL = '''    #[cfg(k6_native_inbox)]
+    {
+        unsafe extern "C" { fn k6_widget_pane_mode() -> u32; }
+        if unsafe { k6_widget_pane_mode() } != 0 {
+            draw_widget_pane(lcd, app, top1);
+        } else {
+            draw_vfo_band(lcd, app, 1, top1);
+        }
+    }
+    #[cfg(not(k6_native_inbox))]
+    draw_vfo_band(lcd, app, 1, top1);'''
+
+WIDGET_VFO_DRAW = '''
+#[cfg(k6_native_inbox)]
+fn draw_widget_pane<D>(lcd: &mut D, app: &app::App, top: i32)
+where
+    D: DrawTarget<Color = BinaryColor>,
+{
+    unsafe extern "C" {
+        fn k6_widget_pane_format(
+            rx_active: u32,
+            tx_active: u32,
+            peak_dbm: i32,
+            out: *mut u8,
+            out_cap: u32,
+        ) -> i32;
+    }
+    let mut buf = [0u8; 24];
+    let n = unsafe {
+        k6_widget_pane_format(
+            app.rssi_open() as u32,
+            app.is_transmitting() as u32,
+            app.rssi_dbm(),
+            buf.as_mut_ptr(),
+            buf.len() as u32,
+        )
+    };
+    Rectangle::new(Point::new(0, top), Size::new(128, 1))
+        .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+        .draw(lcd)
+        .ok();
+    if n > 0 {
+        let len = (n as usize).min(buf.len() - 1);
+        if let Ok(text) = core::str::from_utf8(&buf[..len]) {
+            Text::new(
+                text,
+                Point::new(2, top + 14),
+                MonoTextStyle::new(&FONT_6X10, BinaryColor::On),
+            )
+            .draw(lcd)
+            .ok();
+        }
+    }
+}
+'''
+
+WIDGET_KEY_ANCHOR = '            KeyId::Asterisk => app.key_lock = true,'
+WIDGET_KEY_CALL = '''            KeyId::Asterisk => app.key_lock = true,
+            #[cfg(k6_native_inbox)]
+            KeyId::Digit0 => {
+                unsafe extern "C" { fn k6_widget_pane_cycle() -> u32; }
+                let _ = unsafe { k6_widget_pane_cycle() };
+            }'''
+
 def patch_badge(work: Path):
     p=work/'src/ui/standby.rs'
     s=p.read_text()
@@ -139,6 +204,20 @@ def patch_badge(work: Path):
         s=s.replace(BADGE_ANCHOR,BADGE_ANCHOR+SHARED_BADGE_CALL,1)
         s+=SHARED_BADGE_DRAW
         p.write_text(s)
+
+    s = p.read_text()
+    if 'draw_widget_pane(' not in s:
+        if s.count(WIDGET_VFO_ANCHOR) != 1:
+            raise ValueError('VFO B draw anchor missing or duplicated')
+        s = s.replace(WIDGET_VFO_ANCHOR, WIDGET_VFO_CALL, 1) + WIDGET_VFO_DRAW
+        p.write_text(s)
+
+    keys = work/'src/app/keys.rs'
+    ks = keys.read_text()
+    if 'k6_widget_pane_cycle' not in ks:
+        if ks.count(WIDGET_KEY_ANCHOR) != 1:
+            raise ValueError('Long Key0 widget anchor missing or duplicated')
+        keys.write_text(ks.replace(WIDGET_KEY_ANCHOR, WIDGET_KEY_CALL, 1))
 
     ui=work/'src/ui/mod.rs'
     code=ui.read_text()

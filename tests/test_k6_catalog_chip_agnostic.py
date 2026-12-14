@@ -1,0 +1,56 @@
+"""Tests for chip-agnostic K6 handling, radio naming, and UV-21 area in Catalog."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
+
+import k6_store
+from k6_radio_discovery import detect_k6_chip_target
+
+
+def test_detect_k6_chip_target_resolves_0x4819_and_0x4829():
+    assert detect_k6_chip_target("", info={"chip": "0x4819"}) == "k6-fd6818"
+    assert detect_k6_chip_target("", info={"protocol": 2}) == "k6-fd6818"
+    assert detect_k6_chip_target("", info={"chip": "0x4829", "protocol": 5}) == "k6-fd6818b"
+    assert detect_k6_chip_target("", info={}) == "k6-fd6818b"
+
+
+def test_catalog_chip_agnostic_k6_gating_and_naming(tmp_path):
+    app = k6_store.create_app()
+    app.config["TESTING"] = True
+    app.config["device_settings_path"] = tmp_path / "device-settings.json"
+    client = app.test_client()
+
+    # Rename and select an OrangeK6 (protocol 2 -> k6-fd6818)
+    r_name = client.post("/api/radios/rename", json={"id": "2bbaa2ec:04", "name": "Orange K6"})
+    assert r_name.status_code == 200
+    r_sel = client.post(
+        "/api/radios/select",
+        json={"port": "/dev/ttyACM1", "family": "k6", "id": "2bbaa2ec:04", "protocol": 2},
+    )
+    assert r_sel.status_code == 200
+    body = r_sel.get_json()
+    assert body["k6_target"] == "k6-fd6818"
+    assert body["active"]["radio_name"] == "Orange K6"
+
+    # Data/FSK pack is automatically marked unavailable for 0x4819
+    r_prof = client.post("/profiles", data={"pack": ["data"], "theme": "flux", "tx_profile": "ce"})
+    assert r_prof.status_code == 400
+
+    # Standard packs (scan, designer) work identically without chip selection
+    r_ok = client.post("/profiles", data={"pack": ["scan", "designer"], "theme": "flux", "tx_profile": "ce"})
+    assert r_ok.status_code == 200
+
+    # Switching to FD6818B (protocol 5) unlocks data pack automatically
+    r_sel_b = client.post(
+        "/api/radios/select",
+        json={"port": "/dev/ttyACM1", "family": "k6", "id": "2bbaa2ec:04", "protocol": 5},
+    )
+    assert r_sel_b.status_code == 200
+    assert r_sel_b.get_json()["k6_target"] == "k6-fd6818b"
+    r_ok_b = client.post("/profiles", data={"pack": ["data"], "theme": "flux", "tx_profile": "ce"})
+    assert r_ok_b.status_code == 200
