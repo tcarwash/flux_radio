@@ -14,6 +14,7 @@
   let lastScreen = null;
   let screenURL = null;
   let lastOnline = false;
+  let activeFamily = "k6";
   const buttons = [...document.querySelectorAll("[data-key]")];
 
   function setActivity(message) { $("activity-text").textContent = message; }
@@ -61,6 +62,17 @@
   }
   function updateStatus(data) {
     setConnection(true);
+    if (data.target === "uv21-v006" || activeFamily === "uv21") {
+      $("battery").textContent = "UV-21";
+      $("rssi").textContent = data.stack_spare_bytes != null ? String(data.stack_spare_bytes) : "—";
+      $("vfo-a").textContent = data.build || "uv21";
+      $("vfo-b").textContent = (data.arena_bytes || 12288) + " B arena";
+      $("vfo-a-mode").textContent = "AT32F421 • RGB565";
+      $("vfo-b-mode").textContent = "NOR 0x160000";
+      $("last-refresh").textContent = clock();
+      if (!keyPending) setActivity("UV-21 ready · live link active");
+      return;
+    }
     $("battery").textContent = Number(data.battery_volts).toFixed(2);
     $("rssi").textContent = Number.isFinite(data.rssi_dbm) ? String(data.rssi_dbm) : "—";
     const a = data.vfos?.[0] || {}, b = data.vfos?.[1] || {};
@@ -314,16 +326,68 @@
     });
   }
 
+  async function refreshRadios() {
+    const sel = $("radio-select");
+    if (!sel) return;
+    try {
+      const resp = await request("/api/radios");
+      const data = await resp.json();
+      sel.innerHTML = "";
+      for (const r of (data.radios || [])) {
+        const opt = document.createElement("option");
+        opt.value = JSON.stringify({port: r.port, family: r.family});
+        opt.textContent = (r.custom_name || r.name || r.port) + " [" + r.family.toUpperCase() + "]";
+        if (r.port === $("device-path").textContent) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      if (!sel.options.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No radios detected";
+        sel.appendChild(opt);
+      }
+    } catch (_) {}
+  }
+
+  if ($("radio-scan-btn")) {
+    $("radio-scan-btn").addEventListener("click", refreshRadios);
+  }
+  if ($("radio-select")) {
+    $("radio-select").addEventListener("change", async (event) => {
+      if (!event.target.value) return;
+      try {
+        const chosen = JSON.parse(event.target.value);
+        await request("/api/radios/select", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(chosen),
+        });
+        activeFamily = chosen.family || "k6";
+        $("device-path").textContent = chosen.port;
+        if ($("lcd-resolution")) {
+          $("lcd-resolution").textContent = activeFamily === "uv21" ? "128 × 160 RGB565" : "128 × 64 MONOCHROME";
+        }
+        lastScreen = null;
+        await refresh();
+      } catch (err) { setActivity("Switch failed: " + describeError(err)); }
+    });
+  }
+
   async function init() {
     try {
       const resp = await fetch("/api/config", {cache:"no-store"});
       if (!resp.ok) throw new Error("Companion config unavailable");
       const config = await resp.json();
+      activeFamily = config.family || "k6";
       $("device-path").textContent = config.device || "—";
+      if ($("lcd-resolution")) {
+        $("lcd-resolution").textContent = activeFamily === "uv21" ? "128 × 160 RGB565" : "128 × 64 MONOCHROME";
+      }
       requiresAuth = !!config.auth_required;
       if (requiresAuth && !token) return showAuth();
       startPolling();
       refreshDesk();
+      refreshRadios();
     } catch (err) {
       setConnection(false, describeError(err));
       setActivity("Cannot reach companion server.");

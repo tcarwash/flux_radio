@@ -223,7 +223,7 @@ def apply(root: Path):
 
     app_ch = root / "src/app/chanmgr.rs"
     s = app_ch.read_text()
-    if "chanmgr_list_title" not in s:
+    if "group_filter:" not in s:
         if s.count(CHANLIST_OLD) != 1:
             raise ValueError("chanmgr.rs: ChanList anchor missing or duplicated")
         if s.count(DISPATCH_OLD) != 1:

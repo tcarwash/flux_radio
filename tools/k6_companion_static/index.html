@@ -56,7 +56,7 @@
                   <img id="lcd-image" alt="Live 128 by 64 pixel radio LCD" draggable="false">
                   <div class="lcd-placeholder" id="lcd-placeholder"><span class="lcd-signal">▥</span><span id="lcd-message">CONNECTING TO K6</span><small>AWAITING LCD FRAME</small></div>
                 </div>
-                <div class="lcd-footer"><span>128 × 64 MONOCHROME</span><span class="live-indicator"><i></i> LIVE FEED</span></div>
+                <div class="lcd-footer"><span id="lcd-resolution">128 × 64 MONOCHROME</span><span class="live-indicator"><i></i> LIVE FEED</span></div>
               </div>
 
               <div class="control-area">
@@ -104,6 +104,7 @@
             <span id="status-dot" class="status-dot"></span>
             <div><h2 id="link-title">Connecting</h2><p id="link-detail">Checking live serial interface...</p></div>
           </div>
+          <div class="port-row"><span>RADIO</span><div style="display:flex;gap:6px;align-items:center;"><select id="radio-select" aria-label="Detected radios" style="max-width:160px;"><option value="">Active</option></select><button type="button" id="radio-scan-btn">Scan</button></div></div>
           <div class="port-row"><span>DEVICE</span><code id="device-path">—</code></div>
           <div class="metric-grid">
             <div class="metric"><span>BATTERY</span><strong id="battery">—</strong><small>VOLTS</small></div>
