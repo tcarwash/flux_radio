@@ -190,8 +190,16 @@ def main():
             # The font decision should not depend on the Data feature pack.
             env['K6_FONT_SUBSET'] = '1'
             if "data" in plan["packs"]:
-                env.update(K6_CONFIG_FSK="1", K6_LEAN_TXDOG="1", K6_NATIVE_FM="0",
-                           K6_RASTER_BOOT="1")
+                full_combo = {"scan", "designer", "data"}.issubset(plan["packs"])
+                env.update(
+                    K6_CONFIG_FSK="0" if full_combo else "1",
+                    K6_LEAN_TXDOG="1",
+                    K6_NATIVE_FM="0",
+                    K6_RASTER_BOOT="0" if full_combo else "1",
+                    K6_MEM_CATEGORIES="0" if full_combo else "1",
+                )
+                if full_combo:
+                    env["K6_INBOX_TIM17_PWM"] = "0"
             with exclusive_build():
                 subprocess.run(['sh', str(ROOT / 'firmware/k6-aura/build-target.sh'), '--target', target_id],
                                cwd=ROOT, env=env, check=True)

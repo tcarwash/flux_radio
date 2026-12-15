@@ -469,7 +469,9 @@ mkdir -p "$WORK/lib"
 cp "$OUT/c-build/libsotto_k6.a" "$WORK/lib/libsotto_k6.a"
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   python3 "$HERE/apply-native-inbox-build.py" "$WORK"
-  python3 "$HERE/apply-memory-categories.py" "$WORK"
+  if [ "${K6_MEM_CATEGORIES:-1}" = 1 ]; then
+    python3 "$HERE/apply-memory-categories.py" "$WORK"
+  fi
 fi
 if [ "${K6_INBOX_SERIAL_TEST:-0}" = 1 ]; then
   python3 "$HERE/apply-inbox-serial-test.py" "$WORK"
@@ -851,6 +853,7 @@ if [ -n "$PACK_CFG" ]; then
     *) echo "K6_GLYPH_PAGE_SHARE_OPT must be 0 or 1" >&2; exit 1 ;;
   esac
   if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
+  python3 "$HERE/apply-flash-dedup.py"
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
@@ -889,6 +892,7 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
       *) echo "K6_GLYPH_PAGE_SHARE_OPT must be 0 or 1" >&2; exit 1 ;;
     esac
     if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
+    python3 "$HERE/apply-flash-dedup.py"
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
   else
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
