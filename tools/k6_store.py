@@ -180,13 +180,33 @@ def bundle_info(path: Path | None) -> dict | None:
         manifest = json.loads((path / "manifest.json").read_text())
     except (OSError, json.JSONDecodeError):
         return None
-    modules = [{"name": item.get("name", item.get("file", "Module")),
-                "slot": item.get("slot"), "kind": item.get("kind", "module"),
-                "level": item.get("level")} for item in manifest.get("library", [])]
+    modules = []
+    for item in manifest.get("library", []):
+        file_name = item.get("file")
+        size = None
+        if isinstance(file_name, str) and Path(file_name).name == file_name:
+            try:
+                size = (path / file_name).stat().st_size
+            except OSError:
+                size = None
+        modules.append({
+            "name": item.get("name", file_name or "Module"),
+            "slot": item.get("slot"),
+            "kind": item.get("kind", "module"),
+            "level": item.get("level"),
+            "bytes": size,
+        })
+    max_bytes = max((m["bytes"] for m in modules if m["bytes"] is not None), default=0)
+    requires_legacy = any(
+        m["kind"] != "module" or (m["bytes"] is not None and m["bytes"] + 24 > 7168)
+        for m in modules
+    )
     build_id = manifest.get("build_id", "")
     return {"path": path, "build": manifest.get("build", ""),
             "build_id": build_id if build_id and set(build_id) != {"0"} else None,
-            "modules": modules}
+            "modules": modules,
+            "max_bytes": max_bytes,
+            "requires_legacy": requires_legacy}
 
 
 STATUS_LABELS = {"tested": "Hardware tested", "targeted": "Flux targeted", "experimental": "Experimental", "wip": "WIP / port required", "blocked": "Blocked", "unreviewed": "Unreviewed"}

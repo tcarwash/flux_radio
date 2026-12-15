@@ -28,9 +28,16 @@
         {% if repo.install_blocked %}<p class="radio-note"><strong>Installation blocked:</strong> {{ repo.blocked_reason or 'This module needs an FD6818B port or further development.' }}</p>{% else %}
         <form method="post" action="{{ url_for('install', repo_id=repo.id) }}" class="install-form" data-radio-task="Installing module on radio…" data-radio-detail="Keep the radio connected until the installer verifies the write.">
           {% if repo.status == 'experimental' %}<label class="check"><input type="checkbox" name="experimental" value="yes" required> I understand this module is experimental.</label>{% endif %}
+          {% if repo.bundle.requires_legacy %}
+          <p class="radio-note"><strong>Legacy loader required:</strong> this module ({{ repo.bundle.max_bytes }} B) exceeds the 7,168 B live-serial staging limit, so installing will reboot the radio.</p>
+          <label class="check"><input type="checkbox" name="legacy" value="1" checked> Use legacy loader (reboots; required for modules over 7,168 B)</label>
+          <details class="readme"><summary>Advanced installation options</summary>
+          <label class="check"><input type="checkbox" name="verify" value="yes"> Also verify legacy installs</label></details>
+          {% else %}
           <p class="radio-note">Live install verifies writes without rebooting.</p>
           <details class="readme"><summary>Advanced installation options</summary><label class="check"><input type="checkbox" name="legacy" value="1"> Use legacy loader (reboots; required for older firmware or system bundles)</label>
           <label class="check"><input type="checkbox" name="verify" value="yes"> Also verify legacy installs</label></details>
+          {% endif %}
           <button type="submit" {% if not radio_settings.port %}disabled{% endif %}>Install on radio</button>
         </form>{% endif %}
         {% if result %}<pre class="install-result {{ 'ok' if result.ok else 'failed' }}">{{ result.output or 'Installer finished without output.' }}</pre>{% endif %}
