@@ -803,7 +803,25 @@ def create_app(store: ModuleStore | None = None):
         if not coop_allowed():
             return jsonify(error="Radio discovery is restricted to local Catalog clients"), 403
         from k6_radio_discovery import discover_radios
-        radios = discover_radios(app.config["device_settings_path"], timeout=0.6)
+        busy = {}
+        managed = manager.status()
+        if managed.get("state") in ("running", "starting", "stopping") and managed.get("port"):
+            s = radio_settings()
+            fam = s.get("radio_family", "k6")
+            k6_t = active_k6_target()
+            busy[managed["port"]] = {
+                "family": fam,
+                "family_label": "UV-21" if fam == "uv21" else "UV-K6",
+                "target_id": "uv21-slim" if fam == "uv21" else "k6",
+                "build_id": "",
+                "protocol": 2 if k6_t == "k6-fd6818" else 5,
+                "chip": "AT32F421" if fam == "uv21" else ("0x4819" if k6_t == "k6-fd6818" else "0x4829"),
+            }
+        radios = discover_radios(
+            app.config["device_settings_path"],
+            timeout=0.6,
+            active_busy_radios=busy or None,
+        )
         return jsonify(ok=True, radios=radios, active=radio_settings())
 
     @app.post("/api/radios/select")

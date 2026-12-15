@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -66,6 +67,9 @@ def list_candidate_ports() -> list[dict]:
             if p.device in seen_real:
                 continue
             desc = p.description or ""
+            hwid = getattr(p, "hwid", "") or ""
+            if p.device.startswith("/dev/ttyS") and desc in ("", "n/a") and hwid in ("", "n/a"):
+                continue
             if "Oculus" in desc or "TH-D74" in desc:
                 continue
             seen_real.add(p.device)
@@ -75,40 +79,47 @@ def list_candidate_ports() -> list[dict]:
     return out
 
 
-def _probe_uv21(port: str, timeout: float = 0.6) -> dict | None:
+def _open_probe_serial(port: str):
     import serial
 
     s = serial.Serial(port=None, baudrate=115200, timeout=0.08, exclusive=True)
     s.dtr = False
     s.rts = False
     s.port = port
-    try:
-        s.open()
-        s.reset_input_buffer()
-        s.write(b"\num ?\n")
-        s.flush()
-        deadline = time.monotonic() + timeout
-        buf = b""
-        um_m = None
-        while time.monotonic() < deadline:
-            buf += s.read(256)
+    s.open()
+    return s
+
+
+def _probe_uv21_on_serial(s, timeout: float = 0.6) -> dict | None:
+    s.reset_input_buffer()
+    s.write(b"\num ?\n")
+    s.flush()
+    deadline = time.monotonic() + timeout
+    buf = b""
+    um_m = None
+    while time.monotonic() < deadline:
+        chunk = s.read(256)
+        if chunk:
+            buf += chunk
             for raw in buf.splitlines():
                 line = raw.decode("ascii", "replace").strip()
                 m = re.fullmatch(r"um abi=2 room=([0-9a-f]{4}) stk=([0-9a-f]{4})", line)
                 if m:
                     um_m = m
                     break
-            if um_m:
-                break
-        if not um_m:
-            return None
-        s.write(b"fs ?\n")
-        s.flush()
-        deadline = time.monotonic() + timeout
-        buf = b""
-        build = "uv21"
-        while time.monotonic() < deadline:
-            buf += s.read(256)
+        if um_m:
+            break
+    if not um_m:
+        return None
+    s.write(b"fs ?\n")
+    s.flush()
+    deadline = time.monotonic() + timeout
+    buf = b""
+    build = "uv21"
+    while time.monotonic() < deadline:
+        chunk = s.read(256)
+        if chunk:
+            buf += chunk
             for raw in buf.splitlines():
                 line = raw.decode("ascii", "replace").strip()
                 m = re.fullmatch(r"fs status build=(flux-[0-9a-f]+) .*", line)
@@ -122,14 +133,23 @@ def _probe_uv21(port: str, timeout: float = 0.6) -> dict | None:
                         "protocol": 2,
                         "chip": "AT32F421",
                     }
-        return {
-            "family": "uv21",
-            "family_label": "UV-21",
-            "target_id": "uv21-slim",
-            "build_id": build,
-            "protocol": 2,
-            "chip": "AT32F421",
-        }
+    return {
+        "family": "uv21",
+        "family_label": "UV-21",
+        "target_id": "uv21-slim",
+        "build_id": build,
+        "protocol": 2,
+        "chip": "AT32F421",
+    }
+
+
+def _probe_uv21(port: str, timeout: float = 0.6) -> dict | None:
+    try:
+        s = _open_probe_serial(port)
+    except OSError:
+        return None
+    try:
+        return _probe_uv21_on_serial(s, timeout=timeout)
     except (OSError, ValueError):
         return None
     finally:
@@ -139,48 +159,57 @@ def _probe_uv21(port: str, timeout: float = 0.6) -> dict | None:
             pass
 
 
-def _probe_k6(port: str, timeout: float = 0.6) -> dict | None:
+def _probe_k6_on_serial(s, timeout: float = 0.5) -> dict | None:
     tools_dir = str(ROOT / "tools")
     if tools_dir not in sys.path:
         sys.path.insert(0, tools_dir)
     try:
-        import k6_install
+        from k6_live import LiveLink
+        from k6_install import InstallError
     except ImportError:
         return None
     try:
-        info = k6_install.live_status_probe(port, timeout=timeout) if hasattr(k6_install, "live_status_probe") else None
-    except Exception:
-        info = None
-    if info:
+        s.reset_input_buffer()
+        link = LiveLink(s, timeout=min(0.5, timeout))
+        info = link.info()
+        caps = {}
+        try:
+            caps = link.capabilities()
+        except (InstallError, OSError, ValueError):
+            caps = {}
+        proto = int(info.get("protocol", 0) or 0)
+        if caps.get("fsk_raw") or proto >= 4:
+            chip = "0x4829"
+        elif caps or (0 < proto < 4):
+            chip = "0x4819"
+        else:
+            chip = "K6"
+        raw_build = info.get("build_id") or b""
+        build_hex = raw_build.hex() if isinstance(raw_build, (bytes, bytearray)) else str(info.get("build", ""))
         return {
             "family": "k6",
             "family_label": "UV-K6",
             "target_id": "k6",
-            "build_id": info.get("build", ""),
-            "protocol": info.get("protocol", 0),
-            "chip": "K6",
+            "build_id": build_hex,
+            "protocol": proto,
+            "chip": chip,
         }
+    except (InstallError, OSError, ValueError):
+        return None
+
+
+def _probe_k6(port: str, timeout: float = 0.6) -> dict | None:
     try:
-        proc = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "k6_install.py"), "--port", port, "status"],
-            capture_output=True,
-            text=True,
-            timeout=max(2.0, timeout + 1.5),
-        )
-        text = (proc.stdout or "") + "\n" + (proc.stderr or "")
-        m = re.search(r"Flux live serial, storage protocol (\d+), build ID ([0-9a-fA-F]+)", text)
-        if m:
-            return {
-                "family": "k6",
-                "family_label": "UV-K6",
-                "target_id": "k6",
-                "build_id": m.group(2),
-                "protocol": int(m.group(1)),
-                "chip": "K6",
-            }
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return None
+        s = _open_probe_serial(port)
+    except OSError:
+        return None
+    try:
+        return _probe_k6_on_serial(s, timeout=timeout)
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
 
 
 def detect_k6_chip_target(port: str, info: dict | None = None) -> str:
@@ -201,7 +230,19 @@ def detect_k6_chip_target(port: str, info: dict | None = None) -> str:
 
 def probe_port(port: str, timeout: float = 0.6) -> dict | None:
     """Identify a connected Flux radio on port without mutating radio state."""
-    return _probe_uv21(port, timeout=timeout) or _probe_k6(port, timeout=timeout)
+    try:
+        s = _open_probe_serial(port)
+    except OSError:
+        return None
+    try:
+        return _probe_k6_on_serial(s, timeout=timeout) or _probe_uv21_on_serial(s, timeout=timeout)
+    except (OSError, ValueError):
+        return None
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
 
 
 def load_device_prefs(path: Path) -> dict:
@@ -246,25 +287,42 @@ def save_device_prefs(path: Path, *, port: str | None = None, radio_id: str | No
     return data
 
 
-def discover_radios(prefs_path: Path | None = None, timeout: float = 0.6) -> list[dict]:
-    """Scan all candidate serial ports and return detected Flux radios with saved names."""
+def discover_radios(
+    prefs_path: Path | None = None,
+    timeout: float = 0.6,
+    active_busy_radios: dict[str, dict] | None = None,
+) -> list[dict]:
+    """Scan all candidate serial ports in parallel and return detected Flux radios."""
     prefs = load_device_prefs(prefs_path) if prefs_path else {"names": {}, "families": {}}
     names = prefs.get("names", {})
-    radios: list[dict] = []
-    for cand in list_candidate_ports():
+    busy = active_busy_radios or {}
+    cands = list_candidate_ports()
+
+    def _scan_one(cand: dict) -> dict | None:
         dev = cand["device"]
+        real = cand["real"]
         rid = stable_port_id(dev)
-        info = probe_port(dev, timeout=timeout)
+        info = busy.get(dev) or busy.get(real)
+        if info is None:
+            info = probe_port(dev, timeout=timeout)
         if not info:
-            continue
+            return None
         default_name = f"{info['family_label']} ({rid.split(':')[0]})"
-        radios.append({
+        return {
             **info,
             "id": rid,
             "port": dev,
-            "real_port": cand["real"],
+            "real_port": real,
             "description": cand["description"],
             "name": names.get(rid) or default_name,
             "custom_name": names.get(rid, ""),
-        })
+        }
+
+    radios: list[dict] = []
+    if cands:
+        with ThreadPoolExecutor(max_workers=min(8, len(cands))) as pool:
+            for item in pool.map(_scan_one, cands):
+                if item is not None:
+                    radios.append(item)
+    radios.sort(key=lambda r: (r.get("family", ""), r.get("name", "").lower(), r.get("port", "")))
     return radios
