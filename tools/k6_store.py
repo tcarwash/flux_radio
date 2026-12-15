@@ -722,16 +722,24 @@ def create_app(store: ModuleStore | None = None):
         if not port:
             flash("Enter the serial device, such as /dev/ttyUSB0 or COM5.", "error")
             return render_template("settings.html", settings={"port": port, "key_file": key_file, "saved_port": saved_port()}, devices=serial_devices(), sdr=sdr_settings(), return_job=return_job), 400
+        from k6_radio_discovery import load_device_prefs, save_device_prefs, stable_port_id, _probe_uv21
+        rid = stable_port_id(port)
+        prefs = load_device_prefs(app.config["device_settings_path"])
+        saved_fam = prefs.get("families", {}).get(rid, "")
+        if saved_fam.startswith("uv21") or _probe_uv21(port, timeout=0.4):
+            family = "uv21"
+        else:
+            family = "k6"
         session["radio_port"] = port
+        session["radio_id"] = rid
+        session["radio_family"] = family
         session["radio_key_file"] = key_file
         if request.form.get("remember_port") == "yes":
-            from k6_radio_discovery import save_device_prefs
             try:
-                save_device_prefs(app.config["device_settings_path"], port=port)
+                save_device_prefs(app.config["device_settings_path"], port=port, radio_id=rid, family=family)
             except OSError:
                 flash("Port selected for this session, but could not save it for next time.", "error")
         elif request.form.get("remember_port") == "no":
-            from k6_radio_discovery import save_device_prefs
             try:
                 save_device_prefs(app.config["device_settings_path"], port="")
             except OSError:
