@@ -9,32 +9,44 @@
 </head>
 <body>
 {% with nav_section = 'control' %}{% include '_navbar.html' %}{% endwith %}
-<main class="layout control-shell" id="control-app" data-token="{{ live_radio_token }}" data-port="{{ radio_settings.port }}" data-family="{{ radio_settings.radio_family or 'k6' }}" data-allowed="{{ 'yes' if live_coop_allowed else 'no' }}">
+<main class="layout control-shell" id="control-app" data-token="{{ live_radio_token }}" data-port="{{ radio_settings.port }}" data-family="{{ radio_caps.family }}" data-allowed="{{ 'yes' if live_coop_allowed else 'no' }}">
   <header class="control-heading">
-    <div><p class="eyebrow">LIVE SERIAL · {{ 'UV-21 (RGB565)' if radio_settings.radio_family == 'uv21' else 'K6' }}</p><h1>Radio Control</h1><p class="summary">{% if radio_settings.radio_family == 'uv21' %}Live 128×160 RGB565 display, remote keypad, and NOR module launcher for UV-21.{% else %}LCD, keypad, VFO and Hamlib from one place. No firmware changes.{% endif %}</p></div>
-    <span class="control-pill" id="connection-state" role="status">{{ 'UV-21 Live' if radio_settings.radio_family == 'uv21' and radio_settings.port else 'Not connected' }}</span>
+    <div><p class="eyebrow">LIVE SERIAL · {{ radio_caps.label }} ({{ radio_caps.lcd_label }})</p><h1>Radio Control</h1><p class="summary">Live display and keypad{% if radio_caps.has_vfo_cat %}, VFO and Hamlib{% endif %} from one place. No firmware changes.</p></div>
+    <span class="control-pill" id="connection-state" role="status">Not connected</span>
   </header>
   {% if not live_coop_allowed %}
   <div class="control-warning">Local access is required to control the radio. Remote clients need an explicitly enabled and authenticated deployment.</div>
   {% elif not radio_settings.port %}
-  <div class="control-warning">Select a USB serial device in <a href="{{ url_for('settings_page') }}">Device settings</a> first.</div>
-  {% elif radio_settings.radio_family == 'uv21' %}
+  <div class="control-warning">Plug in your radio and click <strong>Scan radios</strong> above or in <a href="{{ url_for('settings_page') }}">Device settings</a>.</div>
+  {% elif radio_caps.family == 'uv21' %}
   <div class="control-workspace">
-    <section class="control-panel lcd-panel" aria-label="UV-21 LCD and keypad">
-      <div class="control-panel-head"><div><p class="eyebrow">UV-21 DISPLAY (128×160 RGB565)</p><h2>Live LCD</h2></div><div class="control-actions"><button type="button" id="uv21-rc-refresh">Refresh screen</button><button type="button" id="uv21-rc-status" class="quiet">Read status</button></div></div>
-      <div class="control-lcd-bezel"><img id="uv21-rc-img" width="256" height="320" alt="Latest RGB565 screenshot from UV-21" style="image-rendering:pixelated;"><p id="uv21-rc-status-line" class="control-muted">Connecting to UV-21…</p></div>
+    <section class="control-panel lcd-panel" aria-label="LCD and keypad">
+      <div class="control-panel-head"><div><p class="eyebrow">RADIO DISPLAY · {{ radio_caps.lcd_label }}</p><h2>Live LCD</h2></div><div class="control-actions"><button type="button" id="uv21-rc-refresh">Refresh screen</button><button type="button" id="uv21-rc-status" class="quiet">Read status</button></div></div>
+      <div class="control-refresh-bar">
+        <label for="uv21-auto-interval">Refresh LCD
+          <select id="uv21-auto-interval" aria-label="Automatic LCD refresh interval">
+            <option value="0" selected>Manual only</option>
+            <option value="3000">Every 3 seconds</option>
+            <option value="5000">Every 5 seconds</option>
+            <option value="10000">Every 10 seconds</option>
+          </select>
+        </label>
+        <span id="uv21-last-updated" role="status">Connecting…</span>
+      </div>
+      <div class="control-lcd-bezel"><img id="uv21-rc-img" width="256" height="320" alt="Latest RGB565 screenshot from UV-21" style="image-rendering:pixelated;"></div>
+      <div class="control-facts"><span id="uv21-fact-build">Build —</span><span id="uv21-fact-arena">Arena —</span><span id="uv21-fact-stack">Stack —</span></div>
       <h3>Keypad</h3>
+      <p class="control-help"><a href="{{ url_for('button_guide') }}" class="inline-link">Button and shortcut guide</a> — actions depend on the current radio screen. PTT is deliberately separate.</p>
       <div class="control-key-row" role="group" aria-label="Navigation buttons">
-        {% for key in ['MENU','UP','DOWN','EXIT','VM','AB'] %}<button type="button" class="uv21-rc-key" data-key="{{ key }}">{{ {'VM':'V/M','AB':'A/B'}[key] if key in ('VM','AB') else key }}</button>{% endfor %}
+        {% for key in ['MENU','UP','DOWN','EXIT','VM','AB'] %}<button type="button" class="control-key uv21-rc-key" data-key="{{ key }}">{{ {'VM':'VFO/MR','AB':'A/B'}[key] if key in ('VM','AB') else key }}</button>{% endfor %}
       </div>
       <div class="control-key-grid" role="group" aria-label="Numeric keypad">
-        {% for key in ['1','2','3','4','5','6','7','8','9','STAR','0','POUND'] %}<button type="button" class="uv21-rc-key" data-key="{{ key }}">{{ '*' if key == 'STAR' else '#' if key == 'POUND' else key }}</button>{% endfor %}
+        {% for key in ['1','2','3','4','5','6','7','8','9','STAR','0','POUND'] %}<button type="button" class="control-key uv21-rc-key" data-key="{{ key }}">{{ '*' if key == 'STAR' else '#' if key == 'POUND' else key }}</button>{% endfor %}
       </div>
     </section>
-    <section class="control-panel" aria-label="UV-21 NOR Modules">
-      <div class="control-panel-head"><div><p class="eyebrow">USER STORE · 0x160000</p><h2>Installed Modules</h2></div><button type="button" id="uv21-rc-mod-refresh">Refresh</button></div>
-      <div id="uv21-rc-mods" class="control-muted">Loading modules…</div>
-      <p class="control-help">Manage or install additional UV-21 builds and modules in <a href="{{ url_for('index') }}">Catalog</a> or <a href="{{ url_for('themes_page') }}">Theme editor</a>.</p>
+    <section class="control-panel" aria-label="Radio state">
+      <div class="control-panel-head"><div><p class="eyebrow">RADIO STATE</p><h2>{{ radio_caps.label }}</h2></div><span id="uv21-rc-status-line" class="control-muted">Awaiting status</span></div>
+      <p class="control-help">VFO CAT tuning and Hamlib <code>rigctld</code> are not yet exposed on {{ radio_caps.label }}. Use the keypad to tune directly, <a href="{{ url_for('radio') }}" class="inline-link">My radio</a> to manage installed modules, and <a href="{{ url_for('themes_page') }}" class="inline-link">Theme editor</a> for RGB565 color palettes.</p>
     </section>
   </div>
   <script>
@@ -45,9 +57,11 @@
     var img = document.getElementById('uv21-rc-img');
     var stLine = document.getElementById('uv21-rc-status-line');
     var pill = document.getElementById('connection-state');
-    var modsDiv = document.getElementById('uv21-rc-mods');
+    var updated = document.getElementById('uv21-last-updated');
+    var timer = null;
     function snap() {
       img.src = '/uv21/screenshot?port=' + encodeURIComponent(port) + '&t=' + Date.now();
+      updated.textContent = 'Updated ' + new Date().toLocaleTimeString();
     }
     async function refreshStatus() {
       try {
@@ -55,32 +69,19 @@
         var d = await r.json();
         if (d.error) { stLine.textContent = d.error; pill.textContent = 'Offline'; return; }
         pill.textContent = 'Connected';
-        stLine.textContent = 'Build ' + d.build + ' · Arena ' + d.arena_bytes + ' B · Stack spare ' + d.stack_spare_bytes + ' B';
+        stLine.textContent = 'Live serial ready';
+        document.getElementById('uv21-fact-build').textContent = 'Build ' + d.build;
+        document.getElementById('uv21-fact-arena').textContent = 'Arena ' + d.arena_bytes + ' B';
+        document.getElementById('uv21-fact-stack').textContent = 'Stack ' + d.stack_spare_bytes + ' B';
       } catch (e) { stLine.textContent = String(e); pill.textContent = 'Error'; }
-    }
-    async function refreshMods() {
-      try {
-        var r = await fetch('/api/uv21/modules?port=' + encodeURIComponent(port));
-        var d = await r.json();
-        if (d.error) { modsDiv.textContent = d.error; return; }
-        if (!d.modules || !d.modules.length) { modsDiv.textContent = 'No installed modules in NOR user store.'; return; }
-        modsDiv.innerHTML = d.modules.map(function(m) {
-          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #233;">' +
-            '<span><code>id=' + m.id + '</code> · ' + m.kind + ' (' + m.len + ' B)</span>' +
-            '<button type="button" class="uv21-rc-run" data-id="' + m.id + '">Run</button></div>';
-        }).join('');
-        modsDiv.querySelectorAll('.uv21-rc-run').forEach(function(b) {
-          b.addEventListener('click', async function() {
-            var res = await fetch('/api/uv21/modules/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, port:port, id:Number(b.dataset.id)})});
-            var j = await res.json();
-            stLine.textContent = j.reply || j.error || 'Launched';
-          });
-        });
-      } catch (e) { modsDiv.textContent = String(e); }
     }
     document.getElementById('uv21-rc-refresh').addEventListener('click', snap);
     document.getElementById('uv21-rc-status').addEventListener('click', refreshStatus);
-    document.getElementById('uv21-rc-mod-refresh').addEventListener('click', refreshMods);
+    document.getElementById('uv21-auto-interval').addEventListener('change', function(e) {
+      if (timer) clearInterval(timer);
+      var ms = Number(e.target.value || 0);
+      if (ms > 0) timer = setInterval(snap, ms);
+    });
     document.querySelectorAll('.uv21-rc-key').forEach(function(b) {
       b.addEventListener('click', async function() {
         await fetch('/api/uv21/key', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, port:port, key:b.dataset.key})});
@@ -89,7 +90,6 @@
     });
     snap();
     refreshStatus();
-    refreshMods();
   });
   </script>
   {% else %}

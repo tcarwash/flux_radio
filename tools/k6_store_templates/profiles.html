@@ -4,35 +4,26 @@
 <body>{% with nav_section = 'profiles' %}{% include '_navbar.html' %}{% endwith %}
 <main class="layout detail-layout profile-workspace"><p class="eyebrow">FIRMWARE PROFILE PLANNER · {{ 'UV-21 (AT32F421)' if radio_settings.radio_family == 'uv21' else 'K6' }}</p><div class="detail-title"><div><h1>Build your radio</h1><p class="summary">{% if radio_settings.radio_family == 'uv21' %}Choose a UV-21 firmware target (modular Slim or all-in-one Generic) and starting band profile.{% else %}Choose optional packs. Base and live installation are included. APRS modules need no extra pack.{% endif %}</p></div></div>
 {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endwith %}
-{% if radio_settings.radio_family == 'uv21' %}
+{% if radio_caps.family == 'uv21' %}
 <section class="panel builder-panel">
-  <div class="section-heading"><div><p class="eyebrow">UV-21 TARGETS</p><h2>Build UV-21 Firmware</h2></div></div>
-  <div class="slot-table-wrap">
-    <table class="slot-table">
-      <thead><tr><th>Target</th><th>Description</th><th>Flash Limit</th><th>Build</th></tr></thead>
-      <tbody>
-        {% for tid, spec in (uv21_targets or {}).items() %}
-        <tr>
-          <td><code>{{ tid }}</code></td>
-          <td>{{ spec.display_name }}</td>
-          <td>{{ spec.flash_limit_bytes or '—' }} B</td>
-          <td>
-            <form method="post" action="{{ url_for('uv21_build_target') }}">
-              <input type="hidden" name="target" value="{{ tid }}">
-              <select name="tx_profile" aria-label="Transmit band profile">
-                {% for pid, pinfo in tx_profiles.items() %}
-                <option value="{{ pid }}"{% if pid == selected_tx_profile %} selected{% endif %}>{{ pinfo.name }}</option>
-                {% endfor %}
-              </select>
-              <button type="submit">Build {{ tid }}</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <p class="radio-note">Use <code>uv21-slim</code> for modular NOR storage (<code>EXPLORE</code> &amp; <code>SURF</code> in <code>0x160000</code>), or <code>uv21-generic</code> for built-in all-in-one firmware. Manage installed modules in <a href="{{ url_for('uv21_area') }}">UV-21 / Other</a> or <a href="{{ url_for('radio_control') }}">Radio Control</a>.</p>
+  <form method="post" action="{{ url_for('uv21_build_target') }}">
+    <input type="hidden" name="next" value="profiles">
+    <div class="section-heading"><div><p class="eyebrow">SELECT CAPABILITIES</p><h2>Feature sets</h2></div></div>
+    <fieldset class="pack-list">
+      <legend class="visually-hidden">Feature packs</legend>
+      <label class="pack-card"><input type="checkbox" name="pack" value="surf"> <strong>SURF (Built-in)</strong> — bundle native horizontal SURF into firmware flash (leave unchecked for modular <code>surf.u2m</code> in NOR)</label>
+      <label class="pack-card"><input type="checkbox" name="pack" value="explore"> <strong>EXPLORE (Built-in)</strong> — bundle native band/spectrum scanner into firmware flash (leave unchecked for modular <code>explore.u2m</code> in NOR)</label>
+    </fieldset>
+    <section class="tx-profile-select">
+      <div class="section-heading"><div><p class="eyebrow">TRANSMIT INHIBIT</p><h2>Starting band profile</h2></div></div>
+      <p class="radio-note">Initial TX limits; hardware limits still apply.</p>
+      <fieldset class="tx-profile-cards" aria-label="Starting transmit profile">
+        <legend class="visually-hidden">Starting transmit profile</legend>
+        {% for key, profile in tx_profiles.items() %}<label class="tx-profile-card"><input type="radio" name="tx_profile" value="{{ key }}" {% if key == selected_tx_profile %}checked{% endif %}><span><strong>{{ profile.name }}</strong><small>{% if key == 'unlocked' %}Hardware tuning limits only{% elif key == 'all-lock' %}Transmit locked on all bands{% else %}{{ key|upper }} band plan{% endif %}</small></span></label>{% endfor %}
+      </fieldset>
+    </section>
+    <div class="builder-actions" style="margin-top:16px;"><button type="submit">Build firmware <span>→</span></button></div>
+  </form>
 </section>
 {% else %}
 {% set themes = themes|default({'flux': {'name': 'Flux', 'description': 'Default status layout with top bar and side indicator.'}, 'classic': {'name': 'Classic', 'description': 'Arrow-guided layout familiar from earlier firmware.'}, 'minimal': {'name': 'Minimal', 'description': 'Compact rail-only layout with essential VFO readout.'}}, true) %}

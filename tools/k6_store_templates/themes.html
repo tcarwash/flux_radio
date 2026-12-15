@@ -2,31 +2,37 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Theme editor · Flux</title><link rel="stylesheet" href="{{ url_for('static', filename='store.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='builder.css') }}"></head>
 <body>{% with nav_section = 'themes' %}{% include '_navbar.html' %}{% endwith %}
 <main class="layout detail-layout profile-workspace"><p class="eyebrow">RADIO APPEARANCE · {{ 'UV-21 (128×160 RGB565)' if radio_settings.radio_family == 'uv21' else 'K6 (128×64 MONO)' }}</p><div class="detail-title"><div><h1>Design your theme</h1><p class="summary">{% if radio_settings.radio_family == 'uv21' %}Design 7-role RGB565 color palettes, preview them live on your UV-21, or save them persistently to NOR flash.{% else %}Create, edit, preview and save themes for your radio. Saved themes are available in the <a href="{{ url_for('profiles') }}">firmware builder</a>.{% endif %}</p></div></div>
-{% if radio_settings.radio_family == 'uv21' %}
-<section class="panel" id="uv21-theme-studio">
-  <div class="section-heading"><div><p class="eyebrow">COLOR STUDIO</p><h2>UV-21 RGB565 Palette Editor</h2></div><span class="badge">128 × 160 RGB565</span></div>
-  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
-    <div id="uv21-color-preview" style="width:192px;height:240px;border:2px solid #334;border-radius:6px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;font-family:monospace;">
-      <div id="uv21-pv-hdr" style="padding:4px 6px;border-radius:3px;font-size:12px;">146.52000 MHz</div>
-      <div>
-        <div id="uv21-pv-vfo" style="font-size:20px;font-weight:bold;">146.520</div>
-        <div id="uv21-pv-muted" style="font-size:11px;">FM · WIDE · VFO A</div>
-        <div style="margin-top:8px;height:10px;border-radius:2px;overflow:hidden;background:#111;"><div id="uv21-pv-sig" style="width:70%;height:100%;"></div></div>
-        <div id="uv21-pv-wf" style="margin-top:6px;height:22px;border-radius:2px;"></div>
+{% if radio_caps.color %}
+<section class="theme-editor" id="uv21-theme-studio">
+  <div class="section-heading"><div><p class="eyebrow">DESIGN STUDIO</p><h2>Theme editor</h2></div><span class="badge">{{ radio_caps.lcd_label }}</span></div>
+  <div class="editor-layout studio-workspace">
+    <div class="studio-stage">
+      <div id="uv21-color-preview" style="width:192px;height:240px;margin:0 auto;border:2px solid #334;border-radius:6px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;font-family:monospace;">
+        <div id="uv21-pv-hdr" style="padding:4px 6px;border-radius:3px;font-size:12px;">146.52000 MHz</div>
+        <div>
+          <div id="uv21-pv-vfo" style="font-size:20px;font-weight:bold;">146.520</div>
+          <div id="uv21-pv-muted" style="font-size:11px;">FM · WIDE · VFO A</div>
+          <div style="margin-top:8px;height:10px;border-radius:2px;overflow:hidden;background:#111;"><div id="uv21-pv-sig" style="width:70%;height:100%;"></div></div>
+          <div id="uv21-pv-wf" style="margin-top:6px;height:22px;border-radius:2px;"></div>
+        </div>
+        <div id="uv21-pv-warn" style="font-size:11px;">TX BAND: FCC</div>
       </div>
-      <div id="uv21-pv-warn" style="font-size:11px;">TX BAND: FCC</div>
+      <p id="uv21-pal-status" class="radio-note" role="status" style="margin-top:10px;">Adjust colors to preview live or install to {{ radio_caps.storage_label }}.</p>
     </div>
-    <div style="display:grid;gap:8px;min-width:240px;">
-      {% for key, label, default in [('bg','Background','#0c1215'),('text','Text','#eef5f0'),('accent','Accent','#38bdf8'),('muted','Muted','#7d8c93'),('signal','Signal / RX','#22c55e'),('waterfall','Waterfall','#0ea5e9'),('warning','Warning / TX','#ef4444')] %}
-      <label style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span>{{ label }}</span><input type="color" class="uv21-pal-input" data-role="{{ key }}" value="{{ default }}"></label>
-      {% endfor %}
-      <label style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span>NOR Slot ID (10–239)</span><input type="number" id="uv21-pal-slot" min="10" max="239" value="16" style="width:72px;"></label>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-        <button type="button" id="uv21-pal-preview">Preview Live on UV-21</button>
-        <button type="button" id="uv21-pal-install">Install to UV-21 NOR</button>
-        <button type="button" id="uv21-pal-reset">Reset Default</button>
-      </div>
-      <p id="uv21-pal-status" class="radio-note" role="status"></p>
+    <div class="studio-inspector">
+      <details class="editor-layer-controls" open><summary>RGB565 Color Roles</summary>
+        <div class="editor-layout-controls" style="display:grid;gap:8px;">
+          {% for key, label, default in [('bg','Background','#0c1215'),('text','Text','#eef5f0'),('accent','Accent','#38bdf8'),('muted','Muted','#7d8c93'),('signal','Signal / RX','#22c55e'),('waterfall','Waterfall','#0ea5e9'),('warning','Warning / TX','#ef4444')] %}
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span>{{ label }}</span><input type="color" class="uv21-pal-input" data-role="{{ key }}" value="{{ default }}"></label>
+          {% endfor %}
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span>Storage Slot (10–239)</span><input type="number" id="uv21-pal-slot" min="10" max="239" value="16" style="width:72px;"></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button type="button" id="uv21-pal-preview">Preview Live</button>
+            <button type="button" id="uv21-pal-install">Install to Radio</button>
+            <button type="button" id="uv21-pal-reset" class="quiet">Reset Default</button>
+          </div>
+        </div>
+      </details>
     </div>
   </div>
 </section>

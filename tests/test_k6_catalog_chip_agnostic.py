@@ -92,22 +92,22 @@ def test_catalog_reconfigures_tabs_for_active_uv21(tmp_path):
     )
     assert r_sel.status_code == 200
 
-    # Radio Control reconfigures for UV-21 RGB565 live mode
+    # Radio Control reconfigures for UV-21 RGB565 live mode using shared K6 layout
     r_ctrl = client.get("/control")
     assert r_ctrl.status_code == 200
-    assert b"UV-21 DISPLAY" in r_ctrl.data
-    assert b"rigctld" not in r_ctrl.data
+    assert b"128 \xc3\x97 160 RGB565" in r_ctrl.data
+    assert b"iq-offline-panel" not in r_ctrl.data
 
-    # Theme Editor reconfigures for UV-21 7-role RGB565 color palettes
+    # Theme Editor reconfigures for UV-21 7-role RGB565 color studio
     r_thm = client.get("/themes")
     assert r_thm.status_code == 200
-    assert b"UV-21 RGB565 Palette Editor" in r_thm.data
+    assert b"RGB565 Color Roles" in r_thm.data
 
-    # Firmware Builder reconfigures for UV-21 targets
+    # Firmware Builder reconfigures with shared K6 pack-card workflow
     r_prof = client.get("/profiles")
     assert r_prof.status_code == 200
-    assert b"UV-21 TARGETS" in r_prof.data
-    assert b"uv21-slim" in r_prof.data
+    assert b"SELECT CAPABILITIES" in r_prof.data
+    assert b"SURF (Built-in)" in r_prof.data
 
     # Memories shows UV-21 capability notice
     r_mem = client.get("/memories")

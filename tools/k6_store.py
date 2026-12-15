@@ -520,9 +520,40 @@ def create_app(store: ModuleStore | None = None):
                 and ((local_peer and local_host)
                      or os.environ.get("FLUX_CATALOG_COOP_REMOTE") == "1"))
 
+    def radio_capabilities() -> dict:
+        settings = radio_settings()
+        if settings.get("radio_family") == "uv21":
+            return {
+                "family": "uv21",
+                "label": "UV-21",
+                "lcd_w": 128,
+                "lcd_h": 160,
+                "lcd_label": "128 × 160 RGB565",
+                "color": True,
+                "has_vfo_cat": False,
+                "has_rigctld": False,
+                "has_side_keys": False,
+                "has_chirp_memories": False,
+                "storage_label": "NOR user store",
+            }
+        return {
+            "family": "k6",
+            "label": "UV-K6",
+            "lcd_w": 128,
+            "lcd_h": 64,
+            "lcd_label": "128 × 64 LCD",
+            "color": False,
+            "has_vfo_cat": True,
+            "has_rigctld": True,
+            "has_side_keys": True,
+            "has_chirp_memories": True,
+            "storage_label": "SPI library",
+        }
+
     @app.context_processor
     def inject_radio_settings():
         return {"radio_settings": radio_settings(),
+                "radio_caps": radio_capabilities(),
                 "live_radio_token": session.setdefault("live_radio_token", secrets.token_urlsafe(32)),
                 "live_coop_allowed": coop_allowed()}
 
@@ -838,17 +869,21 @@ def create_app(store: ModuleStore | None = None):
         if not coop_allowed():
             return jsonify(error="Local builds are restricted to local Catalog clients"), 403
         from k6_feature_packs import validate_tx_profile, DEFAULT_TX_PROFILE
-        target = request.form.get("target", "uv21-slim").strip()
+        dest = "profiles" if request.form.get("next") == "profiles" else "uv21_area"
+        packs = set(request.form.getlist("pack"))
+        target = request.form.get("target", "").strip()
+        if not target:
+            target = "uv21-generic" if ("surf" in packs or "explore" in packs) else "uv21-slim"
         tx_profile = request.form.get("tx_profile", DEFAULT_TX_PROFILE).strip()
         try:
             tx_profile = validate_tx_profile(tx_profile)
         except ValueError:
             flash("Unsupported transmit band profile.", "error")
-            return redirect(url_for("uv21_area"))
+            return redirect(url_for(dest))
         session["uv21_tx_profile"] = tx_profile
         if target not in ("uv21-slim", "uv21-generic"):
             flash("Unsupported UV-21 build target.", "error")
-            return redirect(url_for("uv21_area"))
+            return redirect(url_for(dest))
         env = dict(os.environ, K6_TX_PROFILE=tx_profile)
         proc = subprocess.run(
             ["sh", str(ROOT / "firmware" / "k6-aura" / "build-target.sh"), "--target", target],
@@ -858,7 +893,7 @@ def create_app(store: ModuleStore | None = None):
             flash(f"Built {target}: " + (proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else "ok"), "success")
         else:
             flash(f"Build {target} failed: " + (proc.stderr or proc.stdout)[-300:], "error")
-        return redirect(url_for("uv21_area"))
+        return redirect(url_for(dest))
 
     @app.get("/uv21/screenshot")
     def uv21_screenshot():
