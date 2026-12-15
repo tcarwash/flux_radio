@@ -50,7 +50,7 @@ document.addEventListener('DOMContentLoaded', function() {
     radios.forEach(function(r) {
       html += '<tr>' +
         '<td><input type="text" value="' + (r.custom_name || r.name).replace(/"/g, '&quot;') + '" data-rename-id="' + r.id + '" style="max-width:160px"> ' +
-        '<button type="button" class="quiet" data-save-name="' + r.id + '">Save</button></td>' +
+        '<button type="button" class="quiet" data-save-name="' + r.id + '" data-save-port="' + r.port + '" data-save-family="' + r.family + '">Save</button></td>' +
         '<td><span class="type-pill">' + r.family_label + '</span></td>' +
         '<td><code>' + (r.build_id || '—') + '</code></td>' +
         '<td><code>' + r.real_port + '</code></td>' +
@@ -62,9 +62,12 @@ document.addEventListener('DOMContentLoaded', function() {
     list.querySelectorAll('[data-save-name]').forEach(function(b) {
       b.addEventListener('click', async function() {
         var id = b.getAttribute('data-save-name');
+        var port = b.getAttribute('data-save-port') || '';
+        var family = b.getAttribute('data-save-family') || '';
         var inp = list.querySelector('[data-rename-id="' + id + '"]');
-        await fetch('/api/radios/rename', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id, name: inp.value})});
-        status.textContent = 'Saved name for ' + id;
+        var r = await fetch('/api/radios/rename', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id, name: inp.value, port: port, family: family})});
+        var d = await r.json();
+        status.textContent = d.radio_name_synced ? ('Saved name and updated radio DEV NAME for ' + id) : ('Saved name for ' + id);
       });
     });
     list.querySelectorAll('[data-use-port]').forEach(function(b) {

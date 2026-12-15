@@ -856,10 +856,30 @@ def create_app(store: ModuleStore | None = None):
         data = request.get_json(silent=True) or request.form
         rid = str(data.get("id", "")).strip()
         name = str(data.get("name", "")).strip()
+        port = str(data.get("port", "")).strip()
+        family = str(data.get("family", "")).strip()
         if not rid:
             return jsonify(error="Missing radio id"), 400
         prefs = save_device_prefs(app.config["device_settings_path"], radio_id=rid, name=name)
-        return jsonify(ok=True, id=rid, name=prefs.get("names", {}).get(rid, ""))
+        synced = False
+        if name and family != "uv21" and not rid.startswith("uv21"):
+            if not port:
+                s = radio_settings()
+                if s.get("radio_id") == rid and s.get("port"):
+                    port = s["port"]
+            if port:
+                try:
+                    from k6_install import open_port
+                    from k6_live import LiveLink
+                    from types import SimpleNamespace
+                    conn = open_port(SimpleNamespace(port=port))
+                    try:
+                        synced = LiveLink(conn, timeout=0.6).set_device_name(name)
+                    finally:
+                        conn.close()
+                except Exception:
+                    synced = False
+        return jsonify(ok=True, id=rid, name=prefs.get("names", {}).get(rid, ""), radio_name_synced=synced)
 
     @app.get("/uv21")
     def uv21_area():

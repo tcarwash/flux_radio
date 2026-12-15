@@ -28,6 +28,7 @@ const SCREEN_END:u8=0x85;
 // Its readout is passive: no FSK, RF transmit, flash, or module execution.
 #[cfg(k6_sotto_mic)]
 const MIC_RESULT:u8=0x86;
+const DEV_NAME:u8=0x88;
 #[cfg(k6_sotto_mic)]
 #[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
 static mut MIC_RESULT_BASE64:[u8;44]=[0;44];
@@ -706,6 +707,10 @@ unsafe extern "C" fn dispatch_v2_on_stack(raw: *mut core::ffi::c_void) {
                 d[16]=unsafe{km_capability_proof(record.as_ptr(),f.payload().as_ptr(),d[17..].as_mut_ptr())} as u8;
                 reply_v2(&req,&d);
             }
+        }
+        DEV_NAME if req.arg==0 && !f.payload().is_empty() => {
+            unsafe{&mut *args.app}.live_set_dev_name(f.payload());
+            reply_v2(&req,&[]);
         }
         _=>reply(&req,&[INVALID]),
     }

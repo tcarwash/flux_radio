@@ -20,6 +20,7 @@ BURST, BURST_DATA, BURST_END, INFO = 0x6b, 0x6c, 0x6d, 0x6e
 BURST_LONG = 0x7d
 SCREENSHOT, VIRTUAL_KEY, SCREEN_PAGE, SCREEN_END = 0x82, 0x83, 0x84, 0x85
 MIC_RESULT = 0x86
+DEV_NAME = 0x88
 # Diagnostic-only, compiled exclusively with K6_INBOX_SERIAL_TEST=1.
 INBOX_TEST = 0x87
 KEY_NAMES = tuple(str(i) for i in range(10)) + (
@@ -283,6 +284,17 @@ class LiveLink(CpsLink):
         if "lib_mutate" not in features:
             raise InstallError("Firmware lacks live library mutations")
         return min(self.info()["arena"]-4096,LIB_MAX if "lib_large" in features else RAM_MAX)
+
+    def set_device_name(self, name: str) -> bool:
+        """Update the on-radio DEV NAME (up to 6 ASCII characters) when supported."""
+        clean = "".join(ch if 0x20 <= ord(ch) <= 0x7E else " " for ch in name.strip())[:6]
+        if not clean:
+            return False
+        try:
+            self.request_v2(DEV_NAME, 0, clean.encode("ascii"))
+            return True
+        except (InstallError, OSError, ValueError):
+            return False
 
     def set_mode(self, mode, wide=False):
         if mode not in MODES or not isinstance(wide, bool):

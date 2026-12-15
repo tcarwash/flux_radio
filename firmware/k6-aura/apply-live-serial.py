@@ -42,6 +42,18 @@ if "Some(cps::HostHandshake::Live(req))" not in main.read_text():
             }
             Some(cps::HostHandshake::Aura) =>''')
 app = src / "app/mod.rs"
+if "pub fn live_set_dev_name(" not in app.read_text():
+    insert(app, "    pub fn master_index(&self) -> usize {",
+       '''    #[cfg(k6_live_serial)]
+    #[inline(never)]
+    pub fn live_set_dev_name(&mut self, name: &[u8]) {
+        self.settings.aprs_dev_name = [0u8; 7];
+        let n = name.len().min(6);
+        self.settings.aprs_dev_name[..n].copy_from_slice(&name[..n]);
+        self.save_settings();
+    }
+
+    pub fn master_index(&self) -> usize {''')
 if "pub fn live_tune(" not in app.read_text():
     insert(app, "    pub fn master_index(&self) -> usize {",
        '''    #[cfg(k6_live_serial)]
