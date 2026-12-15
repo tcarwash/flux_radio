@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 import os
 import re
@@ -50,8 +51,6 @@ def list_candidate_ports() -> list[dict]:
     if by_id.is_dir():
         for entry in sorted(by_id.iterdir()):
             name = entry.name
-            if "Oculus" in name or "TH-D74" in name:
-                continue
             try:
                 real = str(entry.resolve(strict=True))
             except OSError:
@@ -59,6 +58,8 @@ def list_candidate_ports() -> list[dict]:
             if real in seen_real:
                 continue
             seen_real.add(real)
+            if "Oculus" in name or "Rift" in name or "TH-D74" in name:
+                continue
             out.append({"device": str(entry), "real": real, "description": name})
     try:
         from serial.tools import list_ports
@@ -70,7 +71,7 @@ def list_candidate_ports() -> list[dict]:
             hwid = getattr(p, "hwid", "") or ""
             if p.device.startswith("/dev/ttyS") and desc in ("", "n/a") and hwid in ("", "n/a"):
                 continue
-            if "Oculus" in desc or "TH-D74" in desc:
+            if "Oculus" in desc or "Rift" in desc or "TH-D74" in desc:
                 continue
             seen_real.add(p.device)
             out.append({"device": p.device, "real": p.device, "description": desc})
@@ -82,7 +83,7 @@ def list_candidate_ports() -> list[dict]:
 def _open_probe_serial(port: str):
     import serial
 
-    s = serial.Serial(port=None, baudrate=115200, timeout=0.08, exclusive=True)
+    s = serial.Serial(port=None, baudrate=115200, timeout=0.08, write_timeout=0.15, exclusive=True)
     s.dtr = False
     s.rts = False
     s.port = port
@@ -186,6 +187,13 @@ def _probe_k6_on_serial(s, timeout: float = 0.5) -> dict | None:
             chip = "K6"
         raw_build = info.get("build_id") or b""
         build_hex = raw_build.hex() if isinstance(raw_build, (bytes, bytearray)) else str(info.get("build", ""))
+        radio_uid = ""
+        try:
+            cal = link.read(0xF000, 256)
+            if cal and set(cal) not in ({0x00}, {0xFF}):
+                radio_uid = f"k6-{hashlib.sha256(cal).hexdigest()[:12]}"
+        except (InstallError, OSError, ValueError):
+            pass
         return {
             "family": "k6",
             "family_label": "UV-K6",
@@ -193,6 +201,7 @@ def _probe_k6_on_serial(s, timeout: float = 0.5) -> dict | None:
             "build_id": build_hex,
             "protocol": proto,
             "chip": chip,
+            **({"radio_uid": radio_uid} if radio_uid else {}),
         }
     except (InstallError, OSError, ValueError):
         return None
@@ -301,13 +310,13 @@ def discover_radios(
     def _scan_one(cand: dict) -> dict | None:
         dev = cand["device"]
         real = cand["real"]
-        rid = stable_port_id(dev)
         info = busy.get(dev) or busy.get(real)
         if info is None:
             info = probe_port(dev, timeout=timeout)
         if not info:
             return None
-        default_name = f"{info['family_label']} ({rid.split(':')[0]})"
+        rid = info.get("radio_uid") or stable_port_id(dev)
+        default_name = f"{info['family_label']} ({rid.replace('k6-', '').split(':')[0]})"
         return {
             **info,
             "id": rid,

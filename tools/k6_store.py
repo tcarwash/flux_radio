@@ -804,7 +804,8 @@ def create_app(store: ModuleStore | None = None):
             return jsonify(error="Radio discovery is restricted to local Catalog clients"), 403
         from k6_radio_discovery import discover_radios
         busy = {}
-        managed = manager.status()
+        manager = app.config.get("rigctld_manager")
+        managed = manager.status() if manager is not None else {}
         if managed.get("state") in ("running", "starting", "stopping") and managed.get("port"):
             s = radio_settings()
             fam = s.get("radio_family", "k6")
