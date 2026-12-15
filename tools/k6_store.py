@@ -885,6 +885,84 @@ def create_app(store: ModuleStore | None = None):
         with _uv21_open_link(port) as link:
             return jsonify(link.virtual_key(key, long=is_long))
 
+    @app.get("/api/uv21/status")
+    def uv21_status():
+        if not coop_allowed():
+            return jsonify(error="Restricted to local Catalog clients"), 403
+        port = request.args.get("port", "").strip() or radio_settings().get("port", "")
+        if not port:
+            return jsonify(error="No UV-21 serial port selected"), 400
+        with _uv21_open_link(port) as link:
+            return jsonify(link.status())
+
+    def _pack_fpa1_colors(colors: list[str]) -> tuple[bytes, bytes]:
+        if not isinstance(colors, list) or len(colors) != 7:
+            raise ValueError("Expected 7 RGB hex colors")
+        raw14 = bytearray()
+        for c in colors:
+            s = str(c).strip().lstrip("#")
+            if len(s) != 6:
+                raise ValueError(f"Invalid hex color: {c}")
+            r, g, b = int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+            rgb565 = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+            raw14.extend(rgb565.to_bytes(2, "big"))
+        crc = 0
+        for byte in raw14:
+            crc ^= byte << 8
+            for _ in range(8):
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF if (crc & 0x8000) else (crc << 1) & 0xFFFF
+        return bytes(raw14), b"FPA1" + bytes(raw14) + crc.to_bytes(2, "big")
+
+    @app.post("/api/uv21/theme/preview")
+    def uv21_theme_preview():
+        ctx, err = _uv21_post_guard()
+        if err: return err
+        port, data = ctx
+        try:
+            raw14, fpa1 = _pack_fpa1_colors(data.get("colors"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        crc = int.from_bytes(fpa1[-2:], "big")
+        with _uv21_open_link(port) as link:
+            r = link.exchange(f"th set {raw14.hex()} {crc:04x}", r"th ok set|th bad .*", "th").group(0)
+        return jsonify(ok=r.startswith("th ok"), reply=r)
+
+    @app.post("/api/uv21/theme/reset")
+    def uv21_theme_reset():
+        ctx, err = _uv21_post_guard()
+        if err: return err
+        port, _ = ctx
+        with _uv21_open_link(port) as link:
+            r = link.exchange("th reset", r"th ok reset|th bad .*", "th").group(0)
+        return jsonify(ok=r.startswith("th ok"), reply=r)
+
+    @app.post("/api/uv21/theme/install")
+    def uv21_theme_install():
+        ctx, err = _uv21_post_guard()
+        if err: return err
+        port, data = ctx
+        slot_id = int(data.get("id", 16))
+        if not 10 <= slot_id < 240:
+            return jsonify(error="Theme slot id must be 10..239"), 400
+        try:
+            _, fpa1 = _pack_fpa1_colors(data.get("colors"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        import zlib
+        crc32 = zlib.crc32(fpa1) & 0xFFFFFFFF
+        def crc16_xmodem(buf):
+            c = 0
+            for b in buf:
+                c ^= b << 8
+                for _ in range(8):
+                    c = ((c << 1) ^ 0x1021) & 0xFFFF if (c & 0x8000) else (c << 1) & 0xFFFF
+            return c
+        with _uv21_open_link(port) as link:
+            link.exchange(f"um b {len(fpa1):04x}", r"um ok b", "um")
+            link.exchange(f"um w 0000 {fpa1.hex()} {crc16_xmodem(fpa1):04x}", r"um ok 0000", "um")
+            r = link.exchange(f"fs put {slot_id:02x} {crc32:08x}", r"fs ok put .*|fs bad .*", "fs").group(0)
+        return jsonify(ok=r.startswith("fs ok"), id=slot_id, reply=r)
+
     @app.get("/api/uv21/modules")
     def uv21_modules():
         if not coop_allowed():
@@ -1163,6 +1241,9 @@ def create_app(store: ModuleStore | None = None):
     @app.post("/profiles")
     def profiles():
         from k6_feature_packs import THEMES, DEFAULT_THEME, TX_PROFILES, DEFAULT_TX_PROFILE
+        from k6_targets import load_targets
+        all_targets = load_targets().get("targets", {})
+        uv21_targets = {k: v for k, v in all_targets.items() if k.startswith("uv21")}
         selected = request.form.getlist('pack')
         theme = request.form.get('theme', DEFAULT_THEME)
         theme_name = request.form.get('theme_name', '')
@@ -1174,14 +1255,16 @@ def create_app(store: ModuleStore | None = None):
         return render_template('profiles.html', choices=choices, result=result,
                                selected=selected, themes=THEMES, selected_theme=theme, selected_theme_name=theme_name,
                                saved_themes=saved_themes, matching_theme_index=matching_theme_index,
-                               tx_profiles=TX_PROFILES, selected_tx_profile=tx_profile, selected_iq=result.get('plan',{}).get('iq',False)), (200 if result['ok'] else 400)
+                               tx_profiles=TX_PROFILES, selected_tx_profile=tx_profile, selected_iq=result.get('plan',{}).get('iq',False),
+                               uv21_targets=uv21_targets), (200 if result['ok'] else 400)
 
     @app.get("/themes")
     def themes_page():
         from k6_feature_packs import THEMES, THEME_EDITOR_PRESETS
         return render_template('themes.html', themes=THEMES, theme_editor_presets=THEME_EDITOR_PRESETS,
                                theme_splash_logos=theme_splash_preview_logos(),
-                               theme_boot_splash=theme_boot_splash_bytes())
+                               theme_boot_splash=theme_boot_splash_bytes(),
+                               live_radio_token=session.setdefault("live_radio_token", secrets.token_urlsafe(32)))
 
     # Preserve the existing form endpoint name for templates and callers.
     app.add_url_rule('/profiles', endpoint='plan_profile', view_func=profiles, methods=['POST'])

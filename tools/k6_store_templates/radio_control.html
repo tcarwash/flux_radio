@@ -9,15 +9,89 @@
 </head>
 <body>
 {% with nav_section = 'control' %}{% include '_navbar.html' %}{% endwith %}
-<main class="layout control-shell" id="control-app" data-token="{{ live_radio_token }}" data-port="{{ radio_settings.port }}" data-allowed="{{ 'yes' if live_coop_allowed else 'no' }}">
+<main class="layout control-shell" id="control-app" data-token="{{ live_radio_token }}" data-port="{{ radio_settings.port }}" data-family="{{ radio_settings.radio_family or 'k6' }}" data-allowed="{{ 'yes' if live_coop_allowed else 'no' }}">
   <header class="control-heading">
-    <div><p class="eyebrow">LIVE SERIAL · K6</p><h1>Radio Control</h1><p class="summary">LCD, keypad, VFO and Hamlib from one place. No firmware changes.</p></div>
-    <span class="control-pill" id="connection-state" role="status">Not connected</span>
+    <div><p class="eyebrow">LIVE SERIAL · {{ 'UV-21 (RGB565)' if radio_settings.radio_family == 'uv21' else 'K6' }}</p><h1>Radio Control</h1><p class="summary">{% if radio_settings.radio_family == 'uv21' %}Live 128×160 RGB565 display, remote keypad, and NOR module launcher for UV-21.{% else %}LCD, keypad, VFO and Hamlib from one place. No firmware changes.{% endif %}</p></div>
+    <span class="control-pill" id="connection-state" role="status">{{ 'UV-21 Live' if radio_settings.radio_family == 'uv21' and radio_settings.port else 'Not connected' }}</span>
   </header>
   {% if not live_coop_allowed %}
   <div class="control-warning">Local access is required to control the radio. Remote clients need an explicitly enabled and authenticated deployment.</div>
   {% elif not radio_settings.port %}
   <div class="control-warning">Select a USB serial device in <a href="{{ url_for('settings_page') }}">Device settings</a> first.</div>
+  {% elif radio_settings.radio_family == 'uv21' %}
+  <div class="control-workspace">
+    <section class="control-panel lcd-panel" aria-label="UV-21 LCD and keypad">
+      <div class="control-panel-head"><div><p class="eyebrow">UV-21 DISPLAY (128×160 RGB565)</p><h2>Live LCD</h2></div><div class="control-actions"><button type="button" id="uv21-rc-refresh">Refresh screen</button><button type="button" id="uv21-rc-status" class="quiet">Read status</button></div></div>
+      <div class="control-lcd-bezel"><img id="uv21-rc-img" width="256" height="320" alt="Latest RGB565 screenshot from UV-21" style="image-rendering:pixelated;"><p id="uv21-rc-status-line" class="control-muted">Connecting to UV-21…</p></div>
+      <h3>Keypad</h3>
+      <div class="control-key-row" role="group" aria-label="Navigation buttons">
+        {% for key in ['MENU','UP','DOWN','EXIT','VM','AB'] %}<button type="button" class="uv21-rc-key" data-key="{{ key }}">{{ {'VM':'V/M','AB':'A/B'}[key] if key in ('VM','AB') else key }}</button>{% endfor %}
+      </div>
+      <div class="control-key-grid" role="group" aria-label="Numeric keypad">
+        {% for key in ['1','2','3','4','5','6','7','8','9','STAR','0','POUND'] %}<button type="button" class="uv21-rc-key" data-key="{{ key }}">{{ '*' if key == 'STAR' else '#' if key == 'POUND' else key }}</button>{% endfor %}
+      </div>
+    </section>
+    <section class="control-panel" aria-label="UV-21 NOR Modules">
+      <div class="control-panel-head"><div><p class="eyebrow">USER STORE · 0x160000</p><h2>Installed Modules</h2></div><button type="button" id="uv21-rc-mod-refresh">Refresh</button></div>
+      <div id="uv21-rc-mods" class="control-muted">Loading modules…</div>
+      <p class="control-help">Manage or install additional UV-21 builds and modules in <a href="{{ url_for('index') }}">Catalog</a> or <a href="{{ url_for('themes_page') }}">Theme editor</a>.</p>
+    </section>
+  </div>
+  <script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var app = document.getElementById('control-app');
+    var token = app.dataset.token;
+    var port = app.dataset.port;
+    var img = document.getElementById('uv21-rc-img');
+    var stLine = document.getElementById('uv21-rc-status-line');
+    var pill = document.getElementById('connection-state');
+    var modsDiv = document.getElementById('uv21-rc-mods');
+    function snap() {
+      img.src = '/uv21/screenshot?port=' + encodeURIComponent(port) + '&t=' + Date.now();
+    }
+    async function refreshStatus() {
+      try {
+        var r = await fetch('/api/uv21/status?port=' + encodeURIComponent(port));
+        var d = await r.json();
+        if (d.error) { stLine.textContent = d.error; pill.textContent = 'Offline'; return; }
+        pill.textContent = 'Connected';
+        stLine.textContent = 'Build ' + d.build + ' · Arena ' + d.arena_bytes + ' B · Stack spare ' + d.stack_spare_bytes + ' B';
+      } catch (e) { stLine.textContent = String(e); pill.textContent = 'Error'; }
+    }
+    async function refreshMods() {
+      try {
+        var r = await fetch('/api/uv21/modules?port=' + encodeURIComponent(port));
+        var d = await r.json();
+        if (d.error) { modsDiv.textContent = d.error; return; }
+        if (!d.modules || !d.modules.length) { modsDiv.textContent = 'No installed modules in NOR user store.'; return; }
+        modsDiv.innerHTML = d.modules.map(function(m) {
+          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #233;">' +
+            '<span><code>id=' + m.id + '</code> · ' + m.kind + ' (' + m.len + ' B)</span>' +
+            '<button type="button" class="uv21-rc-run" data-id="' + m.id + '">Run</button></div>';
+        }).join('');
+        modsDiv.querySelectorAll('.uv21-rc-run').forEach(function(b) {
+          b.addEventListener('click', async function() {
+            var res = await fetch('/api/uv21/modules/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, port:port, id:Number(b.dataset.id)})});
+            var j = await res.json();
+            stLine.textContent = j.reply || j.error || 'Launched';
+          });
+        });
+      } catch (e) { modsDiv.textContent = String(e); }
+    }
+    document.getElementById('uv21-rc-refresh').addEventListener('click', snap);
+    document.getElementById('uv21-rc-status').addEventListener('click', refreshStatus);
+    document.getElementById('uv21-rc-mod-refresh').addEventListener('click', refreshMods);
+    document.querySelectorAll('.uv21-rc-key').forEach(function(b) {
+      b.addEventListener('click', async function() {
+        await fetch('/api/uv21/key', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, port:port, key:b.dataset.key})});
+        setTimeout(snap, 180);
+      });
+    });
+    snap();
+    refreshStatus();
+    refreshMods();
+  });
+  </script>
   {% else %}
   <div class="control-activity" id="control-activity" role="status" aria-live="polite"><span class="radio-spinner" id="control-spinner" hidden aria-hidden="true"></span><span id="control-activity-text">No radio request in progress</span></div>
   <div class="control-workspace">

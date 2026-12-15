@@ -77,3 +77,47 @@ def test_uv21_area_and_companion_bridge(tmp_path):
     bridge = k6_companion.UV21Bridge("/dev/null")
     assert bridge.family == "uv21"
     assert bridge.device == "/dev/null"
+
+
+def test_catalog_reconfigures_tabs_for_active_uv21(tmp_path):
+    app = k6_store.create_app()
+    app.config["TESTING"] = True
+    app.config["device_settings_path"] = tmp_path / "device-settings.json"
+    client = app.test_client()
+
+    # Select a UV-21 radio as active
+    r_sel = client.post(
+        "/api/radios/select",
+        json={"port": "/dev/ttyACM1", "family": "uv21", "id": "e6af84bd:04"},
+    )
+    assert r_sel.status_code == 200
+
+    # Radio Control reconfigures for UV-21 RGB565 live mode
+    r_ctrl = client.get("/control")
+    assert r_ctrl.status_code == 200
+    assert b"UV-21 DISPLAY" in r_ctrl.data
+    assert b"rigctld" not in r_ctrl.data
+
+    # Theme Editor reconfigures for UV-21 7-role RGB565 color palettes
+    r_thm = client.get("/themes")
+    assert r_thm.status_code == 200
+    assert b"UV-21 RGB565 Palette Editor" in r_thm.data
+
+    # Firmware Builder reconfigures for UV-21 targets
+    r_prof = client.get("/profiles")
+    assert r_prof.status_code == 200
+    assert b"UV-21 TARGETS" in r_prof.data
+    assert b"uv21-slim" in r_prof.data
+
+    # Memories shows UV-21 capability notice
+    r_mem = client.get("/memories")
+    assert r_mem.status_code == 200
+    assert b"K6-only" in r_mem.data
+
+    # UV-21 theme preview & install enforce CSRF and validate hex colors
+    with client.session_transaction() as sess:
+        token = sess["live_radio_token"]
+    r_bad = client.post("/api/uv21/theme/preview", json={"token": token, "colors": ["#000000"]})
+    assert r_bad.status_code == 400
+    r_no_csrf = client.post("/api/uv21/theme/install", json={"colors": ["#000000"] * 7})
+    assert r_no_csrf.status_code == 403

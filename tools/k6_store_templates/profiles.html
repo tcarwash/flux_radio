@@ -2,8 +2,39 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Feature packs · Flux</title><link rel="stylesheet" href="{{ url_for('static', filename='store.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='builder.css') }}"></head>
 <body>{% with nav_section = 'profiles' %}{% include '_navbar.html' %}{% endwith %}
-<main class="layout detail-layout profile-workspace"><p class="eyebrow">FIRMWARE PROFILE PLANNER</p><div class="detail-title"><div><h1>Build your radio</h1><p class="summary">Choose optional packs. Base and live installation are included. APRS modules need no extra pack.</p></div></div>
+<main class="layout detail-layout profile-workspace"><p class="eyebrow">FIRMWARE PROFILE PLANNER · {{ 'UV-21 (AT32F421)' if radio_settings.radio_family == 'uv21' else 'K6' }}</p><div class="detail-title"><div><h1>Build your radio</h1><p class="summary">{% if radio_settings.radio_family == 'uv21' %}Choose a UV-21 firmware target (modular Slim or all-in-one Generic) and starting band profile.{% else %}Choose optional packs. Base and live installation are included. APRS modules need no extra pack.{% endif %}</p></div></div>
 {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endwith %}
+{% if radio_settings.radio_family == 'uv21' %}
+<section class="panel builder-panel">
+  <div class="section-heading"><div><p class="eyebrow">UV-21 TARGETS</p><h2>Build UV-21 Firmware</h2></div></div>
+  <div class="slot-table-wrap">
+    <table class="slot-table">
+      <thead><tr><th>Target</th><th>Description</th><th>Flash Limit</th><th>Build</th></tr></thead>
+      <tbody>
+        {% for tid, spec in (uv21_targets or {}).items() %}
+        <tr>
+          <td><code>{{ tid }}</code></td>
+          <td>{{ spec.display_name }}</td>
+          <td>{{ spec.flash_limit_bytes or '—' }} B</td>
+          <td>
+            <form method="post" action="{{ url_for('uv21_build_target') }}">
+              <input type="hidden" name="target" value="{{ tid }}">
+              <select name="tx_profile" aria-label="Transmit band profile">
+                {% for pid, pinfo in tx_profiles.items() %}
+                <option value="{{ pid }}"{% if pid == selected_tx_profile %} selected{% endif %}>{{ pinfo.name }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit">Build {{ tid }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="radio-note">Use <code>uv21-slim</code> for modular NOR storage (<code>EXPLORE</code> &amp; <code>SURF</code> in <code>0x160000</code>), or <code>uv21-generic</code> for built-in all-in-one firmware. Manage installed modules in <a href="{{ url_for('uv21_area') }}">UV-21 / Other</a> or <a href="{{ url_for('radio_control') }}">Radio Control</a>.</p>
+</section>
+{% else %}
 {% set themes = themes|default({'flux': {'name': 'Flux', 'description': 'Default status layout with top bar and side indicator.'}, 'classic': {'name': 'Classic', 'description': 'Arrow-guided layout familiar from earlier firmware.'}, 'minimal': {'name': 'Minimal', 'description': 'Compact rail-only layout with essential VFO readout.'}}, true) %}
 {% set selected_theme = selected_theme|default('flux') %}
 <section class="panel builder-panel">
@@ -87,4 +118,5 @@
 {% if result %}<section class="panel" id="fallback-result"><div class="section-heading"><div><p class="eyebrow">RESOLVED PROFILE</p><h2>{{ 'Plan unavailable' if not result.ok else ('Size unverified' if result.estimate.unknown_packs else ('Estimated over budget' if not result.estimate.allowed else 'Reference within budget')) }}</h2></div></div>
 {% if result.ok %}{% if result.plan.theme %}<p class="radio-note"><strong>Theme:</strong> {{ result.plan.theme }}</p>{% endif %}<p class="radio-note"><strong>Packs:</strong> {{ result.plan.packs|join(' + ') }}</p><p class="radio-note"><strong>Capabilities:</strong> {{ result.plan.capabilities|join(', ') }}</p><p class="radio-note"><strong>Modules:</strong> {{ result.plan.modules|join(', ') }}</p><p class="radio-note"><strong>Estimated flash:</strong> {{ '{:,}'.format(result.estimate.used) }} / {{ '{:,}'.format(result.estimate.limit) }} bytes{% if not result.estimate.allowed and not result.estimate.unknown_packs %} · estimated over budget by {{ '{:,}'.format(-result.estimate.remaining) }} bytes{% endif %}</p>{% if result.estimate.base_target_over %}<p class="radio-note">This Base image is {{ '{:,}'.format(result.estimate.base_target_over_by) }} bytes above the 96 KiB Base design goal.</p>{% endif %}{% if result.estimate.unknown_packs %}<p class="radio-note">No estimate is available for: {{ result.estimate.unknown_packs|join(', ') }}.</p>{% endif %}<details class="readme"><summary>Show exact build gates</summary><pre>{{ result.gates|tojson(indent=2) }}</pre></details>{% if result.estimate.allowed %}<p class="radio-note">To build on this host, run <code>python3 tools/k6.py build {{ result.plan.packs|reject('equalto','base')|join(' ') or 'base' }} --tx-profile {{ result.plan.tx_profile }} --theme {{ result.plan.theme }}</code>. The estimate is approximate; a linked build is checked against the exact budget.</p>{% else %}<p class="radio-note">You can still build this profile. The compiler will enforce the exact 120 KiB application limit.</p>{% endif %}{% else %}<pre class="install-result failed">{{ result.error }}</pre>{% endif %}</section>{% endif %}
 <section class="panel notice"><strong>Safety:</strong> Pack planning is read-only. The current unkeyed firmware cannot install modules, and feature-pack installation remains blocked pending independent compatibility attestation.</section>
+{% endif %}
 </main><script src="{{ url_for('static', filename='builder.js') }}" defer></script></body></html>
