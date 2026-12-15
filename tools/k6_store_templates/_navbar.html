@@ -3,7 +3,7 @@
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">F</span> Flux <span>Catalog</span></a>
   <nav class="top-actions" aria-label="Main navigation">
-    {% for section, endpoint, label in [('catalog', 'index', 'Catalog'), ('profiles', 'profiles', 'Feature packs'), ('themes', 'themes_page', 'Theme editor'), ('memories', 'memories_page', 'Memories'), ('control', 'radio_control', 'Radio Control'), ('guide', 'button_guide', 'Buttons'), ('radio', 'radio', 'My radio'), ('uv21', 'uv21_area', 'UV-21 / Other'), ('settings', 'settings_page', 'Device settings')] %}
+    {% for section, endpoint, label in [('catalog', 'index', 'Catalog'), ('profiles', 'profiles', 'Feature packs'), ('themes', 'themes_page', 'Theme editor'), ('memories', 'memories_page', 'Memories'), ('control', 'radio_control', 'Radio Control'), ('guide', 'button_guide', 'Buttons'), ('radio', 'radio', 'My radio'), ('settings', 'settings_page', 'Device settings')] %}
       <a href="{{ url_for(endpoint, build=device_build) if section == 'settings' else url_for(endpoint) }}{% if section == 'catalog' %}#catalog{% endif %}"{% if nav_section == section %} aria-current="{{ 'page' if request.endpoint == endpoint else 'location' }}"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
@@ -12,14 +12,49 @@
 {% if nav_section != 'settings' %}
 <div class="connection-strip">
   {% if radio_settings.port %}
-    <span>{% if radio_settings.radio_name %}<strong>{{ radio_settings.radio_name }}</strong> · {% endif %}{{ 'UV-21' if radio_settings.radio_family == 'uv21' else 'K6' }} · <code>{{ radio_settings.port }}</code></span>
-    <a href="{{ url_for('settings_page', build=device_build) }}">Change / name radio</a>
-  {% elif radio_settings.saved_port %}
-    <span>Last used: <code>{{ radio_settings.saved_port }}</code> · USB device names may change.</span>
-    <a href="{{ url_for('settings_page', build=device_build) }}">Confirm serial device</a>
+    <span>{% if radio_settings.radio_name %}<strong>{{ radio_settings.radio_name }}</strong> · {% endif %}{{ 'UV-21' if radio_settings.radio_family == 'uv21' else 'K6' }}</span>
   {% else %}
-    <span>Getting started? Select your programming cable before using radio tools.</span>
-    <a href="{{ url_for('settings_page', build=device_build) }}">Set serial device</a>
+    <span>No radio selected — plug in your radio and scan:</span>
   {% endif %}
+  <span style="display:inline-flex;gap:6px;align-items:center;margin-left:auto;">
+    <select id="nav-radio-select" aria-label="Switch active radio" hidden></select>
+    <button type="button" id="nav-radio-scan" class="quiet" style="padding:3px 10px;font-size:12px;">Scan radios</button>
+  </span>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var scanBtn = document.getElementById('nav-radio-scan');
+  var sel = document.getElementById('nav-radio-select');
+  if (!scanBtn || !sel) return;
+  async function scan() {
+    scanBtn.disabled = true; scanBtn.textContent = 'Scanning…';
+    try {
+      var r = await fetch('/api/radios/discover');
+      var d = await r.json();
+      var radios = d.radios || [];
+      sel.innerHTML = '';
+      if (!radios.length) { sel.hidden = true; scanBtn.textContent = 'No radios found'; return; }
+      var opt0 = document.createElement('option');
+      opt0.value = ''; opt0.textContent = 'Switch radio (' + radios.length + ')…';
+      sel.appendChild(opt0);
+      radios.forEach(function(item) {
+        var o = document.createElement('option');
+        o.value = JSON.stringify({port:item.port, family:item.family, id:item.id, chip:item.chip, protocol:item.protocol});
+        o.textContent = (item.custom_name || item.name) + ' · ' + item.family_label;
+        if (item.port === {{ radio_settings.port|tojson }}) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.hidden = false;
+      scanBtn.textContent = 'Rescan';
+    } catch (_) { scanBtn.textContent = 'Scan failed'; }
+    finally { scanBtn.disabled = false; }
+  }
+  scanBtn.addEventListener('click', scan);
+  sel.addEventListener('change', async function() {
+    if (!sel.value) return;
+    await fetch('/api/radios/select', {method:'POST', headers:{'Content-Type':'application/json'}, body:sel.value});
+    window.location.reload();
+  });
+});
+</script>
 {% endif %}

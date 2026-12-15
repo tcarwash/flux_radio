@@ -20,60 +20,24 @@
 
     <section class="panel radio-connect session-settings" aria-label="Auto-detect plugged-in radios">
       <div class="section-heading"><div><p class="eyebrow">AUTO-DETECT</p><h2>Plugged-in radios</h2></div><button type="button" id="radio-discover-btn">Scan plugged-in radios</button></div>
-      <p class="summary">Automatically detects connected K6 (FD6818 / FD6818B treated identically) and UV-21 radios, and lets you assign friendly names.</p>
-      <p id="radio-discover-status" role="status">Click scan to probe connected USB serial cables.</p>
+      <p class="summary">Plug in your K6 or UV-21 and pick it below. No serial port guesswork required; you can also assign friendly names.</p>
+      <p id="radio-discover-status" role="status">Scanning plugged-in USB radios…</p>
       <div id="radio-discover-list"></div>
     </section>
 
     <section class="panel radio-connect session-settings">
-      <div class="section-heading"><div><p class="eyebrow">K6 PROGRAMMING CABLE</p><h2>Connection defaults</h2></div></div>
-      <form method="post" action="{{ url_for('save_settings') }}" class="settings-form">
-        {% if return_job %}<input type="hidden" name="build" value="{{ return_job }}">{% endif %}
-        <label>USB serial device<input name="port" value="{{ settings.port or settings.saved_port }}" list="serial-devices" placeholder="/dev/ttyUSB0 or COM5" required autocomplete="off"><datalist id="serial-devices">{% for device in devices %}<option value="{{ device.device }}">{{ device.description }}</option>{% endfor %}</datalist><small>Choose a detected port or enter its path (Linux) or COM number (Windows). Detection does not identify your radio. {% if settings.saved_port %}Last used: {{ settings.saved_port }}. Verify it is still correct.{% endif %}</small></label>
-        <label>Module signing key file<input name="key_file" value="{{ settings.key_file }}" placeholder="~/.config/flux/k6-mod.key" autocomplete="off"><small>Optional. Leave blank to use the installer's configured default key.</small></label>
-        <label>Remember serial device<select name="remember_port"><option value="yes">Remember for next use</option><option value="no">This session only</option></select><small>Next session will require confirmation before any radio operation.</small></label>
-        <button type="submit">Confirm serial device <span>→</span></button>
-      </form>
+      <details>
+        <summary>Advanced: manual serial port override</summary>
+        <form method="post" action="{{ url_for('save_settings') }}" class="settings-form" style="margin-top:12px;">
+          {% if return_job %}<input type="hidden" name="build" value="{{ return_job }}">{% endif %}
+          <label>USB serial device<input name="port" value="{{ settings.port or settings.saved_port }}" list="serial-devices" placeholder="/dev/ttyUSB0 or COM5" required autocomplete="off"><datalist id="serial-devices">{% for device in devices %}<option value="{{ device.device }}">{{ device.description }}</option>{% endfor %}</datalist></label>
+          <label>Remember serial device<select name="remember_port"><option value="yes">Remember for next use</option><option value="no">This session only</option></select></label>
+          <button type="submit">Use manual port <span>→</span></button>
+        </form>
+      </details>
     </section>
-    <section class="panel radio-connect session-settings" aria-label="Optional RTL-SDR receiver">
-      <p class="eyebrow">OPTIONAL RECEIVER</p><h2>RTL-SDR</h2>
-      <p class="summary">Receiver discovery happens only on request and never opens or tunes a device.</p>
-      <button type="button" class="quiet" id="sdr-discover">Discover RTL-SDR devices</button>
-      <p id="sdr-discovery-status" role="status">No USB scan requested.</p>
-      <form id="sdr-settings-form" class="settings-form">
-        <label>Device index<input id="sdr-device-index" name="index" type="number" min="0" max="15" value="{{ sdr.index }}" list="sdr-index-list" required>
-          <datalist id="sdr-index-list"></datalist><small>Indexes may change after reconnecting USB.</small></label>
-        <label><input id="sdr-enabled" name="enabled" type="checkbox" value="yes"{% if sdr.enabled %} checked{% endif %}> Enable optional receiver selection</label>
-        <label>Remember selection<select name="remember"><option value="no">Session only</option><option value="yes"{% if sdr.saved %} selected{% endif %}>Remember on this computer</option></select></label>
-        <button type="submit" id="sdr-settings-save">Save RTL-SDR selection</button>
-        <p id="sdr-settings-status" role="status">Configuration only; no capture started.</p>
-      </form>
-      <section class="session-settings" aria-label="Explicit short SDR capture">
-        <h3>Receive-only I/Q sample</h3>
-        <p class="summary">Optional and manual. Discover and enable a receiver above first, then capture a short I/Q sample. Nothing is recorded automatically. Another app (such as Sotto Monitor) may be using the device.</p>
-        <div class="settings-form" id="sdr-capture-controls">
-          <label>Center frequency (Hz)
-            <input id="sdr-capture-frequency" type="number" min="25000000" max="1700000000" step="1" value="443500000">
-          </label>
-          <label>Duration
-            <select id="sdr-capture-duration">
-              <option value="128">128 ms</option>
-              <option value="256" selected>256 ms</option>
-              <option value="512">512 ms</option>
-            </select>
-          </label>
-          <button type="button" class="quiet" id="sdr-capture-preview">Receive and inspect</button>
-          <button type="button" class="quiet" id="sdr-capture-download">Receive and download raw I/Q</button>
-          <p id="sdr-capture-status" role="status">Idle; no SDR opened. A saved receiver index alone is never permission to capture.</p>
-          <small>Uncalibrated uint8 interleaved I/Q at 1,024,000 complex samples/s. No RF transmission, radio serial access, or persistent server capture. Downloads can contain signals from nearby transmitters.</small>
-        </div>
-      </section>
-      <details><summary>CardLink, screenshots and inbox sync?</summary><p>The bounded receive-only I/Q capture is now available; CardLink decoding, screenshot-over-RF and inbox sync remain future integrations. An RTL-SDR cannot transmit or access an LCD image unless the radio separately transmits it.</p></details>
-    </section>
-    <section class="panel notice radio-capability"><strong>Key handling:</strong> the browser session stores the key-file path, never the key contents. The serial device path and an independently opted-in SDR index can be remembered; the key-file path is session-only.</section>
     <footer><span class="footer-brand"><span class="brand-mark">F</span> FLUX</span><span>Connection preferences stay on this computer.</span></footer>
   </main>
-<script src="{{ url_for('static', filename='sdr-device-settings.js') }}" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
   var btn = document.getElementById('radio-discover-btn');
@@ -111,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function() {
       });
     });
   }
-  btn.addEventListener('click', async function() {
+  async function scan() {
     status.textContent = 'Scanning USB serial ports…';
     try {
       var res = await fetch('/api/radios/discover');
@@ -121,7 +85,9 @@ document.addEventListener('DOMContentLoaded', function() {
         render(data.radios);
       } else { status.textContent = data.error || 'Scan failed'; }
     } catch (e) { status.textContent = 'Scan error: ' + e; }
-  });
+  }
+  btn.addEventListener('click', scan);
+  scan();
 });
 </script>
 </body>

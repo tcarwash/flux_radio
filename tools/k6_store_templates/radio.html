@@ -17,6 +17,61 @@
       {% if messages %}<section class="messages">{% for category, message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}</section>{% endif %}
     {% endwith %}
 
+    {% if radio_settings.radio_family == 'uv21' %}
+    <section class="panel" id="uv21-myradio-store">
+      <div class="section-heading"><div><p class="eyebrow">UV-21 USER STORE · 0x160000..0x1E0000</p><h2>Installed Modules &amp; Themes</h2></div>
+        <div style="display:flex;gap:8px;"><button type="button" id="uv21-mr-refresh">Refresh</button><button type="button" id="uv21-mr-format">Format User Store</button></div>
+      </div>
+      {% if radio_settings.port %}
+      <p class="radio-note">Install built <code>uv21-slim</code> modules:
+        <button type="button" class="uv21-mr-install" data-name="explore">Install EXPLORE</button>
+        <button type="button" class="uv21-mr-install" data-name="surf">Install SURF</button>
+      </p>
+      <p id="uv21-mr-status" class="radio-note" role="status"></p>
+      <div class="slot-table-wrap"><table class="slot-table"><thead><tr><th>ID</th><th>Kind</th><th>Bytes</th><th>Action</th></tr></thead><tbody id="uv21-mr-body"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+      <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        var token = {{ live_radio_token|tojson }};
+        var port = {{ radio_settings.port|tojson }};
+        var st = document.getElementById('uv21-mr-status');
+        var body = document.getElementById('uv21-mr-body');
+        async function load() {
+          st.textContent = 'Reading UV-21 user store...';
+          var r = await fetch('/api/uv21/modules?port=' + encodeURIComponent(port));
+          var d = await r.json();
+          if (d.error) { st.textContent = d.error; return; }
+          st.textContent = 'Build ' + (d.status && d.status.build || '?') + ' · Stack spare ' + (d.status && d.status.stack_spare_bytes || '?') + ' B';
+          if (!d.modules || !d.modules.length) { body.innerHTML = '<tr><td colspan="4">No installed items.</td></tr>'; return; }
+          body.innerHTML = d.modules.map(function(m) {
+            return '<tr><td><code>' + m.id + '</code></td><td>' + m.kind + '</td><td>' + m.len + '</td><td><button type="button" class="danger-button uv21-mr-rm" data-id="' + m.id + '">Remove</button></td></tr>';
+          }).join('');
+          body.querySelectorAll('.uv21-mr-rm').forEach(function(b) {
+            b.addEventListener('click', async function() {
+              await fetch('/api/uv21/modules/remove', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, port:port, id:Number(b.dataset.id)})});
+              load();
+            });
+          });
+        }
+        document.getElementById('uv21-mr-refresh').addEventListener('click', load);
+        document.getElementById('uv21-mr-format').addEventListener('click', async function() {
+          await fetch('/api/uv21/format', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, port:port})});
+          load();
+        });
+        document.querySelectorAll('.uv21-mr-install').forEach(function(b) {
+          b.addEventListener('click', async function() {
+            st.textContent = 'Installing ' + b.dataset.name + '...';
+            var r = await fetch('/api/uv21/modules/install', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:token, port:port, name:b.dataset.name})});
+            var j = await r.json();
+            st.textContent = j.reply || j.error || 'Installed';
+            load();
+          });
+        });
+        load();
+      });
+      </script>
+      {% else %}<p class="radio-note">Scan and select your UV-21 in <a href="{{ url_for('settings_page') }}">Device settings</a> or the top bar.</p>{% endif %}
+    </section>
+    {% else %}
     <section class="panel radio-connect">
       <div class="section-heading"><div><p class="eyebrow">DEVICE LIBRARY</p><h2>Read library</h2></div><span class="badge">Local USB serial</span></div>
       <p class="radio-note">Read installed modules and storage without rebooting. This reads the radio; it does not change anything.</p>
@@ -82,37 +137,11 @@
         {% if inventory.ok %}<details class="readme"><summary>Show radio status output</summary><pre>{{ inventory.output }}</pre></details>{% endif %}
       </section>
     {% endif %}
-    <section class="panel radio-cooperative" id="radio-cooperative" data-token="{{ live_radio_token }}">
-      <div class="section-heading"><div><p class="eyebrow">MODULE CONTROL</p><h2>Run and stop a module</h2></div></div>
-      <p class="radio-note">Stop requests require cooperative modules. A timeout does not confirm a stop.</p>
-      {% if not live_coop_allowed %}
-      <p class="radio-note">Module controls require local access or an explicitly enabled, authenticated remote deployment. <details class="readme"><summary>Advanced</summary><code>FLUX_CATALOG_COOP_ENABLED=0</code> disables local access; <code>FLUX_CATALOG_COOP_REMOTE=1</code> permits remote clients only behind separate access control.</details></p>
-      {% elif radio_settings.port %}
-      <div class="memory-actions">
-        <label for="coop-slot">Installed module
-          <select id="coop-slot">
-            <option value="">Choose a library module…</option>
-            {% if inventory and inventory.ok %}
-              {% for item in inventory.slots if item.kind == 'module' %}
-              <option value="{{ item.slot }}">Slot {{ '%02d'|format(item.slot) }} · {{ item.name or ('Module ' ~ item.slot) }}</option>
-              {% endfor %}
-            {% endif %}
-          </select>
-        </label>
-        <label for="coop-timeout">Timeout (seconds)<input id="coop-timeout" type="number" min="1" max="120" step="1" value="30"></label>
-      </div>
-      <p class="radio-note">Select an installed cooperative module. <details class="readme"><summary>Compatibility</summary>Requires a verified API-25 executable; keyed radios require authentication. A CRC does not establish trust.</details></p>
-      <label class="coop-ack"><input type="checkbox" id="coop-higher-ack"> I trust this native module, including possible RF transmission. Stop is cooperative.</label>
-      <div class="memory-actions"><button type="button" id="coop-start" disabled>Run selected module</button><button type="button" class="quiet" id="coop-stop" disabled>Request stop</button><button type="button" class="quiet" id="coop-recover" hidden>Recheck idle radio</button><span id="coop-phase" role="status" aria-live="polite">No module running</span></div>
-      <pre class="install-result" id="coop-output" aria-live="polite"></pre>
-      {% else %}<p class="radio-note">Select a serial port in <a href="{{ url_for('settings_page') }}">Device settings</a> before starting a module.</p>{% endif %}
-      <p class="radio-note">Closing this tab does not stop a module. If its state is unknown, recheck the radio.</p>
-    </section>
     <section class="panel notice radio-capability"><strong>Removal is permanent.</strong> Live removal keeps themes and protected data. <details class="readme"><summary>Advanced removal and recovery details</summary>Cable protocol 2 supports fixed module slots (0–8 and 16–31), verifies the slot type, erases and reads back the entire 16 KB slot. Themes require Designer protocol 4 for removal. If inventory was read in legacy mode, removal uses that mode and restarts the radio.</details></section>
+    {% endif %}
     <footer><span class="footer-brand"><span class="brand-mark">F</span> FLUX</span><span>Device status is read over your local programming cable.</span></footer>
   </main>
   <script src="{{ url_for('static', filename='radio.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='radio-coop.js') }}" defer></script>
   {% include '_radio_activity.html' %}
 </body>
 </html>
