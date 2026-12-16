@@ -1,0 +1,109 @@
+{
+  "scope": "offline clang -Oz Cortex-M0 objects, NOT firmware linked delta",
+  "notes": "No host vector remap implementation, modem API bridge, full linker/LTO or buffer allocation fit. All allocations must be declared and reserved by the host.",
+  "components": [
+    {
+      "name": "sample_service",
+      "source": "c/common/sample_service.c",
+      "object_text_bytes": 584,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
+    },
+    {
+      "name": "sample_capture",
+      "source": "c/common/sample_capture.c",
+      "object_text_bytes": 534,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
+    },
+    {
+      "name": "gp0_rx_stage",
+      "source": "c/k6/gp0_rx_stage.c",
+      "object_text_bytes": 372,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
+    },
+    {
+      "name": "sample_rx_resources",
+      "source": "c/k6/sample_rx_resources.c",
+      "object_text_bytes": 254,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
+    },
+    {
+      "name": "gp0_rx_pcm",
+      "source": "c/k6/gp0_rx_pcm.c",
+      "object_text_bytes": 920,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
+    },
+    {
+      "name": "sample_rx_mmio",
+      "source": "c/k6/sample_rx_mmio.c",
+      "object_text_bytes": 1664,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
+    },
+    {
+      "name": "sample_rx_backend",
+      "source": "c/k6/sample_rx_backend.c",
+      "object_text_bytes": 652,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
+    }
+  ],
+  "object_text_sum_bytes": 4980,
+  "state_and_buffer_bytes": {
+    "dma_ring": 1024,
+    "fsc_state": 100,
+    "grb_state": 464,
+    "pcm_queue": 640,
+    "staging_scratch": 160
+  },
+  "state_and_buffer_sum_bytes": 2388,
+  "reference_profiles": [
+    {
+      "packs": [
+        "base",
+        "data"
+      ],
+      "iq": false,
+      "reference_used_bytes": 104012,
+      "reference_headroom_bytes": 18868,
+      "reference_measured": true,
+      "object_text_sum_bytes": 4980,
+      "hypothetical_headroom_if_fully_resident": 13888,
+      "hypothetical_with_512B_safety": 13376
+    },
+    {
+      "packs": [
+        "base",
+        "scan",
+        "designer",
+        "data"
+      ],
+      "iq": false,
+      "reference_used_bytes": 119360,
+      "reference_headroom_bytes": 3520,
+      "reference_measured": true,
+      "object_text_sum_bytes": 4980,
+      "hypothetical_headroom_if_fully_resident": -1460,
+      "hypothetical_with_512B_safety": -1972
+    },
+    {
+      "packs": [
+        "base",
+        "scan",
+        "designer",
+        "data"
+      ],
+      "iq": true,
+      "reference_used_bytes": 122112,
+      "reference_headroom_bytes": 768,
+      "reference_measured": true,
+      "object_text_sum_bytes": 4980,
+      "hypothetical_headroom_if_fully_resident": -4212,
+      "hypothetical_with_512B_safety": -4724
+    }
+  ]
+}
