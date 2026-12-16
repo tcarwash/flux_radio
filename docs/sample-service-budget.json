@@ -17,6 +17,13 @@
       "object_bss_bytes": 0
     },
     {
+      "name": "sample_targets",
+      "source": "c/common/sample_targets.c",
+      "object_text_bytes": 260,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
+    },
+    {
       "name": "gp0_rx_stage",
       "source": "c/k6/gp0_rx_stage.c",
       "object_text_bytes": 372,
@@ -40,7 +47,7 @@
     {
       "name": "sample_rx_mmio",
       "source": "c/k6/sample_rx_mmio.c",
-      "object_text_bytes": 1664,
+      "object_text_bytes": 1828,
       "object_data_bytes": 0,
       "object_bss_bytes": 0
     },
@@ -50,9 +57,16 @@
       "object_text_bytes": 652,
       "object_data_bytes": 0,
       "object_bss_bytes": 0
+    },
+    {
+      "name": "sample_rx_target_bind",
+      "source": "c/k6/sample_rx_target_bind.c",
+      "object_text_bytes": 116,
+      "object_data_bytes": 0,
+      "object_bss_bytes": 0
     }
   ],
-  "object_text_sum_bytes": 4980,
+  "object_text_sum_bytes": 5520,
   "state_and_buffer_bytes": {
     "dma_ring": 1024,
     "fsc_state": 100,
@@ -71,9 +85,9 @@
       "reference_used_bytes": 104012,
       "reference_headroom_bytes": 18868,
       "reference_measured": true,
-      "object_text_sum_bytes": 4980,
-      "hypothetical_headroom_if_fully_resident": 13888,
-      "hypothetical_with_512B_safety": 13376
+      "object_text_sum_bytes": 5520,
+      "hypothetical_headroom_if_fully_resident": 13348,
+      "hypothetical_with_512B_safety": 12836
     },
     {
       "packs": [
@@ -86,9 +100,9 @@
       "reference_used_bytes": 119360,
       "reference_headroom_bytes": 3520,
       "reference_measured": true,
-      "object_text_sum_bytes": 4980,
-      "hypothetical_headroom_if_fully_resident": -1460,
-      "hypothetical_with_512B_safety": -1972
+      "object_text_sum_bytes": 5520,
+      "hypothetical_headroom_if_fully_resident": -2000,
+      "hypothetical_with_512B_safety": -2512
     },
     {
       "packs": [
@@ -101,9 +115,27 @@
       "reference_used_bytes": 122112,
       "reference_headroom_bytes": 768,
       "reference_measured": true,
-      "object_text_sum_bytes": 4980,
-      "hypothetical_headroom_if_fully_resident": -4212,
-      "hypothetical_with_512B_safety": -4724
+      "object_text_sum_bytes": 5520,
+      "hypothetical_headroom_if_fully_resident": -4752,
+      "hypothetical_with_512B_safety": -5264
+    }
+  ],
+  "other_target_reference_notes": [
+    {
+      "board": "orange FD6818 K6",
+      "source": "docs/flux-three-target-parity-20261211.md",
+      "reference_image_bytes": 114512,
+      "reference_ceiling_bytes": 122880,
+      "reference_headroom_bytes": 8368,
+      "note": "RX-only original-chip four-pack; same CPU family but no service linked/qualified"
+    },
+    {
+      "board": "UV-21 v4",
+      "source": "docs/flux-three-target-parity-20261211.md",
+      "reference_image_bytes": 44052,
+      "reference_ceiling_bytes": 61440,
+      "reference_headroom_bytes": 17388,
+      "note": "Different MCU/ABI. ARM M0 object bytes cannot be used as UV-21 linked delta; on-MCU RX AF unavailable."
     }
   ]
 }

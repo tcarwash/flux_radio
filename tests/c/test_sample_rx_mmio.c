@@ -60,8 +60,10 @@ static int rf_read(void *p,uint8_t reg,uint16_t *v){
  return -1;
 }
 static int rf_write(void *p,uint8_t reg,uint16_t v){
- mock *m=p;if(m->rf_fail||reg!=0x34)return -1;
- m->rf34=v;return 0;
+ mock *m=p;if(m->rf_fail)return -1;
+ if(reg==0x33){m->rf33=v;return 0;}
+ if(reg==0x34){m->rf34=v;return 0;}
+ return -1;
 }
 static int rx_permitted(void *p){return ((mock*)p)->rx;}
 static int claim_vector(void *p,uint32_t handler){
@@ -82,12 +84,12 @@ static const rxm_io IO={read32,write32,rf_read,rf_write,
                       rx_permitted,claim_vector,release_vector};
 static void init(mock *m) {
  *m=(mock){0};
- m->ahb=0x00040000u;m->apb=0x00000001u;m->rx=1;m->rf34=0x12a0u;
+ m->ahb=0x00040000u;m->apb=0x00000001u;m->rx=1;m->rf33=0xd300u;m->rf34=0x12a0u;
 }
 static void check_clean(const mock *m){
  assert(m->ahb==0x00040000u&&m->apb==1);
  assert(m->ccr==0&&m->ndtr==0&&m->par==0&&m->mar==0);
- assert(m->rf34==0x12a0u&&!m->vector&&!(m->iser&RXM_IRQ9));
+ assert(m->rf34==0x12a0u&&m->rf33==0xd300u&&!m->vector&&!(m->iser&RXM_IRQ9));
 }
 int main(void){
  mock m;rxm_host h;srx_lease lease={0};
@@ -95,7 +97,7 @@ int main(void){
  assert(rxm_init(&h,&IO,&m,0x20002000u,0x08010001u)==0);
  assert(srx_open(&lease,&RXM_RESOURCES,&h)==0&&lease.held==31);
  assert((m.apb&RXM_TIM17_EN)&&m.vector);
- assert(m.rf34==0x12adu&&m.par==RXM_GPIOB_IDR&&m.mar==0x20002000u);
+ assert(m.rf33==0xd200u&&m.rf34==0x12adu&&m.par==RXM_GPIOB_IDR&&m.mar==0x20002000u);
  assert(m.ndtr==1024&&m.ccr==RXM_DMA_CCR_RUN);
  assert((m.iser&RXM_IRQ9)!=0);
  m.flags_acks=0;m.isr=GRX_HT;m.ndtr=512;
@@ -114,9 +116,7 @@ int main(void){
  m.apb&=~RXM_TIM17_EN;
  m.gpio|=3u<<2;
  assert(srx_open(&lease,&RXM_RESOURCES,&h)==SRX_BUSY);
- m.gpio=0;m.rf33=0x100;
- assert(srx_open(&lease,&RXM_RESOURCES,&h)==SRX_BUSY);
- m.rf33=0;m.ccr=1;m.ahb|=RXM_DMA_EN;
+ m.gpio=0;m.ccr=1;m.ahb|=RXM_DMA_EN;
  assert(srx_open(&lease,&RXM_RESOURCES,&h)==SRX_BUSY);
  assert(m.ccr==1&&m.ahb&RXM_DMA_EN&&!lease.held);
  m.ccr=0;m.ahb&=~RXM_DMA_EN;

@@ -39,9 +39,9 @@ typedef struct {
   const rxm_io *io;
   void *ctx;
   uint32_t dma_addr,handler,old_ahb,old_apb2;
-  uint16_t old_route;
+  uint16_t old_route,old_gate;
   uint8_t vector_claimed;
-  uint8_t gp0_changed;
+  uint8_t gp0_changed,gate_changed;
   uint8_t dma_started;
 } rxm_host;
 /* dma_addr must designate a dedicated, aligned and live 1024-byte buffer.

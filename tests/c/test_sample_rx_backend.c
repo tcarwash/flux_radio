@@ -2,7 +2,11 @@
 #define main rxm_prior_selftest
 #include "test_sample_rx_mmio.c"
 #undef main
-#include "sample_rx_backend.h"
+#include "sample_rx_target_bind.h"
+#ifndef GRB_TEST_BOARD
+#define GRB_TEST_BOARD FST_K6_FD6818B
+#define GRB_TEST_CHIP FST_CHIP_FD6818B
+#endif
 static unsigned locks,unlocks,halts,masked;
 static uint32_t irq_lock(void *ctx){
  (void)ctx;locks++;uint32_t old=masked;masked=1;return old;
@@ -20,8 +24,11 @@ int main(void){
  grb_backend backend={0};fsc_capture capture={0};
  fss_config cfg={8000,80,FSS_PCM16,GRP_SOURCE};
  int16_t q[320],scratch[80],out[80];fss_block blk;uint32_t token=0;
- assert(grb_init(&backend,&PLAT,&IO,&m,0x20002000,raw,0x08010001,89000)==0);
+ assert(grb_init_target(&backend,&PLAT,&IO,&m,
+                         GRB_TEST_BOARD,GRB_TEST_CHIP,1,
+                         0x20002000,raw,0x08010001,89000)==0);
  assert(fsc_open(&capture,&GRB_CAPTURE_OPS,&backend,7,&cfg,q,320,4,&token)==0);
+ assert(m.rf33==0xd200u&&m.rf34==0x12adu);
  unsigned blocks=0,phase=0,tick=0;
  static const int8_t wave[5]={0,48,30,-30,-48};
 #ifdef GRB_TARGET_TEST

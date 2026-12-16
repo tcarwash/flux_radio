@@ -13,22 +13,30 @@ K=ROOT/"c/k6"
 F=ROOT/"tests/c"
 SOURCES=[
  str(C/"sample_service.c"),str(C/"sample_capture.c"),
+ str(C/"sample_targets.c"),
  str(K/"gp0_rx_stage.c"),str(K/"gp0_rx_pcm.c"),
  str(K/"sample_rx_resources.c"),str(K/"sample_rx_mmio.c"),
- str(K/"sample_rx_backend.c"),
+ str(K/"sample_rx_backend.c"),str(K/"sample_rx_target_bind.c"),
  str(F/"test_sample_rx_backend.c")
 ]
 
+@pytest.mark.parametrize("board,chip",[
+    ("FST_K6_FD6818B","FST_CHIP_FD6818B"),
+    ("FST_K6_ORANGE_FD6818","FST_CHIP_FD6818")])
 @pytest.mark.skipif(CC is None,reason="clang needed")
-def test_integrated_backend_native(tmp_path):
+def test_integrated_backend_native(tmp_path,board,chip):
     out=tmp_path/"rx-model"
     subprocess.run([CC,"-std=c11","-Wall","-Wextra","-Werror",
                     "-fsanitize=address,undefined",
+                    "-DGRB_TEST_BOARD="+board,"-DGRB_TEST_CHIP="+chip,
                     "-I",str(C),"-I",str(K),*SOURCES,"-o",str(out)],check=True)
     subprocess.run([str(out)],check=True)
 
+@pytest.mark.parametrize("board,chip",[
+    ("FST_K6_FD6818B","FST_CHIP_FD6818B"),
+    ("FST_K6_ORANGE_FD6818","FST_CHIP_FD6818")])
 @pytest.mark.skipif(CC is None or not shutil.which("ld.lld"),reason="ARM toolchain needed")
-def test_integrated_backend_thumb(tmp_path):
+def test_integrated_backend_thumb(tmp_path,board,chip):
     from unicorn import Uc,UC_ARCH_ARM,UC_MODE_THUMB,UC_MODE_MCLASS
     from unicorn.arm_const import UC_ARM_REG_SP,UC_ARM_REG_LR,UC_ARM_REG_R0,UC_ARM_REG_PC
     from elftools.elf.elffile import ELFFile
@@ -36,6 +44,7 @@ def test_integrated_backend_thumb(tmp_path):
     subprocess.run([CC,"--target=arm-none-eabi","-mcpu=cortex-m0",
                     "-mthumb","-Oz","-ffreestanding","-fno-builtin",
                     "-nostdlib","-fuse-ld=lld","-DRXM_TARGET_TEST",
+                    "-DGRB_TEST_BOARD="+board,"-DGRB_TEST_CHIP="+chip,
                     "-DGRB_TARGET_TEST","-I",str(C),"-I",str(K),
                     *SOURCES,str(F/"sample_capture_target_runtime.c"),
                     "-Wl,-Ttext=0x10000,-e,main","-o",str(elf)],check=True)

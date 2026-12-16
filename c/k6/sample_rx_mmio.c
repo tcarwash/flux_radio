@@ -13,7 +13,7 @@ int rxm_init(rxm_host *h,const rxm_io *io,void *ctx,
     (dma_addr&3u)||dma_addr<0x20001028u||
     dma_addr>0x20005bf0u||!(handler&1u))return SRX_INVALID;
  h->io=io;h->ctx=ctx;h->dma_addr=dma_addr;h->handler=handler;
- h->vector_claimed=0;h->gp0_changed=0;h->dma_started=0;
+ h->vector_claimed=0;h->gp0_changed=0;h->gate_changed=0;h->dma_started=0;
  return SRX_OK;
 }
 static int dma_free(rxm_host *h);
@@ -25,7 +25,9 @@ static int preflight(rxm_host *h) {
     rd(h,RXM_RCC_AHB,&ahb))return SRX_IO;
  if((apb&RXM_TIM17_EN)||(mode&(3u<<2)))return SRX_BUSY;
  if(h->io->rf_read(h->ctx,0x33u,&gate))return SRX_IO;
- if(gate&0x100u)return SRX_BUSY;
+ /* REG33 bit8 = 1 disables GP0 output on both documented K6
+  * variants. We will enable GP0 and restore the full old word later.
+  * Do not reject normal 0xD300 idle state. */
  /* Active DMA always requires an enabled DMA AHB clock. Detect other
   * channel owners before modifying any clock/register state. */
  return (ahb&RXM_DMA_EN)?dma_free(h):SRX_OK;
@@ -58,13 +60,23 @@ static int claim(void *ctx,unsigned res){
   return SRX_OK;
  }
  if(res==SRX_ROUTE){
-  if(h->io->rf_read(h->ctx,0x34u,&h->old_route))return SRX_IO;
+  if(h->io->rf_read(h->ctx,0x33u,&h->old_gate)||
+     h->io->rf_read(h->ctx,0x34u,&h->old_route))return SRX_IO;
+  /* Route write order matches existing physical GP0 module:
+   * enable GP0 (REG33[8]=0), then select IF source code 13. */
+  h->gate_changed=1;
+  if(h->io->rf_write(h->ctx,0x33u,(uint16_t)(h->old_gate&~0x0100u)))
+      return SRX_QUARANTINED;
+  uint16_t check;
+  if(h->io->rf_read(h->ctx,0x33u,&check)||
+     check!=(uint16_t)(h->old_gate&~0x0100u))
+      return SRX_QUARANTINED;
   h->gp0_changed=1;
   if(h->io->rf_write(h->ctx,0x34u,
         (uint16_t)((h->old_route&0xfff0u)|13u)))return SRX_QUARANTINED;
-  uint16_t check;
   if(h->io->rf_read(h->ctx,0x34u,&check)||
-     (check&0x000fu)!=13u)return SRX_QUARANTINED;
+     check!=(uint16_t)((h->old_route&0xfff0u)|13u))
+      return SRX_QUARANTINED;
   return SRX_OK;
  }
  if(res==SRX_VECTOR){
@@ -127,6 +139,13 @@ static int release(void *ctx,unsigned res){
    if(h->io->rf_read(h->ctx,0x34u,&check)||
       check!=h->old_route)return SRX_IO;
    h->gp0_changed=0;
+  }
+  if(h->gate_changed){
+   if(h->io->rf_write(h->ctx,0x33u,h->old_gate))return SRX_IO;
+   uint16_t check;
+   if(h->io->rf_read(h->ctx,0x33u,&check)||
+      check!=h->old_gate)return SRX_IO;
+   h->gate_changed=0;
   }
   return SRX_OK;
  }
