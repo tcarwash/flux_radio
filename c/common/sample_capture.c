@@ -14,6 +14,11 @@ int fsc_open(fsc_capture *c,const fsc_ops *ops,void *ctx,uint32_t owner,
     int r=fss_start(&c->queue,owner,cfg,storage,words,slots,&token);
     if(r) return r;
     r=ops->open(ctx,cfg);
+    if(r==FSC_QUARANTINED) {
+        c->ops=ops;c->ctx=ctx;c->state=FSC_FAULT;c->last_error=r;
+        *lease=token;
+        return r;
+    }
     if(r!=FSS_OK) {
         fss_stop(&c->queue,token);
         c->last_error=r<0?r:FSC_IO;

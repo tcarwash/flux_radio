@@ -3,8 +3,9 @@
 #define FLUX_SAMPLE_CAPTURE_H
 #include "sample_service.h"
 enum { FSC_IDLE=0, FSC_RUNNING=1, FSC_FAULT=2 };
-enum { FSC_IO=-6, FSC_DENIED=-7 };
-/* Backend callbacks are foreground-only. open must rollback on failure;
+enum { FSC_IO=-6, FSC_DENIED=-7, FSC_QUARANTINED=-8 };
+/* Backend callbacks are foreground-only. open must rollback on failure, or return FSC_QUARANTINED
+ * if cleanup cannot be verified (owner and storage then remain leased);
  * close must synchronously quiesce acquisition before returning OK.
  * poll returns EMPTY, OK (one complete block), or a negative fatal error.
  * No interrupt may write into the service queue. */
@@ -20,6 +21,8 @@ typedef struct {
     int last_error;
     uint8_t state;
 } fsc_capture;
+/* On FSC_QUARANTINED the caller must retain storage and use trusted revoke.
+ * The returned lease is valid for cleanup only. */
 int fsc_open(fsc_capture *c,const fsc_ops *ops,void *ctx,uint32_t owner,
              const fss_config *cfg,int16_t *storage,size_t words,
              uint8_t slots,uint32_t *lease);

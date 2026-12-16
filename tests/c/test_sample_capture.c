@@ -6,14 +6,14 @@
 #include <stdio.h>
 #endif
 typedef struct {
-    unsigned busy, active, fail_poll, fail_close, opens, closes, polls;
+    unsigned busy, dirty_open, active, fail_poll, fail_close, opens, closes, polls;
     uint32_t next,due;
 } fake;
 static int open_fake(void *p,const fss_config *cfg) {
     fake *f=p;
     if(f->busy||f->active) return FSS_BUSY;
     if(cfg->format!=FSS_PCM16||cfg->rate_hz!=8000) return FSS_UNAVAILABLE;
-    f->active=1;f->opens++;f->next=0;f->due=0;return 0;
+    f->active=1;f->opens++;f->next=0;f->due=0;return f->dirty_open?FSC_QUARANTINED:0;
 }
 static int poll_fake(void *p,uint32_t *first,int16_t *out,uint16_t n) {
     fake *f=p;assert(f->active);f->polls++;
@@ -63,6 +63,12 @@ int main(void) {
     assert(fsc_pump(&c,a,tmp,80)==FSS_STALE);
     f.fail_poll=1;assert(fsc_pump(&c,b,tmp,80)==FSC_IO&&!f.active&&c.state==FSC_IDLE);
     assert(f.opens==2&&f.closes==2);
+    f.fail_poll=0;f.dirty_open=1;f.fail_close=1;
+    assert(fsc_open(&c,&ops,&f,3,&cfg,q,320,4,&b)==FSC_QUARANTINED);
+    assert(c.state==FSC_FAULT&&c.queue.storage==q&&f.active);
+    assert(fsc_pump(&c,b,tmp,80)==FSC_IO);
+    assert(fsc_revoke(&c,3)==FSC_IO&&c.queue.storage==q);
+    f.fail_close=0;assert(fsc_revoke(&c,3)==0&&!f.active&&!c.queue.storage);
     #ifndef FSC_TARGET_TEST
     printf("PASS: 500 simulated UI ticks, 40000 continuous frames, gap/overload, revoke, failure rollback\n");
     #endif
