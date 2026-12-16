@@ -40,3 +40,7 @@ Reference headroom (not measured linked service): K6B Base+Data 18868 bytes; B f
 4. Link actual pack images and authenticated module sizes, memory/stack checks and three-target emulator acceptance, then physical RX-only tests. Never advertise sample capability or flash the device on the basis of current offline results.
 
 Original sources: docs/k6-fd6818-audio.md; c/k6/mod/gp0dma.c; docs/k6-sotto-gp0-dma-irq-20261125.md; orange parity docs/flux-three-target-parity-20261211.md; docs/flux-uv21-acquisition-evidence.md; UV21 reference radios/uv21/base/FACTS.md; docs/uv21-aioc2-physical-20261211.md.
+
+## Data PIC core feasibility addendum
+
+tests/c/sample_service_pic_probe.c includes the shared sample_service and sample_targets source in one K6M code blob with no writable globals, no RF writes or DMA. It identifies original/orange RFIC using the existing read-only API level 2, moves a four-frame block through the portable sample queue, reports that RX DMA is unavailable and returns without modifying radio state. The actual modem.k6mod.build loader compiled it with -fropi, linked at both 0 and 0x1000 and produced *identical* bytes: a 930-byte PIC module with entry offset 16. Native tests exercised both K6 chips and unknown-ID rejection. This is an offline build proof only, NOT a flashed module, complete acquisition backend, package ready to install or production Data pack capability. The full hardware implementation is too large for this short diagnostic and requires separate buffer and vector ownership.
