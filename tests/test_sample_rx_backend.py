@@ -9,7 +9,7 @@ CC=shutil.which("clang")
 SRC=ROOT/"c/k6"
 FIX=ROOT/"tests/c"
 
-@pytest.mark.parametrize("name",["gp0_rx_stage","sample_rx_resources"])
+@pytest.mark.parametrize("name",["gp0_rx_stage","sample_rx_resources","gp0_rx_pcm"])
 def test_backend_native(tmp_path,name):
     if not CC:pytest.skip("clang required")
     exe=tmp_path/name
@@ -18,7 +18,7 @@ def test_backend_native(tmp_path,name):
                     "-o",str(exe)],check=True)
     subprocess.run([str(exe)],check=True)
 
-@pytest.mark.parametrize("name",["gp0_rx_stage","sample_rx_resources"])
+@pytest.mark.parametrize("name",["gp0_rx_stage","sample_rx_resources","gp0_rx_pcm"])
 def test_backend_thumb(tmp_path,name):
     if not CC or not shutil.which("ld.lld"):pytest.skip("ARM clang/lld required")
     uc=pytest.importorskip("unicorn")
@@ -27,7 +27,7 @@ def test_backend_thumb(tmp_path,name):
     elf=tmp_path/"backend.elf"
     subprocess.run([CC,"--target=arm-none-eabi","-mcpu=cortex-m0","-mthumb","-Oz",
                     "-ffreestanding","-fno-builtin","-nostdlib","-fuse-ld=lld",
-                    "-DGRX_TARGET_TEST","-I",str(SRC),str(SRC/(name+".c")),
+                    "-DGRX_TARGET_TEST","-DGRP_TARGET_TEST","-I",str(SRC),str(SRC/(name+".c")),
                     str(FIX/("test_"+name+".c")),str(FIX/"sample_capture_target_runtime.c"),
                     "-Wl,-Ttext=0x10000,-e,main","-o",str(elf)],check=True)
     emu=uc.Uc(uc.UC_ARCH_ARM,uc.UC_MODE_THUMB|uc.UC_MODE_MCLASS)
