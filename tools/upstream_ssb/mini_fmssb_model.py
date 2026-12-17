@@ -57,23 +57,61 @@ def realized(seq, defs, env, g0=None):
     return r
 
 
-def model(cal, seq, env, defs, bias, bias_hz, up=16, g0=None):
-    """-> (complex baseband around the dial at FS_RATE x up, its rate)"""
+def gain_levels(env, defs, gain_map):
+    """Measured gain-code levels relative to the loudest measured code at this bias.
+
+    The first duplicate code is the opening hold; the generator also uses it.
+    Unknown or unmeasured values are not silently interpolated.
+    """
+    row = gain_map["level_db"][str(defs["FS_PA"])]
+    levels = {}
+    for code, value in zip(gain_map["codes"], row, strict=True):
+        if value is not None:
+            levels.setdefault(int(code, 16), float(value))
+    if not levels or not np.all(np.isfinite(list(levels.values()))):
+        raise ValueError("invalid gain calibration")
+    ref = max(levels.values())
+    try:
+        return np.array([levels[int(code)] - ref for code in env])
+    except KeyError as exc:
+        raise ValueError(f"unmeasured driver gain {exc.args[0]:02X}") from exc
+
+
+def model(cal, seq, env, defs, bias, bias_hz, up=16, g0=None, *, gain_map=None, gain_hz=None):
+    """Offline baseband; envelope writes consume frequency-update slots.
+
+    Missing gain_hz means instantaneous driver response, not a measured value.
+    """
     from scipy.signal import lfilter
     g, h = mf.gain_table(cal)
     rate = defs["FS_RATE"]
     fs = rate * up
     hz = np.repeat(np.interp(realized(seq, defs, env, g0).astype(float), g, h) - defs["FS_DIAL_HZ"], up)
     z = np.exp(2j * np.pi * np.cumsum(hz) / fs)
-    if env is None or bias is None:
+    if env is None:
         return z, fs
-    bb = np.array([p[0] for p in bias["level_db"]], float)
-    dd = np.array([p[1] for p in bias["level_db"]], float)
-    per = defs["FS_ENV_DIV"] * up
-    lev = np.interp(np.repeat(env, per)[:len(hz)].astype(float), bb, dd) - np.interp(defs["FS_PA"], bb, dd)
-    lev = np.concatenate([lev, np.full(len(hz) - len(lev), lev[-1])])
-    a = np.exp(-2 * np.pi * bias_hz / fs)
-    return z * lfilter([1 - a], [1, -a], 10 ** (lev / 20)), fs
+    div = defs.get("FS_ENV_DIV", 0)
+    if div < 1 or len(env) != (len(seq) + div - 1) // div:
+        raise ValueError("invalid envelope schedule")
+    if defs.get("FS_ENVG"):
+        if gain_map is None:
+            raise ValueError("FS_ENVG requires a measured gain-code map")
+        lev = gain_levels(env, defs, gain_map)
+        cutoff = gain_hz
+    else:
+        if bias is None:
+            return z, fs
+        bb = np.array([p[0] for p in bias["level_db"]], float)
+        dd = np.array([p[1] for p in bias["level_db"]], float)
+        lev = np.interp(env, bb, dd) - np.interp(defs["FS_PA"], bb, dd)
+        cutoff = bias_hz
+    amp = 10 ** (np.repeat(lev, div * up)[:len(hz)] / 20)
+    if cutoff is not None:
+        if not np.isfinite(cutoff) or cutoff <= 0:
+            raise ValueError("envelope cutoff must be positive and finite")
+        a = np.exp(-2 * np.pi * cutoff / fs)
+        amp = lfilter([1 - a], [1, -a], amp)
+    return z * amp, fs
 
 
 def osb_db(z, fs):
@@ -93,6 +131,8 @@ def main(argv):
     ap.add_argument("--start", type=float, default=0.0)
     ap.add_argument("--bias", help="tools/data/bias_cal.json (for a clip with FS_ENV)")
     ap.add_argument("--bias-hz", type=float, default=80.0)
+    ap.add_argument("--gain-map", help="measured REG36 driver-code map for FS_ENVG")
+    ap.add_argument("--gain-hz", type=float, help="assumed first-order driver envelope bandwidth; default instantaneous")
     ap.add_argument("--g0", type=int, default=None, help="the gain slot 0 holds (default FS_SEQ[0], as fmssb.c sets it)")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
@@ -114,10 +154,15 @@ def main(argv):
         y = resample_poly(z, FS, zfs) if zfs != FS else z
         return sosfiltfilt(bp, np.real(y))
 
+    gain_map = json.load(open(a.gain_map)) if a.gain_map else None
     zf, zfs = model(cal, seq, None, defs, None, a.bias_hz, g0=a.g0)
     outs = {"seq_freq": zf}
-    if env is not None and bias is not None:
-        outs["seq_env"] = model(cal, seq, env, defs, bias, a.bias_hz, g0=a.g0)[0]
+    if env is not None:
+        if defs.get("FS_ENVG") and gain_map is None:
+            ap.error("FS_ENVG requires --gain-map")
+        if not defs.get("FS_ENVG") and bias is None:
+            ap.error("bias envelope requires --bias")
+        outs["seq_env"] = model(cal, seq, env, defs, bias, a.bias_hz, g0=a.g0, gain_map=gain_map, gain_hz=a.gain_hz)[0]
     n = min(len(x), len(zf) * FS // zfs)
     ref = sosfiltfilt(bp, x[:n])
     an = hilbert(ref)

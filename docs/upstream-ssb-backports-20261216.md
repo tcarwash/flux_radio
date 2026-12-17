@@ -28,3 +28,9 @@ make -C c/common ssb_polar_host tone_fsk_host
 /tmp/flux-upstream-ssb-venv/bin/python tools/upstream_ssb/mini_fmssb.py --selftest
 /tmp/flux-upstream-ssb-venv/bin/python -m pytest -q tests/test_pigfsk.py tests/test_modlab_ssb_iq.py tests/test_ssb_polar.py tests/test_tone_fsk.py
 ```
+
+## Physical preflight and model correction (2026-12-16)
+
+API2 RAM-only census returned 42 on B-chip K6 (build b7e5cd5b7811c8cf, API27), R00=4829, R40=3516, R51=9037, R70=0000, R72=3065. TX off and VFOs unchanged afterward. Evidence: `docs/evidence/k6-ssb-rx-census-20261216.json`. No keyed RF or flash. Draft API3 `ssb_r40_pilot.c` compiled and passed five emulator tests, but is NOT qualified for hardware: REG08 is a two-bank write port (driver `fd6818.rs`), and a single zero read does not establish both prior halves. Do not infer restoration from flat-register emulation. SDR receives samples but logs PLL warning; tested alternate LO offsets around weather and broadcast bands without resolving a stable reference. Surface also has RTL USB hardware, but its default Python lacks SoapySDR. Resolve capture path before keying. Current module TX API may briefly enable PA before tx_pa(0); exact build watchdog and temporary slot cleanup must be reviewed.
+
+Offline `mini_fmssb_model.py` now supports FS_ENVG using an explicit gain map and optional assumed driver bandwidth; rejects unmeasured codes and invalid envelope length. Four tests passed. Calibration is still Mini-only. No native transmitter feature enabled.

@@ -1,0 +1,54 @@
+{
+  "date_local": "2026-12-16",
+  "build_id": "b7e5cd5b7811c8cf",
+  "module_api_max": 27,
+  "physical_tx": false,
+  "result": {
+    "slot": null,
+    "load": 274,
+    "returned": true,
+    "result": 42,
+    "reports": [
+      "R00=4829",
+      "R07=0000",
+      "R08=0000",
+      "R19=1041",
+      "R30=BFF1",
+      "R36=0022",
+      "R37=9F1F",
+      "R40=3516",
+      "R51=9037",
+      "R52=0292",
+      "R70=0000",
+      "R71=0000",
+      "R72=3065"
+    ],
+    "job_id": 1797468946,
+    "ram": true
+  },
+  "postflight_observed": {
+    "transmitting": false,
+    "standby_idle": true,
+    "vfos_hz": [
+      146520000,
+      144490000
+    ]
+  },
+  "sdr": {
+    "driver": "rtlsdr",
+    "sample_rate_hz": 1024000,
+    "agc": false,
+    "warning": "R82XX PLL not locked",
+    "reference_test": "No stable known carrier resolved across LO offsets; no calibrated RF measurement"
+  },
+  "pilot": {
+    "code_bytes": 839,
+    "emulator_tests_passed": 5,
+    "physical_run": false,
+    "blockers": [
+      "SDR frequency reference",
+      "REG08 bank restoration",
+      "exact build watchdog/temporary module transaction review"
+    ]
+  }
+}
