@@ -138,3 +138,17 @@ def test_phase_tone_overrun_dekeys():
     assert ret==-8,(ret,said)
     assert tx['log'][-1][0]=='tx_off'
     for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
+
+TWO=str(ROOT/'c/k6/mod/ssb_fsk_twotone.c')
+@need_clang
+def test_two_tone_deadlines_and_restore():
+    tx={};regs=dict(FSK_BASE)
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    ret,said,after,writes=run(regs,src=TWO,level=3,tx=tx,write_us=120,rx_hz=446000000,ticks_us=5)
+    assert ret==77,(ret,said)
+    steps=[(v,us) for r,v,us in tx['w'] if r==0x70][2:-1]
+    assert len(steps)==200 and len({v for v,us in steps})>=3
+    assert all(0x80<=v<=0xe0 for v,us in steps)
+    assert abs((steps[-1][1]-steps[0][1])-199*500)<150
+    assert tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]

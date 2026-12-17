@@ -1,0 +1,417 @@
+{
+  "nominal_hz": 446000000,
+  "lo_hz": 446250000,
+  "fs": 1024000,
+  "assumption": "radio nominal; SDR-relative reference only",
+  "physical_tx_attempted": true,
+  "baseline": {
+    "status": {
+      "version": 1,
+      "master": 0,
+      "watching": 0,
+      "transmitting": false,
+      "squelch_open": false,
+      "standby_idle": true,
+      "sleeping": false,
+      "battery_volts": 8.6,
+      "rssi_dbm": -115,
+      "vfos": [
+        {
+          "hz": 146520000,
+          "mode": "FM",
+          "wide": true,
+          "memory": false
+        },
+        {
+          "hz": 144490000,
+          "mode": "FM",
+          "wide": true,
+          "memory": false
+        }
+      ]
+    },
+    "blobs": {
+      "0": {
+        "size": 9664,
+        "sha256": "d28b84951651d7df55a3513f6d8d6e4627d5d0cc3e719ef4058e55d658066767"
+      },
+      "1": {
+        "size": 16384,
+        "sha256": "5a18475d193da2ecfac937d20708ec5770bcc53ca753e3cab855557498e09a19"
+      },
+      "2": {
+        "size": 16384,
+        "sha256": "39df6dd73758198c2c80cba827a775976dbf53bdd39ddf87f6611642353b1fcb"
+      },
+      "3": {
+        "size": 16384,
+        "sha256": "0cda94706a38b7d0a2241d3fe7bfc77510742e892461390978b42c152dfef5fc"
+      },
+      "4": {
+        "size": 16384,
+        "sha256": "3eda1285d9b650e60d2b4550570501bc36f9c0a47ad9a14bf069adc3a3d5b0cf"
+      },
+      "5": {
+        "size": 16384,
+        "sha256": "d2928ac1412c9d3ddff2fb04eb2cdcfa74c684030756778f282ad935a41d4078"
+      },
+      "6": {
+        "size": 16384,
+        "sha256": "927edb0f3981aa785570d0967bcc9881c328edc2d70e01578951ebd463627a9f"
+      },
+      "7": {
+        "size": 16384,
+        "sha256": "623d1d8051eb4d30ef25bb20c23802cde9fe00442591283cd0564e9f6eaa2cdb"
+      },
+      "9": {
+        "size": 16384,
+        "sha256": "ff589b4c85255527574c21a4b300f36d492d2ba595c0d90268ef29fe274b80b1"
+      },
+      "10": {
+        "size": 16384,
+        "sha256": "61d9e5eb8ebdb487e751dcd2eeb8072084d7dc1596a03ced07bb139cc897464a"
+      },
+      "11": {
+        "size": 16384,
+        "sha256": "0d5896597961dc632fb20aafdfb34a4ee28a1bd22a70957ad243783b5bbbbe9a"
+      },
+      "12": {
+        "size": 16384,
+        "sha256": "2f4c495a949ef8aa801da712f13d572c40c24929777c1eebba39e03c9ddac3c2"
+      },
+      "13": {
+        "size": 16384,
+        "sha256": "9c73fed64df3edb502a67fa19bd8485b28e9db8bce934d5f9fbc11f1586210c3"
+      },
+      "14": {
+        "size": 16384,
+        "sha256": "0c5f818529c56fe4f99ba609186588ab4fb1bae81cc77c292f19ef7c4dc45d67"
+      },
+      "15": {
+        "size": 4206,
+        "sha256": "8affd3a0bf46cf1f595081ec06c738b8d177c8cb927250a5af3f9b6227268c27"
+      },
+      "16": {
+        "size": 833,
+        "sha256": "87d366f214566d39e6067c790a87a05c318a9dc15ea70a380f5f53e669dd9537"
+      },
+      "31": {
+        "size": 142,
+        "sha256": "1e9126c41d79aea84c49de955e982c5832c1bdbfb7ecdd114fa6d5a0b1d29c23"
+      },
+      "32": {
+        "size": 345,
+        "sha256": "72b775ec5bec5beb76bff1f156a5de85ff8bbffde8b902883cef93067dd85e37"
+      }
+    }
+  },
+  "rx_registers_before": {
+    "R00": "4829",
+    "R30": "BFF1",
+    "R36": "0022",
+    "R3F": "0800",
+    "R58": "0000",
+    "R59": "0000",
+    "R5A": "85CF",
+    "R5B": "AB45",
+    "R5C": "5665",
+    "R5D": "0F00",
+    "R5E": "3044",
+    "R70": "0000",
+    "R71": "0000",
+    "R72": "3065"
+  },
+  "install": {
+    "slot": 30,
+    "serial": 1797483694,
+    "removed": false,
+    "bytes": 1758,
+    "verified": true
+  },
+  "before_run_samples": 344064,
+  "module_result": {
+    "slot": 30,
+    "load": 1734,
+    "returned": true,
+    "result": 77,
+    "reports": [
+      "two-tone: 200 slots, 2000/s"
+    ]
+  },
+  "after_run_samples": 786432,
+  "capture_errors": [],
+  "remove": {
+    "slot": 30,
+    "serial": 1797483695,
+    "removed": true,
+    "bytes": 0,
+    "verified": true
+  },
+  "after": {
+    "status": {
+      "version": 1,
+      "master": 0,
+      "watching": 0,
+      "transmitting": false,
+      "squelch_open": false,
+      "standby_idle": true,
+      "sleeping": false,
+      "battery_volts": 8.46,
+      "rssi_dbm": -116,
+      "vfos": [
+        {
+          "hz": 146520000,
+          "mode": "FM",
+          "wide": true,
+          "memory": false
+        },
+        {
+          "hz": 144490000,
+          "mode": "FM",
+          "wide": true,
+          "memory": false
+        }
+      ]
+    },
+    "blobs": {
+      "0": {
+        "size": 9664,
+        "sha256": "d28b84951651d7df55a3513f6d8d6e4627d5d0cc3e719ef4058e55d658066767"
+      },
+      "1": {
+        "size": 16384,
+        "sha256": "5a18475d193da2ecfac937d20708ec5770bcc53ca753e3cab855557498e09a19"
+      },
+      "2": {
+        "size": 16384,
+        "sha256": "39df6dd73758198c2c80cba827a775976dbf53bdd39ddf87f6611642353b1fcb"
+      },
+      "3": {
+        "size": 16384,
+        "sha256": "0cda94706a38b7d0a2241d3fe7bfc77510742e892461390978b42c152dfef5fc"
+      },
+      "4": {
+        "size": 16384,
+        "sha256": "3eda1285d9b650e60d2b4550570501bc36f9c0a47ad9a14bf069adc3a3d5b0cf"
+      },
+      "5": {
+        "size": 16384,
+        "sha256": "d2928ac1412c9d3ddff2fb04eb2cdcfa74c684030756778f282ad935a41d4078"
+      },
+      "6": {
+        "size": 16384,
+        "sha256": "927edb0f3981aa785570d0967bcc9881c328edc2d70e01578951ebd463627a9f"
+      },
+      "7": {
+        "size": 16384,
+        "sha256": "623d1d8051eb4d30ef25bb20c23802cde9fe00442591283cd0564e9f6eaa2cdb"
+      },
+      "9": {
+        "size": 16384,
+        "sha256": "ff589b4c85255527574c21a4b300f36d492d2ba595c0d90268ef29fe274b80b1"
+      },
+      "10": {
+        "size": 16384,
+        "sha256": "61d9e5eb8ebdb487e751dcd2eeb8072084d7dc1596a03ced07bb139cc897464a"
+      },
+      "11": {
+        "size": 16384,
+        "sha256": "0d5896597961dc632fb20aafdfb34a4ee28a1bd22a70957ad243783b5bbbbe9a"
+      },
+      "12": {
+        "size": 16384,
+        "sha256": "2f4c495a949ef8aa801da712f13d572c40c24929777c1eebba39e03c9ddac3c2"
+      },
+      "13": {
+        "size": 16384,
+        "sha256": "9c73fed64df3edb502a67fa19bd8485b28e9db8bce934d5f9fbc11f1586210c3"
+      },
+      "14": {
+        "size": 16384,
+        "sha256": "0c5f818529c56fe4f99ba609186588ab4fb1bae81cc77c292f19ef7c4dc45d67"
+      },
+      "15": {
+        "size": 4206,
+        "sha256": "8affd3a0bf46cf1f595081ec06c738b8d177c8cb927250a5af3f9b6227268c27"
+      },
+      "16": {
+        "size": 833,
+        "sha256": "87d366f214566d39e6067c790a87a05c318a9dc15ea70a380f5f53e669dd9537"
+      },
+      "31": {
+        "size": 142,
+        "sha256": "1e9126c41d79aea84c49de955e982c5832c1bdbfb7ecdd114fa6d5a0b1d29c23"
+      },
+      "32": {
+        "size": 345,
+        "sha256": "72b775ec5bec5beb76bff1f156a5de85ff8bbffde8b902883cef93067dd85e37"
+      }
+    }
+  },
+  "rx_registers_after": {
+    "R00": "4829",
+    "R30": "BFF1",
+    "R36": "0022",
+    "R3F": "0800",
+    "R58": "0000",
+    "R59": "0000",
+    "R5A": "85CF",
+    "R5B": "AB45",
+    "R5C": "5665",
+    "R5D": "0F00",
+    "R5E": "3044",
+    "R70": "0000",
+    "R71": "0000",
+    "R72": "3065"
+  },
+  "restored": true,
+  "analysis": {
+    "sequence": {
+      "rate": 2000,
+      "slots": 200,
+      "dial_hz": 600,
+      "tones_hz": [
+        800,
+        1300
+      ],
+      "input_amplitude_ratio": 0.35,
+      "phase_rms_rad": 0.03303236407667001,
+      "gains": [
+        25,
+        26,
+        33,
+        34
+      ]
+    },
+    "phase_only": {
+      "tones": {
+        "800": {
+          "peak_hz": 799.8046875,
+          "dbc": 0.0
+        },
+        "1300": {
+          "peak_hz": 1299.8046875,
+          "dbc": -17.07911235940532
+        },
+        "300": {
+          "peak_hz": 300.29296875,
+          "dbc": -17.06177047543222
+        },
+        "1800": {
+          "peak_hz": 1799.8046875,
+          "dbc": -38.325013339289825
+        },
+        "-200": {
+          "peak_hz": -200.1953125,
+          "dbc": -38.364798370767645
+        },
+        "2300": {
+          "peak_hz": 2300.29296875,
+          "dbc": -36.41703932653695
+        }
+      },
+      "usb_lsb_db": 35.52947825057677
+    },
+    "ideal_envelope_with_quantized_phase": {
+      "tones": {
+        "800": {
+          "peak_hz": 799.8046875,
+          "dbc": 0.0
+        },
+        "1300": {
+          "peak_hz": 1299.8046875,
+          "dbc": -10.132175354364056
+        },
+        "300": {
+          "peak_hz": 299.8046875,
+          "dbc": -31.43764992009121
+        },
+        "1800": {
+          "peak_hz": 1799.8046875,
+          "dbc": -34.75517321
+        },
+        "-200": {
+          "peak_hz": -199.70703125,
+          "dbc": -32.71470083852235
+        },
+        "2300": {
+          "peak_hz": 2300.29296875,
+          "dbc": -37.608870738124956
+        }
+      },
+      "usb_lsb_db": 33.296006948264605
+    },
+    "ideal_linear_ssb": {
+      "tones": {
+        "800": {
+          "peak_hz": 799.8046875,
+          "dbc": 0.0
+        },
+        "1300": {
+          "peak_hz": 1299.8046875,
+          "dbc": -9.118632043067349
+        },
+        "300": {
+          "peak_hz": 334.9609375,
+          "dbc": -109.65064096877272
+        },
+        "1800": {
+          "peak_hz": 1765.13671875,
+          "dbc": -116.69740113976329
+        },
+        "-200": {
+          "peak_hz": -165.52734375,
+          "dbc": -128.21013112173213
+        },
+        "2300": {
+          "peak_hz": 2265.13671875,
+          "dbc": -132.96934799297617
+        }
+      },
+      "usb_lsb_db": 123.18891751662873
+    },
+    "envelope_peak_to_trough_db": 6.348408237043013,
+    "native_reference_baseband_hz": -281223.39932640054,
+    "reference_window_s": [
+      0.52,
+      0.54
+    ],
+    "signal_window_s": [
+      0.716,
+      0.8
+    ],
+    "dial_hz": 600,
+    "measured": {
+      "tones": {
+        "800": {
+          "peak_hz": 801.26953125,
+          "dbc": 0.0
+        },
+        "1300": {
+          "peak_hz": 1299.8046875,
+          "dbc": -17.516742966401317
+        },
+        "300": {
+          "peak_hz": 302.24609375,
+          "dbc": -17.443759945188337
+        },
+        "1800": {
+          "peak_hz": 1798.33984375,
+          "dbc": -39.753978441050435
+        },
+        "-200": {
+          "peak_hz": -197.75390625,
+          "dbc": -38.51064715210135
+        },
+        "2300": {
+          "peak_hz": 2298.33984375,
+          "dbc": -36.879995128224195
+        }
+      },
+      "usb_lsb_db": 35.61373139144322
+    }
+  },
+  "capture_path": "/storage5/dev/flux-ssb-evidence/twotone-20261216-1797483681/twotone.cf32",
+  "capture_sha256": "e32396f0cea9aa7d194242fea1ce8afc58d1007ef883cc692aa8e8f44c5d5c03",
+  "scope": "physical phase-only two-tone proof; selected settled IQ window, relative reference; not linear SSB or spectral compliance"
+}
