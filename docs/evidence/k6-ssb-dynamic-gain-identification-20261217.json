@@ -1,0 +1,131 @@
+{
+  "date": "2026-12-17",
+  "type": "OFFLINE identification from existing physical K6B dummy-load IQ; no new transmission",
+  "source_records": [
+    "docs/evidence/k6-ssb-complex-gain-v2-20261217.json",
+    "docs/evidence/k6-ssb-polar-deep200-20261217.json",
+    "docs/evidence/k6-ssb-polar-lead-ab2-20261217.json"
+  ],
+  "step_profile": {
+    "0x1a": {
+      "n_pulses": 5,
+      "effective_low_db": -0.8386547836956472,
+      "down_10to90_us": 798.1760291067727,
+      "up_10to90_us": 779.4923279215914,
+      "phase_at_low_deg": 0.3180627330438983
+    },
+    "0x12": {
+      "n_pulses": 6,
+      "effective_low_db": -3.34617449333856,
+      "down_10to90_us": 1100.216202195938,
+      "up_10to90_us": 900.6708926821307,
+      "phase_at_low_deg": -2.851086154449904
+    },
+    "0x0a": {
+      "n_pulses": 6,
+      "effective_low_db": -10.66091503269444,
+      "down_10to90_us": 1635.407501099617,
+      "up_10to90_us": 1034.220641790439,
+      "phase_at_low_deg": -0.45089997783249935
+    }
+  },
+  "steady_state_polar_fits": {
+    "gain_codes": [
+      "0x12",
+      "0x0a"
+    ],
+    "assumed_settled_ratio": 0.39983645966748516,
+    "lead200_us": {
+      "relative_rms_error": 0.07558289109999325,
+      "fit_phase_offset_ms_relative_capture_start": 0.7508107303581457,
+      "tau_reduction_ms": 0.7406599715648761,
+      "tau_increase_ms": 0.30475321985268333,
+      "gain_low_to_high_static_ratio_assumed": 0.39983645966748516,
+      "gain_low_to_high_ratio_fit": null,
+      "observed_fundamental500_norm": 0.24073409171973828,
+      "modeled_fundamental500_norm": 0.24673101967536545,
+      "observed_harmonic1500_norm": 0.06158726669475403,
+      "modeled_harmonic1500_norm": 0.0341473716175191,
+      "observed_harmonic2500_norm": 0.02954056549451369,
+      "modeled_harmonic2500_norm": 0.012509710122999675,
+      "rms_normalized_envelope": 0.18762367396000995,
+      "rms_normalized_modeled_envelope": 0.177257034565255,
+      "model_kind": "bounded asymmetric first-order smoothing of measured code 0x12/0x0A at 500Hz",
+      "limitations": [
+        "Observed waveform may contain FSK AM-PM and amplitude ripple not modeled",
+        "Phase parameter is relative to arbitrary IQ sample index, not register-write hardware latency",
+        "Response is effective small-period periodic response, not one unique device parameter set",
+        "Calibration low/high voltage ratio from different SDR capture",
+        "10+ periods of warmup before evaluation"
+      ],
+      "window_s": [
+        0.728,
+        0.808
+      ]
+    },
+    "lead300_us": {
+      "relative_rms_error": 0.07780466703552218,
+      "fit_phase_offset_ms_relative_capture_start": 0.1909708614872638,
+      "tau_reduction_ms": 0.7061789637647053,
+      "tau_increase_ms": 0.3369362947390109,
+      "gain_low_to_high_static_ratio_assumed": 0.39983645966748516,
+      "gain_low_to_high_ratio_fit": null,
+      "observed_fundamental500_norm": 0.2472216456481667,
+      "modeled_fundamental500_norm": 0.25278228406844666,
+      "observed_harmonic1500_norm": 0.06297077683270298,
+      "modeled_harmonic1500_norm": 0.034171207525870446,
+      "observed_harmonic2500_norm": 0.021141451990325664,
+      "modeled_harmonic2500_norm": 0.012545013412815225,
+      "rms_normalized_envelope": 0.19246752849322488,
+      "rms_normalized_modeled_envelope": 0.1812514991495603,
+      "model_kind": "bounded asymmetric first-order smoothing of measured code 0x12/0x0A at 500Hz",
+      "limitations": [
+        "Observed waveform may contain FSK AM-PM and amplitude ripple not modeled",
+        "Phase parameter is relative to arbitrary IQ sample index, not register-write hardware latency",
+        "Response is effective small-period periodic response, not one unique device parameter set",
+        "Calibration low/high voltage ratio from different SDR capture",
+        "10+ periods of warmup before evaluation"
+      ],
+      "window_s": [
+        0.728,
+        0.808
+      ]
+    }
+  },
+  "analysis_window_correction": {
+    "old_200us_window_s": [
+      0.716,
+      0.796
+    ],
+    "settled_200us_window_s": [
+      0.728,
+      0.808
+    ],
+    "old_200us_env500_norm_approx": 0.201,
+    "settled_200us_env500_norm_approx": 0.243,
+    "old_200us_IMD300_dbc_approx": -29.84,
+    "settled_200us_IMD300_dbc_approx": -30.0,
+    "conclusion": "old window included opening transition before gain fully entered polar waveform; IMD trend robust but envelope depth was underestimated"
+  },
+  "interpretation": [
+    "0x0a short-step gain reduction is slower than increase and spans >2 kHz phase symbol time",
+    "Effective first-order gain reduction tau 0.71\u20130.74ms, increase tau 0.30\u20130.34ms in two independent real polar captures with fixed settled low/high gain ratio",
+    "Simple first-order model matches the 500Hz envelope fundamental, but underestimates 1500Hz and 2500Hz harmonics; single-lag predistortion alone is not sufficient",
+    "Fits are nonunique if static ratio is allowed to vary; fixed measured DC ratio is required for identification",
+    "AM-PM and phase-path interactions are not identifiable from absolute IQ magnitude alone"
+  ],
+  "archive": "/storage5/dev/flux-ssb-evidence/paoff-dynamic-id-20261217",
+  "raw_files_sha256": {
+    "deep200-first-order-fit.json": "22f7fe4f9728c449517a7857241defcdfa7478fb066096859540bc1d628bbb31",
+    "deep300-first-order-fit.json": "fc327e3cdc8b257df06dab3d0b3bf494f6050680c56ef49fab5d7d20d1b2be2e",
+    "step-response-normalized-curves.npz": "eb6f7c585236a8b86294f7e78b81b7c28527d7df3dc9cccb3bb8cd585e410119",
+    "step-response.json": "94fa11fd27c9c69f1884eaa265f34e2ae361b737a6b95e8a8ed224870e381686"
+  },
+  "limitations": [
+    "All measurements are from previous uncalibrated RTL-SDR captures; no new physical TX",
+    "10\u201390 estimates include SDR filtering and software write schedule jitter, are not register edge times",
+    "Only 5\u20136 physical step repetitions per code, no independent-session uncertainty",
+    "First-order tau parameters are effective envelope fits, not pure chip internal RC constants",
+    "RF out-of-band harmonics and calibrated absolute power not measured"
+  ]
+}
