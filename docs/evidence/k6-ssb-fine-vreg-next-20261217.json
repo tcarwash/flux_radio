@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-17",
+  "scope": "Single PA-off secondary-field gain-code pulse at 446MHz on dummy load",
+  "original_restored": true,
+  "original_build_id": "b7e5cd5b7811c8cf",
+  "lab_build_id": "fc8869655164c028",
+  "lab_sha256": "ec39740a9543f24fe140af1193ecd611b5347a3d9f93144022115266cd1f74c7",
+  "module_code_sha256": "b52371a5d6d30957bb6c41d97bbcd738c63408f8e14363b397e6ab6992e23161",
+  "result_code": 90,
+  "capture_sha256": "5524c14b362939b1c952684997073f721db108265a3c45c00ca0d85541509a0c",
+  "archive": "/storage5/dev/flux-ssb-evidence/fine-vreg-next-20261217-1797522912",
+  "candidate": {
+    "code_reference": "0x12",
+    "code_candidate": "0x11",
+    "plateau_windows_s": [
+      [
+        0.73,
+        0.748
+      ],
+      [
+        0.759,
+        0.777
+      ],
+      [
+        0.788,
+        0.805
+      ]
+    ],
+    "count_1ms_bins": [
+      18,
+      18,
+      17
+    ],
+    "plateau_dbfs": {
+      "before_0x12": -39.90137579333681,
+      "candidate_0x11": -40.99881482713367,
+      "after_0x12": -40.21381591889029
+    },
+    "flanking_reference_relative_db": -0.9412189710201204,
+    "slope_corrected_relative_db": -0.9398479733052829,
+    "conditional_regression_se_db": 0.04589915864242966,
+    "residual_rms_db": 0.1536690150078179,
+    "phase_deg_vs_quadratic_reference": -6.557796877011923,
+    "phase_scatter_deg": 1.132628959329017,
+    "limitations": [
+      "Single pulse; no replicate uncertainty or code monotonicity",
+      "Fixed windows selected after inspecting capture; standard error excludes window selection",
+      "Native LO phase drift corrected by quadratic fit to local 0x12 references",
+      "Does not characterize RF envelope transient or absolute radiated output power"
+    ]
+  },
+  "RF_register_census_restored": true,
+  "module_library_VFO_calibration_restored": true,
+  "safety_review": "32e8a23ace3c, one pulse only",
+  "limitations": [
+    "Single 22ms pulse; no replicate variance",
+    "Not calibrated absolute RF power",
+    "No combined dynamic gain and phase or two-tone transmit qualification",
+    "Future code sweeps require individual guard and independent review"
+  ]
+}

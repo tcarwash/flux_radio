@@ -22,7 +22,13 @@ def apply_policy(text: str, replacement: str)->str:
 def main():
     flag=os.getenv('K6_SSB_FINE_VREG_BENCH','0')
     if flag not in ('0','1'):raise SystemExit('invalid secondary field lab flag')
-    if flag=='0':return
+    if flag=='0':
+        if os.getenv('K6_SSB_FINE_VREG_NEXT_BENCH','0')=='1':
+            import runpy
+            runpy.run_path(str(Path(__file__).with_name('apply-ssb-fine-vreg-next-bench.py')),run_name='__main__')
+        return
+    if os.getenv('K6_SSB_FINE_VREG_NEXT_BENCH','0')!='0':
+        raise SystemExit('cannot combine secondary VREG experiments')
     if (os.getenv('K6_SSB_EXCITER_BENCH')!='1'
             or os.getenv('K6_SSB_EXCITER_FAST_BENCH','0')!='0'
             or os.getenv('K6_PA_BIAS_BENCH','0')!='0'

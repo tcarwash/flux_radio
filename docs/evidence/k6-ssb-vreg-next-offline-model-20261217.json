@@ -1,0 +1,122 @@
+{
+  "codes_db_relative_0x22": {
+    "0x22": 0.0,
+    "0x1a": -0.8250425102632187,
+    "0x12": -3.434692481038501,
+    "0x0a": -11.397044613800372,
+    "0x11": -4.374540454343784
+  },
+  "scale_sweep": {
+    "0.55": {
+      "two_code": {
+        "gain_writes": 100,
+        "duty_by_code": {
+          "0x12": 100,
+          "0xa": 100
+        },
+        "unwanted_300_dbc": -17.34608477252695,
+        "usb_lsb_db": 21.23742342070471
+      },
+      "with_0x11": {
+        "gain_writes": 100,
+        "duty_by_code": {
+          "0x12": 0,
+          "0x11": 100,
+          "0xa": 100
+        },
+        "unwanted_300_dbc": -19.428704229217125,
+        "usb_lsb_db": 22.260865979543638
+      }
+    },
+    "0.65": {
+      "two_code": {
+        "gain_writes": 100,
+        "duty_by_code": {
+          "0x12": 100,
+          "0xa": 100
+        },
+        "unwanted_300_dbc": -17.34608477252695,
+        "usb_lsb_db": 21.23742342070471
+      },
+      "with_0x11": {
+        "gain_writes": 100,
+        "duty_by_code": {
+          "0x12": 0,
+          "0x11": 100,
+          "0xa": 100
+        },
+        "unwanted_300_dbc": -19.428704229217125,
+        "usb_lsb_db": 22.260865979543638
+      }
+    },
+    "0.75": {
+      "two_code": {
+        "gain_writes": 100,
+        "duty_by_code": {
+          "0x12": 100,
+          "0xa": 100
+        },
+        "unwanted_300_dbc": -17.34608477252695,
+        "usb_lsb_db": 21.23742342070471
+      },
+      "with_0x11": {
+        "gain_writes": 100,
+        "duty_by_code": {
+          "0x12": 100,
+          "0x11": 100,
+          "0xa": 0
+        },
+        "unwanted_300_dbc": -19.524278763203547,
+        "usb_lsb_db": 43.331725527436205
+      }
+    },
+    "0.9": {
+      "two_code": {
+        "gain_writes": 0,
+        "duty_by_code": {
+          "0x12": 200,
+          "0xa": 0
+        },
+        "unwanted_300_dbc": -17.06177047543222,
+        "usb_lsb_db": 35.52947825057677
+      },
+      "with_0x11": {
+        "gain_writes": 100,
+        "duty_by_code": {
+          "0x12": 100,
+          "0x11": 100,
+          "0xa": 0
+        },
+        "unwanted_300_dbc": -19.524278763203547,
+        "usb_lsb_db": 43.331725527436205
+      }
+    },
+    "1.0": {
+      "two_code": {
+        "gain_writes": 0,
+        "duty_by_code": {
+          "0x12": 200,
+          "0xa": 0
+        },
+        "unwanted_300_dbc": -17.06177047543222,
+        "usb_lsb_db": 35.52947825057677
+      },
+      "with_0x11": {
+        "gain_writes": 100,
+        "duty_by_code": {
+          "0x12": 100,
+          "0x11": 100,
+          "0xa": 0
+        },
+        "unwanted_300_dbc": -19.524278763203547,
+        "usb_lsb_db": 43.331725527436205
+      }
+    }
+  },
+  "limitations": [
+    "Ideal static gain model only, not physical polar RF",
+    "Single 0x11 pulse and different captures for 0x0A/0x12",
+    "No dynamic settling, AM-PM coupling or speech envelope tested",
+    "No other secondary VREG code is calibrated"
+  ]
+}
