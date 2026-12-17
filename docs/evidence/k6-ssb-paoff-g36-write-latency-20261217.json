@@ -1,0 +1,22 @@
+{
+  "scope": "Physical guarded REG36 callback latency with PACTL off on dummy load, 16 writes, no FSK phase writes",
+  "result_code": 81,
+  "module_report": "G36 T=0070 M=0007 m=0007",
+  "n_writes": 16,
+  "timer_resolution_us": 100,
+  "total_ticks": 112,
+  "mean_us": 700.0,
+  "max_us": 700,
+  "min_us": 700,
+  "available_phase_slot_us": 500,
+  "physical_original_restored": true,
+  "library_and_vfo_and_14_rx_regs_restored": true,
+  "capture_path": "/storage5/dev/flux-ssb-evidence/g36-write-latency-20261217-1797515765/exciter-latency.cf32",
+  "capture_sha256": "13877f13509ae8ae23901cb74069801cd448cedf15394cec6aeec91f01548f77",
+  "lab_firmware_sha256": "0023dcffe07cdc307936147415372bbc9ac4397ef25ed76fa2140c44d5814c05",
+  "limitations": [
+    "timer quantization 100us; no independent external GPIO timing",
+    "test measured callback cost without FSK bus contention; two-signal polar scheduler may be slower",
+    "no waveform/spectral qualification; possible PA-off amplitude settling after each write"
+  ]
+}
