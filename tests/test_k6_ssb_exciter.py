@@ -110,3 +110,25 @@ def test_guarded_gain_latency_production_denial():
     ret,said,_,writes=emu.run(BASE,src=LATENCY_SRC,level=3,rx_hz=446000000,tx=tx,fsk=model)
     assert ret==-3 and writes==[(0x36,0x22)]
     assert tx['log'][-1][0]=='tx_off'
+
+FAST_PERIODIC_SRC=str(ROOT/'c/k6/mod/ssb_exciter_fast_periodic.c')
+@need_clang
+def test_fast_periodic_gain_module_writes_and_teardown(monkeypatch):
+    tx={}
+    monkeypatch.setattr(emu,'REFUSED',tuple(r for r in emu.REFUSED if r!=0x36))
+    model=Model(tx)
+    ret,said,_,writes=emu.run(BASE,src=FAST_PERIODIC_SRC,level=3,rx_hz=446000000,
+                              tx=tx,fsk=model,write_us=120,ticks_us=5)
+    assert ret==83,(ret,said)
+    assert writes[0]==(0x36,0x22) and len(writes)==33
+    assert writes[1:]==[(0x36,0x12 if i%2==0 else 0x22) for i in range(32)]
+    assert any(s.startswith('G36 A=') for s in said)
+    assert [n for n,*_ in tx['log']]==['tx_on','tx_pa','tx_pa','tx_off']
+    assert tx['log'][-1][2]-tx['log'][0][2]<600000
+
+@need_clang
+def test_fast_periodic_rejected_by_shipping_host():
+    tx={};model=Model(tx)
+    ret,said,_,writes=emu.run(BASE,src=FAST_PERIODIC_SRC,level=3,rx_hz=446000000,tx=tx,fsk=model)
+    assert ret==-3 and writes==[(0x36,0x22)]
+    assert tx['log'][-1][0]=='tx_off'

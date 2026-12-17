@@ -68,12 +68,15 @@ int k6_main(const k6_api_t *a){
   }while(delta<0);
   if(delta>1){result=-8;goto cleanup;}
   if(delta)missed++;
-  if((i&15u)==0u&&(!safe(a)||(a->fd_read(0x0c)&1u)))goto cleanup;
+  /* Write RF phase at the absolute deadline. Periodic operator/FSK
+     checks run AFTER phase and gain writes to avoid injecting 125Hz
+     start-of-slot timing jitter; host guards still apply per write. */
   if(a->fd_write(0x70,(uint16_t)(0x80u|ss_seq[i])))goto cleanup;
   if(ss_amp[i]!=last_amp){
    if(a->fd_write(0x36,(uint16_t)ss_amp[i])){result=-11;goto cleanup;}
    last_amp=ss_amp[i];
   }
+  if((i&15u)==0u&&(!safe(a)||(a->fd_read(0x0c)&1u)))goto cleanup;
  }
  if(hold(a,10000,1))goto cleanup;
  if(missed>SS_N/10u){result=-8;goto cleanup;}
