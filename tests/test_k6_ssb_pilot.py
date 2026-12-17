@@ -53,3 +53,11 @@ def test_fsk_bus_refuses_active_modulator():
     for reg in (0x58,0x59,0x70):
         ret,_,_,writes=run({**BASE,reg:1},src=BUS,level=2)
         assert ret==-1 and not writes
+
+REF=str(ROOT/'c/k6/mod/ssb_carrier_ref.c')
+@need_clang
+def test_reference_no_register_mutations():
+    tx={};regs=dict(BASE)
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    ret,_,_,writes=run(regs,src=REF,level=3,tx=tx,rx_hz=446000000)
+    assert ret==72 and not writes and [n for n,*_ in tx['log']]==['tx_on','tx_off']
