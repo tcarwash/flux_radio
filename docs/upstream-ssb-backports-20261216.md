@@ -1,0 +1,30 @@
+# Upstream backports: SSB and receiver research
+
+Baseline Flux `49de85ee`; upstream `baitisj/blowfang` pinned at `9e41354adb31f166311227d9039b07e32ab0ce82`. MIT reference code; original notice retained in root LICENSE and tools/upstream_ssb/LICENSE. This branch is HOST RESEARCH ONLY: no RF, serial, PTT, firmware build/flash or release integration was exercised. No imported gain/bias table is qualified for Flux hardware. Keep existing firmware safety gates intact.
+
+## Completed
+
+- Import Mini measured reference tables and phase tracker, demodulator, model and tone-grid analyzer into `tools/upstream_ssb/`. Mini data is not K6/UV21 data. The model CLI currently models bias, not the newer gain-code envelope (FS_ENVG); do not interpret it as such. Fix/validate that before comparing gain envelopes.
+- Import portable C polar SSB and fractional-frequency FSK model, FFT helper, host tests and sweep tool. Host targets only; no MCU RAM/CPU/ABI budget established. PLL stepping is a model, NOT a claim the K6 PLL can accept live steps.
+- Import Python PigFSK, FM repeater simulator and upstream tests. Existing `modem/fec.py` is byte-identical to upstream. The fixed AG7EW identification in the reference vectors is upstream's; before live transmission require an explicit configured local callsign and gated TX provider. Do not use imported bench site frequencies or transmit commands.
+- Verified Mini selftest: 1000.0 Hz tone, 68.5 dB tone suppression, 17.1 dB synthetic voice suppression, 1.08 Hz RMS sweep error (simulation). `test_pigfsk.py` + `test_modlab_ssb_iq.py`: 19 passed; `test_ssb_polar.py` + `test_tone_fsk.py`: 25 passed, 1 skipped (missing Sotto codec2 speech fixture). Initial missing soundfile resolved with isolated venv `/tmp/flux-upstream-ssb-venv` (soundfile 0.14.0, pystoi 0.4.1); no system package changes. Strict common Makefile targets compile with -Werror.
+
+## Work queue (not implemented)
+
+| Priority | Upstream source | Flux action / gate |
+|---|---|---|
+| P0 SSB | `f0a759cf`, `88f92d37`, `8f6c53b6`, branch `docs/bk-ssb-test-plan` | Compare REG_40/held CDCSS and REG_70/held FSK against Flux TX providers. Develop a PA-off-first bounded diagnostic with independent timeouts, restore-on-failure, explicit board ID and dummy load; never run upstream hardcoded probe unchanged. Measure frequency mapping, update latency, dynamic amplitude/phase, and spectral products separately for K6B, orange FD6818 and UV21. Prior Flux TX35 bias null result `7239ff6f` means do not assume envelope control. |
+| P0 model | `88f92d37` | Extend offline model to measured gain codes, settling, update-slot holds, two-tone IMD, carrier and opposite-sideband suppression; compare synthetic IQ against ideal Flux SSB and actual captures once available. No live voice promise: native mic acquisition remains unqualified. |
+| P1 PigFSK | `0b77a4fd`, `e1a02aa7`, `fd79c478` | Port C receive core behind sample-service PCM provider; fuzz and test clipped/overload inputs, allocation and watchdog recovery. Upstream strong-signal freeze remains unresolved. Integrate decoded payload into Inbox only after CRC checks. |
+| P1 RF/SURF | `5c689f95`, `8c6cfd19`, `a3f3d855` | Compare shared receive register sequences and board-specific semantics. Port AM FIX, fine steps and CW receive selectively; use register traces, receive-only assertions, scan/retune cleanup and per-target emulator tests. Preserve Flux K6 vs UV21 hardware distinction. |
+| P1 Sotto | `7beff54e`, `d8192385` | Compare dependency pin and SLIM_SUBH/SLIM_RFFT; benchmark codec output, cycles, RAM, flash and compatibility. Do not change current dependency until tested. |
+
+## Reproduce
+
+```sh
+python3 -m venv --system-site-packages /tmp/flux-upstream-ssb-venv
+/tmp/flux-upstream-ssb-venv/bin/python -m pip install soundfile==0.14.0 pystoi==0.4.1
+make -C c/common ssb_polar_host tone_fsk_host
+/tmp/flux-upstream-ssb-venv/bin/python tools/upstream_ssb/mini_fmssb.py --selftest
+/tmp/flux-upstream-ssb-venv/bin/python -m pytest -q tests/test_pigfsk.py tests/test_modlab_ssb_iq.py tests/test_ssb_polar.py tests/test_tone_fsk.py
+```
