@@ -116,3 +116,25 @@ def test_step_timing_bounded():
     assert gains.count(0xb0)==60 and set(gains)<={0,0x80,0xa0,0xb0}
     assert tx['log'][-1][0]=='tx_off'
     for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
+
+TONE=str(ROOT/'c/k6/mod/ssb_fsk_phase_tone.c')
+@need_clang
+def test_phase_tone_deadlines():
+    tx={};regs=dict(FSK_BASE)
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    ret,said,after,writes=run(regs,src=TONE,level=3,tx=tx,write_us=120,rx_hz=446000000,ticks_us=5)
+    assert ret==76,(ret,said)
+    steps=[(v,us) for r,v,us in tx['w'] if r==0x70][2:-1]
+    assert len(steps)==200 and len({v for v,us in steps})>1
+    assert abs((steps[-1][1]-steps[0][1])-199*500)<150
+    assert max(b[1]-a[1] for a,b in zip(steps,steps[1:]))<650
+    assert tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
+@need_clang
+def test_phase_tone_overrun_dekeys():
+    tx={};regs=dict(FSK_BASE)
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    ret,said,after,writes=run(regs,src=TONE,level=3,tx=tx,write_us=800,rx_hz=446000000,ticks_us=5)
+    assert ret==-8,(ret,said)
+    assert tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
