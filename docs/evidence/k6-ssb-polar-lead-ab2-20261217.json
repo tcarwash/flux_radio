@@ -1,0 +1,77 @@
+{
+  "physical_diagnostic": true,
+  "radio_original_restored": true,
+  "lab_firmware_build": "f1b8d1dee2ce8164",
+  "run_results": {
+    "lead": 84,
+    "deep_lead": 85
+  },
+  "cleanup_verified": {
+    "lead": true,
+    "deep_lead": true
+  },
+  "sdr_capture_errors": {
+    "lead": [],
+    "deep_lead": []
+  },
+  "spectra": {
+    "baseline": {
+      "wanted1300_dbc": -15.113013915354717,
+      "spur300_dbc": -18.844179446371665,
+      "sideband_db": 28.263523920285216,
+      "env500_norm": 0.10315934150620487,
+      "env_equiv_lag_ms": 0.21271349815919743
+    },
+    "lead": {
+      "wanted1300_dbc": -14.99360841842978,
+      "spur300_dbc": -21.198178405761567,
+      "sideband_db": 27.95019663522799,
+      "env500_norm": 0.09890364305607764,
+      "env_equiv_lag_ms": -0.09005778285101586
+    },
+    "deep_lead": {
+      "wanted1300_dbc": -11.747733577617115,
+      "spur300_dbc": -23.219781705622886,
+      "sideband_db": 23.03956332032258,
+      "env500_norm": 0.24533644940226543,
+      "env_equiv_lag_ms": -0.10067826814547533
+    }
+  },
+  "window_s": [
+    0.716,
+    0.796
+  ],
+  "reference_window_s": [
+    0.508,
+    0.528
+  ],
+  "code_hashes": {
+    "lead": "0a11e8b4069bcfc8d0066cc01b9f25867ded1fa0592f26ea9d60600e6f708403",
+    "deep_lead": "967b788fdc42bde0ec15aba4c6826f35cff0595a13a49a239783a479fccc6447"
+  },
+  "capture_hashes": {
+    "lead": "66f8a3ae3c632410f17af9f6ae226d8a089792b6d5f88a0f4f2d2afaf1dcbe59",
+    "deep_lead": "ebbdd7b23f811e3d07bd48b7efb7d334a3d901f9015917e6567575d616a2dc0f"
+  },
+  "archive": "/storage5/dev/flux-ssb-evidence/fast-polar-lead-ab2-20261217-1797517746",
+  "limitations": [
+    "Relative SDR spectral measurements only",
+    "No calibrated absolute output power",
+    "Does not demonstrate clean linear voice SSB",
+    "Envelope lag from RF phase-equivalent, not measured GPIO transition"
+  ],
+  "recovered_vfos": [
+    {
+      "hz": 146520000,
+      "mode": "FM",
+      "wide": true,
+      "memory": false
+    },
+    {
+      "hz": 144490000,
+      "mode": "FM",
+      "wide": true,
+      "memory": false
+    }
+  ]
+}
