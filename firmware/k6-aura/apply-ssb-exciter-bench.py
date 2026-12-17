@@ -14,9 +14,9 @@ mod ssb_exciter_policy;
 const MOD_GPIO: u8 = 0x33;''')
     # Never allow an exciter session to switch back to PA-on after the first
     # gain write. A second tx_on requires a new lease, as usual.
-    once('    tone_active: bool,\n}', '    tone_active: bool,\n    ssb_exciter_dirty: bool,\n}')
+    once('    tone_active: bool,\n}', '    tone_active: bool,\n    ssb_exciter_dirty: bool,\n    ssb_exciter_used: bool,\n}')
     if text.count('    tone_active: false,')!=3:raise ValueError('module initializer count')
-    text=text.replace('    tone_active: false,','    tone_active: false,\n    ssb_exciter_dirty: false,')
+    text=text.replace('    tone_active: false,','    tone_active: false,\n    ssb_exciter_dirty: false,\n    ssb_exciter_used: false,')
     once('    if reg == MOD_GPIO {', '''    if reg == 0x36 {
         let owner = unsafe {
             core::ptr::read_volatile(addr_of!(LAST_SLOT)) == 30
@@ -33,17 +33,38 @@ const MOD_GPIO: u8 = 0x33;''')
         if !ssb_exciter_policy::allowed(owner, tx, true, hz, chip, state, bias, current, value) {
             return -1;
         }
+        // Check again after slow physical reads. Do not hold app/syst
+        // references across a callback which may enter RX.
+        let _ = (app, syst);
+        mod_tx_guard();
+        if !unsafe { (*addr_of!(MOD_CTX)).tx } { return -1; }
+        if unsafe { mod_power_off_requested() } {
+            unsafe { mod_tx_off() };
+            return -1;
+        }
+        let (app, syst) = unsafe { mod_ctx() };
         unsafe { (*addr_of_mut!(MOD_CTX)).ssb_exciter_dirty = true; }
         app.radio.fd6818.reg_write(syst, 0x36, value);
         if app.radio.fd6818.reg_read(syst, 0x36) != value {
             unsafe { mod_tx_off() };
             return -1;
         }
-        return 0;
+        let _ = (app, syst);
+        mod_tx_guard();
+        return if unsafe { (*addr_of!(MOD_CTX)).tx } { 0 } else { -1 };
     }
     if reg == MOD_GPIO {''')
-    once('    let ms = max_ms.clamp(1, MOD_TX_MAX_MS);', '''    // All TX on this isolated lab image is bounded to the original 650 ms.
-    if max_ms > 650 { return -1; }
+    once('unsafe extern "C" fn mod_tune(hz: u32, wide: i32) {',
+         'unsafe extern "C" fn mod_tune(hz: u32, wide: i32) {\n    mod_tx_guard();\n    if unsafe { (*addr_of!(MOD_CTX)).tx } { return; }')
+    once('    let ms = max_ms.clamp(1, MOD_TX_MAX_MS);', '''    // One live slot-30 key-up per module invocation on this lab image.
+    let owner = unsafe {
+        core::ptr::read_volatile(addr_of!(LAST_SLOT)) == 30
+            && core::ptr::read_volatile(addr_of!(LIVE_ACTIVE)).is_some()
+    };
+    if !owner || hz != 446_000_000 || max_ms == 0 || max_ms > 650
+        || unsafe { (*addr_of!(MOD_CTX)).ssb_exciter_used }
+        || unsafe { mod_power_off_requested() } { return -1; }
+    unsafe { (*addr_of_mut!(MOD_CTX)).ssb_exciter_used = true; }
     let ms = max_ms.clamp(1, MOD_TX_MAX_MS);''')
     # Tighten the independent watchdog as well as the cooperative limit.
     # Its TIM14 wrap-based fallback still has a worst-case extra wrap.
