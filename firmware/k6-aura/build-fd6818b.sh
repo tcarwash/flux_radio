@@ -302,6 +302,7 @@ python3 "$HERE/apply-native-fm-state-gate.py"
 if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-font-subset.py"; fi
 python3 "$HERE/apply-live-serial.py"
 python3 "$HERE/apply-pa-bias-down-guard.py"
+python3 "$HERE/apply-ssb-exciter-bench.py"
 K6_MODE_REGISTRY=${K6_MODE_REGISTRY:-0}
 K6_MODE_RFTEST=${K6_MODE_RFTEST:-0}
 K6_PACKET_MAILBOX=${K6_PACKET_MAILBOX:-0}

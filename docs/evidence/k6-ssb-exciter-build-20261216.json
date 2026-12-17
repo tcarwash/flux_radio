@@ -1,0 +1,30 @@
+{
+  "artifact": "/home/tyler/flux-bench/ssb-exciter-lab-20261216/out/flux-fd6818b.bin",
+  "bytes": 106984,
+  "sha256": "7632603285c4dbdaaa6676f3f9e80248b5c317f28f7dfc44e3dcfe04f93695d2",
+  "built": true,
+  "flashed": false,
+  "rf_tested": false,
+  "original_id": "b7e5cd5b7811c8cf",
+  "candidate_recovery_images": [
+    "/storage5/dev/ag7su-blowfang/firmware/k6-aura/out-fd6818b/web-builds/96706a9e821c4e8ebae9fcdbae03037e/pack/firmware.bin"
+  ],
+  "scope": "isolated PA-off exciter gain characterization only; normal PA register denylist remains in production build",
+  "historical_evidence": {
+    "pa_off_step_db_mean": -0.822,
+    "pa_off_relative_received_db": -43.78,
+    "required_two_tone_envelope_db": 6.3484,
+    "pa_on_gain_span_commit": "6c210c89",
+    "pa_off_rate_commit": "39813351"
+  },
+  "tests": {
+    "thumb": 21,
+    "rust_policy": 2,
+    "value_space_exhaustive": 65536
+  },
+  "remaining": [
+    "independent host guard and timing review",
+    "verify exact original recovery artifact and backups before flash",
+    "measure gain ladder and AM-PM from physical IQ; no useful output power claim"
+  ]
+}
