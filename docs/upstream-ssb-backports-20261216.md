@@ -46,3 +46,19 @@ Surface secondary RTL capture binary recovered from prior TX35 package extractio
 ## Relative carrier reference (2026-12-16)
 
 Operator explicitly instructed us to treat the radio as nominal and compensate the RTL offset. One guarded native low-power carrier at 446 MHz, `ssb_carrier_ref.c` (184 bytes, API3, no RF register writes), returned 72; the 650 ms maximum lease contained a ~200 ms carrier. Temporary slot30 removed and all original library objects, standby and VFO pair verified. SDR fixed 0 dB, 1.024 MS/s, LO 446.250 MHz, no stream errors. R820T PLL warning did not prevent a strong switched carrier. Median phase-fit baseband -281228.18 Hz; apparent RF 445968771.82 Hz; offset -31228.18 Hz, correction +31228.18 Hz; 58.25 dB carrier contrast, 12.15 Hz p95-p5 variation over 21 short windows. Treat offset as per-capture relative reference, not absolute calibration or pure SDR oscillator error. Do not extrapolate a fixed offset to other frequencies. `tools/ssb_carrier_offset.py` estimates and optionally corrects offline CF32 IQ; two tests pass. Nine module emulator tests pass. Evidence `docs/evidence/k6-ssb-carrier-reference-20261216.json`. Held-FSK frequency modulation is not yet demonstrated.
+
+## Physical held-FSK frequency-control proof (2026-12-16)
+
+One native low-power B-chip dummy-load test at nominal 446 MHz, API3 `ssb_fsk_hold_pilot.c` (1405 bytes), using the existing B-chip 1200-baud FSK path (R58=00E1, R72=3065), 33 all-one FIFO words, gain sequence 0/16/21/16/0, 650 ms host lease. No REG08 writes and no direct PA register writes. Module returned 73. Slot30 removed; original library hashes, VFOs, idle TX-off and all 14 RX census registers matched exactly before and after. Captured 1,327,104 complex samples at 1.024 MS/s with no stream errors; 0 dB fixed receiver gain.
+
+Relative to the native unmodulated reference in the SAME capture (baseband -281237.88 Hz, inferred receiver offset -31237.88 Hz):
+
+| Plateau | Relative frequency | Relative IQ amplitude |
+| --- | ---: | ---: |
+| Native carrier | 0 Hz | 0 dB |
+| Gain 16 | +1093.92 Hz | +0.138 dB |
+| Gain 21 | +1204.31 Hz | +0.148 dB |
+| Gain 16 repeat | +1089.32 Hz | +0.179 dB |
+| Gain 0 (held symbol) | +723.62 Hz | +0.163 dB |
+
+Gain 16 repeat delta -4.60 Hz. Phase slope 95th–5th percentile spreads about 2.4–5.7 Hz within selected plateaus. The held-symbol zero gain is not the same as the unmodulated carrier. Early FSK preamble/window transitions are not suitable for calibration. This demonstrates hardware frequency control with the held-FSK route, not phase-update bandwidth, phase continuity across transitions, calibrated full gain map, or actual SSB voice. Do not copy Mini gain calibration into B-chip firmware. Next: measure more gain codes and settling, calibrate a monotonic inverse map, compare frequency-only test tone sideband suppression and then investigate envelope control. Raw CF32 and runner evidence archived under `/storage5/dev/flux-ssb-evidence/held-fsk-20261216-1797471193/`, metadata and SHA256 in `docs/evidence/k6-ssb-held-fsk-20261216.json`. `tools/ssb_held_plateaus.py` measures selected IQ plateaus with same-capture carrier offset subtraction; explicit windows are not independently time-aligned to register edges. 13 pilot emulator tests and 4 offset/plateau tests pass. No firmware flash.

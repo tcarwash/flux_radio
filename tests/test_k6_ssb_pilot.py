@@ -61,3 +61,35 @@ def test_reference_no_register_mutations():
     regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
     ret,_,_,writes=run(regs,src=REF,level=3,tx=tx,rx_hz=446000000)
     assert ret==72 and not writes and [n for n,*_ in tx['log']]==['tx_on','tx_off']
+
+HOLD=str(ROOT/'c/k6/mod/ssb_fsk_hold_pilot.c')
+FSK_BASE={**BASE,0x3f:0x0800,0x58:0,0x59:0,0x5a:0x85cf,0x5b:0xab45,0x5c:0x5665,0x5d:0x0f00,0x70:0}
+def held(tx,extra=None,**kw):
+    regs={**FSK_BASE,**(extra or {})}
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    return run(regs,src=HOLD,level=3,tx=tx,write_us=120,**{'rx_hz':446000000,**kw})
+@need_clang
+def test_held_fsk_gain_steps_and_restore():
+    tx={};ret,said,regs,writes=held(tx)
+    assert ret==73,(ret,said,tx)
+    assert [v for r,v in writes if r==0x70]==[0x80,0x90,0x95,0x90,0x80,0]
+    assert [v for r,v in writes if r==0x5f]==[0xffff]*33
+    assert not any(r in (0x08,0x19,0x30,0x33,0x36,0x37) for r,v in writes)
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert regs[r]==FSK_BASE[r]
+    assert [n for n,*_ in tx['log']]==['tx_on','tx_pa','tx_pa','tx_pa','tx_off']
+    assert tx['log'][0][1]==650
+@need_clang
+def test_held_fsk_busy_refuses():
+    for r in (0x58,0x59,0x70):
+        tx={};ret,_,_,writes=held(tx,{r:1})
+        assert ret==-1 and not writes and not tx.get('log')
+@need_clang
+def test_held_fsk_key_abort_restores():
+    tx={};ret,_,regs,writes=held(tx,keys=((200000,230000),))
+    assert ret!=73 and tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert regs[r]==FSK_BASE[r]
+@need_clang
+def test_held_fsk_stale_irq_aborts():
+    tx={};ret,_,regs,writes=held(tx,{0x0c:1})
+    assert ret!=73 and not any(n=='tx_pa' and v==1 for n,v,_ in tx['log'])
+    assert regs[0x59]==0 and regs[0x70]==0
