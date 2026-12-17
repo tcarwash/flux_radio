@@ -1,0 +1,394 @@
+{
+  "nominal_hz": 446000000,
+  "lo_hz": 446250000,
+  "fs": 1024000,
+  "assumption": "radio nominal; SDR-relative reference only",
+  "physical_tx_attempted": true,
+  "baseline": {
+    "status": {
+      "version": 1,
+      "master": 0,
+      "watching": 0,
+      "transmitting": false,
+      "squelch_open": false,
+      "standby_idle": true,
+      "sleeping": false,
+      "battery_volts": 8.6,
+      "rssi_dbm": -116,
+      "vfos": [
+        {
+          "hz": 146520000,
+          "mode": "FM",
+          "wide": true,
+          "memory": false
+        },
+        {
+          "hz": 144490000,
+          "mode": "FM",
+          "wide": true,
+          "memory": false
+        }
+      ]
+    },
+    "blobs": {
+      "0": {
+        "size": 9664,
+        "sha256": "d28b84951651d7df55a3513f6d8d6e4627d5d0cc3e719ef4058e55d658066767"
+      },
+      "1": {
+        "size": 16384,
+        "sha256": "5a18475d193da2ecfac937d20708ec5770bcc53ca753e3cab855557498e09a19"
+      },
+      "2": {
+        "size": 16384,
+        "sha256": "39df6dd73758198c2c80cba827a775976dbf53bdd39ddf87f6611642353b1fcb"
+      },
+      "3": {
+        "size": 16384,
+        "sha256": "0cda94706a38b7d0a2241d3fe7bfc77510742e892461390978b42c152dfef5fc"
+      },
+      "4": {
+        "size": 16384,
+        "sha256": "3eda1285d9b650e60d2b4550570501bc36f9c0a47ad9a14bf069adc3a3d5b0cf"
+      },
+      "5": {
+        "size": 16384,
+        "sha256": "d2928ac1412c9d3ddff2fb04eb2cdcfa74c684030756778f282ad935a41d4078"
+      },
+      "6": {
+        "size": 16384,
+        "sha256": "927edb0f3981aa785570d0967bcc9881c328edc2d70e01578951ebd463627a9f"
+      },
+      "7": {
+        "size": 16384,
+        "sha256": "623d1d8051eb4d30ef25bb20c23802cde9fe00442591283cd0564e9f6eaa2cdb"
+      },
+      "9": {
+        "size": 16384,
+        "sha256": "ff589b4c85255527574c21a4b300f36d492d2ba595c0d90268ef29fe274b80b1"
+      },
+      "10": {
+        "size": 16384,
+        "sha256": "61d9e5eb8ebdb487e751dcd2eeb8072084d7dc1596a03ced07bb139cc897464a"
+      },
+      "11": {
+        "size": 16384,
+        "sha256": "0d5896597961dc632fb20aafdfb34a4ee28a1bd22a70957ad243783b5bbbbe9a"
+      },
+      "12": {
+        "size": 16384,
+        "sha256": "2f4c495a949ef8aa801da712f13d572c40c24929777c1eebba39e03c9ddac3c2"
+      },
+      "13": {
+        "size": 16384,
+        "sha256": "9c73fed64df3edb502a67fa19bd8485b28e9db8bce934d5f9fbc11f1586210c3"
+      },
+      "14": {
+        "size": 16384,
+        "sha256": "0c5f818529c56fe4f99ba609186588ab4fb1bae81cc77c292f19ef7c4dc45d67"
+      },
+      "15": {
+        "size": 4206,
+        "sha256": "8affd3a0bf46cf1f595081ec06c738b8d177c8cb927250a5af3f9b6227268c27"
+      },
+      "16": {
+        "size": 833,
+        "sha256": "87d366f214566d39e6067c790a87a05c318a9dc15ea70a380f5f53e669dd9537"
+      },
+      "31": {
+        "size": 142,
+        "sha256": "1e9126c41d79aea84c49de955e982c5832c1bdbfb7ecdd114fa6d5a0b1d29c23"
+      },
+      "32": {
+        "size": 345,
+        "sha256": "72b775ec5bec5beb76bff1f156a5de85ff8bbffde8b902883cef93067dd85e37"
+      }
+    }
+  },
+  "rx_registers_before": {
+    "R00": "4829",
+    "R30": "BFF1",
+    "R36": "0022",
+    "R3F": "0800",
+    "R58": "0000",
+    "R59": "0000",
+    "R5A": "85CF",
+    "R5B": "AB45",
+    "R5C": "5665",
+    "R5D": "0F00",
+    "R5E": "3044",
+    "R70": "0000",
+    "R71": "0000",
+    "R72": "3065"
+  },
+  "install": {
+    "slot": 30,
+    "serial": 1797472263,
+    "removed": false,
+    "bytes": 1375,
+    "verified": true
+  },
+  "before_run_samples": 344064,
+  "module_result": {
+    "slot": 30,
+    "load": 1351,
+    "returned": true,
+    "result": 74,
+    "reports": [
+      "ladder: 0,8,16,21,32,48,64,96,16,0"
+    ]
+  },
+  "after_run_samples": 917504,
+  "capture_errors": [],
+  "remove": {
+    "slot": 30,
+    "serial": 1797472264,
+    "removed": true,
+    "bytes": 0,
+    "verified": true
+  },
+  "after": {
+    "status": {
+      "version": 1,
+      "master": 0,
+      "watching": 0,
+      "transmitting": false,
+      "squelch_open": false,
+      "standby_idle": true,
+      "sleeping": false,
+      "battery_volts": 8.46,
+      "rssi_dbm": -116,
+      "vfos": [
+        {
+          "hz": 146520000,
+          "mode": "FM",
+          "wide": true,
+          "memory": false
+        },
+        {
+          "hz": 144490000,
+          "mode": "FM",
+          "wide": true,
+          "memory": false
+        }
+      ]
+    },
+    "blobs": {
+      "0": {
+        "size": 9664,
+        "sha256": "d28b84951651d7df55a3513f6d8d6e4627d5d0cc3e719ef4058e55d658066767"
+      },
+      "1": {
+        "size": 16384,
+        "sha256": "5a18475d193da2ecfac937d20708ec5770bcc53ca753e3cab855557498e09a19"
+      },
+      "2": {
+        "size": 16384,
+        "sha256": "39df6dd73758198c2c80cba827a775976dbf53bdd39ddf87f6611642353b1fcb"
+      },
+      "3": {
+        "size": 16384,
+        "sha256": "0cda94706a38b7d0a2241d3fe7bfc77510742e892461390978b42c152dfef5fc"
+      },
+      "4": {
+        "size": 16384,
+        "sha256": "3eda1285d9b650e60d2b4550570501bc36f9c0a47ad9a14bf069adc3a3d5b0cf"
+      },
+      "5": {
+        "size": 16384,
+        "sha256": "d2928ac1412c9d3ddff2fb04eb2cdcfa74c684030756778f282ad935a41d4078"
+      },
+      "6": {
+        "size": 16384,
+        "sha256": "927edb0f3981aa785570d0967bcc9881c328edc2d70e01578951ebd463627a9f"
+      },
+      "7": {
+        "size": 16384,
+        "sha256": "623d1d8051eb4d30ef25bb20c23802cde9fe00442591283cd0564e9f6eaa2cdb"
+      },
+      "9": {
+        "size": 16384,
+        "sha256": "ff589b4c85255527574c21a4b300f36d492d2ba595c0d90268ef29fe274b80b1"
+      },
+      "10": {
+        "size": 16384,
+        "sha256": "61d9e5eb8ebdb487e751dcd2eeb8072084d7dc1596a03ced07bb139cc897464a"
+      },
+      "11": {
+        "size": 16384,
+        "sha256": "0d5896597961dc632fb20aafdfb34a4ee28a1bd22a70957ad243783b5bbbbe9a"
+      },
+      "12": {
+        "size": 16384,
+        "sha256": "2f4c495a949ef8aa801da712f13d572c40c24929777c1eebba39e03c9ddac3c2"
+      },
+      "13": {
+        "size": 16384,
+        "sha256": "9c73fed64df3edb502a67fa19bd8485b28e9db8bce934d5f9fbc11f1586210c3"
+      },
+      "14": {
+        "size": 16384,
+        "sha256": "0c5f818529c56fe4f99ba609186588ab4fb1bae81cc77c292f19ef7c4dc45d67"
+      },
+      "15": {
+        "size": 4206,
+        "sha256": "8affd3a0bf46cf1f595081ec06c738b8d177c8cb927250a5af3f9b6227268c27"
+      },
+      "16": {
+        "size": 833,
+        "sha256": "87d366f214566d39e6067c790a87a05c318a9dc15ea70a380f5f53e669dd9537"
+      },
+      "31": {
+        "size": 142,
+        "sha256": "1e9126c41d79aea84c49de955e982c5832c1bdbfb7ecdd114fa6d5a0b1d29c23"
+      },
+      "32": {
+        "size": 345,
+        "sha256": "72b775ec5bec5beb76bff1f156a5de85ff8bbffde8b902883cef93067dd85e37"
+      }
+    }
+  },
+  "rx_registers_after": {
+    "R00": "4829",
+    "R30": "BFF1",
+    "R36": "0022",
+    "R3F": "0800",
+    "R58": "0000",
+    "R59": "0000",
+    "R5A": "85CF",
+    "R5B": "AB45",
+    "R5C": "5665",
+    "R5D": "0F00",
+    "R5E": "3044",
+    "R70": "0000",
+    "R71": "0000",
+    "R72": "3065"
+  },
+  "restored": true,
+  "analysis": [
+    {
+      "label": "carrier",
+      "start_s": 0.52,
+      "end_s": 0.54,
+      "baseband_hz": -281224.45777619997,
+      "phase_spread_hz": 2.4683341776479573,
+      "magnitude": 0.05790452849993991,
+      "windows": 5,
+      "relative_hz": 0.0,
+      "relative_amplitude_db": 0.0
+    },
+    {
+      "label": "gain0a",
+      "start_s": 0.684,
+      "end_s": 0.704,
+      "baseband_hz": -280504.64669503894,
+      "phase_spread_hz": 1.710347817986758,
+      "magnitude": 0.058168499183825884,
+      "windows": 5,
+      "relative_hz": 719.811081161024,
+      "relative_amplitude_db": 0.03950658006286226
+    },
+    {
+      "label": "gain8",
+      "start_s": 0.72,
+      "end_s": 0.736,
+      "baseband_hz": -280324.51102990966,
+      "phase_spread_hz": 1.6453070159261642,
+      "magnitude": 0.058554092527490845,
+      "windows": 4,
+      "relative_hz": 899.9467462903121,
+      "relative_amplitude_db": 0.09689450064813843
+    },
+    {
+      "label": "gain16a",
+      "start_s": 0.74,
+      "end_s": 0.764,
+      "baseband_hz": -280143.56770798686,
+      "phase_spread_hz": 1.6015530192585175,
+      "magnitude": 0.058548512933788405,
+      "windows": 6,
+      "relative_hz": 1080.8900682131061,
+      "relative_amplitude_db": 0.09606678661102724
+    },
+    {
+      "label": "gain21",
+      "start_s": 0.768,
+      "end_s": 0.792,
+      "baseband_hz": -280032.40482435527,
+      "phase_spread_hz": 2.4177793593792103,
+      "magnitude": 0.058755433886825637,
+      "windows": 6,
+      "relative_hz": 1192.0529518447001,
+      "relative_amplitude_db": 0.12671016178727995
+    },
+    {
+      "label": "gain32",
+      "start_s": 0.796,
+      "end_s": 0.82,
+      "baseband_hz": -279783.3561102734,
+      "phase_spread_hz": 1.1635625515900756,
+      "magnitude": 0.05884003422532811,
+      "windows": 6,
+      "relative_hz": 1441.1016659265733,
+      "relative_amplitude_db": 0.13920774085466445
+    },
+    {
+      "label": "gain48",
+      "start_s": 0.824,
+      "end_s": 0.848,
+      "baseband_hz": -279059.11018484936,
+      "phase_spread_hz": 2.7447640128266357,
+      "magnitude": 0.058803467635421464,
+      "windows": 6,
+      "relative_hz": 2165.3475913506118,
+      "relative_amplitude_db": 0.13380815023428544
+    },
+    {
+      "label": "gain64",
+      "start_s": 0.852,
+      "end_s": 0.876,
+      "baseband_hz": -278334.4926671798,
+      "phase_spread_hz": 3.237907570932748,
+      "magnitude": 0.05884503299453965,
+      "windows": 6,
+      "relative_hz": 2889.9651090201805,
+      "relative_amplitude_db": 0.1399456213479076
+    },
+    {
+      "label": "gain96",
+      "start_s": 0.88,
+      "end_s": 0.904,
+      "baseband_hz": -275432.15243113897,
+      "phase_spread_hz": 2.4990526065366794,
+      "magnitude": 0.05868058466661523,
+      "windows": 6,
+      "relative_hz": 5792.305345061002,
+      "relative_amplitude_db": 0.1156380535485066
+    },
+    {
+      "label": "gain16b",
+      "start_s": 0.908,
+      "end_s": 0.932,
+      "baseband_hz": -280151.4526316553,
+      "phase_spread_hz": 2.23535760368145,
+      "magnitude": 0.05900278920578982,
+      "windows": 6,
+      "relative_hz": 1073.0051445446443,
+      "relative_amplitude_db": 0.16320025318645281
+    },
+    {
+      "label": "gain0b",
+      "start_s": 0.936,
+      "end_s": 0.96,
+      "baseband_hz": -280515.23287341103,
+      "phase_spread_hz": 2.731742945060546,
+      "magnitude": 0.05910423573589408,
+      "windows": 6,
+      "relative_hz": 709.2249027889338,
+      "relative_amplitude_db": 0.17812152618918112
+    }
+  ],
+  "capture_path": "/storage5/dev/flux-ssb-evidence/ladder-20261216-1797472249/ladder.cf32",
+  "capture_sha256": "62cd7df5808c07bc2d66142e2d1d171c1438513dc1b11b944930ee83d10dd409",
+  "scope": "relative bench IQ; manually selected windows, no independent edge timestamps or absolute calibration"
+}

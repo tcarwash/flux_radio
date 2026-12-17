@@ -93,3 +93,26 @@ def test_held_fsk_stale_irq_aborts():
     tx={};ret,_,regs,writes=held(tx,{0x0c:1})
     assert ret!=73 and not any(n=='tx_pa' and v==1 for n,v,_ in tx['log'])
     assert regs[0x59]==0 and regs[0x70]==0
+
+LADDER=str(ROOT/'c/k6/mod/ssb_fsk_ladder.c')
+@need_clang
+def test_ladder_bounds_and_restoration():
+    tx={};regs=dict(FSK_BASE)
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    ret,said,after,writes=run(regs,src=LADDER,level=3,tx=tx,write_us=120,rx_hz=446000000)
+    assert ret==74,(ret,said)
+    assert [v for r,v in writes if r==0x70]==[0x80,0x80,0x88,0x90,0x95,0xa0,0xb0,0xc0,0xe0,0x90,0x80,0]
+    assert tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
+
+TIMING=str(ROOT/'c/k6/mod/ssb_fsk_step_timing.c')
+@need_clang
+def test_step_timing_bounded():
+    tx={};regs=dict(FSK_BASE)
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    ret,said,after,writes=run(regs,src=TIMING,level=3,tx=tx,write_us=120,rx_hz=446000000)
+    assert ret==75,(ret,said)
+    gains=[v for r,v in writes if r==0x70]
+    assert gains.count(0xb0)==60 and set(gains)<={0,0x80,0xa0,0xb0}
+    assert tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]

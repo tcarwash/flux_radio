@@ -1,0 +1,53 @@
+{
+  "what": "FD6818B K6 coarse measured held-FSK frequency map, relative to same-capture native carrier; intermediate codes interpolated, not measured",
+  "target": "RFIC 0x4829",
+  "frequency_hz": 446000000,
+  "rate_baud": 1200,
+  "gain_min": 0,
+  "gain_max": 96,
+  "pos": [
+    [
+      0,
+      719.811081161024
+    ],
+    [
+      8,
+      899.9467462903121
+    ],
+    [
+      16,
+      1080.8900682131061
+    ],
+    [
+      21,
+      1192.0529518447001
+    ],
+    [
+      32,
+      1441.1016659265733
+    ],
+    [
+      48,
+      2165.3475913506118
+    ],
+    [
+      64,
+      2889.9651090201805
+    ],
+    [
+      96,
+      5792.305345061002
+    ]
+  ],
+  "repeat_points": [
+    [
+      16,
+      1073.0051445446443
+    ],
+    [
+      0,
+      709.2249027889338
+    ]
+  ],
+  "evidence": "docs/evidence/k6-ssb-ladder-20261216.json"
+}
