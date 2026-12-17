@@ -152,3 +152,26 @@ def test_two_tone_deadlines_and_restore():
     assert abs((steps[-1][1]-steps[0][1])-199*500)<150
     assert tx['log'][-1][0]=='tx_off'
     for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
+
+TWO_OFF=str(ROOT/'c/k6/mod/ssb_fsk_twotone_paoff.c')
+@need_clang
+def test_two_tone_paoff_deadlines_and_restore():
+    tx={};regs=dict(FSK_BASE)
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    ret,said,after,writes=run(regs,src=TWO_OFF,level=3,tx=tx,write_us=120,rx_hz=446000000,ticks_us=5)
+    assert ret==80,(ret,said)
+    steps=[(v,us) for r,v,us in tx['w'] if r==0x70][2:-1]
+    assert len(steps)==200 and abs((steps[-1][1]-steps[0][1])-199*500)<150
+    assert max(b[1]-a[1] for a,b in zip(steps,steps[1:]))<650
+    assert not any(n=='tx_pa' and v!=0 for n,v,_ in tx['log'])
+    assert not any(r in (0x08,0x19,0x30,0x33,0x36,0x37) for r,v in writes)
+    assert tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
+@need_clang
+def test_two_tone_paoff_overrun_dekeys():
+    tx={};regs=dict(FSK_BASE)
+    regs[0x30]=lambda _:0xc1fa if any(n=='tx_on' for n,*_ in tx.get('log',[])) and not any(n=='tx_off' for n,*_ in tx.get('log',[])) else 0xbff1
+    ret,said,after,writes=run(regs,src=TWO_OFF,level=3,tx=tx,write_us=800,rx_hz=446000000,ticks_us=5)
+    assert ret==-8,(ret,said)
+    assert tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
