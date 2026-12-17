@@ -1,0 +1,71 @@
+{
+  "date_local": "2026-12-16",
+  "target": "FD6818B / RFIC 0x4829",
+  "build_id": "b7e5cd5b7811c8cf",
+  "physical_tx": false,
+  "flash": false,
+  "runs": {
+    "census": {
+      "slot": null,
+      "load": 535,
+      "returned": true,
+      "result": 70,
+      "reports": [
+        "R00=4829",
+        "R30=BFF1",
+        "R36=0022",
+        "R3F=0800",
+        "R58=0000",
+        "R59=0000",
+        "R5A=85CF",
+        "R5B=AB45",
+        "R5C=5665",
+        "R5D=0F00",
+        "R5E=3044",
+        "R70=0000",
+        "R71=0000",
+        "R72=3065",
+        "256 reads ms=0x001D 0000"
+      ],
+      "job_id": 1797470084,
+      "ram": true
+    },
+    "bus": {
+      "slot": null,
+      "load": 340,
+      "returned": true,
+      "result": 71,
+      "reports": [
+        "256 no-op writes ms=0x0021"
+      ],
+      "job_id": 1797470144,
+      "ram": true
+    }
+  },
+  "timing": {
+    "reads": 256,
+    "read_ms": 29,
+    "read_per_s": 8827.58620689655,
+    "writes": 256,
+    "write_ms": 33,
+    "write_per_s": 7757.575757575757,
+    "kind": "idle API calls with loop and periodic interlock checks; ms resolution; not keyed latency"
+  },
+  "postflight": {
+    "transmitting": false,
+    "standby_idle": true,
+    "vfos_hz": [
+      146520000,
+      144490000
+    ]
+  },
+  "surface_sdr": {
+    "usb_detected": true,
+    "standalone_binary_reused": true,
+    "raw_capture_created": true,
+    "capture_exit": 124,
+    "warning": "R82XX PLL not locked",
+    "path": "/home/tyler/flux-bench/ssb-rx-hhME9P/162400000.cu8",
+    "reference_verified": false
+  }
+}

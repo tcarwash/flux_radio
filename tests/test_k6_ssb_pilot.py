@@ -36,3 +36,20 @@ def test_key_abort_restores():
     tx={};ret,_,regs,_=pilot(tx,keys=((90000,100000),))
     assert ret!=40 and regs[0x40]==BASE[0x40] and regs[0x51]==BASE[0x51]
     assert tx['log'][-1][0]=='tx_off'
+
+BUS=str(ROOT/'c/k6/mod/ssb_fsk_bus.c')
+FSK_CENSUS=str(ROOT/'c/k6/mod/ssb_fsk_census.c')
+@need_clang
+def test_fsk_census_no_writes():
+    ret,said,regs,writes=run(dict(BASE),src=FSK_CENSUS,level=2)
+    assert ret==70 and not writes and any('256 reads' in l for l in said)
+@need_clang
+def test_fsk_bus_only_noop_writes():
+    ret,said,regs,writes=run(dict(BASE),src=BUS,level=2,write_us=120)
+    assert ret==71 and writes==[(0x70,0)]*256
+    assert any('256 no-op writes' in l for l in said)
+@need_clang
+def test_fsk_bus_refuses_active_modulator():
+    for reg in (0x58,0x59,0x70):
+        ret,_,_,writes=run({**BASE,reg:1},src=BUS,level=2)
+        assert ret==-1 and not writes
