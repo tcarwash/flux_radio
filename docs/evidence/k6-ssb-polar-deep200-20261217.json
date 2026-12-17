@@ -1,0 +1,48 @@
+{
+  "physical": true,
+  "tx_nominal_hz": 446000000,
+  "dummy_load": true,
+  "original_firmware_restored_verified": true,
+  "original_build_id": "b7e5cd5b7811c8cf",
+  "lab_build_id": "f1b8d1dee2ce8164",
+  "lease_ms": 650,
+  "phase_slots": 200,
+  "slot_rate": 2000,
+  "lead_us": 200,
+  "amplitude_codes": [
+    "0x12",
+    "0x0a"
+  ],
+  "module_result": 86,
+  "code_sha256": "700ff52a82bb4c267f46d96b388df74d02cd88b3f7f0aa764c9221b50448df28",
+  "capture_sha256": "3b457321f5777eb65f449f6307b8007aeddc8214ae8da5d3d141c6effd486c05",
+  "archive": "/storage5/dev/flux-ssb-evidence/fast-polar-deep200-20261217-1797518078",
+  "spectrum": {
+    "wanted_1300_dbc": -11.702208301466863,
+    "unwanted_300_dbc": -29.83750749347383,
+    "usb_lsb_db": 24.850119724393565,
+    "env500_normalized": 0.20126045830722333,
+    "envelope_equivalent_lag_ms": -0.03374076887283733
+  },
+  "lead300_comparison": {
+    "wanted1300_dbc": -11.747733577617115,
+    "spur300_dbc": -23.219781705622886,
+    "sideband_db": 23.03956332032258,
+    "env500_norm": 0.24533644940226543,
+    "env_equiv_lag_ms": -0.10067826814547533
+  },
+  "original_polar_comparison": {
+    "wanted1300_dbc": -15.113013915354717,
+    "spur300_dbc": -18.844179446371665,
+    "sideband_db": 28.263523920285216,
+    "env500_norm": 0.10315934150620487,
+    "env_equiv_lag_ms": 0.21271349815919743
+  },
+  "limitations": [
+    "relative RTL SDR capture only, not calibrated output power",
+    "sideband rejection ~25dB still poor for linear SSB",
+    "AM-PM coupling and period readback jitter remain",
+    "100ms two-tone bench not voice SSB"
+  ],
+  "review_job": "c1296a250bbf"
+}

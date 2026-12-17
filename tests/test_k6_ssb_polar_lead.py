@@ -90,3 +90,25 @@ def test_lead_nontrivial_spi_read_latency(monkeypatch,mod,expected):
     assert ret==expected,(ret,said)
     assert tx['log'][-1][0]=='tx_off'
     for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
+
+@need_clang
+def test_deep_200us_lead_realistic_register_cost(monkeypatch):
+    monkeypatch.setattr(emu,'REFUSED',tuple(r for r in emu.REFUSED if r!=0x36))
+    tx={}
+    mod='ssb_fsk_polar_deep_lead200.c'
+    count=[0]
+    def write_cost(reg,t):
+        if reg==0x70:return 120
+        if reg==0x36:
+            count[0]+=1
+            return 200 if count[0]%16==0 else 110
+        return 120
+    ret,said,after,writes=run(regs(tx),src=str(ROOT/'c/k6/mod'/mod),
+                              level=3,tx=tx,rx_hz=446000000,ticks_us=5,
+                              read_us=80,write_us=write_cost)
+    assert ret==86,(ret,said)
+    steps=[t for r,v,t in tx['w'] if r==0x70][2:-1]
+    assert len(steps)==200
+    assert abs((steps[-1]-steps[0])-199*500)<150
+    assert tx['log'][-1][0]=='tx_off'
+    for r in (0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72):assert after[r]==FSK_BASE[r]
