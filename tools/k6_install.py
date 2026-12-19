@@ -511,12 +511,12 @@ class Cable(CpsLink):
 
     def theme_at(self, slot):
         """Read a validated, typed theme; never interpret a module as a theme."""
-        from k6_theme_package import unpack
+        from k6_theme_package import DEVICE_MAGICS, unpack
         if slot not in AUTO_SLOTS:
             return None
         address = LIB_BASE + slot * LIB_SLOT
         header = self.library_read(slot,12)
-        if header[:4] not in (b"K6T\x06", b"K6T\x07", b"K6T\x08", b"K6T\x09"):
+        if header[:4] not in DEVICE_MAGICS:
             return None
         size = 12 + int.from_bytes(header[4:6], "little")
         if not 12 <= size <= 8192:

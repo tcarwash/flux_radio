@@ -313,7 +313,7 @@ class K6Workbench:
                 self._boot();return {"slot":DESIGNER_SLOT,"bytes":len(blob or b''),"mode":"theme" if blob else "factory"}
             at = DESIGNER_BASE
             old = bytes(self.spi_data[at:at+0x4000])
-            if old != b"\xff"*0x4000 and old[:4] not in (b"K6T\x01",b"K6T\x02",b"K6T\x03",b"K6T\x04",b"K6T\x05",b"K6T\x06",b"K6T\x07",b"K6T\x08",b"K6T\x09"):
+            if old != b"\xff"*0x4000 and old[:4] not in (b"K6T\x01",b"K6T\x02",b"K6T\x03",b"K6T\x04",b"K6T\x05",b"K6T\x06",b"K6T\x07",b"K6T\x08",b"K6T\x09",b"K6T\x0a"):
                 raise ValueError("slot 31 is occupied by non-theme data")
             self.spi_data[at:at+0x4000] = b"\xff"*0x4000
             if blob is not None:
@@ -335,7 +335,7 @@ class K6Workbench:
                 at=BASE+directory[slot][0]
             else:at=BASE+slot*0x4000
             header = bytes(flash[at:at + 16])
-            if header[:4] in (b"K6T\x01",b"K6T\x02",b"K6T\x03",b"K6T\x04",b"K6T\x05",b"K6T\x06",b"K6T\x07",b"K6T\x08",b"K6T\x09"):
+            if header[:4] in (b"K6T\x01",b"K6T\x02",b"K6T\x03",b"K6T\x04",b"K6T\x05",b"K6T\x06",b"K6T\x07",b"K6T\x08",b"K6T\x09",b"K6T\x0a"):
                 found.append({"slot": slot, "name": "Designer theme", "bytes": 12+int.from_bytes(header[4:6],"little"),
                               "serial": 0, "type": "protected data"})
                 continue

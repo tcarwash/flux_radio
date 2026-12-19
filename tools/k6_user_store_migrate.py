@@ -74,7 +74,7 @@ def migrate(raw, *, preserve_opaque=False):
     for id in range(32):
         slot=raw[id*SLOT:(id+1)*SLOT]
         if slot==b'\xff'*SLOT:continue
-        if slot[:3]==b'K6T' and 1<=slot[3]<=9:
+        if slot[:3]==b'K6T' and 1<=slot[3]<=10:
             n=12+int.from_bytes(slot[4:6],'little')
             if not 12<=n<=8192:raise ValueError(f'invalid theme in slot {id}')
         elif slot[:3]==b'K6M' and slot[13]&1 and slot[15]==id:
