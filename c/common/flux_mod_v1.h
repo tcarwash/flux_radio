@@ -53,6 +53,12 @@
 #define FLUX_CAP_RAW_RF         (1u << 20) /* fd_read / fd_write: receive-only, for the few modules that need it */
 #define FLUX_CAP_CLOCK          (1u << 21) /* clock_set / clock_get */
 #define FLUX_CAP_BACKGROUND     (1u << 22) /* FLUX_ENTRY_TICK, a budgeted background task (later) */
+/* Shared decoders come from feature packs (proposed split, to confirm: CW and
+   tone in Data, detection in Scan). Without the pack the service is absent and
+   the module runs its own built-in decoder. */
+#define FLUX_CAP_DECODE_CW      (1u << 23) /* cw_feed / cw_flush */
+#define FLUX_CAP_DECODE_TONE    (1u << 24) /* tone_sample: CTCSS / DCS */
+#define FLUX_CAP_DETECT_SCAN    (1u << 25) /* detect_*: shared signal detection and ranking (SURF, EXPLORE) */
 
 /* Keys. Ids follow the K6's KEY_NAMES order (tools/k6_live.py). Targets without a
    key map to FLUX_E_UNSUPPORTED or report no event for it. */
@@ -168,12 +174,25 @@ typedef struct flux_v1 {
   /* raw RF (FLUX_CAP_RAW_RF): receive-only. Transmit registers are refused. */
   uint16_t (*fd_read)(uint8_t reg);
   int (*fd_write)(uint8_t reg, uint16_t value);
+
+  /* shared decoders (pack-provided). Each returns FLUX_E_UNSUPPORTED when its
+     capability is absent; the module then uses its built-in decoder. State is
+     owned by the module, in its scratch memory. */
+  int (*cw_feed)(void *state, uint32_t ms, int keyed);       /* FLUX_CAP_DECODE_CW */
+  int (*cw_flush)(void *state, uint32_t ms);                 /* FLUX_CAP_DECODE_CW */
+  uint16_t (*tone_sample)(uint16_t r68, uint16_t r69, uint16_t r6a); /* FLUX_CAP_DECODE_TONE: tenths of Hz, or DCS | flags; 0 none */
+  int (*detect_init)(void *scan, void *mem, uint32_t bytes); /* FLUX_CAP_DETECT_SCAN */
+  int (*detect_step)(void *scan);                            /* FLUX_CAP_DETECT_SCAN: 0 in progress, 1 done */
 } flux_v1_t;
 
 /* True when the target provides the service. Check it before each use. */
 static inline int flux_has(const flux_v1_t *api, uint32_t cap) {
   return api != 0 && api->abi == FLUX_ABI && (api->caps & cap) != 0u;
 }
+
+/* Fallback rule: a module never fails because a pack is missing. Check the
+   shared-decoder capability; if it is absent, run the module's own decoder. A
+   built-in decoder may be lighter, but it must exist. */
 
 /* Module entry points. The firmware calls the ones the module exports.
    FLUX_ENTRY_RUN and FLUX_ENTRY_ACTION exist on every target now. TICK needs
@@ -190,9 +209,8 @@ typedef void (*flux_exit_fn)(const flux_v1_t *api);
 /* ---- Shim notes (firmware side, not part of this header) ----
  * The firmware builds a flux_v1_t for k6_api_t (levels 1-32) and for um_api_t.
  * Entries the old table lacks are set to a stub that returns FLUX_E_UNSUPPORTED.
- * k6_api_t's level-17 decoders (cw_*, tone_decode), level-20 EXPLORE engine,
- * level-28/29/30/31 Sotto services, level-32 workspace and the level-5 flash table
- * are NOT in this table. They stay as separate shared libraries until a decision
- * is made (see Decisions for Tyler). */
+ * Level 17 (cw_*, tone_decode) maps to the shared decoder entries; level 20 (the
+ * EXPLORE engine) maps to detect_*. Sotto services (28-31), the workspace (32)
+ * and the level-5 flash table are NOT in this table yet (open question). */
 
 #endif
