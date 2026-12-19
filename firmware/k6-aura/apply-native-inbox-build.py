@@ -137,11 +137,13 @@ WIDGET_VFO_CALL = '''    #[cfg(k6_native_inbox)]
 
 WIDGET_VFO_DRAW = '''
 #[cfg(k6_native_inbox)]
+#[inline(never)]
 fn draw_widget_pane<D>(lcd: &mut D, app: &app::App, top: i32)
 where
     D: DrawTarget<Color = BinaryColor>,
 {
     unsafe extern "C" {
+        fn k6_widget_pane_mode() -> u32;
         fn k6_widget_pane_format(
             rx_active: u32,
             tx_active: u32,
@@ -149,8 +151,9 @@ where
             out: *mut u8,
             out_cap: u32,
         ) -> i32;
+        fn k6_widget_pane_preview(out: *mut u8, out_cap: u32) -> i32;
     }
-    let mut buf = [0u8; 24];
+    let mut buf = [0u8; 32];
     let n = unsafe {
         k6_widget_pane_format(
             app.rssi_open() as u32,
@@ -164,17 +167,21 @@ where
         .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
         .draw(lcd)
         .ok();
-    if n > 0 {
-        let len = (n as usize).min(buf.len() - 1);
-        if let Ok(text) = core::str::from_utf8(&buf[..len]) {
-            Text::new(
-                text,
-                Point::new(2, top + 14),
-                MonoTextStyle::new(&FONT_6X10, BinaryColor::On),
-            )
-            .draw(lcd)
-            .ok();
+    let mut put = |buf: &[u8], len: i32, y: i32, font: &embedded_graphics::mono_font::MonoFont<'static>| {
+        if len > 0 {
+            let n = (len as usize).min(buf.len() - 1);
+            if let Ok(text) = core::str::from_utf8(&buf[..n]) {
+                Text::new(text, Point::new(2, y), MonoTextStyle::new(font, BinaryColor::On))
+                    .draw(lcd)
+                    .ok();
+            }
         }
+    };
+    put(&buf, n, top + 12, &FONT_6X10);
+    let mode = unsafe { k6_widget_pane_mode() };
+    if mode == 1 || mode == 3 {
+        let plen = unsafe { k6_widget_pane_preview(buf.as_mut_ptr(), buf.len() as u32) };
+        put(&buf, plen, top + 21, &embedded_graphics::mono_font::ascii::FONT_4X6);
     }
 }
 '''

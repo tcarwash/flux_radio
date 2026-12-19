@@ -120,9 +120,12 @@ extern "C" {
 #define K6_MODE_VOICE 0x04u
 #define K6_MODE_SOTTO_TEST 0x0100u
 #define K6_MODE_SOTTO_RFTEST 0x0101u
-/* Non-APRS packet-capable emulated provider (RAM loopback, no RF).
-   Outside the native APRS range and the Sotto voice reservations. */
+/* Non-APRS packet-capable providers (outside native APRS and Sotto voice). */
 #define K6_MODE_LOOPBACK_EMU 0x0200u
+#define K6_MODE_FSK_1200 0x0201u
+#define K6_MODE_PIGFSK 0x0202u
+#define K6_MODE_MFSK_16 0x0203u
+#define K6_MODE_ARCADE_NIM 0x0204u
 /* Level-27 mailbox wire constants (mirrored from
    c/k6/mod/k6_packet_mailbox.h, which is authoritative for semantics;
    guarded so a module may include both headers). */

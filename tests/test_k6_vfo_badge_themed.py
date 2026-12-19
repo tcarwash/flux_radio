@@ -17,12 +17,23 @@ def builder():
 def fixture(tmp_path):
     work=tmp_path/"aura-fd6818b-port"
     ui=work/"src/ui"
+    app=work/"src/app"
     ui.mkdir(parents=True)
+    app.mkdir(parents=True)
     (ui/"standby.rs").write_text("""
 pub fn draw_standby<D>(lcd: &mut D, app: &app::App)
 where D: DrawTarget<Color = BinaryColor>
 {
     draw_status_bar(lcd, app);
+    draw_vfo_band(lcd, app, 1, top1);
+}
+""")
+    (app/"keys.rs").write_text("""
+fn on_long_key(app: &mut App, key: KeyId) {
+    match key {
+            KeyId::Asterisk => app.key_lock = true,
+        _ => {}
+    }
 }
 """)
     (ui/"mod.rs").write_text("""

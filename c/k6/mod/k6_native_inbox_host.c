@@ -65,6 +65,60 @@ int k6_inbox_bridge_rx(uint32_t now_ms, uint16_t mode_id,
 }
 
 static uint8_t k6_widget_pane_state;
+static uint32_t k6_inbox_freq_seq[K6SN_DEPTH];
+static uint32_t k6_inbox_freq_hz[K6SN_DEPTH];
+
+static const k6sn_notice_t *k6_latest_radio_notice(void);
+
+void k6_inbox_record_rx_freq(uint32_t hz) {
+  const k6sn_notice_t *best = k6_latest_radio_notice();
+  if (hz < 100000000u || hz > 520000000u) return;
+  if (best && best->sequence) {
+    unsigned slot = (unsigned)(best->sequence % K6SN_DEPTH);
+    k6_inbox_freq_seq[slot] = best->sequence;
+    k6_inbox_freq_hz[slot] = hz;
+  }
+}
+
+uint32_t k6_inbox_notice_freq(unsigned index) {
+  const k6sn_box_t *b = &K6_SHARED_RESIDENT.notifications;
+  const k6sn_notice_t *n;
+  unsigned slot;
+  if (b->count > K6SN_DEPTH || index >= b->count) return 0u;
+  n = &b->queue[index];
+  if (n->kind != K6SN_MODEM && n->kind != K6SN_INBOX) return 0u;
+  slot = (unsigned)(n->sequence % K6SN_DEPTH);
+  return (n->sequence && k6_inbox_freq_seq[slot] == n->sequence) ? k6_inbox_freq_hz[slot] : 0u;
+}
+
+const char *k6_mode_label(uint16_t mode_id) {
+  switch (mode_id) {
+    case 1u: return "APRS-1200";
+    case 0x0100u: return "SOTTO TEST";
+    case 0x0101u: return "SOTTO RF";
+    case 0x0200u: return "LOOPBACK";
+    case 0x0201u: return "FSK-1200";
+    case 0x0202u: return "PIGFSK";
+    case 0x0203u: return "MFSK-16";
+    case 0x0204u: return "ARCADE";
+    default: return 0;
+  }
+}
+
+static const k6sn_notice_t *k6_latest_radio_notice(void) {
+  const k6sn_box_t *b = &K6_SHARED_RESIDENT.notifications;
+  const k6sn_notice_t *best = 0;
+  unsigned i;
+  if (b->count > K6SN_DEPTH) return 0;
+  for (i = 0; i < b->count; i++) {
+    const k6sn_notice_t *n = &b->queue[i];
+    if (n->kind != K6SN_MODEM && n->kind != K6SN_INBOX) continue;
+    if (!best || (n->unread && !best->unread) ||
+        (n->unread == best->unread && n->sequence > best->sequence))
+      best = n;
+  }
+  return best;
+}
 
 unsigned k6_widget_pane_mode(void) {
   return (unsigned)(k6_widget_pane_state % K6_PANE_MODE_COUNT);
@@ -77,30 +131,57 @@ unsigned k6_widget_pane_cycle(void) {
 
 int k6_widget_pane_format(unsigned rx_active, unsigned tx_active,
                           int peak_dbm, char *out, unsigned out_cap) {
-  k6wp_state_t s;
   const k6sn_box_t *b = &K6_SHARED_RESIDENT.notifications;
-  unsigned i;
-  k6wp_init(&s);
-  s.mode = (uint8_t)k6_widget_pane_mode();
-  s.unread_count = b->unread;
-  s.rx_active = (uint8_t)(rx_active ? 1u : 0u);
-  s.tx_active = (uint8_t)(tx_active ? 1u : 0u);
-  s.peak_dbm = (int16_t)peak_dbm;
-  for (i = 0; i < b->count && i < K6SN_DEPTH; i++) {
-    const k6sn_notice_t *n = &b->queue[i];
-    if (n->unread && n->callsign[0]) {
-      unsigned j;
-      for (j = 0; j < 8u && n->callsign[j]; j++) s.sender[j] = (char)n->callsign[j];
-      s.sender[j] = '\0';
-      break;
+  const k6sn_notice_t *latest = k6_latest_radio_notice();
+  unsigned mode = k6_widget_pane_mode(), pos = 0;
+  if (!out || out_cap < 2u) return -1;
+  out[0] = '\0';
+  if (mode == K6_PANE_VFO_B) return 0;
+  if (mode == K6_PANE_INBOX_TICKER) {
+    pos = k6wp_append_str(out, pos, out_cap, "INBOX ");
+    pos = k6wp_append_int(out, pos, out_cap, (int)b->unread);
+    pos = k6wp_append_str(out, pos, out_cap, " NEW");
+    if (latest && latest->unread && latest->callsign[0]) {
+      unsigned j = 0;
+      pos = k6wp_append_str(out, pos, out_cap, " ");
+      while (j < 8u && latest->callsign[j] && pos + 1u < out_cap)
+        out[pos++] = (char)latest->callsign[j++];
+      out[pos] = '\0';
     }
+    return (int)pos;
   }
-  if (s.mode == K6_PANE_MODEM_STATUS) {
-    const char *m = "READY";
-    unsigned j;
-    for (j = 0; m[j] && j + 1u < sizeof(s.mode_name); j++) s.mode_name[j] = m[j];
+  if (mode == K6_PANE_MINI_WF) {
+    pos = k6wp_append_str(out, pos, out_cap, "WF PEAK ");
+    pos = k6wp_append_int(out, pos, out_cap, peak_dbm);
+    return (int)k6wp_append_str(out, pos, out_cap, " dBm");
   }
-  return k6wp_format_line(&s, out, out_cap);
+  {
+    const char *m = latest ? k6_mode_label(latest->source) : 0;
+    pos = k6wp_append_str(out, pos, out_cap, "MODEM ");
+    pos = k6wp_append_str(out, pos, out_cap, m ? m : "READY");
+    if (tx_active) pos = k6wp_append_str(out, pos, out_cap, " TX");
+    else if (rx_active) pos = k6wp_append_str(out, pos, out_cap, " RX");
+    return (int)pos;
+  }
+}
+
+int k6_widget_pane_preview(char *out, unsigned out_cap) {
+  const k6sn_notice_t *n = k6_latest_radio_notice();
+  unsigned pos = 0, i;
+  if (!n || !out || out_cap < 2u) return 0;
+  if (n->length == 0 || n->length > K6SN_TEXT_MAX) return 0;
+  if (n->kind == K6SN_INBOX && n->callsign[0]) {
+    for (i = 0; i < 8u && n->callsign[i] && pos + 1u < out_cap; i++)
+      out[pos++] = (char)n->callsign[i];
+    if (pos + 2u < out_cap) { out[pos++] = ':'; out[pos++] = ' '; }
+  }
+  for (i = 0; i < n->length && pos + 1u < out_cap; i++) {
+    uint8_t c = n->text[i];
+    if (c < 32u || c > 126u) return 0;
+    out[pos++] = (char)c;
+  }
+  out[pos] = '\0';
+  return (int)pos;
 }
 
 int k6_mg_init_blob(const uint8_t *blob, unsigned len) {

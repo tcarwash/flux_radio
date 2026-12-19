@@ -29,7 +29,7 @@ def install_inbox_dispatch(s: str, old: str, new: str) -> str:
     if not new.endswith(old) or s.count(old) != 1:
         raise ValueError("native Inbox settings dispatcher anchor changed")
     body = new[:-len(old)]
-    copies = s.count("fn dispatch_inbox(app:&mut App,ev:KeyEvent) {")
+    copies = s.count("fn dispatch_inbox(app:&mut App, _syst: &mut SYST, ev:KeyEvent) {")
     if copies != s.count(body) or copies > 2:
         raise ValueError("partial or duplicated native Inbox dispatch body")
     if copies == 2:
@@ -88,9 +88,9 @@ def apply(work:Path, *, builder:bool=False):
       ("    AppMenu,\n",
        "    AppMenu,\n    // K6_NATIVE_INBOX_BEGIN\n    #[cfg(k6_native_inbox)]\n    Inbox,\n"),
       ("    launcher_index: usize,\n",
-       "    launcher_index: usize,\n    #[cfg(k6_native_inbox)]\n    pub(crate) inbox_index: u8,\n"),
+       "    launcher_index: usize,\n    #[cfg(k6_native_inbox)]\n    pub(crate) inbox_index: u8,\n    #[cfg(k6_native_inbox)]\n    pub(crate) inbox_reply_active: bool,\n    #[cfg(k6_native_inbox)]\n    pub(crate) inbox_reply_mode: u16,\n    #[cfg(k6_native_inbox)]\n    pub(crate) inbox_reply_to: [u8; 8],\n    #[cfg(k6_native_inbox)]\n    pub(crate) inbox_reply_edit: name_edit::NameEdit<16>,\n"),
       ("            launcher_index: 0,\n",
-       "            launcher_index: 0,\n            #[cfg(k6_native_inbox)]\n            inbox_index: 0,\n")
+       "            launcher_index: 0,\n            #[cfg(k6_native_inbox)]\n            inbox_index: 0,\n            #[cfg(k6_native_inbox)]\n            inbox_reply_active: false,\n            #[cfg(k6_native_inbox)]\n            inbox_reply_mode: 0,\n            #[cfg(k6_native_inbox)]\n            inbox_reply_to: [0; 8],\n            #[cfg(k6_native_inbox)]\n            inbox_reply_edit: name_edit::NameEdit::blank(),\n")
     ])
     patch("app/launcher.rs",[
       ("    Settings,\n", "    Settings,\n    // K6_NATIVE_INBOX_BEGIN\n    #[cfg(k6_native_inbox)]\n    Inbox,\n"),
@@ -103,34 +103,95 @@ def apply(work:Path, *, builder:bool=False):
       ("            LauncherEntry::Settings => Mode::Settings,",
        "            #[cfg(k6_native_inbox)]\n            LauncherEntry::Inbox => Mode::Inbox,\n            LauncherEntry::Settings => Mode::Settings,")
     ])
+    patch("app/keyfn.rs",[
+      ("    ReverseSwap,\n",
+       "    ReverseSwap,\n    #[cfg(k6_native_inbox)]\n    Inbox,\n"),
+      ("            KeyFunction::ReverseSwap => \"REV SWAP\",\n",
+       "            KeyFunction::ReverseSwap => \"REV SWAP\",\n            #[cfg(k6_native_inbox)]\n            KeyFunction::Inbox => \"INBOX\",\n"),
+      ("        12 => KeyFunction::ReverseSwap,\n",
+       "        12 => KeyFunction::ReverseSwap,\n        #[cfg(k6_native_inbox)]\n        13 => KeyFunction::Inbox,\n"),
+      ("        KeyFunction::ReverseSwap => super::side_ops::reverse_swap(app, syst),\n",
+       "        KeyFunction::ReverseSwap => super::side_ops::reverse_swap(app, syst),\n        #[cfg(k6_native_inbox)]\n        KeyFunction::Inbox => { app.inbox_index = 0; app.inbox_reply_active = false; app.mode = super::Mode::Inbox; },\n"),
+    ])
+    patch("app/pager.rs",[
+      ("unsafe extern \"C\" fn mod_vfo_b_tune(hz: u32, mode: u8) -> i32 {\n",
+       "#[cfg(k6_native_inbox)]\n#[inline(never)]\npub(super) fn vfo_b_tune_inner(app: &mut App, hz: u32, mode: u8) -> i32 {\n"),
+      ("    let (app, _) = unsafe { mod_ctx() };\n    let side = &mut app.sides[1];\n    side.restore_vfo_from_backup();",
+       "    let side = &mut app.sides[1];\n    side.restore_vfo_from_backup();"),
+      ("    app.save_channel_state();\n    unsafe { write_volatile(addr_of_mut!(MOD_EXIT_TO_AURA), true) };\n    0\n}",
+       "    app.save_channel_state();\n    0\n}\n\nunsafe extern \"C\" fn mod_vfo_b_tune(hz: u32, mode: u8) -> i32 {\n    let (app, _) = unsafe { mod_ctx() };\n    let rc = vfo_b_tune_inner(app, hz, mode);\n    if rc == 0 {\n        unsafe { write_volatile(addr_of_mut!(MOD_EXIT_TO_AURA), true) };\n    }\n    rc\n}"),
+    ])
     patch("app/keys.rs",[
       ("        Mode::Settings => dispatch_settings(app, syst, ev),",
-       "        // K6_NATIVE_INBOX_BEGIN\n        #[cfg(k6_native_inbox)]\n        Mode::Inbox => dispatch_inbox(app,ev),\n        Mode::Settings => dispatch_settings(app, syst, ev),"),
+       "        // K6_NATIVE_INBOX_BEGIN\n        #[cfg(k6_native_inbox)]\n        Mode::Inbox => dispatch_inbox(app, syst, ev),\n        Mode::Settings => dispatch_settings(app, syst, ev),"),
       ("                        LauncherEntry::Settings => settings_ops::enter(app),",
-       "                        #[cfg(k6_native_inbox)]\n                        LauncherEntry::Inbox => {app.inbox_index=0;app.mode=Mode::Inbox;},\n                        LauncherEntry::Settings => settings_ops::enter(app),"),
+       "                        #[cfg(k6_native_inbox)]\n                        LauncherEntry::Inbox => {app.inbox_index=0;app.inbox_reply_active=false;app.mode=Mode::Inbox;},\n                        LauncherEntry::Settings => settings_ops::enter(app),"),
       ("fn dispatch_settings(app: &mut App, syst: &mut SYST, ev: KeyEvent) {",
        '''#[cfg(k6_native_inbox)]
 #[inline(never)]
-fn dispatch_inbox(app:&mut App,ev:KeyEvent) {
-    if !matches!(ev.kind,KeyEventKind::Single|KeyEventKind::Repeat) {return;}
+fn dispatch_inbox(app:&mut App, _syst: &mut SYST, ev:KeyEvent) {
+    if app.inbox_reply_active {
+        if ev.kind == KeyEventKind::Single && ev.key == KeyId::Asterisk {
+            #[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+            { app.inbox_reply_mode = super::pager::mb_pick_mode(app, app.inbox_reply_mode, true); }
+            #[cfg(not(all(k6_packet_mailbox, feature = "spilib")))]
+            { app.inbox_reply_mode = 0x0200 | ((app.inbox_reply_mode + 1) & 3); }
+            return;
+        }
+        let action = aprs_text_event(&mut app.inbox_reply_edit, ev);
+        if action == 1 {
+            app.inbox_reply_active = false;
+            #[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+            super::pager::mb_reply_send(app, _syst);
+        } else if action == 2 {
+            app.inbox_reply_active = false;
+        }
+        return;
+    }
     let count=crate::ui::native_inbox::status();
     let count=if count<0 {0} else {(count as u8).min(4)};
+    let sel=if count>0 {app.inbox_index.min(count-1)} else {0};
+    if ev.kind==KeyEventKind::Long && ev.key==KeyId::Ab {
+        let rx_hz = if count > 0 {
+            crate::ui::native_inbox::notice_freq(sel)
+        } else { 0 };
+        let ok = rx_hz != 0 && super::pager::vfo_b_tune_inner(app, rx_hz, 0) == 0;
+        if app.settings.action_beep {
+            app.radio.play_action_beep(_syst, !ok);
+        }
+        if ok { app.mode = Mode::Standby; }
+        return;
+    }
+    if !matches!(ev.kind,KeyEventKind::Single|KeyEventKind::Repeat) {return;}
     match ev.key {
         KeyId::Exit if ev.kind==KeyEventKind::Single =>
             {app.mode=Mode::AppMenu;},
         KeyId::Up|KeyId::Down if count>0 => {
             if ev.key==KeyId::Up {
                 app.inbox_index=if app.inbox_index==0 {count-1}
-                    else {app.inbox_index.min(count-1)-1};
+                    else {sel-1};
             } else {
                 app.inbox_index=(app.inbox_index+1)%count;
             }
         }
+        KeyId::Digit0 | KeyId::Asterisk if ev.kind==KeyEventKind::Single => {
+            let (mut mode, to)=if ev.key==KeyId::Asterisk && count>0 {
+                crate::ui::native_inbox::reply_target(sel).unwrap_or((0x0201,[0;8]))
+            } else {
+                (0x0201,[0;8])
+            };
+            #[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+            { mode = super::pager::mb_pick_mode(app, mode, false); }
+            app.inbox_reply_active=true;
+            app.inbox_reply_mode=mode;
+            app.inbox_reply_to=to;
+            app.inbox_reply_edit.start([0;16]);
+        }
         KeyId::Menu if ev.kind==KeyEventKind::Single && count>0 => {
-            let _=crate::ui::native_inbox::local_action(app.inbox_index.min(count-1),1);
+            let _=crate::ui::native_inbox::local_action(sel,1);
         }
         KeyId::Pound if ev.kind==KeyEventKind::Single && count>0 => {
-            if crate::ui::native_inbox::local_action(app.inbox_index.min(count-1),4)
+            if crate::ui::native_inbox::local_action(sel,4)
                 && app.inbox_index>=count-1 {
                 app.inbox_index=app.inbox_index.saturating_sub(1);
             }

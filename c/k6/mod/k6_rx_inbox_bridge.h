@@ -11,6 +11,12 @@
 #ifndef K6_MODE_ID_APRS_1200
 #define K6_MODE_ID_APRS_1200 1u
 #endif
+#ifndef K6_MODE_LOOPBACK_EMU
+#define K6_MODE_LOOPBACK_EMU 0x0200u
+#define K6_MODE_FSK_1200 0x0201u
+#define K6_MODE_PIGFSK 0x0202u
+#define K6_MODE_MFSK_16 0x0203u
+#endif
 
 K6MB_FN int k6rx_is_alnum_upper(uint8_t c) {
   return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
@@ -90,29 +96,63 @@ K6MB_FN int k6rx_extract_ax25_aprs(const uint8_t *frame, unsigned len,
   return 0;
 }
 
+/* Extract optional "CALLSIGN: message" prefix from a UTF-8/ASCII text datagram.
+ * If a valid 3..8-char uppercase alphanumeric callsign precedes ':', writes
+ * NUL-padded callsign_out and points msg_out/msg_len_out past the ':'.
+ * Otherwise sets callsign_out[0]=0 and returns the full frame as msg_out. */
+K6MB_FN void k6rx_extract_text_datagram(const uint8_t *frame, unsigned len,
+                                        uint8_t callsign_out[8],
+                                        const uint8_t **msg_out,
+                                        unsigned *msg_len_out) {
+  unsigned i, colon = 0;
+  for (i = 0; i < 8u; i++) callsign_out[i] = 0;
+  *msg_out = frame;
+  *msg_len_out = len;
+  if (!frame || len < 4u) return;
+  for (i = 0; i < 8u && i < len; i++) {
+    if (frame[i] == (uint8_t)':') {
+      colon = i;
+      break;
+    }
+    if (!k6rx_is_alnum_upper(frame[i])) return;
+  }
+  if (colon >= 3u && colon + 1u < len && frame[colon] == (uint8_t)':') {
+    for (i = 0; i < colon; i++) callsign_out[i] = frame[i];
+    *msg_out = frame + colon + 1u;
+    *msg_len_out = len - (colon + 1u);
+  }
+}
+
+K6MB_FN int k6rx_is_text_mode(uint16_t mode_id) {
+  return mode_id >= K6_MODE_LOOPBACK_EMU && mode_id <= K6_MODE_MFSK_16;
+}
+
 /* Forward a decoded packet from an accepted provider into k6ss_host_rx.
- * Decoded APRS-1200 UI frames with valid ASCII info populate the Inbox;
+ * Decoded APRS-1200 UI frames and registered text-capable digital modes
+ * (0x0200..0x0203) with valid ASCII info populate the Inbox;
  * binary/unknown-mode frames enter the RX ring without Inbox rows. */
 K6MB_FN int k6rx_bridge_packet(k6ss_bus_t *s, uint32_t now_ms, uint16_t mode_id,
                                const uint8_t *frame, unsigned len,
                                uint32_t *generation, int *notice_rc) {
+  uint8_t callsign[8];
+  const uint8_t *msg = 0;
+  unsigned msg_len = 0;
+  uint8_t preview[K6SN_TEXT_MAX];
+  unsigned plen = 0;
+  const uint8_t *cs = 0;
   if (!s) return K6MB_E_MALFORMED;
   if (mode_id == K6_MODE_ID_APRS_1200) {
-    uint8_t callsign[8];
-    const uint8_t *info = 0;
-    unsigned info_len = 0;
-    if (k6rx_extract_ax25_aprs(frame, len, callsign, &info, &info_len) == 0) {
-      uint8_t preview[K6SN_TEXT_MAX];
-      unsigned plen = k6rx_sanitize_preview(info, info_len, preview);
-      if (plen > 0u) {
-        const uint8_t *cs = k6sn_call_valid(callsign) ? callsign : 0;
-        return k6ss_host_rx(s, now_ms, mode_id, frame, len, cs,
-                            preview, plen, generation, notice_rc);
-      }
+    if (k6rx_extract_ax25_aprs(frame, len, callsign, &msg, &msg_len) == 0) {
+      plen = k6rx_sanitize_preview(msg, msg_len, preview);
+      if (plen > 0u && k6sn_call_valid(callsign)) cs = callsign;
     }
+  } else if (k6rx_is_text_mode(mode_id)) {
+    k6rx_extract_text_datagram(frame, len, callsign, &msg, &msg_len);
+    plen = k6rx_sanitize_preview(msg, msg_len, preview);
+    if (plen > 0u && callsign[0] != 0 && k6sn_call_valid(callsign)) cs = callsign;
   }
-  return k6ss_host_rx(s, now_ms, mode_id, frame, len, 0, 0, 0,
-                      generation, notice_rc);
+  return k6ss_host_rx(s, now_ms, mode_id, frame, len, cs,
+                      plen ? preview : 0, plen, generation, notice_rc);
 }
 
 #endif

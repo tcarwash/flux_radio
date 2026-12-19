@@ -58,7 +58,10 @@ static inline uint8_t k6wp_status_role(const k6wp_state_t *s) {
   return K6_COLOR_FG;
 }
 
-static inline unsigned k6wp_append_str(char *dst, unsigned pos, unsigned cap, const char *src) {
+#if defined(__clang__)
+__attribute__((noinline))
+#endif
+static unsigned k6wp_append_str(char *dst, unsigned pos, unsigned cap, const char *src) {
   unsigned i = 0;
   if (!dst || !src || cap == 0) return pos;
   while (src[i] && pos + 1u < cap) {
@@ -68,7 +71,10 @@ static inline unsigned k6wp_append_str(char *dst, unsigned pos, unsigned cap, co
   return pos;
 }
 
-static inline unsigned k6wp_append_int(char *dst, unsigned pos, unsigned cap, int val) {
+#if defined(__clang__)
+__attribute__((noinline))
+#endif
+static unsigned k6wp_append_int(char *dst, unsigned pos, unsigned cap, int val) {
   char buf[12];
   unsigned n = 0;
   unsigned u;

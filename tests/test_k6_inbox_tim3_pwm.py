@@ -51,6 +51,7 @@ def test_test_image_gates_mixed_software_hardware_modes():
     r=subprocess.run(['sh',str(sh)],cwd=ROOT,capture_output=True,text=True,
         timeout=25,env={**os.environ,
                         'K6_NATIVE_INBOX':'1',
+                        'K6_INBOX_TIM17_PWM':'0',
                         'K6_INBOX_TIM3_PWM':'1',
                         'K6_INBOX_LED_BREATHE':'1',
                         'K6_DESIGNER_SERVICE':'1',

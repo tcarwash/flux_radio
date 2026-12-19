@@ -40,10 +40,21 @@ RX_BODY = '''        bus.rx_count += 1;
         if mode_id != 0 && mode_id != 0xffff {
             unsafe extern "C" {
                 fn k6_shared_notice_radio_frame_payload(mode_id: u16, generation: u32, frame: *const u8, len: u32) -> i32;
+                #[cfg(k6_native_inbox)]
+                fn k6_inbox_record_rx_freq(hz: u32);
             }
-            let _ = unsafe {
+            if unsafe {
                 k6_shared_notice_radio_frame_payload(mode_id, bus.rx[slot].generation, bytes, len as u32)
-            };
+            } == 0 {
+                #[cfg(k6_native_inbox)]
+                unsafe {
+                    let c = &*core::ptr::addr_of!(MOD_CTX);
+                    if !c.app.is_null() {
+                        let app = &*c.app;
+                        k6_inbox_record_rx_freq(app.sides[app.master].rx_freq_hz);
+                    }
+                }
+            }
         }
         0
     }
