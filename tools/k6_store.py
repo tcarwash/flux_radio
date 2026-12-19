@@ -445,6 +445,44 @@ class ModuleStore:
         return self.repo(entry, refresh=refresh)
 
 
+
+LEGACY_SLOT_BYTES = 16384
+
+
+def _slot_ranges(numbers):
+    """Compact slot list, e.g. [1, 2, 3, 9] -> '01–03, 09'."""
+    runs = []
+    for n in sorted(numbers):
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return ", ".join(f"{a:02d}" if a == b else f"{a:02d}–{b:02d}" for a, b in runs)
+
+
+def classify_inventory(slots):
+    """Name non-module rows plainly and fold full-slot leftovers into one summary.
+
+    A KUL2 library migrated with preserve_opaque keeps every non-erased legacy slot it
+    could not type as an exact 16 KiB object. Those are pre-Flux data (on the bench radio,
+    stock voice-prompt ADPCM), not modules, so listing each as "Unrecognized object"
+    reads like a stuck module. Smaller unknown objects stay listed individually.
+    """
+    kept, leftover = [], []
+    for slot in slots:
+        if slot["kind"] == "unknown" and slot["size"] == LEGACY_SLOT_BYTES:
+            leftover.append(slot["slot"])
+            continue
+        if slot["kind"] == "protected" and slot["slot"] >= 32:
+            slot.update(kind="system", name="System record")
+        kept.append(slot)
+    summary = None
+    if leftover:
+        summary = {"slots": leftover, "ranges": _slot_ranges(leftover),
+                   "count": len(leftover), "size": len(leftover) * LEGACY_SLOT_BYTES}
+    return kept, summary
+
+
 def create_app(store: ModuleStore | None = None):
     try:
         from flask import Flask, abort, flash, redirect, render_template, request, send_file, send_from_directory, session, url_for, jsonify
@@ -1804,6 +1842,7 @@ def create_app(store: ModuleStore | None = None):
                 kind = "protected"
             slots.append({"slot": int(slot), "kind": kind, "name": name.strip(),
                           "size": int(size), "serial": int(serial)})
+        slots, leftover = classify_inventory(slots)
         repos = catalog.catalog() if result.returncode == 0 else []
         for slot in slots:
             slot["source"] = None
@@ -1817,7 +1856,7 @@ def create_app(store: ModuleStore | None = None):
                     slot["source"] = {"id": repo["id"], "title": repo["title"]}
                     break
         return render_template("radio.html", inventory={"ok": result.returncode == 0,
-                               "output": output, "slots": slots, "storage": storage, "protocol": protocol, "legacy": request.form.get("legacy")=="1"}, port=port,
+                               "output": output, "slots": slots, "leftover": leftover, "storage": storage, "protocol": protocol, "legacy": request.form.get("legacy")=="1"}, port=port,
                                key_file=key_file, action_result=None)
 
     @app.post("/radio/cleanup")

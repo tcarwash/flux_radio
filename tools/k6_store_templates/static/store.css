@@ -264,6 +264,7 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 .radio-remove-toolbar .danger-button:hover,.slot-table td .danger-button:hover { background:#47241d; }
 .type-pill { display: inline-block; padding: 4px 7px; border: 1px solid #344037; border-radius: 5px; color: #b8c5b3; font: 9px var(--mono); }
 .type-pill.module { border-color: #405035; color: var(--acid); background: #c8f16d0b; }
+.type-pill.leftover, .type-pill.system { border-style: dashed; color: #7f8b7b; }
 .source-match { color: var(--acid); }.source-match span { margin-left: 5px; }
 .unmatched { color: var(--subtle); font-size: 10px; }
 .radio-empty { margin-top: 14px; }
