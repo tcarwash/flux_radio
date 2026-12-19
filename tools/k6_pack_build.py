@@ -200,6 +200,9 @@ def main():
                 )
                 if full_combo:
                     env["K6_INBOX_TIM17_PWM"] = "0"
+            # Overlays are not all idempotent on a reused generated Aura tree;
+            # rebuild it from the pinned revision unless explicitly disabled.
+            env.setdefault('K6_AURA_RESET_GENERATED', '1')
             with exclusive_build():
                 subprocess.run(['sh', str(ROOT / 'firmware/k6-aura/build-target.sh'), '--target', target_id],
                                cwd=ROOT, env=env, check=True)
