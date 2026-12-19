@@ -37,3 +37,20 @@
   `test_k6_store_defaults` serial-port session test.
 - Not yet run: `test_compiled_designer_install` needs a keyed (non cable-only)
   Designer image; physical theme install/selection on the radio.
+
+## Physical flash, 2026-12-18 ~21:25 PST (tyler-ldesktop, AIOC /dev/ttyACM1)
+- Held `~/.cache/flux/bench.lock` throughout. Prior build `b7e5cd5b7811c8cf`,
+  18 KUL2 objects, v9 theme in slot 16.
+- Fresh 2 MiB SPI backup kept privately on the bench host (contains calibration;
+  not committed), SHA-256 prefix `382b6e157daa6639`.
+- Flashed the 4-pack `firmware.bin` (SHA-256 `d8d38c49...a086`) over stock
+  UPDATE, 119/119 KB, no power cycle. Radio reports build **`234abc8221cfb7b1`**,
+  matching the image.
+- Post-flash 2 MiB read: calibration `0xF000..0xFFFF` and packed library
+  `0x110000..0x18FFFF` byte-identical to the backup; no 4 KiB sector differed.
+- Installed the pack's v10 theme into empty slot 17 (on-radio validation
+  accepted it), selected it under DISP > THEME, and the live screenshot shows
+  the themed standby. Final state: idle, TX off, 8.61 V, VFOs unchanged
+  (146.520 / 144.490 MHz FM). No RF/PTT tests, no module runs.
+- Still unverified: on-radio key feel under the theme, the old v9 slot 16
+  (now skipped by THEME selection), RX audio.
