@@ -120,3 +120,11 @@ Sources: `docs/upstream-iq-serial-backport.md`, `docs/k6-sotto-half-duplex-desig
    PB11, PB9 driven; PC13, PC14, PF6, PB14 read), plus side keys, with 22 named ids. Tyler reports
    the UV-21 is missing at least one key. v1 keeps the K6 id list, and any id a target lacks reports
    no event. The exact missing key still needs confirming.
+
+## UV-21 key confirmation (Tyler, Dec 19 20:49)
+
+UV-21 has UP, DOWN and SELECT, and it has no BAND key. The K6 has BAND. So:
+
+- `FLUX_KEY_BAND` reports no event on UV-21, and modules must not depend on it.
+- `FLUX_KEY_UP` and `FLUX_KEY_DOWN` map to the UV-21's UP and DOWN.
+- SELECT is assumed to be the K6's MENU. This is not yet confirmed.
