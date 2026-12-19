@@ -108,3 +108,15 @@ Sources: `docs/upstream-iq-serial-backport.md`, `docs/k6-sotto-half-duplex-desig
 - **Sotto is its own pack.** Its entries (encoder, decoder, resources, mic) are gated by the Sotto
   capability.
 - **FSK and KISS stay firmware services** (Data pack), per the memory rules above.
+
+## Decisions (Tyler, Dec 19 evening)
+
+1. **`scratch` is a v1 service** (the arena lease). Yes.
+2. **Calibration and flash-table entries stay firmware-only.** Modules do not get them.
+3. **Key map and storage.** Per-module storage is 1 KiB, yes. The UV-21 keypad differs. Bring-up
+   wiring (`radios/uv21/bringup/board.h`): 5 driven columns (PB0, PB4, PB9, PB10, PB11) by 4 read
+   rows (PC13, PC14, PF6, PB14), which is 20 matrix keys, plus direct side keys via `KEY_DIRECT`
+   (definition not found yet). The K6 layout is 5 driven rows by 4 read columns (PB0, PB4, PB10,
+   PB11, PB9 driven; PC13, PC14, PF6, PB14 read), plus side keys, with 22 named ids. Tyler reports
+   the UV-21 is missing at least one key. v1 keeps the K6 id list, and any id a target lacks reports
+   no event. The exact missing key still needs confirming.
