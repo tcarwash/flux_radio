@@ -1,0 +1,66 @@
+/* Host test for the K6 -> v1 shim (c/common/flux_v1_k6_shim.c). SPDX-License-Identifier: MIT */
+#include <string.h>
+#include <stdio.h>
+#include "flux_mod_v1.h"
+#include "../../c/k6/k6_mod.h"
+
+int flux_v1_from_k6(const k6_api_t *k, flux_v1_t *out);
+
+static int fails = 0;
+#define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
+
+static int g_poll = 0;
+static int fake_key_poll(void) { return g_poll; }
+static uint32_t fake_ms(void) { return 1234u; }
+static uint16_t fake_fd_read(uint8_t reg) { (void)reg; return 0u; }
+
+int main(void) {
+  k6_api_t k;
+  flux_v1_t v;
+  memset(&k, 0, sizeof k);
+  memset(&v, 0, sizeof v);
+  k.abi = KM_ABI;
+  k.level = 27;
+  k.key_poll = fake_key_poll;
+  k.ms = fake_ms;
+  k.fd_read = fake_fd_read;
+
+  CHECK(flux_v1_from_k6(&k, &v) == FLUX_OK);
+  CHECK(v.abi == FLUX_ABI);
+  CHECK(flux_has(&v, FLUX_CAP_TX));
+  CHECK(flux_has(&v, FLUX_CAP_PACKET_MAILBOX));
+  CHECK(flux_has(&v, FLUX_CAP_KEY_EVENTS));
+  CHECK(!flux_has(&v, FLUX_CAP_STORE));        /* no v1 store on K6 yet */
+  CHECK(!flux_has(&v, FLUX_CAP_SETTINGS_WRITE));
+  CHECK(v.ms() == 1234u);
+
+  /* virtual key N = 2 + N: key_held(N) is 1, every other key is 0 */
+  g_poll = 2 + FLUX_KEY_MENU;
+  CHECK(v.key_held(FLUX_KEY_MENU) == 1);
+  CHECK(v.key_held(FLUX_KEY_UP) == 0);
+  /* physical press reports 1 with no identity: no key is reported held */
+  g_poll = 1;
+  CHECK(v.key_held(FLUX_KEY_MENU) == 0);
+  /* UV-21 SELECT and SIDE3 have no K6 id */
+  CHECK(v.key_held(FLUX_KEY_SELECT) == FLUX_E_UNSUPPORTED);
+
+  /* stubs and gated calls answer explicitly */
+  CHECK(v.store_read(0, 0, 0) == FLUX_E_UNSUPPORTED);
+  CHECK(v.inbox_post(0, "x", "y") == FLUX_E_UNSUPPORTED);
+  CHECK(v.key_event(0) == FLUX_E_UNSUPPORTED);
+
+  /* a level-2 table: receive only, no TX, no mailbox, no screen */
+  memset(&k, 0, sizeof k);
+  k.abi = KM_ABI; k.level = 2; k.key_poll = fake_key_poll; k.ms = fake_ms; k.fd_read = fake_fd_read;
+  memset(&v, 0, sizeof v);
+  CHECK(flux_v1_from_k6(&k, &v) == FLUX_OK);
+  CHECK(!flux_has(&v, FLUX_CAP_TX));
+  CHECK(!flux_has(&v, FLUX_CAP_PACKET_MAILBOX));
+  CHECK(!flux_has(&v, FLUX_CAP_THEMED_SCREEN));
+  CHECK(v.screen_text(0, FLUX_ROLE_FG, "x") == FLUX_E_UNSUPPORTED);
+  CHECK(v.stage_packet(1, 0, 0) == FLUX_E_UNSUPPORTED);
+  CHECK(v.tx_on(10) == FLUX_E_UNSUPPORTED);
+
+  if (fails == 0) printf("flux_v1 shim: all checks passed\n");
+  return fails ? 1 : 0;
+}
