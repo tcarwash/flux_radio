@@ -51,3 +51,24 @@ matching image with **SIMULATED ON-RADIO CATALOG** labeling. Modules whose
 binaries differ or which have no trustworthy selection capture retain their
 normal fallback preview. No module execution, firmware, or SPI storage logic
 is changed by the integration.
+
+## Running-module emulator shots (`run-manifest.json`)
+
+`tools/k6_module_run_screenshots.py` starts each local module in its own
+emulator, using the firmware's live RUN request over the emulated cable, and
+keeps an LCD frame taken while the firmware reports the module running. Each
+module gets a fresh virtual SPI library that holds only that binary. A module
+is captured only if it stays alive and its frame differs from standby. Modules
+that exit, fault, time out or never draw a distinct screen are listed under
+`skipped` with the reason, and get no image. The Catalog shows these shots
+first, labelled "EMULATOR · MODULE RUNNING", and falls back to the selection
+shot otherwise. Both kinds are attached only when the module binary's SHA-256
+matches the capture.
+
+Limits: the emulator has no RF input, so receivers show their idle or no-signal
+screens. A run shot shows that the module starts and draws, not what it does on
+air. Regenerate with:
+
+```sh
+python3 tools/k6_module_run_screenshots.py --image <firmware.bin> --cable-only
+```

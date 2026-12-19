@@ -124,23 +124,33 @@ def readme_info(path: Path) -> dict:
             "readme": text, "readme_file": file.name, "screenshots": images[:8]}
 
 
-def bundled_sim_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
-    """Find a byte-matched actual K6 emulator screenshot for a local bundle.
+SIM_SHOTS = {
+    # prefix: (image suffix, manifest file, manifest method, alt text)
+    'sim-run': ('-run.png', 'run-manifest.json', 'simulated_module_run',
+                'K6 emulator screenshot of the module running'),
+    'sim-catalog': ('-sim.png', 'manifest.json', 'simulated_catalog_selection',
+                    'simulated on-radio Catalog selection (not a running module)'),
+}
 
-    Simulated Catalog selection, not a running-module screenshot. The SHA
-    prevents stale previews if the module binary is rebuilt independently.
-    Third-party repos cannot supply or impersonate these local previews.
+
+def _verified_sim_shot(root: Path, bundle_path: Path | None, prefix: str) -> dict | None:
+    """Find a byte-matched K6 emulator screenshot for a local bundle.
+
+    The recorded module SHA-256 prevents stale previews if the module binary is
+    rebuilt independently. Third-party repos cannot supply or impersonate these
+    local previews.
     """
+    suffix, manifest_name, method, alt = SIM_SHOTS[prefix]
     if (root.parent.resolve() != (ROOT / 'local-modules').resolve() or bundle_path is None
             or not re.fullmatch(r'[a-z0-9_-]+', root.name)):
         return None
     shots = TEMPLATES / 'static' / 'module-shots'
-    path = shots / f'{root.name}-sim.png'
+    path = shots / f'{root.name}{suffix}'
     if not path.is_file():
         return None
     try:
-        evidence = json.loads((shots / 'manifest.json').read_text())
-        if evidence.get('method') != 'simulated_catalog_selection':
+        evidence = json.loads((shots / manifest_name).read_text())
+        if evidence.get('method') != method:
             return None
         record = next((r for r in evidence['modules'] if r.get('slug') == root.name), None)
         bundle = json.loads((bundle_path / 'manifest.json').read_text())
@@ -152,10 +162,24 @@ def bundled_sim_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
         blob = (bundle_path / entries[0]['file']).read_bytes()
         if hashlib.sha256(blob).hexdigest() != record['source_sha']:
             return None
-        return {'alt': f"{record['title']} — simulated on-radio Catalog selection (not a running module)",
-                'src': f"sim-catalog:{root.name}"}
+        return {'alt': f"{record['title']} — {alt}", 'src': f"{prefix}:{root.name}"}
     except (OSError, KeyError, ValueError, TypeError):
         return None
+
+
+def bundled_sim_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
+    """Simulated Catalog selection, not a running-module screenshot."""
+    return _verified_sim_shot(root, bundle_path, 'sim-catalog')
+
+
+def bundled_run_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
+    """Emulator screenshot taken while the module itself was running."""
+    return _verified_sim_shot(root, bundle_path, 'sim-run')
+
+
+def sim_shot_prefix(src: str) -> str | None:
+    prefix = src.partition(':')[0]
+    return prefix if prefix in SIM_SHOTS and src.startswith(prefix + ':') else None
 
 
 def find_bundle(path: Path) -> Path | None:
@@ -419,9 +443,10 @@ class ModuleStore:
             commit = "local"
         bundle_path = find_bundle(path)
         bundle = bundle_info(bundle_path)
-        shot = bundled_sim_screenshot(path, bundle_path)
-        if shot:
-            info['screenshots'] = [shot, *info['screenshots'][:7]]
+        shots = [shot for shot in (bundled_run_screenshot(path, bundle_path),
+                                   bundled_sim_screenshot(path, bundle_path)) if shot]
+        if shots:
+            info['screenshots'] = [*shots, *info['screenshots'][:8 - len(shots)]]
         return {**entry, **info, **local_compatibility(info, bundle), "path": path, "commit": commit,
                 "source_link": repo_url(entry["source"], commit), "bundle": bundle}
 
@@ -2106,13 +2131,15 @@ def create_app(store: ModuleStore | None = None):
     @app.context_processor
     def helpers():
         def screenshot_url(repo, src):
-            if src.startswith('sim-catalog:'):
+            prefix = sim_shot_prefix(src)
+            if prefix:
                 slug = src.partition(':')[2]
+                image = f"{slug}{SIM_SHOTS[prefix][0]}"
                 if (re.fullmatch(r'[a-z0-9_-]+', slug) and
                         Path(repo['path']).resolve().parent == (ROOT/'local-modules').resolve() and
                         Path(repo['path']).name == slug and
-                        (TEMPLATES/'static'/'module-shots'/f'{slug}-sim.png').is_file()):
-                    return url_for('static', filename=f'module-shots/{slug}-sim.png')
+                        (TEMPLATES/'static'/'module-shots'/image).is_file()):
+                    return url_for('static', filename=f'module-shots/{image}')
                 return ''
             parsed = urlparse(src)
             if parsed.scheme == "https":
@@ -2121,7 +2148,10 @@ def create_app(store: ModuleStore | None = None):
                 return ""
             clean = (Path(repo["readme_file"]).parent / src).as_posix()
             return url_for("repo_file", repo_id=repo["id"], filename=clean)
-        return {"screenshot_url": screenshot_url}
+        def screenshot_label(src, default):
+            return {'sim-run': 'EMULATOR · MODULE RUNNING',
+                    'sim-catalog': 'SIMULATED ON-RADIO CATALOG'}.get(sim_shot_prefix(src) or '', default)
+        return {"screenshot_url": screenshot_url, "screenshot_label": screenshot_label}
 
     return app
 
