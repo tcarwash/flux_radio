@@ -128,3 +128,14 @@ UV-21 has UP, DOWN and SELECT, and it has no BAND key. The K6 has BAND. So:
 - `FLUX_KEY_BAND` reports no event on UV-21, and modules must not depend on it.
 - `FLUX_KEY_UP` and `FLUX_KEY_DOWN` map to the UV-21's UP and DOWN.
 - SELECT is assumed to be the K6's MENU. This is not yet confirmed.
+
+## UV-21 key names from bring-up (board.h, key round 2)
+
+Matrix names, by column: `VFO/MR, CENTER, A/B` (PB0), `1 4 UP 7` (PB4), `* 0 EXIT #` (PB9),
+`2 5 DOWN 8` (PB10), `3 6 MENU 9` (PB11). Side keys: `SIDE TOP, SIDE BOT, SIDE MID`.
+
+- **SELECT is CENTER** on UV-21 (PB0). It is separate from MENU. v1 adds `FLUX_KEY_SELECT`.
+- **MENU** exists on both targets.
+- **Side keys:** UV-21 has three (`SIDE3` added in v1) and the K6 has two.
+- **No BAND key** on UV-21 (confirmed by Tyler).
+- Earlier ids are unchanged. `FLUX_KEY_SELECT` and `FLUX_KEY_SIDE3` are appended.
