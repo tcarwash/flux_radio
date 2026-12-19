@@ -31,7 +31,7 @@
    its level in dBm (a settled read), line 5 the axis's labels, or with the bar on a saved
    repeater its call, offset and TX tone ("N0CALL +5.0 103.5").
 
-   Keys (the module scans the keypad itself: the module API has key_down but no key identity;
+   Keys (the module scans the keypad itself: the module API's key_down names only cable keys;
    the matrix is Aura's src/device/keypad.rs at edf3b98, rows PB0/PB4/PB10/PB11/PB9, columns
    PC13/PC14/PF6/PB14, side keys read with no row driven):
      UP / DOWN       the listening frequency one channel up / down (held: repeats); the scale
@@ -538,12 +538,24 @@ static void kp_peek(sf_t *s) {
   s->k1 = (uint8_t)k;
 }
 
+/* a key sent over the cable (Catalog live control): key_down reports 2 + its index in the live
+   key list while the firmware holds it; images without module-time live control only ever say
+   0 or 1. Checked only here, at the 10 ms key cadence (key_down costs ~60 us), never mid-sweep:
+   the firmware holds the key until it has been read twice */
+static const char VKEYS[21] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '*',
+                               '#', 'M', 'X', 'U', 'D', 'V', 'W', 'N', 'A', 'B'};
+static int kp_remote(sf_t *s) {
+  int v = s->api->key_down();
+  return v >= 2 && v < 2 + (int)sizeof VKEYS ? VKEYS[v - 2] : 0;
+}
+
 /* a key event: the key once it reads the same twice 10 ms apart; UP and DOWN repeat */
 static int kp_event(sf_t *s) {
   int k;
   if (s->now - s->t_key < 10) return 0;
   s->t_key = s->now;
   k = kp_scan(s);
+  if (!k) k = kp_remote(s);
   if (k != s->raw) {
     s->raw = (uint8_t)k;
     return 0;

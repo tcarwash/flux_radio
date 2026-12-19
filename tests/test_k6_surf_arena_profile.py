@@ -78,8 +78,8 @@ def test_production_surf_fits_only_expanded_scan_arena():
     previous_scratch=OLD_ARENA-(len(code)+HEADER_TAG)-LCD_STACK
     new_scratch=SCAN_ARENA-(len(code)+HEADER_TAG)-LCD_STACK
     assert previous_scratch < size <= new_scratch, (len(code),size,previous_scratch,new_scratch)
-    assert size==1836 and len(code)==9616
-    assert new_scratch==2120
+    assert size==1836 and len(code)==9670  # +54 B: cable (remote) keys
+    assert new_scratch==2066
 
 def test_shared_owner_budget_keeps_4096_main_stack_minimum():
     from k6_shared_api27_link_gate import verify_symbols, MAILBOX_CALLBACKS

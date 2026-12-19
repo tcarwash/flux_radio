@@ -447,6 +447,7 @@ if [ "${K6_REMOTE_UI:-0}" = 1 ]; then
     *) echo "Remote UI requires the Flux host LCD framebuffer" >&2; exit 1 ;;
   esac
   python3 "$HERE/apply-remote-ui.py"
+  python3 "$HERE/apply-module-live.py"
 fi
 grep -q 'FD6818B FSK TBD' "$WORK/src/ui/pager.rs" || {
   echo "FD6818B overlay is missing from $WORK; inspect that checkout before building" >&2

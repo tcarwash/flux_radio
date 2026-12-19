@@ -447,6 +447,166 @@ pub fn cancel_poll()->i32 {
     0
 }
 
+// Module-time live service (remote-UI builds). A synchronous native module
+// owns the CPU, so the main-loop detector never sees a cable request while it
+// runs. The pager calls module_service at checkpoints the module already
+// makes (lcd_flush, key_down, key_poll, cancel_poll), on the LCD callback
+// stack, never inside a TX frame. It drains a bounded number of UART bytes
+// and answers passive requests only: STATUS (bit 6 set, never idle), CAPS,
+// INFO, a SCREENSHOT drawn from the module's own screen state (the normal
+// framebuffer is the module's stack while it runs), and VIRTUAL_KEY, which
+// becomes a short "key held" pulse on the firmware key calls. Every other
+// request is answered MODULE_BUSY. Each byte still feeds the token-bound
+// cancel detector first, so live cancellation is unchanged. Exclusive KISS
+// mode (binary UART) is never touched.
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+const MODULE_BUSY:u8=4;
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+const MODULE_NO_KEYS:u8=5;
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+const MODULE_KEY_TICKS:u16=1_500; // 150 ms at 100 us/tick: two debounced reads
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+const MODULE_LONG_TICKS:u16=8_000; // 800 ms: past every module's long-press hold
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+const MODULE_KEY_MAX_TICKS:u16=20_000; // a key nobody reads twice still ends after 2 s
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+struct ModuleLive {
+    active:bool, polls_keys:bool, len:usize, tail:[u8;REQUEST_LEN],
+    key:u8, key_since:u16, key_ticks:u16, key_reads:u8,
+}
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+static mut MODULE_LIVE:ModuleLive=ModuleLive{
+    active:false,polls_keys:false,len:0,tail:[0;REQUEST_LEN],key:255,key_since:0,key_ticks:0,
+    key_reads:0};
+
+/// The pager calls this just before a foreground module starts, and
+/// module_end as soon as it returns: no virtual key outlives a module.
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+pub fn module_begin(){
+    unsafe {
+        MODULE_LIVE=ModuleLive{active:true,polls_keys:false,len:0,tail:[0;REQUEST_LEN],
+            key:255,key_since:0,key_ticks:0,key_reads:0};
+    }
+}
+
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+pub fn module_end(){
+    unsafe {(*core::ptr::addr_of_mut!(MODULE_LIVE)).active=false;
+        (*core::ptr::addr_of_mut!(MODULE_LIVE)).key=255;}
+}
+
+/// A firmware key call (key_down/key_poll) ran: this module reads keys
+/// through the API, so a virtual key can reach it.
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+pub fn module_reads_keys(){
+    unsafe {let m=&mut *core::ptr::addr_of_mut!(MODULE_LIVE); if m.active {m.polls_keys=true;}}
+}
+
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+pub fn module_active()->bool {
+    unsafe {(*core::ptr::addr_of!(MODULE_LIVE)).active}
+}
+
+/// The held virtual key (KEY_NAMES index) while its pulse lasts: at least
+/// its gesture time and two reads (a module that debounces by reading twice
+/// after a long sweep still sees it), never past 2 s. Virtual keys are
+/// refused to a module that never makes a firmware key call.
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+pub fn module_key_held()->Option<u8> {
+    use crate::hal::uptime;
+    let m=unsafe{&mut *core::ptr::addr_of_mut!(MODULE_LIVE)};
+    if !m.active || m.key==255 {return None;}
+    let held=uptime::now().wrapping_sub(m.key_since);
+    if held<MODULE_KEY_MAX_TICKS && (held<m.key_ticks || m.key_reads<2) {
+        m.key_reads=m.key_reads.saturating_add(1);
+        return Some(m.key);
+    }
+    m.key=255;
+    None
+}
+
+/// first: one byte the caller already took from the UART (it only enters
+/// the LCD stack when a byte is waiting). keyed: the module transmits.
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+pub fn module_service(app:&mut App, keyed:bool, first:Option<u8>) {
+    if !module_active() {return;}
+    let mut next=first;
+    for _ in 0..64 {
+        if uart::binary_mode() {return;}
+        let Some(b)=next.take().or_else(uart::take_byte) else {break;};
+        let cancel=unsafe{&mut *core::ptr::addr_of_mut!(CANCEL)};
+        if cancel.armed && !cancel.accepted && cancel.byte(b) {
+            cancel.accepted=true;
+            reply(&Request{cmd:RUN_CANCEL,seq:cancel.seq,arg:0},&[OK]);
+        }
+        let req={
+            let m=unsafe{&mut *core::ptr::addr_of_mut!(MODULE_LIVE)};
+            if m.len==REQUEST_LEN {m.tail.copy_within(1..,0);m.len-=1;}
+            m.tail[m.len]=b;
+            m.len+=1;
+            if m.len<REQUEST_LEN {continue;}
+            match decode(&m.tail) {Some(r)=>{m.len=0;r}, None=>continue}
+        };
+        module_handle(app,keyed,&req);
+    }
+}
+
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+fn module_handle(app:&mut App, keyed:bool, req:&Request) {
+    use crate::hal::uptime;
+    let unsafe_rf=keyed || app.is_transmitting() || app.radio_mut().ptt_asserted()
+        || crate::board::power_switch_off(unsafe{&*kd32f328_pac::Gpioa::ptr()});
+    match req.cmd {
+        STATUS if req.arg==0 => status_reply(app,req,false,true),
+        CAPS if req.arg==0 => caps_reply(req),
+        INFO if req.arg==0 => info_reply(req),
+        SCREENSHOT if req.arg==0 => {
+            // A 1.2 KB stream blocks the module for ~100 ms: never while keyed.
+            if unsafe_rf {reply(req,&[BUSY]);} else {module_screen_capture(req);}
+        }
+        VIRTUAL_KEY => {
+            let m=unsafe{&mut *core::ptr::addr_of_mut!(MODULE_LIVE)};
+            let r=if req.arg & !0x11f!=0 || (req.arg&0xff)>20 {INVALID}
+                else if unsafe_rf {BUSY}
+                else if !m.polls_keys {MODULE_NO_KEYS}
+                else {
+                    m.key=req.arg as u8;
+                    m.key_since=uptime::now();
+                    m.key_ticks=if req.arg&0x100!=0 {MODULE_LONG_TICKS} else {MODULE_KEY_TICKS};
+                    m.key_reads=0;
+                    OK
+                };
+            reply(req,&[r]);
+        }
+        _ => reply(req,&[MODULE_BUSY]),
+    }
+}
+
+// Same 16-chunk wire format as screen_capture, but each 8-row page is drawn
+// from the running module's screen state into a 128-byte stack buffer, the
+// way its own lcd_flush draws it.
+#[cfg(all(k6_remote_ui,feature="spilib"))]
+fn module_screen_capture(req:&Request) {
+    reply(req,&[OK,b'F',b'L',b'S',b'C',1,128,64,8,64]);
+    uart::flush();
+    uart::set_binary_mode(true);
+    let mut pixels=[0u8;128];
+    for page in 0..8u8 {
+        pixels.fill(0);
+        crate::ui::draw_running_module_page(&mut pixels,page);
+        for half in 0..2usize {
+            let chunk=page as usize*2+half;
+            let mut packet=[0u8;72];
+            let n=frame::encode(&mut packet,SCREEN_PAGE,
+                ((req.seq as u16)<<8)|(chunk as u16),&pixels[half*64..half*64+64]);
+            for &byte in &packet[..n] {uart::send_byte(byte);}
+        }
+    }
+    uart::flush();
+    uart::set_binary_mode(false);
+    reply(&Request{cmd:SCREEN_END,seq:req.seq,arg:0},&[OK,16]);
+}
+
 // RAM staging is a single bounded exchange on the borrowed arena stack.
 // Keep the lower 4 KiB for code and at least 4 KiB for this stack/interrupts.
 #[cfg(all(feature="spilib",k6_ram0_stack))]
@@ -780,6 +940,66 @@ pub fn dispatch(app: &mut App, syst: &mut SYST, req: Request) {
         dispatch_on_stack, (&mut args as *mut Args).cast()); }
 }
 
+// Capability bits are protocol features, not the module API level.
+fn caps_reply(req: &Request) {
+    let flags: u32 = 1 | 2 | 4 | 16 | 32 | 256 | 512
+        | if cfg!(feature="spilib") {8} else {0}
+        | if cfg!(k6_health_telemetry) {64} else {0}
+        | if cfg!(k6_serial_transport) {128} else {0}
+        | if cfg!(all(feature="spilib",k6_ram0_stack)) {1024 | 2048} else {0}
+        | if cfg!(all(feature="spilib",k6_ram0_stack,k6_serial_transport)) {4096} else {0}
+        | if cfg!(all(feature="spilib",k6_ram0_stack,k6_user_store)) {8192 | 32768} else {0}
+        | if cfg!(feature="spilib") {16384} else {0}
+        | if cfg!(k6_serial_transport) {65536} else {0}
+        | if cfg!(feature="spilib") {131072} else {0}
+        | if cfg!(all(k6_live_serial,k6_lean_txdog)) {262144} else {0}
+        | if cfg!(k6_remote_ui) {524288 | 1048576} else {0};
+    let mut d=[0u8;10];
+    d[1..5].copy_from_slice(b"FLCP");
+    d[5]=1;
+    d[6..10].copy_from_slice(&flags.to_le_bytes());
+    reply(req,&d);
+}
+
+fn info_reply(req: &Request) {
+    let mut d=[0u8;17];
+    d[1..5].copy_from_slice(b"BLWF");
+    d[5]=if cfg!(k6_user_store) {5} else if cfg!(k6_designer) {4} else {2};
+    d[6]=32;
+    d[7..9].copy_from_slice(&(crate::hal::arena::ARENA_BYTES as u16).to_le_bytes());
+    #[cfg(any(feature="voice-explore",feature="spilib"))]
+    {
+        unsafe extern "C" {static k6_build_id:[u8;8];}
+        d[9..].copy_from_slice(unsafe{&*core::ptr::addr_of!(k6_build_id)});
+    }
+    reply(req,&d);
+}
+
+// Bit 6 of the status flags: a foreground module owns the radio. Older
+// hosts ignore it; such a status is never "idle".
+fn status_reply(app: &mut App, req: &Request, idle: bool, module: bool) {
+    let mut d = [0u8; 27];
+    d[0] = OK;
+    d[1..5].copy_from_slice(b"FLIV");
+    d[5] = 1;
+    d[6] = app.master_index() as u8;
+    d[7] = app.watching_index() as u8;
+    d[8] = (app.is_transmitting() as u8) | ((app.rssi_open() as u8) << 1)
+        | ((idle as u8) << 2) | ((app.power_save_is_asleep() as u8) << 3)
+        | ((app.side_is_channel_mode(0) as u8) << 4)
+        | ((app.side_is_channel_mode(1) as u8) << 5)
+        | ((module as u8) << 6);
+    d[9..13].copy_from_slice(&app.side_freq_hz(0).to_le_bytes());
+    d[13..17].copy_from_slice(&app.side_freq_hz(1).to_le_bytes());
+    d[17..19].copy_from_slice(&app.battery_voltage_cv().to_le_bytes());
+    d[19..23].copy_from_slice(&app.rssi_dbm().to_le_bytes());
+    d[23] = app.live_modulation(0);
+    d[24] = app.live_modulation(1);
+    d[25] = app.side_wide_band(0) as u8;
+    d[26] = app.side_wide_band(1) as u8;
+    reply(req, &d);
+}
+
 fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
     // No SPI or tuning while transmitting, asleep, or an app owns the RF path.
     // The CPU can remain awake after the switch opens. Never advertise
@@ -788,27 +1008,7 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
         && !crate::board::power_switch_off(unsafe{&*kd32f328_pac::Gpioa::ptr()})
         && !app.cw_key_down() && !app.radio_mut().ptt_asserted();
     match req.cmd {
-        STATUS if req.arg == 0 => {
-            let mut d = [0u8; 27];
-            d[0] = OK;
-            d[1..5].copy_from_slice(b"FLIV");
-            d[5] = 1;
-            d[6] = app.master_index() as u8;
-            d[7] = app.watching_index() as u8;
-            d[8] = (app.is_transmitting() as u8) | ((app.rssi_open() as u8) << 1)
-                | ((idle as u8) << 2) | ((app.power_save_is_asleep() as u8) << 3)
-                | ((app.side_is_channel_mode(0) as u8) << 4)
-                | ((app.side_is_channel_mode(1) as u8) << 5);
-            d[9..13].copy_from_slice(&app.side_freq_hz(0).to_le_bytes());
-            d[13..17].copy_from_slice(&app.side_freq_hz(1).to_le_bytes());
-            d[17..19].copy_from_slice(&app.battery_voltage_cv().to_le_bytes());
-            d[19..23].copy_from_slice(&app.rssi_dbm().to_le_bytes());
-            d[23] = app.live_modulation(0);
-            d[24] = app.live_modulation(1);
-            d[25] = app.side_wide_band(0) as u8;
-            d[26] = app.side_wide_band(1) as u8;
-            reply(req, &d);
-        }
+        STATUS if req.arg == 0 => status_reply(app, req, idle, false),
         READ if req.arg % 64 == 0 && (req.arg <= 0xb000 || (0xf000..=0xffc0).contains(&req.arg)) => {
             if !idle { reply(req, &[BUSY]); return; }
             let mut d = [0u8; 65];
@@ -825,26 +1025,7 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
             reply(req, &[result]);
             uart::flush();
         }
-        // Capability bits are protocol features, not the module API level.
-        CAPS if req.arg == 0 => {
-            let flags: u32 = 1 | 2 | 4 | 16 | 32 | 256 | 512
-                | if cfg!(feature="spilib") {8} else {0}
-                | if cfg!(k6_health_telemetry) {64} else {0}
-                | if cfg!(k6_serial_transport) {128} else {0}
-                | if cfg!(all(feature="spilib",k6_ram0_stack)) {1024 | 2048} else {0}
-                | if cfg!(all(feature="spilib",k6_ram0_stack,k6_serial_transport)) {4096} else {0}
-                | if cfg!(all(feature="spilib",k6_ram0_stack,k6_user_store)) {8192 | 32768} else {0}
-                | if cfg!(feature="spilib") {16384} else {0}
-                | if cfg!(k6_serial_transport) {65536} else {0}
-                | if cfg!(feature="spilib") {131072} else {0}
-                | if cfg!(all(k6_live_serial,k6_lean_txdog)) {262144} else {0}
-                | if cfg!(k6_remote_ui) {524288 | 1048576} else {0};
-            let mut d=[0u8;10];
-            d[1..5].copy_from_slice(b"FLCP");
-            d[5]=1;
-            d[6..10].copy_from_slice(&flags.to_le_bytes());
-            reply(req,&d);
-        }
+        CAPS if req.arg == 0 => caps_reply(req),
         #[cfg(k6_health_telemetry)]
         0x65 if req.arg == 0 => {
             if !idle || app.power_save_is_asleep() {reply(req,&[BUSY]);return;}
@@ -879,19 +1060,7 @@ fn handle(app: &mut App, syst: &mut SYST, req: &Request) {
             }
             reply(req,&d);
         }
-        INFO if req.arg==0 => {
-            let mut d=[0u8;17];
-            d[1..5].copy_from_slice(b"BLWF");
-            d[5]=if cfg!(k6_user_store) {5} else if cfg!(k6_designer) {4} else {2};
-            d[6]=32;
-            d[7..9].copy_from_slice(&(crate::hal::arena::ARENA_BYTES as u16).to_le_bytes());
-            #[cfg(any(feature="voice-explore",feature="spilib"))]
-            {
-                unsafe extern "C" {static k6_build_id:[u8;8];}
-                d[9..].copy_from_slice(unsafe{&*core::ptr::addr_of!(k6_build_id)});
-            }
-            reply(req,&d);
-        }
+        INFO if req.arg==0 => info_reply(req),
         #[cfg(k6_sotto_mic)]
         MIC_RESULT if req.arg==0 => {
             if !idle {reply(req,&[BUSY]);return;}
