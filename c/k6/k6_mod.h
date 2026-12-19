@@ -436,6 +436,9 @@ typedef struct k6_api {
   int (*workspace_read)(uint32_t off, void *dst, uint32_t n);
   int (*workspace_write)(uint32_t off, const void *src, uint32_t n);
   void (*workspace_close)(void);
+  /* API level 33: v1 id of the physical key held now (order of FLUX_KEY_* in
+     c/common/flux_mod_v1.h), or -1. Present only in builds with the level-33 patch. */
+  int (*key_identity)(void);
 } k6_api_t;
 
 #define KM_SETTINGS_BYTES 212u

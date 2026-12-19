@@ -37,7 +37,7 @@ def apply(work: Path) -> None:
     level=int(m.group(2))
     if level not in (25,26,27):
         raise ValueError(f"refusing to rewrite unrelated API level {level}")
-    if level==27:return
+    if level>=27:return
     updated=text[:m.start(2)]+"27"+text[m.end(2):]
     cps.write_text(updated)
 

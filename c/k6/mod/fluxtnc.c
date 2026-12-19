@@ -71,7 +71,7 @@ static void fluxtnc_send(const k6_api_t *api, fluxtnc_t *s, unsigned op,
    K6_MODE_REGISTRY firmware image. Exact level==26 avoids accidental
    invocation of unrelated extension slots in existing API29 radios. */
 #if defined(FLUXTNC_ENABLE_HOST_MODE_REGISTRY) && FLUXTNC_ENABLE_HOST_MODE_REGISTRY == 1
-#define FLUXTNC_CAN_DISCOVER(api) (((api)->level == 26 || (api)->level == 27) && (api)->mode_info != 0)
+#define FLUXTNC_CAN_DISCOVER(api) (((api)->level >= 26) && (api)->mode_info != 0)
 #else
 #define FLUXTNC_CAN_DISCOVER(api) 0
 #endif
@@ -84,7 +84,7 @@ static void fluxtnc_send(const k6_api_t *api, fluxtnc_t *s, unsigned op,
 #if defined(FLUXTNC_ENABLE_PACKET_MAILBOX) && FLUXTNC_ENABLE_PACKET_MAILBOX == 1
 #include "k6_packet_mailbox.h"
 #define FLUXTNC_CAN_MAILBOX(api) \
-  ((api)->level == 27 && (api)->mb_version == (uint32_t)K6MB_VERSION && \
+  ((api)->level >= 27 && (api)->mb_version == (uint32_t)K6MB_VERSION && \
    (api)->stage_packet != 0)
 #else
 #define FLUXTNC_CAN_MAILBOX(api) 0

@@ -104,27 +104,27 @@ static uint16_t s_tone_sample(uint16_t r68, uint16_t r69, uint16_t r6a) {
   return g_k6->tone_decode(r68, r69, r6a);
 }
 static int s_stage_packet(uint16_t mode_id, const uint8_t *bytes, uint16_t len) {
-  if (!g_k6 || g_k6->level != 27 || !g_k6->stage_packet) return FLUX_E_UNSUPPORTED;
+  if (!g_k6 || g_k6->level < 27 || !g_k6->stage_packet) return FLUX_E_UNSUPPORTED;
   return g_k6->stage_packet(mode_id, bytes, len);
 }
 static int s_poll_result(uint32_t *generation, uint32_t *state, int32_t *result) {
-  if (!g_k6 || g_k6->level != 27 || !g_k6->poll_result) return FLUX_E_UNSUPPORTED;
+  if (!g_k6 || g_k6->level < 27 || !g_k6->poll_result) return FLUX_E_UNSUPPORTED;
   return g_k6->poll_result(generation, state, result);
 }
 static int s_take_rx(uint8_t *out, uint16_t cap, uint16_t *mode_id, unsigned *len) {
-  if (!g_k6 || g_k6->level != 27 || !g_k6->take_rx) return FLUX_E_UNSUPPORTED;
+  if (!g_k6 || g_k6->level < 27 || !g_k6->take_rx) return FLUX_E_UNSUPPORTED;
   return g_k6->take_rx(out, cap, mode_id, len);
 }
 static int s_claim_packet(uint16_t mode_id, uint32_t generation, uint8_t *out, uint16_t cap, unsigned *len) {
-  if (!g_k6 || g_k6->level != 27 || !g_k6->claim_packet) return FLUX_E_UNSUPPORTED;
+  if (!g_k6 || g_k6->level < 27 || !g_k6->claim_packet) return FLUX_E_UNSUPPORTED;
   return g_k6->claim_packet(mode_id, generation, out, cap, len);
 }
 static int s_complete_packet(uint32_t generation, int32_t result) {
-  if (!g_k6 || g_k6->level != 27 || !g_k6->complete_packet) return FLUX_E_UNSUPPORTED;
+  if (!g_k6 || g_k6->level < 27 || !g_k6->complete_packet) return FLUX_E_UNSUPPORTED;
   return g_k6->complete_packet(generation, result);
 }
 static int s_publish_rx(uint16_t mode_id, const uint8_t *bytes, uint16_t len) {
-  if (!g_k6 || g_k6->level != 27 || !g_k6->publish_rx) return FLUX_E_UNSUPPORTED;
+  if (!g_k6 || g_k6->level < 27 || !g_k6->publish_rx) return FLUX_E_UNSUPPORTED;
   return g_k6->publish_rx(mode_id, bytes, len);
 }
 static uint16_t s_fd_read(uint8_t reg) { return g_k6 ? g_k6->fd_read(reg) : 0u; }
@@ -161,7 +161,7 @@ int flux_v1_from_k6(const k6_api_t *k, flux_v1_t *out) {
   if (k->level >= 8) out->caps |= FLUX_CAP_CLOCK;
   if (k->level >= 22) out->caps |= FLUX_CAP_SOUND;
   if (k->level >= 17) out->caps |= FLUX_CAP_DECODE_CW | FLUX_CAP_DECODE_TONE;
-  if (k->level == 27) out->caps |= FLUX_CAP_PACKET_MAILBOX | FLUX_CAP_PACKET_PROVIDER;
+  if (k->level >= 27) out->caps |= FLUX_CAP_PACKET_MAILBOX | FLUX_CAP_PACKET_PROVIDER;
   if (k->level >= 26) out->caps |= FLUX_CAP_MODE_REGISTRY;
   if (k->level >= 4) out->caps |= FLUX_CAP_KEY_EVENTS; /* key_held only; no typed events yet */
 
