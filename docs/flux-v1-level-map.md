@@ -99,3 +99,12 @@ Sources: `docs/upstream-iq-serial-backport.md`, `docs/k6-sotto-half-duplex-desig
    not base flash, which is the flash-budget question the history points to.
 4. Any v1 entry that hands out a ring or buffer must return a copy or a published record, never a
    pointer into the DMA ring.
+
+## Placement decisions from Tyler (Dec 19)
+
+- **APRS is on-device in base.** Its entries (AFSK TX/RX and position settings) stay in base.
+- **The KISS TNC is a shared Data-pack service.** It takes a mode option for each compatible modem,
+  not just APRS. v1 needs a mode-select entry for it, and that entry belongs to Data.
+- **Sotto is its own pack.** Its entries (encoder, decoder, resources, mic) are gated by the Sotto
+  capability.
+- **FSK and KISS stay firmware services** (Data pack), per the memory rules above.
