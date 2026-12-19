@@ -70,3 +70,32 @@ settings_write, inbox_post, notify, and the capability header (caps, build_id).
 1. `scratch`: keep it in v1 as the arena lease, or make the arena a v1 service? (Ties to the arena-first decision.)
 2. Calibration and flash-table entries: expose them, or keep them firmware-only?
 3. Sotto, FSK and KISS entries: which pack owns them?
+
+## Memory constraints that shape placement (added Dec 19)
+
+Sources: `docs/upstream-iq-serial-backport.md`, `docs/k6-sotto-half-duplex-design-20261124.md`,
+`docs/k6-api27-modem-irq-and-flash-profile-20261128.md`, `docs/flux-k6-fourpack-checkpoint-20261211.md`.
+
+- **Module arena:** 11,776 B, fixed. The Base+Scan+Designer+Data checkpoint shows RAM0 spare of
+  about 396 B and a stack reservation of 5,468 B. Module code and state share the arena.
+- **IQ capture (Data pack):** GP0 DMA into an 8 KiB circular ring, interrupt-driven UART TX
+  with eight framed buffers in IQ mode and explicit drop counting, packed 6-bit mode. The
+  ring is a firmware service. A module must never own the DMA ring.
+- **Sotto (own pack):** encoder and decoder share one exclusive scratch arena because they never
+  run together. Flash overrun history is recorded (a 3,348 B overrun in one build), so Sotto
+  code size is a real constraint.
+- **API27 mailbox:** one resident 976 B block, one RX ring. The mailbox belongs in the resident
+  firmware, not in a module.
+- **FSK and KISS (Data pack):** the Flux KISS TNC and raw FSK RX use the mailbox and the RX ring,
+  so they stay firmware services. v1 exposes them as entries, not as modules' own buffers.
+
+### Placement rules this implies
+
+1. A decoder that runs in the arena (scan pack, sotto) can be a system-bank page, because pages
+   run one at a time in the arena. That is only safe while its scratch fits beside the module arena.
+2. A decoder that needs DMA, a ring or ISR-driven buffers stays in MCU flash as a firmware service.
+   Pages cannot own those.
+3. The Sotto encoder/decoder is a candidate for a page. Its flash cost goes to the system bank,
+   not base flash, which is the flash-budget question the history points to.
+4. Any v1 entry that hands out a ring or buffer must return a copy or a published record, never a
+   pointer into the DMA ring.
