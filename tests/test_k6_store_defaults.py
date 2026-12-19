@@ -302,4 +302,18 @@ def test_radio_inventory_folds_leftover_legacy_slots(tmp_path,monkeypatch):
     assert 'System record' in page and 'Internal object' not in page
     for slot in (1,2,3,9,10,32):
         assert f'name="slot" value="{slot}"' not in page
+    assert 'Free this space' in page and '/radio/clean-leftovers' in page
     assert k6_store._slot_ranges([5,1,2,3,7])=='01–03, 05, 07'
+
+
+def test_clean_leftovers_route_runs_cable_cleanup(tmp_path,monkeypatch):
+    seen=[]
+    def run(command,**kwargs):
+        seen.append(command)
+        return subprocess.CompletedProcess(command,0,'Removed leftover data from slots 1, 2\n','')
+    monkeypatch.setattr(k6_store.subprocess,'run',run)
+    client=k6_store.create_app(k6_store.ModuleStore(config=tmp_path/'config')).test_client()
+    client.post('/settings',data={'port':'COM5'})
+    response=client.post('/radio/clean-leftovers')
+    assert response.status_code==200 and b'Removed leftover data' in response.data
+    assert seen[-1][-2:]==['clean-library','--yes'] and 'COM5' in seen[-1]

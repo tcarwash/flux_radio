@@ -1997,6 +1997,28 @@ def create_app(store: ModuleStore | None = None):
                                action_result={"ok": result.returncode == 0, "output": output}), (
                                    200 if result.returncode == 0 else 500)
 
+    @app.post("/radio/clean-leftovers")
+    def clean_radio_leftovers():
+        """Remove only audio-like 16 KiB pre-Flux leftovers; the tool backs up and journals first."""
+        try:
+            command = cable_command("clean-library", "--yes")
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("settings_page"))
+        settings = radio_settings()
+        port, key_file = settings["port"], settings["key_file"]
+        try:
+            result = subprocess.run(command, text=True, capture_output=True, timeout=1800)
+        except subprocess.TimeoutExpired as exc:
+            output = (exc.stdout or "") + ("\nLibrary cleanup timed out. Leave the radio on and run "
+                                           "k6_install.py clean-library --recover with the journal it printed.")
+            return render_template("radio.html", inventory=None, port=port, key_file=key_file,
+                                   action_result={"ok": False, "output": output}), 504
+        output = result.stdout + ("\n" + result.stderr if result.stderr else "")
+        return render_template("radio.html", inventory=None, port=port, key_file=key_file,
+                               action_result={"ok": result.returncode == 0, "output": output}), (
+                                   200 if result.returncode == 0 else 500)
+
     @app.post("/sources")
     def add_source():
         source = request.form.get("source", "").strip()

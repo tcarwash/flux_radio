@@ -1573,6 +1573,10 @@ def main(argv=None, log=None, ask=input):
     th.add_argument("theme")
     th.add_argument("--slot", default="auto", help="empty slot number, or auto to choose one safely")
     th.add_argument("--yes", action="store_true")
+    cl = sub.add_parser("clean-library", help="remove leftover pre-Flux data (stock voice audio) from the packed library")
+    cl.add_argument("--yes", action="store_true", help="apply without asking")
+    cl.add_argument("--preview", action="store_true", help="only report what would be removed")
+    cl.add_argument("--recover", help="finish an interrupted cleanup from its recovery journal")
     rt = sub.add_parser("remove-theme", help="erase and unregister one typed Designer theme")
     rt.add_argument("slot", type=int)
     rt.add_argument("--yes", action="store_true")
@@ -1724,6 +1728,24 @@ def main(argv=None, log=None, ask=input):
                     log(f"Theme verified in slot {slot}: {theme_name!r} is registered in DISP > THEME by name.")
                 else:
                     log(f"Theme verified in slot {slot}; select DISP > THEME on radio.")
+            elif a.cmd == "clean-library":
+                from k6_library_cleanup import clean
+                port_name = getattr(port, "port", None) or str(port)
+                try:
+                    key = cable_key(c, key_file=a.key_file, log=log)
+                    if a.recover:
+                        clean(c, port_name, key=key, recover=a.recover, log=log)
+                    elif a.yes and not a.preview:
+                        clean(c, port_name, key=key, apply=True, log=log)
+                    else:
+                        found = clean(c, port_name, key=key, log=log)
+                        if found and not a.preview:
+                            if ask("Remove this leftover data? Type CLEAN: ").strip() != "CLEAN":
+                                raise InstallError("library cleanup cancelled")
+                            clean(c, port_name, key=key, apply=True, log=log)
+                finally:
+                    c.end()
+                return 0
             elif a.cmd == "remove-theme":
                 try:
                     if c.info()["protocol"] < 4:
