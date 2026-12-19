@@ -49,3 +49,32 @@ def test_plan_drops_only_leftovers_and_keeps_everything_else_exactly():
     assert objects(new) == {0: module, 11: opaque, 241: b"K6CG" + bytes(60)}
     assert after["free"] - before["free"] == 2 * LEFTOVER_BYTES
     assert plan(new)[0] == []
+
+
+def test_restore_keeps_one_session_by_disabling_fast_reads():
+    """Physical regression: a fast-read probe during restore re-handshakes and drops the session."""
+    from k6_user_store_restore import restore
+    bank, _ = compact({0: b"K6M\x01" + bytes(40)})
+    build = bytes(range(8))
+
+    class Radio:
+        def __init__(self):
+            self.flash = bytearray(b"\xff" * len(bank)); self.session = False; self.erased = 0
+        def capabilities(self): return {"cable_only": True, "build_id": build.hex()}
+        def info(self): return {"protocol": 5}
+        def read(self, addr, n):
+            if getattr(self, "_fast_rate", None) != 0:
+                self.session = False          # what the real fallback's re-handshake does
+            return bytes(self.flash[addr - 0x110000:addr - 0x110000 + n])
+        def call(self, op, addr=0, data=b""):
+            ok = bytes(4); bad = (-2).to_bytes(4, "little", signed=True)
+            if op == 0x86: self.session = True; self.erased = 0; return ok
+            if not self.session: return bad
+            if op == 0x87: self.flash[addr * 4096:(addr + 1) * 4096] = b"\xff" * 4096; return ok
+            if op == 0x88: self.flash[addr * 64:addr * 64 + 64] = data; return ok
+            if op == 0x89: self.flash[0:4] = self.flash[4096:4100] = b"KUL2"; return ok
+            return bad
+
+    radio = Radio()
+    restore(radio, build, bank, log=lambda *a: None)
+    assert bytes(radio.flash) == bank and "_fast_rate" not in radio.__dict__

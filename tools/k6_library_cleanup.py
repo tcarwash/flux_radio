@@ -113,7 +113,12 @@ def clean(cable, port, *, key=None, apply=False, recover=None, log=print, backup
         return drop
     journal = _save(backup_dir, build, port, original, new, cable.read(0xF000, 4096))
     log(f"  original library and recovery journal saved: {journal}")
-    restore(cable, bytes.fromhex(build), new, log, key=key)
+    try:
+        restore(cable, bytes.fromhex(build), new, log, key=key)
+    except Exception:
+        log(f"  cleanup did not finish. Leave the radio on and run: k6_install.py --port {port} "
+            f"clean-library --recover {journal}")
+        raise
     complete(journal)
     log(f"Removed leftover data from slots {', '.join(map(str, drop))}; all other objects kept unchanged.")
     return drop

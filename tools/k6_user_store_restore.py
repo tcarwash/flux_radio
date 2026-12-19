@@ -27,14 +27,22 @@ def restore(cable,build,bank,log=print,*,key=None):
         r=cable.call(op,addr,data)
         if r!=bytes(4):raise InstallError(f'user restore command {op:#x} block {addr} failed: {r.hex()}')
     if hasattr(cable,"invalidate_library_directory"):cable.invalidate_library_directory()
-    cmd(0x86,data=build)
-    for sector in range(128):cmd(0x87,sector)
-    staged=bytearray(bank);staged[:4]=staged[4096:4100]=b'\xff'*4
-    for block in (*range(128,8192),*range(128)):
-        chunk=staged[block*64:block*64+64]
-        if chunk!=b'\xff'*64:cmd(0x88,block,chunk)
-    if cable.read(BASE,END-BASE)!=staged:raise InstallError('user restore readback differs; directory not activated')
-    cmd(0x89)
+    # While a restore is open the firmware answers only restore commands, END and plain
+    # reads. A fast-read baud probe is refused there, and its fallback re-handshakes,
+    # which silently ends the restore session so 0x89 is refused. Use plain reads only.
+    fast=cable.__dict__.get('_fast_rate',None);cable._fast_rate=0
+    try:
+        cmd(0x86,data=build)
+        for sector in range(128):cmd(0x87,sector)
+        staged=bytearray(bank);staged[:4]=staged[4096:4100]=b'\xff'*4
+        for block in (*range(128,8192),*range(128)):
+            chunk=staged[block*64:block*64+64]
+            if chunk!=b'\xff'*64:cmd(0x88,block,chunk)
+        if cable.read(BASE,END-BASE)!=staged:raise InstallError('user restore readback differs; directory not activated')
+        cmd(0x89)
+    finally:
+        if fast is None:cable.__dict__.pop('_fast_rate',None)
+        else:cable._fast_rate=fast
     if cable.read(BASE,END-BASE)!=bank:raise InstallError('published user library readback differs')
     log('  compact user library restored and verified')
 
@@ -67,7 +75,7 @@ def prepare(cable,directory,build,port,log=print):
 
 def load_recovery(journal,cable,build,port):
     journal=Path(journal);r=json.loads(journal.read_text())
-    if r['version']!=1 or r['status']!='pending' or r['build']!=build or r['port']!=str(port):raise ValueError('recovery journal does not match pending upgrade')
+    if r['version']!=1 or r['status']!='pending' or r['build']!=build or os.path.realpath(r['port'])!=os.path.realpath(str(port)):raise ValueError('recovery journal does not match pending upgrade')
     if hashlib.sha256(cable.read(0xf000,4096)).hexdigest()!=r['calibration_sha256']:raise ValueError('recovery radio calibration does not match')
     if Path(r['packed']).name!=r['packed'] or Path(r['original']).name!=r['original']:raise ValueError('invalid recovery file names')
     raw=(journal.parent/r['original']).read_bytes();bank=(journal.parent/r['packed']).read_bytes()
