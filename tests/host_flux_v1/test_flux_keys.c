@@ -24,13 +24,13 @@ int main(void) {
   CHECK(flux_key_k6(2, 2) == FLUX_KEY_0);
   CHECK(flux_key_k6(6, 0) == -1); /* out of range */
 
-  /* K6 has 22 named keys: count non-empty positions */
+  /* K6 has 21 named keys (k6_live KEY_NAMES): count non-empty positions */
   {
     int n = 0;
     for (uint8_t ph = 0; ph <= 5; ph++)
       for (uint8_t c = 0; c <= 3; c++)
         if (flux_key_k6(ph, c) >= 0) n++;
-    CHECK(n == 22);
+    CHECK(n == 21);
   }
 
   /* UV-21 matrix */
