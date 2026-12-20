@@ -1,6 +1,6 @@
 # Flux Radio Status
 
-Updated: 2026-12-19 21:20 PT
+Updated: 2026-12-19 21:22 PT
 Repo: /storage5/dev/ag7su-blowfang (tyler-ldesktop)
 Primary checkout: claude/project-thread-qfu3h3 (e1022405, clean)
 Prior main ref: 4854cf17 (origin/main: 0e60528f; local main ahead, not pushed)
@@ -22,6 +22,7 @@ Prior main ref: 4854cf17 (origin/main: 0e60528f; local main ahead, not pushed)
 - Bench K6 runs level-33 build (build ID 61b6fc2c41497ca4).
 - CardLink cross-radio step 1 on claude/project-thread-qfu3h3: added `pxk6_card_render_rgb565_row()` (RGB444-to-RGB565 row-streaming renderer for UV-21 color panels) in `c/k6/card_record.h`/`c/k6/card_record.c` plus host test `tests/host_flux_v1/test_pxk6_rgb565_row.c` (passed; `tests/test_k6_cardlink_receiver.py` passed).
 - Raised `KM_LEVEL` to `33` under `K6_KEY_IDENTITY` in `c/k6/k6_mod.h` on claude/project-thread-qfu3h3 (mode/mailbox/OTA tests passed).
+- Added passive UV-21 CardLink RX reassembly + RGB565 row-render host test (`tests/host_flux_v1/test_uv21_cardlink_rx_color.c`, passed; `test_k6_targets.py` and `test_k6_cardlink_receiver.py` passed).
 
 ## In Flight
 - Level 34 storage (`store_read` / `store_write`): namespace 192..223 reserved on claude/project-thread-qfu3h3 (e1022405); firmware and host test not written yet (`c/common/flux_v1_k6_shim.c` still returns `FLUX_E_UNSUPPORTED`).
