@@ -65,3 +65,11 @@ Emulator evidence only. The image has not been flashed to a radio.
 - Rebuilding a 4-pack on a generated tree that was not reset
   (`K6_AURA_RESET_GENERATED=0`) stops at `missing module key_down callback`, also with
   or without the trim.
+
+## Host tests
+
+`pytest tests -k "k6 or theme or flux"` on the development machine, branch and main side
+by side: 2,767 passed and 198 failed on both, with the same failing tests. Teardown errors
+were 98 on the branch and 97 on main. The extra one, `test_workbench_audio_status_reboot`,
+passes its own checks; the error is a leftover-thread check from an unrelated pytest plugin
+installed on that machine, and main gives it too when the test is run alone.
