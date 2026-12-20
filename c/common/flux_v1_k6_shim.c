@@ -10,6 +10,20 @@
  * SPDX-License-Identifier: MIT */
 #include "flux_mod_v1.h"
 #include "../k6/k6_mod.h"
+#include "../k6/user_object_ids.h"
+
+typedef struct {
+  int slot;
+  int (*lookup)(unsigned id, uint32_t *addr, uint32_t *len);
+  int (*read)(uint32_t addr, void *buf, uint32_t n);
+  int (*write)(unsigned id, uint32_t off, const void *buf, uint32_t n);
+} flux_v1_k6_store_t;
+
+static const flux_v1_k6_store_t *g_store;
+
+void flux_v1_k6_set_store(const flux_v1_k6_store_t *store) {
+  g_store = store;
+}
 
 static const k6_api_t *g_k6;
 
@@ -141,8 +155,28 @@ static int s_fd_write(uint8_t reg, uint16_t value) {
 static int u_key_event(flux_key_event_t *o) { (void)o; return FLUX_E_UNSUPPORTED; }
 static int u_tone(uint32_t hz, uint32_t ms) { (void)hz; (void)ms; return FLUX_E_UNSUPPORTED; }
 static int u_speaker(int on) { (void)on; return FLUX_E_UNSUPPORTED; }
-static int u_store_read(uint32_t off, void *buf, uint32_t n) { (void)off; (void)buf; (void)n; return FLUX_E_UNSUPPORTED; }
-static int u_store_write(uint32_t off, const void *buf, uint32_t n) { (void)off; (void)buf; (void)n; return FLUX_E_UNSUPPORTED; }
+static int u_store_read(uint32_t off, void *buf, uint32_t n) {
+  uint32_t addr = 0u, cur_len = 0u;
+  if (!g_store || !g_store->lookup || !g_store->read) return FLUX_E_UNSUPPORTED;
+  if (g_store->slot < 0 || (unsigned)g_store->slot >= KU_OBJECT_MODULE_STORE_COUNT) return FLUX_E_RANGE;
+  if (!buf && n) return FLUX_E_RANGE;
+  if (off > FLUX_STORE_MAX || n > FLUX_STORE_MAX - off) return FLUX_E_RANGE;
+  if (!n) return 0;
+  if (g_store->lookup(KU_OBJECT_MODULE_STORE_BASE + (unsigned)g_store->slot, &addr, &cur_len) != 0)
+    return 0;
+  if (off >= cur_len) return 0;
+  uint32_t avail = cur_len - off;
+  uint32_t take = n < avail ? n : avail;
+  return g_store->read(addr + off, buf, take) == 0 ? (int)take : FLUX_E_REFUSED;
+}
+static int u_store_write(uint32_t off, const void *buf, uint32_t n) {
+  if (!g_store || !g_store->write) return FLUX_E_UNSUPPORTED;
+  if (g_store->slot < 0 || (unsigned)g_store->slot >= KU_OBJECT_MODULE_STORE_COUNT) return FLUX_E_RANGE;
+  if (!buf && n) return FLUX_E_RANGE;
+  if (off > FLUX_STORE_MAX || n > FLUX_STORE_MAX - off) return FLUX_E_RANGE;
+  if (!n) return 0;
+  return g_store->write(KU_OBJECT_MODULE_STORE_BASE + (unsigned)g_store->slot, off, buf, n);
+}
 static int u_settings_write(uint16_t key, int32_t value) { (void)key; (void)value; return FLUX_E_UNSUPPORTED; }
 static int u_inbox_post(uint8_t kind, const char *from, const char *text) { (void)kind; (void)from; (void)text; return FLUX_E_UNSUPPORTED; }
 static int u_notify(uint8_t level, const char *text) { (void)level; (void)text; return FLUX_E_UNSUPPORTED; }
@@ -167,6 +201,8 @@ int flux_v1_from_k6(const k6_api_t *k, flux_v1_t *out) {
   if (k->level >= 27) out->caps |= FLUX_CAP_PACKET_MAILBOX | FLUX_CAP_PACKET_PROVIDER;
   if (k->level >= 26) out->caps |= FLUX_CAP_MODE_REGISTRY;
   if (k->level >= 4) out->caps |= FLUX_CAP_KEY_EVENTS; /* key_held only; no typed events yet */
+  if (k->level >= 34 && g_store && g_store->lookup && g_store->read && g_store->write)
+    out->caps |= FLUX_CAP_STORE;
 
   out->say = s_say;
   out->ms = s_ms;
