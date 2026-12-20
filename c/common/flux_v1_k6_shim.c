@@ -183,6 +183,51 @@ static int u_notify(uint8_t level, const char *text) { (void)level; (void)text; 
 static int u_mode_info(uint32_t index, void *out) { (void)index; (void)out; return FLUX_E_UNSUPPORTED; }
 static int u_detect_init(void *scan, void *mem, uint32_t bytes) { (void)scan; (void)mem; (void)bytes; return FLUX_E_UNSUPPORTED; }
 static int u_detect_step(void *scan) { (void)scan; return FLUX_E_UNSUPPORTED; }
+static int u_fsk_rx_start(uint32_t baud, uint16_t gain_cfg) { (void)baud; (void)gain_cfg; return FLUX_E_UNSUPPORTED; }
+static int u_fsk_rx_ready(void) { return 0; }
+static int u_fsk_rx_read(uint16_t *words, uint16_t max_words) { (void)words; (void)max_words; return FLUX_E_UNSUPPORTED; }
+static void u_fsk_rx_stop(void) {}
+static int u_fsk_tx_frame(const uint16_t *words, uint16_t word_count, uint32_t cfg) {
+  (void)words; (void)word_count; (void)cfg; return FLUX_E_UNSUPPORTED;
+}
+static int u_card_count(void) { return FLUX_E_UNSUPPORTED; }
+static int u_card_read_slot(unsigned slot, uint8_t *dst, uint32_t cap, uint32_t *out_bytes) {
+  (void)slot; (void)dst; (void)cap; (void)out_bytes; return FLUX_E_UNSUPPORTED;
+}
+static int u_card_store_record(const uint8_t *record, uint32_t bytes) {
+  (void)record; (void)bytes; return FLUX_E_UNSUPPORTED;
+}
+static int u_rgb565_row(unsigned x, unsigned y, const uint16_t *pixels, unsigned width) {
+  (void)x; (void)y; (void)pixels; (void)width; return FLUX_E_UNSUPPORTED;
+}
+
+static int s_fsk_rx_start(uint32_t baud, uint16_t gain_cfg) {
+  uint32_t cfg = (baud & 0xFFFFu) | ((uint32_t)(gain_cfg & 0xFFu) << 16);
+  if (!g_k6 || g_k6->level < 24 || !g_k6->fsk_configured) return FLUX_E_UNSUPPORTED;
+  return g_k6->fsk_configured(0u, 0, 8u, cfg);
+}
+static int s_fsk_rx_ready(void) {
+  if (!g_k6 || g_k6->level < 10 || !g_k6->fsk_rx_ready) return 0;
+  return g_k6->fsk_rx_ready();
+}
+static int s_fsk_rx_read(uint16_t *words, uint16_t max_words) {
+  if (!words || max_words < 8u) return FLUX_E_RANGE;
+  if (!g_k6 || g_k6->level < 10 || !g_k6->fsk_rx_read) return FLUX_E_UNSUPPORTED;
+  return g_k6->fsk_rx_read(words);
+}
+static void s_fsk_rx_stop(void) {
+  if (g_k6 && g_k6->fsk_rx_stop) g_k6->fsk_rx_stop();
+}
+static int s_fsk_tx_frame(const uint16_t *words, uint16_t word_count, uint32_t cfg) {
+  if (!words || word_count == 0u || word_count > 128u) return FLUX_E_RANGE;
+  if (!g_k6 || g_k6->level < 24 || !g_k6->fsk_configured) return FLUX_E_UNSUPPORTED;
+  return g_k6->fsk_configured(2u, (uint16_t *)(uintptr_t)words, word_count, cfg);
+}
+static int s_card_store_record(const uint8_t *record, uint32_t bytes) {
+  if (!record || bytes == 0u) return FLUX_E_RANGE;
+  if (!g_k6 || g_k6->level < 12 || !g_k6->card_store) return FLUX_E_UNSUPPORTED;
+  return g_k6->card_store(record, bytes);
+}
 
 /* Fill out from a K6 table. Capabilities come from the level the image declares. */
 int flux_v1_from_k6(const k6_api_t *k, flux_v1_t *out) {
@@ -203,6 +248,12 @@ int flux_v1_from_k6(const k6_api_t *k, flux_v1_t *out) {
   if (k->level >= 4) out->caps |= FLUX_CAP_KEY_EVENTS; /* key_held only; no typed events yet */
   if (k->level >= 34 && g_store && g_store->lookup && g_store->read && g_store->write)
     out->caps |= FLUX_CAP_STORE;
+  if (k->level >= 10 && k->fsk_rx_ready && k->fsk_rx_read && k->fsk_rx_stop)
+    out->caps |= FLUX_CAP_FSK_RX;
+  if (k->level >= 24 && k->fsk_configured && k->tx_on && k->tx_off)
+    out->caps |= FLUX_CAP_FSK_TX;
+  if (k->level >= 12 && k->card_store)
+    out->caps |= FLUX_CAP_CARD_STORE;
 
   out->say = s_say;
   out->ms = s_ms;
@@ -246,5 +297,14 @@ int flux_v1_from_k6(const k6_api_t *k, flux_v1_t *out) {
   out->tone_sample = s_tone_sample;
   out->detect_init = u_detect_init;
   out->detect_step = u_detect_step;
+  out->fsk_rx_start = (k->level >= 24 && k->fsk_configured) ? s_fsk_rx_start : u_fsk_rx_start;
+  out->fsk_rx_ready = (k->level >= 10 && k->fsk_rx_ready) ? s_fsk_rx_ready : u_fsk_rx_ready;
+  out->fsk_rx_read = (k->level >= 10 && k->fsk_rx_read) ? s_fsk_rx_read : u_fsk_rx_read;
+  out->fsk_rx_stop = (k->level >= 10 && k->fsk_rx_stop) ? s_fsk_rx_stop : u_fsk_rx_stop;
+  out->fsk_tx_frame = (k->level >= 24 && k->fsk_configured) ? s_fsk_tx_frame : u_fsk_tx_frame;
+  out->card_count = u_card_count;
+  out->card_read_slot = u_card_read_slot;
+  out->card_store_record = (k->level >= 12 && k->card_store) ? s_card_store_record : u_card_store_record;
+  out->rgb565_row = u_rgb565_row;
   return FLUX_OK;
 }

@@ -59,6 +59,11 @@
 #define FLUX_CAP_DECODE_CW      (1u << 23) /* cw_feed / cw_flush */
 #define FLUX_CAP_DECODE_TONE    (1u << 24) /* tone_sample: CTCSS / DCS */
 #define FLUX_CAP_DETECT_SCAN    (1u << 25) /* detect_*: shared signal detection and ranking (SURF, EXPLORE) */
+/* CardLink + color row-blit extensions (appended to preserve ABI layout). */
+#define FLUX_CAP_FSK_RX         (1u << 26) /* fsk_rx_start/ready/read/stop */
+#define FLUX_CAP_FSK_TX         (1u << 27) /* fsk_tx_frame */
+#define FLUX_CAP_CARD_STORE     (1u << 28) /* card_count/card_read_slot/card_store_record */
+#define FLUX_CAP_RGB565_ROW     (1u << 29) /* rgb565_row */
 
 /* Keys. Ids follow the K6's KEY_NAMES order (tools/k6_live.py). Targets without a
    key map to FLUX_E_UNSUPPORTED or report no event for it. */
@@ -185,6 +190,21 @@ typedef struct flux_v1 {
   uint16_t (*tone_sample)(uint16_t r68, uint16_t r69, uint16_t r6a); /* FLUX_CAP_DECODE_TONE: tenths of Hz, or DCS | flags; 0 none */
   int (*detect_init)(void *scan, void *mem, uint32_t bytes); /* FLUX_CAP_DETECT_SCAN */
   int (*detect_step)(void *scan);                            /* FLUX_CAP_DETECT_SCAN: 0 in progress, 1 done */
+
+  /* CardLink FSK transport (FLUX_CAP_FSK_RX / FLUX_CAP_FSK_TX) */
+  int (*fsk_rx_start)(uint32_t baud, uint16_t gain_cfg);
+  int (*fsk_rx_ready)(void);
+  int (*fsk_rx_read)(uint16_t *words, uint16_t max_words);
+  void (*fsk_rx_stop)(void);
+  int (*fsk_tx_frame)(const uint16_t *words, uint16_t word_count, uint32_t cfg);
+
+  /* Card storage (FLUX_CAP_CARD_STORE) */
+  int (*card_count)(void);
+  int (*card_read_slot)(unsigned slot, uint8_t *dst, uint32_t cap, uint32_t *out_bytes);
+  int (*card_store_record)(const uint8_t *record, uint32_t bytes);
+
+  /* Row-streaming RGB565 panel blit (FLUX_CAP_RGB565_ROW) */
+  int (*rgb565_row)(unsigned x, unsigned y, const uint16_t *pixels, unsigned width);
 } flux_v1_t;
 
 /* True when the target provides the service. Check it before each use. */
