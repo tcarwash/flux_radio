@@ -111,6 +111,10 @@ extern "C" {
 #undef KM_LEVEL
 #define KM_LEVEL 32
 #endif
+#if defined(K6_KEY_IDENTITY) && KM_LEVEL < 33
+#undef KM_LEVEL
+#define KM_LEVEL 33
+#endif
 
 /* API 26 installed-provider record: mode ID u16LE, capability flags,
    name length + 12 name bytes, max packet payload u16LE. Naturally aligned
