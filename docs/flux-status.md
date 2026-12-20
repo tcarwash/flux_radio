@@ -27,6 +27,8 @@ Prior main ref: 01765a70 (origin/main: 0e60528f; local main ahead, not pushed)
 - Extracted shared passive CardLink RX reassembler (`c/common/cardlink_rx.h`) and drafted UV-21 RGB565 RX module (`radios/uv21-reference/mod/cardlink_rx_color.c`); dry-merged `main` and `claude/project-thread-qfu3h3` in a temp worktree keeping both `apply-size-trim.py` and `apply-key-identity-v33.py`.
 - Dry-integrated K6 4-pack build with `K6_SIZE_TRIM=1` + `K6_CONFIG_FSK=1` linked at **125,180 B** (exceeds 122,880 B limit by **2,300 B**; `.ram0` 3,604 B); `build-fd6818.sh` (`K6_ORANGE_FSK=1`) hit a staging symlink collision (`rc=128`) in the temp worktree.
 
+- Fixed `build-fd6818.sh` staging symlink guard on `claude/project-thread-qfu3h3` (`0f73eeae`); slim Base+Data CardLink profile recommended for the 2,300 B 4-pack overrun.
+
 ## In Flight
 - Level 34 storage (`store_read` / `store_write`): optional `flux_v1_k6_set_store()` backend wired in `c/common/flux_v1_k6_shim.c` and verified with `test_flux_v1_k6_shim.c` + `test_level34_kul2_store.c`; Aura Rust `k6_api_t` level-34 binding still pending.
 
