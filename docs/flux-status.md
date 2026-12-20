@@ -1,6 +1,6 @@
 # Flux Radio Status
 
-Updated: 2026-12-19 20:53 PT
+Updated: 2026-12-19 21:14 PT
 Repo: /storage5/dev/ag7su-blowfang (tyler-ldesktop)
 Primary checkout: claude/project-thread-qfu3h3 (e1022405, clean)
 Prior main ref: 4854cf17 (origin/main: 0e60528f; local main ahead, not pushed)
@@ -20,6 +20,7 @@ Prior main ref: 4854cf17 (origin/main: 0e60528f; local main ahead, not pushed)
   - Reserved IDs 192..223 (`0xC0..0xDF`) in `c/k6/user_object_ids.h`, `tools/k6_user_object_ids.py`, and `docs/flux-v1-level-map.md` (`KU_OBJECT_MODULE_STORE_BASE = 192u`, `KU_OBJECT_MODULE_STORE_COUNT = 32u`). Verified empty in all 10 SPI backups on tyler-ldesktop; clear of ID 32, Dec 11 emulator test IDs (32, 100, 253, 254), `KU_OBJECT_INBOX` (240), and `KU_OBJECT_MEM_GROUPS` (241).
   - Targeted tests passed: `pytest -q tests/test_k6_mem_groups_c.py tests/test_k6_inbox_store_ownership.py` (16 passed).
 - Bench K6 runs level-33 build (build ID 61b6fc2c41497ca4).
+- CardLink cross-radio step 1 on claude/project-thread-qfu3h3: added `pxk6_card_render_rgb565_row()` (RGB444-to-RGB565 row-streaming renderer for UV-21 color panels) in `c/k6/card_record.h`/`c/k6/card_record.c` plus host test `tests/host_flux_v1/test_pxk6_rgb565_row.c` (passed; `tests/test_k6_cardlink_receiver.py` passed).
 
 ## In Flight
 - Level 34 storage (`store_read` / `store_write`): namespace 192..223 reserved on claude/project-thread-qfu3h3 (e1022405); firmware and host test not written yet (`c/common/flux_v1_k6_shim.c` still returns `FLUX_E_UNSUPPORTED`).
