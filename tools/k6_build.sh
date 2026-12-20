@@ -170,6 +170,9 @@ fi
 if [ "${K6_SPI_WORKSPACE:-0}" = 1 ]; then
   CFLAGS="$CFLAGS -DK6_SPI_WORKSPACE=1"
 fi
+if [ "${K6_KEY_IDENTITY:-0}" = 1 ]; then
+  CFLAGS="$CFLAGS -DK6_KEY_IDENTITY=1"
+fi
 # Pass the append-only API tail into k6_mod.h. It promotes KM_LEVEL
 # monotonically: API28 resources, API29 async FSK, API30 mic, API31 RX.
 if [ "${K6_SOTTO_RESOURCES:-0}" = 1 ]; then CFLAGS="$CFLAGS -DK6_SOTTO_RESOURCES=1"; fi
