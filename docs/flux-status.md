@@ -1,8 +1,8 @@
 # Flux Radio Status
 
-Updated: 2026-12-19 22:13 PT
+Updated: 2026-12-19 22:14 PT
 Repo: /storage5/dev/ag7su-blowfang (tyler-ldesktop)
-Primary checkout: claude/project-thread-qfu3h3 (3b9e2350, clean)
+Primary checkout: claude/project-thread-qfu3h3 (0cc66ed3, clean)
 Prior main ref: 01765a70 (origin/main: 0e60528f; local main ahead, not pushed)
 
 ## Done
@@ -26,7 +26,7 @@ Prior main ref: 01765a70 (origin/main: 0e60528f; local main ahead, not pushed)
 - Added opt-in Orange K6 (`0x4819`) FSK capability gate (`firmware/k6-aura/apply-orange-fsk.py`, `build-fd6818b.sh`, `build-fd6818.sh`, and `tests/test_k6_orange_fsk_gate.py`; 55 passed); TX stays gated behind `K6_ORANGE_FSK_TX=1` and 4800 TX stays `fd6818b`-only.
 
 ## In Flight
-- Level 34 storage (`store_read` / `store_write`): namespace 192..223 reserved and host bounds/collision test added (`tests/host_flux_v1/test_level34_kul2_store.c`, passed); firmware shim still stubbed to `FLUX_E_UNSUPPORTED`.
+- Level 34 storage (`store_read` / `store_write`): optional `flux_v1_k6_set_store()` backend wired in `c/common/flux_v1_k6_shim.c` and verified with `test_flux_v1_k6_shim.c` + `test_level34_kul2_store.c`; Aura Rust `k6_api_t` level-34 binding still pending.
 
 ## Blocked
 - Live key probe / mutation error -103 (corrected from "bad tag"): `c/k6/k6_lib.c:125` shifts `km_live_lib_verify()` errors by -100, so -103 is `KM_BAD_HDR` (-3), not `KL_BAD_TAG` (-3 unshifted) or `KM_BAD_TAG` (-104). Observed in `.local/keyid/load2.log` (slot 1) and `.local/keyid/load3.log` (slot 18).
