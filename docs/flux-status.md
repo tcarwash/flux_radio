@@ -25,6 +25,7 @@ Prior main ref: 01765a70 (origin/main: 0e60528f; local main ahead, not pushed)
 - Added passive UV-21 CardLink RX reassembly + RGB565 row-render host test (`tests/host_flux_v1/test_uv21_cardlink_rx_color.c`, passed; `test_k6_targets.py` and `test_k6_cardlink_receiver.py` passed).
 - Added opt-in Orange K6 (`0x4819`) FSK capability gate (`firmware/k6-aura/apply-orange-fsk.py`, `build-fd6818b.sh`, `build-fd6818.sh`, and `tests/test_k6_orange_fsk_gate.py`; 55 passed); TX stays gated behind `K6_ORANGE_FSK_TX=1` and 4800 TX stays `fd6818b`-only.
 - Extracted shared passive CardLink RX reassembler (`c/common/cardlink_rx.h`) and drafted UV-21 RGB565 RX module (`radios/uv21-reference/mod/cardlink_rx_color.c`); dry-merged `main` and `claude/project-thread-qfu3h3` in a temp worktree keeping both `apply-size-trim.py` and `apply-key-identity-v33.py`.
+- Dry-integrated K6 4-pack build with `K6_SIZE_TRIM=1` + `K6_CONFIG_FSK=1` linked at **125,180 B** (exceeds 122,880 B limit by **2,300 B**; `.ram0` 3,604 B); `build-fd6818.sh` (`K6_ORANGE_FSK=1`) hit a staging symlink collision (`rc=128`) in the temp worktree.
 
 ## In Flight
 - Level 34 storage (`store_read` / `store_write`): optional `flux_v1_k6_set_store()` backend wired in `c/common/flux_v1_k6_shim.c` and verified with `test_flux_v1_k6_shim.c` + `test_level34_kul2_store.c`; Aura Rust `k6_api_t` level-34 binding still pending.
