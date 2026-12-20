@@ -33,5 +33,13 @@ int pxk6_card_open(const uint8_t *record, size_t bytes, pxk6_card_t *out);
 int pxk6_card_preview(const pxk6_card_t *card, uint8_t *out,
                       unsigned width, unsigned height);
 
+/* Renders one nearest-neighbor row of a PXK6 card into host-endian RGB565
+   pixels (dst_width entries), fitting within dst_width x dst_height with
+   letterboxing/pillarboxing matching pxk6_card_preview geometry. Returns 0 on
+   success, -1 on invalid arguments. */
+int pxk6_card_render_rgb565_row(const pxk6_card_t *card, unsigned row,
+                                uint16_t *out, unsigned dst_width,
+                                unsigned dst_height);
+
 uint32_t pxk6_crc32(const uint8_t *data, size_t bytes);
 #endif

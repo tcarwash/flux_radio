@@ -90,6 +90,56 @@ static unsigned round_even(unsigned numerator, unsigned denominator) {
   return q;
 }
 
+
+static uint16_t rgb444_to_rgb565(unsigned r, unsigned g, unsigned b) {
+  unsigned r5 = (r << 1) | (r >> 3);
+  unsigned g6 = (g << 2) | (g >> 2);
+  unsigned b5 = (b << 1) | (b >> 3);
+  return (uint16_t)((r5 << 11) | (g6 << 5) | b5);
+}
+
+int pxk6_card_render_rgb565_row(const pxk6_card_t *c, unsigned row,
+                                uint16_t *out, unsigned width,
+                                unsigned height) {
+  unsigned scale_num, scale_den, draw_w, draw_h, left, top, x;
+  unsigned sy, bg;
+  if (!c || !c->record || !c->palette || !c->raster || !out ||
+      !width || !height || width > 256 || height > 256 || row >= height ||
+      !c->width || !c->height || !c->palette_count || !c->bits_per_pixel)
+    return -1;
+  if (width * c->height <= height * c->width) {
+    scale_num = width; scale_den = c->width;
+    draw_w = width;
+    draw_h = round_even((unsigned)c->height * scale_num, scale_den);
+  } else {
+    scale_num = height; scale_den = c->height;
+    draw_h = height;
+    draw_w = round_even((unsigned)c->width * scale_num, scale_den);
+  }
+  if (!draw_w) draw_w = 1;
+  if (!draw_h) draw_h = 1;
+  left = (width - draw_w) / 2u;
+  top = (height - draw_h) / 2u;
+  bg = rgb444_to_rgb565(c->palette[0], c->palette[1], c->palette[2]);
+  for (x = 0; x < width; ++x) out[x] = (uint16_t)bg;
+  if (row < top || row >= top + draw_h) return 0;
+  sy = ((row - top) * scale_den) / scale_num;
+  if (sy >= c->height) sy = c->height - 1u;
+  for (x = 0; x < draw_w; ++x) {
+    unsigned sx = (x * scale_den) / scale_num;
+    unsigned bitpos = (sy * c->width + sx) * c->bits_per_pixel;
+    unsigned index = 0, j, rgb;
+    if (sx >= c->width) sx = c->width - 1u;
+    bitpos = (sy * c->width + sx) * c->bits_per_pixel;
+    for (j = 0; j < c->bits_per_pixel; ++j, ++bitpos)
+      index = (index << 1) | ((c->raster[bitpos >> 3] >> (7u - (bitpos & 7u))) & 1u);
+    if (index >= c->palette_count) return -1;
+    rgb = index * 3u;
+    out[left + x] = rgb444_to_rgb565(c->palette[rgb], c->palette[rgb + 1], c->palette[rgb + 2]);
+  }
+  return 0;
+}
+
 int pxk6_card_preview(const pxk6_card_t *c, uint8_t *out, unsigned width, unsigned height) {
   static const uint8_t bayer[4][4] = {
       {0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
