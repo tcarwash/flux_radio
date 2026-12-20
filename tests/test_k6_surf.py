@@ -381,6 +381,27 @@ def test_up_down_move_the_scale_with_the_middle():
 
 
 @need_clang
+def test_held_up_speeds_up_and_stops_on_the_band_edge():
+    # Tyler 2026-12-19: SURF IQ's held tuning (research/scan-dsp-20261207) in the current SURF.
+    # Held UP repeats after 0.4 s at one channel per 120 ms, from 1.1 s two per 70 ms, from 2.6 s
+    # five per 45 ms. A 1 s hold goes as before (6 channels); 2 s about twice as far; 4 s ~170.
+    def held(us, **kw):
+        keys = [(1_000_000, 1_000_000 + us, "U")] + taps("M", 1_500_000 + us) + taps("D", 2_000_000 + us) \
+            + taps("M", 2_500_000 + us) + [(3_000_000 + us, 3_300_000 + us, "X")]
+        return [int(round(float(f) * 1e6)) for f in sels(go([], keys, **kw)[1])]
+    def chans(a, b):
+        return (b - a) // 25_000
+    one, two, four = held(1_000_000), held(2_000_000), held(4_000_000)
+    assert chans(440_600_000, one[0]) == 6
+    assert 24 <= chans(440_600_000, two[0]) <= 34
+    assert 150 <= chans(440_600_000, four[0]) <= 190
+    assert chans(four[1], four[0]) == 1                     # a tap after the hold: one channel
+    # near the edge the last fast repeat lands on it instead of stopping short of it
+    edge = held(4_000_000, rx_hz=449_000_000)
+    assert edge == [450_000_000, 449_975_000]
+
+
+@need_clang
 def test_axis_ticks_show_the_frequency_intervals():
     keys = taps("3", 2_000_000) + taps("1", 3_000_000) + taps("1", 4_000_000) + [(5_000_000, 5_300_000, "X")]
     ret, said, regs, writes, lcd = go([], keys)

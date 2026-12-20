@@ -34,7 +34,9 @@
    Keys (the module scans the keypad itself: the module API's key_down names only cable keys;
    the matrix is Aura's src/device/keypad.rs at edf3b98, rows PB0/PB4/PB10/PB11/PB9, columns
    PC13/PC14/PF6/PB14, side keys read with no row driven):
-     UP / DOWN       the listening frequency one channel up / down (held: repeats); the scale
+     UP / DOWN       the listening frequency one channel up / down (held: repeats after 0.4 s,
+                     every 120 ms one channel, from 1.1 s every 70 ms two, from 2.6 s every
+                     45 ms five, as SURF IQ did on research/scan-dsp-20261207); the scale
                      moves with it, each bin keeping the level of the old bin nearest it
      SIDE1 / SIDE2   (the orange side keys) jump to the nearest caret above / below (on screen or
                      off it), on the channel raster, whether or not it is on the air now; a caret
@@ -288,6 +290,7 @@ typedef struct {
   uint8_t si, qfl, parked, tuned, check, mon, hold, audio, hush, key, raw, full, refine, stale;
   uint8_t st, gx;               /* the channel step (STEPS index); fixed gain GAINS[gx - 1], 0 auto */
   uint8_t qk, k1, w_down, w_fired; /* key caught mid-sweep; A/B long-press tracking */
+  uint8_t reps;                 /* UP / DOWN repeats so far in this hold (stops at 255) */
   uint8_t sc;                   /* surfkeys: the script's next key */
   uint8_t fall;                 /* FALL_MS index */
   uint8_t md, zif;              /* key 4: the demodulator (MD_FM, MD_DSB, MD_AM); REG_3D written */
@@ -529,6 +532,7 @@ static void kp_peek(sf_t *s) {
       } else {
         s->qk = s->key = (uint8_t)k;
         s->t_rep = s->now + 400;
+        s->reps = 0;
       }
     } else if (k == 'W') {
       int ev = kp_ab_update(s, k, s->api->ms());
@@ -549,6 +553,16 @@ static int kp_remote(sf_t *s) {
   return v >= 2 && v < 2 + (int)sizeof VKEYS ? VKEYS[v - 2] : 0;
 }
 
+/* UP / DOWN held: the longer the hold, the faster and the further each repeat goes. Counted in
+   repeats (no clock in the state): the 1st comes at 0.4 s, the 7th at ~1.1 s, the 28th at ~2.5 s */
+#if !defined(SURF_SCRIPT) && !defined(SURF_AUTO_S)
+static unsigned hold_period(unsigned n) { return n >= 27 ? 45u : n >= 6 ? 70u : 120u; }
+static unsigned hold_step(unsigned n) { return n >= 28 ? 5u : n >= 7 ? 2u : 1u; }
+#else   /* (the bench builds press keys themselves, and their store has no room to spare) */
+#define hold_period(n) 120u
+#define hold_step(n) 1u
+#endif
+
 /* a key event: the key once it reads the same twice 10 ms apart; UP and DOWN repeat */
 static int kp_event(sf_t *s) {
   int k;
@@ -563,12 +577,14 @@ static int kp_event(sf_t *s) {
   if (k != s->key) {
     s->key = (uint8_t)k;
     s->t_rep = s->now + 400;
+    s->reps = 0;
     if (k == 'W' || s->w_down) return kp_ab_update(s, k, s->now);
     return k;
   }
   if (k == 'W') return kp_ab_update(s, k, s->now);
   if ((k == 'U' || k == 'D') && (int32_t)(s->now - s->t_rep) >= 0) {
-    s->t_rep = s->now + 120;
+    if (s->reps < 255) s->reps++;
+    s->t_rep = s->now + hold_period(s->reps);
     return k;
   }
   return 0;
@@ -914,6 +930,16 @@ static void go_to(sf_t *s, uint32_t f) {
   moved(s);
 }
 
+/* UP / DOWN: hold_step channels, fewer near the band's edge so a fast hold still reaches it */
+static void nudge(sf_t *s, int dir) {
+  uint32_t n = s->key == 'U' || s->key == 'D' ? hold_step(s->reps) : 1, f;
+  for (;; n--) {
+    f = dir > 0 ? s->cen + s->ch * n : s->cen - s->ch * n;
+    if ((f >= s->bd->lo && f <= s->bd->hi) || n == 1) break;
+  }
+  go_to(s, f);
+}
+
 /* a new band: its default step and span, AM or FM, the middle on its centre */
 static void band(sf_t *s, const band_t *b) {
   int k;
@@ -928,8 +954,8 @@ static void band(sf_t *s, const band_t *b) {
 
 static void on_key(sf_t *s, int k) {
   switch (k) {
-  case 'U': go_to(s, s->cen + s->ch); break;
-  case 'D': go_to(s, s->cen - s->ch); break;
+  case 'U': nudge(s, 1); break;
+  case 'D': nudge(s, -1); break;
   case '5':
     go_to(s, s->bd->home);
     break;
