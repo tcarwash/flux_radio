@@ -1,8 +1,8 @@
 # Flux Radio Status
 
-Updated: 2026-12-19 22:02 PT
+Updated: 2026-12-19 22:12 PT
 Repo: /storage5/dev/ag7su-blowfang (tyler-ldesktop)
-Primary checkout: claude/project-thread-qfu3h3 (4940298e, clean)
+Primary checkout: claude/project-thread-qfu3h3 (6342b4a6, clean)
 Prior main ref: 01765a70 (origin/main: 0e60528f; local main ahead, not pushed)
 
 ## Done
@@ -23,6 +23,7 @@ Prior main ref: 01765a70 (origin/main: 0e60528f; local main ahead, not pushed)
 - CardLink cross-radio step 1 on claude/project-thread-qfu3h3: added `pxk6_card_render_rgb565_row()` (RGB444-to-RGB565 row-streaming renderer for UV-21 color panels) in `c/k6/card_record.h`/`c/k6/card_record.c` plus host test `tests/host_flux_v1/test_pxk6_rgb565_row.c` (passed; `tests/test_k6_cardlink_receiver.py` passed).
 - Raised `KM_LEVEL` to `33` under `K6_KEY_IDENTITY` in `c/k6/k6_mod.h` on claude/project-thread-qfu3h3 (`39fa1bed`; mode/mailbox/OTA tests passed). `tools/k6_build.sh` and `tools/k6_build.py` do not yet forward `-DK6_KEY_IDENTITY=1`.
 - Added passive UV-21 CardLink RX reassembly + RGB565 row-render host test (`tests/host_flux_v1/test_uv21_cardlink_rx_color.c`, passed; `test_k6_targets.py` and `test_k6_cardlink_receiver.py` passed).
+- Added opt-in Orange K6 (`0x4819`) FSK capability gate (`firmware/k6-aura/apply-orange-fsk.py`, `build-fd6818b.sh`, `build-fd6818.sh`, and `tests/test_k6_orange_fsk_gate.py`; 55 passed); TX stays gated behind `K6_ORANGE_FSK_TX=1` and 4800 TX stays `fd6818b`-only.
 
 ## In Flight
 - Level 34 storage (`store_read` / `store_write`): namespace 192..223 reserved on claude/project-thread-qfu3h3 (e1022405); firmware and host test not written yet (`c/common/flux_v1_k6_shim.c` still returns `FLUX_E_UNSUPPORTED`).
