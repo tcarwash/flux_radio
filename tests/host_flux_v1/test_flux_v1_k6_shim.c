@@ -111,12 +111,10 @@ int main(void) {
   CHECK(!flux_has(&v, FLUX_CAP_FSK_RX));
   CHECK(!flux_has(&v, FLUX_CAP_FSK_TX));
   CHECK(!flux_has(&v, FLUX_CAP_CARD_STORE));
-  CHECK(!flux_has(&v, FLUX_CAP_RGB565_ROW));
   CHECK(v.fsk_rx_start(1200u, 78u) == FLUX_E_UNSUPPORTED);
   CHECK(v.fsk_rx_ready() == 0);
   CHECK(v.fsk_tx_frame(0, 0, 0u) == FLUX_E_UNSUPPORTED);
   CHECK(v.card_store_record(0, 0u) == FLUX_E_UNSUPPORTED);
-  CHECK(v.rgb565_row(0, 0, 0, 128u) == FLUX_E_UNSUPPORTED);
 
   if (fails == 0) printf("flux_v1 shim: all checks passed\n");
   return fails ? 1 : 0;

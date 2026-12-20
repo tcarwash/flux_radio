@@ -190,8 +190,9 @@ static int u_card_read_slot_stub(unsigned slot, uint8_t *dst, uint32_t cap, uint
 static int u_card_store_record_stub(const uint8_t *record, uint32_t bytes) {
   (void)record; (void)bytes; return FLUX_E_UNSUPPORTED;
 }
-static int u_rgb565_row_stub(unsigned x, unsigned y, const uint16_t *pixels, unsigned width) {
-  (void)x; (void)y; (void)pixels; (void)width; return FLUX_E_UNSUPPORTED;
+
+int flux_v1_uv21_rgb565_row(unsigned x, unsigned y, const uint16_t *pixels, unsigned width) {
+  return s_rgb565_row(x, y, pixels, width);
 }
 
 int flux_v1_from_uv21(const flux_uv21_um_api_t *um, flux_v1_t *out) {
@@ -208,8 +209,6 @@ int flux_v1_from_uv21(const flux_uv21_um_api_t *um, flux_v1_t *out) {
     out->caps |= FLUX_CAP_FSK_TX;
   if (g_ops && g_ops->card_store_record)
     out->caps |= FLUX_CAP_CARD_STORE;
-  if (g_ops && g_ops->panel_window && g_ops->panel_put && g_ops->panel_end)
-    out->caps |= FLUX_CAP_RGB565_ROW;
 
   out->say = u_say;
   out->ms = u_ms;
@@ -262,7 +261,5 @@ int flux_v1_from_uv21(const flux_uv21_um_api_t *um, flux_v1_t *out) {
   out->card_count = (g_ops && g_ops->card_count) ? s_card_count : u_card_count_stub;
   out->card_read_slot = (g_ops && g_ops->card_read_slot) ? s_card_read_slot : u_card_read_slot_stub;
   out->card_store_record = (g_ops && g_ops->card_store_record) ? s_card_store_record : u_card_store_record_stub;
-  out->rgb565_row = (g_ops && g_ops->panel_window && g_ops->panel_put && g_ops->panel_end)
-                        ? s_rgb565_row : u_rgb565_row_stub;
   return FLUX_OK;
 }

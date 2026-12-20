@@ -45,4 +45,5 @@ typedef struct {
 
 void flux_v1_uv21_set_ops(const flux_uv21_shim_ops_t *ops);
 int flux_v1_from_uv21(const flux_uv21_um_api_t *um, flux_v1_t *out);
+int flux_v1_uv21_rgb565_row(unsigned x, unsigned y, const uint16_t *pixels, unsigned width);
 #endif

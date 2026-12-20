@@ -63,7 +63,6 @@
 #define FLUX_CAP_FSK_RX         (1u << 26) /* fsk_rx_start/ready/read/stop */
 #define FLUX_CAP_FSK_TX         (1u << 27) /* fsk_tx_frame */
 #define FLUX_CAP_CARD_STORE     (1u << 28) /* card_count/card_read_slot/card_store_record */
-#define FLUX_CAP_RGB565_ROW     (1u << 29) /* rgb565_row */
 
 /* Keys. Ids follow the K6's KEY_NAMES order (tools/k6_live.py). Targets without a
    key map to FLUX_E_UNSUPPORTED or report no event for it. */
@@ -203,8 +202,6 @@ typedef struct flux_v1 {
   int (*card_read_slot)(unsigned slot, uint8_t *dst, uint32_t cap, uint32_t *out_bytes);
   int (*card_store_record)(const uint8_t *record, uint32_t bytes);
 
-  /* Row-streaming RGB565 panel blit (FLUX_CAP_RGB565_ROW) */
-  int (*rgb565_row)(unsigned x, unsigned y, const uint16_t *pixels, unsigned width);
 } flux_v1_t;
 
 /* True when the target provides the service. Check it before each use. */

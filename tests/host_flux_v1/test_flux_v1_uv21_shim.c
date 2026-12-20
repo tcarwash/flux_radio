@@ -41,8 +41,6 @@ int main(void) {
   assert(flux_v1_from_uv21(&um, &v) == FLUX_OK);
   assert(!flux_has(&v, FLUX_CAP_FSK_RX));
   assert(!flux_has(&v, FLUX_CAP_FSK_TX));
-  assert(!flux_has(&v, FLUX_CAP_RGB565_ROW));
-  assert(v.rgb565_row(0, 0, g_last_px, 4u) == FLUX_E_UNSUPPORTED);
   assert(v.fsk_rx_read(g_last_px, 8u) == FLUX_E_UNSUPPORTED);
 
   /* With panel + FSK RX ops: maps rgb565_row -> panel_window/panel_put/panel_end. */
@@ -59,7 +57,6 @@ int main(void) {
   assert(flux_v1_from_uv21(&um, &v) == FLUX_OK);
   assert(flux_has(&v, FLUX_CAP_FSK_RX));
   assert(!flux_has(&v, FLUX_CAP_FSK_TX));
-  assert(flux_has(&v, FLUX_CAP_RGB565_ROW));
 
   uint16_t words[8] = {0};
   assert(v.fsk_rx_read(words, 8u) == 8);
@@ -67,11 +64,11 @@ int main(void) {
   assert(v.fsk_rx_read(words, 4u) == FLUX_E_RANGE);
 
   uint16_t row[4] = { 0xF800u, 0x07E0u, 0x001Fu, 0xFFFFu };
-  assert(v.rgb565_row(0u, 16u, row, 4u) == FLUX_OK);
+  assert(flux_v1_uv21_rgb565_row(0u, 16u, row, 4u) == FLUX_OK);
   assert(g_win_calls == 1 && g_put_calls == 1 && g_end_calls == 1);
   assert(g_last_x == 0 && g_last_y == 16 && g_last_w == 4 && g_last_h == 1 && g_last_n == 4);
   assert(memcmp(g_last_px, row, sizeof row) == 0);
-  assert(v.rgb565_row(126u, 0u, row, 4u) == FLUX_E_RANGE);
+  assert(flux_v1_uv21_rgb565_row(126u, 0u, row, 4u) == FLUX_E_RANGE);
 
   flux_v1_uv21_set_ops(NULL);
   return 0;

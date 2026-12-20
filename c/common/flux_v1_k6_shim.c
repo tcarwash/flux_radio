@@ -197,9 +197,6 @@ static int u_card_read_slot(unsigned slot, uint8_t *dst, uint32_t cap, uint32_t 
 static int u_card_store_record(const uint8_t *record, uint32_t bytes) {
   (void)record; (void)bytes; return FLUX_E_UNSUPPORTED;
 }
-static int u_rgb565_row(unsigned x, unsigned y, const uint16_t *pixels, unsigned width) {
-  (void)x; (void)y; (void)pixels; (void)width; return FLUX_E_UNSUPPORTED;
-}
 
 static int s_fsk_rx_start(uint32_t baud, uint16_t gain_cfg) {
   uint32_t cfg = (baud & 0xFFFFu) | ((uint32_t)(gain_cfg & 0xFFu) << 16);
@@ -305,6 +302,5 @@ int flux_v1_from_k6(const k6_api_t *k, flux_v1_t *out) {
   out->card_count = u_card_count;
   out->card_read_slot = u_card_read_slot;
   out->card_store_record = (k->level >= 12 && k->card_store) ? s_card_store_record : u_card_store_record;
-  out->rgb565_row = u_rgb565_row;
   return FLUX_OK;
 }
