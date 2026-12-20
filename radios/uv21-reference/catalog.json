@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "target_ids": ["uv21", "uv21-at32f421-reference"],
+  "abi": "U2M",
+  "abi_version": 2,
+  "api_level": 1,
+  "module_ram_arena_bytes": 12288,
+  "source_revision": "e8de83fa0574040a6309ad1a6a295b3977690027",
+  "modules": [
+    {
+      "id": "hello", "name": "Hello / hardware ID", "source": "hello.c",
+      "category": "diagnostic", "defines": [], "action": "Read RF chip identity and module RAM budget",
+      "rf_effect": "read-only", "expected_result": "0x4829", "validation": "upstream-emulator",
+      "physical_tested": false
+    },
+    {
+      "id": "apiprobe", "name": "Radio API self-test", "source": "apiprobe.c",
+      "category": "diagnostic", "defines": [], "action": "Validate shared radio API and restore RX frequency",
+      "rf_effect": "receive-retune", "expected_result": "0x55", "validation": "upstream-emulator",
+      "physical_tested": false
+    },
+    {
+      "id": "rssimon", "name": "RSSI monitor (one-second)", "source": "rssimon.c",
+      "category": "receiver", "defines": ["RM_HZ=439500000", "RM_S=1"], "action": "Sample 439.500 MHz, restore RX frequency",
+      "rf_effect": "receive-retune", "expected_result": ">=8 samples", "validation": "upstream-emulator",
+      "physical_tested": false
+    }
+  ]
+}

@@ -959,9 +959,6 @@ def create_app(store: ModuleStore | None = None):
 
     @contextlib.contextmanager
     def _uv21_open_link(port: str):
-        uv21_tools = Path("/home/tyler/dev/flux-uv21-consolidated-20261212/tools")
-        if str(uv21_tools) not in sys.path:
-            sys.path.insert(0, str(uv21_tools))
         import serial
         from flux_live_serial import UV21Link
         s = serial.Serial(port=None, baudrate=115200, timeout=0.1, exclusive=True)
@@ -1173,9 +1170,8 @@ def create_app(store: ModuleStore | None = None):
         key_path = Path.home() / ".config" / "flux" / "k6-mod.key"
         if not key_path.is_file():
             return jsonify(error="Signing key ~/.config/flux/k6-mod.key missing"), 400
-        uv21_root = Path("/home/tyler/dev/flux-uv21-consolidated-20261212")
-        for p in (str(uv21_root), str(uv21_root / "tools")):
-            if p not in sys.path: sys.path.insert(0, p)
+        if str(ROOT) not in sys.path:
+            sys.path.append(str(ROOT))  # for modem/, which is not next to this script
         import struct, zlib, flux_uv21_library as lib
         from modem import k6mod
         raw = u2m_path.read_bytes()
