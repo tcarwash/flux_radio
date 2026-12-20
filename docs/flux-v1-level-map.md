@@ -142,22 +142,36 @@ Matrix names, by column: `VFO/MR, CENTER, A/B` (PB0), `1 4 UP 7` (PB4), `* 0 EXI
 
 ## Per-module storage (store_read / store_write), K6 design
 
-Status: design only; firmware not written yet.
+Status: namespace reserved (192..223); firmware not written yet.
 
 - v1 contract (c/common/flux_mod_v1.h): one record per module, at most
   FLUX_STORE_MAX (1024) bytes, read and write by byte offset. Capability
   FLUX_CAP_STORE. Missing support returns FLUX_E_UNSUPPORTED.
 - Storage: KUL2 user store (c/k6/user_store.h, ku_put / ku_lookup / ku_remove).
-  Object IDs 32..239 are unassigned (c/k6/user_object_ids.h), so this design
-  claims 32..63.
-- Mapping: object id = KU_OBJECT_MODULE_STORE_BASE (32) + library slot (0..31).
-  The record belongs to the module installed in that slot. Removing the module
-  removes its record. Known trade-off: if a module moves slots, its record is
-  not carried over. Keying by module ID instead is possible but needs a
-  lookup table; this can change later without changing the v1 contract.
+  Object IDs 192..223 (0xC0..0xDF) are reserved in c/k6/user_object_ids.h and
+  tools/k6_user_object_ids.py (`KU_OBJECT_MODULE_STORE_BASE = 192u`,
+  `KU_OBJECT_MODULE_STORE_COUNT = 32u`). ID 32 is avoided because the bench K6
+  holds a leftover 345 B K6T v9 theme there from the 2026-12-11 extended-ID
+  checkpoint (f958b65c); tools/k6_install.py and tools/k6_store.py currently
+  label any ID >= 32 as `protected Internal object` / `System record`.
+  IDs 192..223 are verified empty across all 10 SPI backups on tyler-ldesktop
+  and stay clear of Dec 11 emulator test IDs (32, 100, 253, 254),
+  KU_OBJECT_INBOX (240), and KU_OBJECT_MEM_GROUPS (241).
+- Mapping: object id = KU_OBJECT_MODULE_STORE_BASE (192) + library slot (0..31).
+  Because 192..223 is 0xC0..0xDF, `id & 0xE0 == 0xC0` identifies a module-store
+  object and `id & 0x1F` gives its slot. The record belongs to the module
+  installed in that slot; removing the module removes its record. Known
+  trade-off: if a module moves slots, its record is not carried over. Keying
+  by module ID instead is possible but needs a lookup table; this can change
+  later without changing the v1 contract.
+- Collision and capacity guards: refuse unknown pre-existing data at
+  192 + slot instead of overwriting it. Because `ku_put()` allocates in 4 KiB
+  sectors, each 1024 B record uses one sector (32 full records = 128 KiB of
+  the 516,096 B KUL2 bank). Update tools/k6_install.py and tools/k6_store.py
+  when level 34 lands so IDs 192..223 report as module-store records.
 - ABI: a new K6 level (34) appends store_read/store_write to k6_api_t, after
   key_identity. Level 33 and earlier stay as they are. Level 34 implementation
   follows the level-33 pattern: the fixed-layout padding is not needed for
   this step, because key_identity is already the last field.
-- Host check: a unit test for offset/length bounds (0..1024, no overflow),
-  with ku_* stubbed.
+- Host check: a unit test for offset/length bounds (0..1024, no overflow) and
+  collision guards, with ku_* stubbed.
