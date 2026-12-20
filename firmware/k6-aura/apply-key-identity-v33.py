@@ -14,6 +14,17 @@ import re, sys
 from pathlib import Path
 
 work = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
+# Live module ceiling: cps/mod.rs advertises module_api_max in the v2 MODULE_CAPS record
+# (byte 6). The installer refuses modules above it, so level 33 must advertise 33.
+cps = work / "src/cps/mod.rs"
+cs = cps.read_text()
+old_rec = "let mut d = [b'K', b'6', b'C', b'P', 2, 55, 27, 0,"
+if "let mut d = [b'K', b'6', b'C', b'P', 2, 55, 33, 0," not in cs:
+    assert cs.count(old_rec) == 1, "module_capability_record anchor not found"
+    cs = cs.replace(old_rec, "let mut d = [b'K', b'6', b'C', b'P', 2, 55, 33, 0,")
+    cps.write_text(cs)
+    print("module_api_max advertised as 33")
+
 p = work / "src/app/pager.rs"
 s = p.read_bytes().decode("utf-8", errors="replace")
 if "pub key_identity:" in s:
