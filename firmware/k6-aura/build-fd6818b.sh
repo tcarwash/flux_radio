@@ -713,6 +713,25 @@ if [ "${K6_CONFIG_FSK:-0}" = 1 ]; then
   [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] && [ "${K6_LEAN_TXDOG:-0}" = 1 ] || { echo "Config FSK requires Data and watchdog" >&2; exit 1; }
   PACK_CFG="$PACK_CFG --cfg k6_config_fsk"
 fi
+K6_ORANGE_FSK=${K6_ORANGE_FSK:-0}
+K6_ORANGE_FSK_TX=${K6_ORANGE_FSK_TX:-0}
+case "$K6_ORANGE_FSK" in 0|1) ;; *) echo "K6_ORANGE_FSK must be 0 or 1" >&2; exit 1 ;; esac
+case "$K6_ORANGE_FSK_TX" in 0|1) ;; *) echo "K6_ORANGE_FSK_TX must be 0 or 1" >&2; exit 1 ;; esac
+if [ "$K6_ORANGE_FSK_TX" = 1 ] && [ "$K6_ORANGE_FSK" != 1 ]; then
+  echo "K6_ORANGE_FSK_TX requires K6_ORANGE_FSK=1" >&2
+  exit 1
+fi
+if [ "$K6_ORANGE_FSK" = 1 ]; then
+  [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] || { echo "K6_ORANGE_FSK requires K6_FSK_RX_SERVICE=1" >&2; exit 1; }
+  case ",$FEATURES," in
+    *,fd6818b,*) echo "K6_ORANGE_FSK is for original FD6818 (0x4819), not fd6818b" >&2; exit 1 ;;
+  esac
+  PACK_CFG="$PACK_CFG --cfg k6_orange_fsk"
+  if [ "$K6_ORANGE_FSK_TX" = 1 ]; then
+    PACK_CFG="$PACK_CFG --cfg k6_orange_fsk_tx"
+  fi
+  python3 "$HERE/apply-orange-fsk.py" "$WORK"
+fi
 if [ "${K6_EL_POWER:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_el_power"; fi
 if [ "${K6_LEAN_TXDOG:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_lean_txdog"; fi
 if [ "${K6_HEALTH_TELEMETRY:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_health_telemetry"; fi
