@@ -1,9 +1,9 @@
 # Flux Radio Status
 
-Updated: 2026-12-19 21:22 PT
+Updated: 2026-12-19 22:02 PT
 Repo: /storage5/dev/ag7su-blowfang (tyler-ldesktop)
-Primary checkout: claude/project-thread-qfu3h3 (e1022405, clean)
-Prior main ref: 4854cf17 (origin/main: 0e60528f; local main ahead, not pushed)
+Primary checkout: claude/project-thread-qfu3h3 (4940298e, clean)
+Prior main ref: 01765a70 (origin/main: 0e60528f; local main ahead, not pushed)
 
 ## Done
 - SURF accelerating UP/DOWN hold on main (0e60528f); log scale in main; SURF IQ dropped.
@@ -21,17 +21,18 @@ Prior main ref: 4854cf17 (origin/main: 0e60528f; local main ahead, not pushed)
   - Targeted tests passed: `pytest -q tests/test_k6_mem_groups_c.py tests/test_k6_inbox_store_ownership.py` (16 passed).
 - Bench K6 runs level-33 build (build ID 61b6fc2c41497ca4).
 - CardLink cross-radio step 1 on claude/project-thread-qfu3h3: added `pxk6_card_render_rgb565_row()` (RGB444-to-RGB565 row-streaming renderer for UV-21 color panels) in `c/k6/card_record.h`/`c/k6/card_record.c` plus host test `tests/host_flux_v1/test_pxk6_rgb565_row.c` (passed; `tests/test_k6_cardlink_receiver.py` passed).
-- Raised `KM_LEVEL` to `33` under `K6_KEY_IDENTITY` in `c/k6/k6_mod.h` on claude/project-thread-qfu3h3 (mode/mailbox/OTA tests passed).
+- Raised `KM_LEVEL` to `33` under `K6_KEY_IDENTITY` in `c/k6/k6_mod.h` on claude/project-thread-qfu3h3 (`39fa1bed`; mode/mailbox/OTA tests passed). `tools/k6_build.sh` and `tools/k6_build.py` do not yet forward `-DK6_KEY_IDENTITY=1`.
 - Added passive UV-21 CardLink RX reassembly + RGB565 row-render host test (`tests/host_flux_v1/test_uv21_cardlink_rx_color.c`, passed; `test_k6_targets.py` and `test_k6_cardlink_receiver.py` passed).
 
 ## In Flight
 - Level 34 storage (`store_read` / `store_write`): namespace 192..223 reserved on claude/project-thread-qfu3h3 (e1022405); firmware and host test not written yet (`c/common/flux_v1_k6_shim.c` still returns `FLUX_E_UNSUPPORTED`).
 
 ## Blocked
-- Live key probe / mutation error -103 (corrected from "bad tag"): `c/k6/k6_lib.c:125` shifts `km_live_lib_verify()` errors by -100, so -103 is `KM_BAD_HDR` (-3), not `KL_BAD_TAG` (-3 unshifted) or `KM_BAD_TAG` (-104). Observed in `.local/keyid/load3.log` on slot 18.
-  - Fix required (not applied yet):
-    1. Raise `KM_LEVEL` in `c/k6/k6_mod.h` from max 32 to 33 (or pass `-DKM_LEVEL=33` when `K6_KEY_IDENTITY=1`). `apply-key-identity-v33.py` currently raises only Rust's `module_api_max`.
-    2. Build keyed instead of cable-only: `out-fd6818b/` uses `K6_OTA_SERVICE=0` (`-DKM_CABLE_ONLY`, 0 placeholders, `km_capability_proof()` returns `KM_NO_KEY`). Build with `K6_OTA_SERVICE=1` (via `K6_MOD_KEY_FILE` or placeholder + `k6_install.py flash`) and confirm the keyed 4-pack still fits in 122,880 B.
+- Live key probe / mutation error -103 (corrected from "bad tag"): `c/k6/k6_lib.c:125` shifts `km_live_lib_verify()` errors by -100, so -103 is `KM_BAD_HDR` (-3), not `KL_BAD_TAG` (-3 unshifted) or `KM_BAD_TAG` (-104). Observed in `.local/keyid/load2.log` (slot 1) and `.local/keyid/load3.log` (slot 18).
+  - **No `K6_OTA_SERVICE=1` or SipHash required:** `K6_OTA_SERVICE=1` and SipHash are only for the `ota` pack (over-the-air RF module uploads and nonce-based key proofs). Level-33 `key_identity`, live serial module installs (`LIB_COMMIT`), CardLink, and level-34 storage work in the default cable-only (`-DKM_CABLE_ONLY`, CRC32) build. Both `.local/keyid/load2.log` and `.local/keyid/load3.log` passed the live handshake (`live serial: 7168 B staging, API 33, storage protocol 5`) before hitting `-103`.
+  - Fix required:
+    1. `c/k6/k6_mod.h` already raises `KM_LEVEL` to `33` under `K6_KEY_IDENTITY` on `claude/project-thread-qfu3h3` (`39fa1bed`). Next: forward `K6_KEY_IDENTITY=1` as `-DK6_KEY_IDENTITY=1` in `tools/k6_build.sh` and `tools/k6_build.py` (not applied yet).
+    2. Keep the normal cable-only build with `K6_NATIVE_INBOX=1` and `K6_SIZE_TRIM=1` (no SipHash overhead needed).
     3. Use a `KM_F_LIB` envelope for `LIB_COMMIT` (0x7b); `flags = 0` probe images belong to the legacy cable path.
 
 ## Decisions
@@ -41,7 +42,7 @@ Prior main ref: 4854cf17 (origin/main: 0e60528f; local main ahead, not pushed)
 4. Back up flux-live-default Catalog edits; prune 35 worktrees and 121 local branches.
 
 ## Next
-- Apply `KM_LEVEL=33` on claude/project-thread-qfu3h3, combine with `K6_SIZE_TRIM=1` and `K6_OTA_SERVICE=1`, confirm flash fit, back up bench K6 under `~/.cache/flux/bench.lock`, flash, and verify level-33 `key_identity` on hardware.
+- Forward `K6_KEY_IDENTITY=1` as `-DK6_KEY_IDENTITY=1` in `tools/k6_build.sh` and `tools/k6_build.py` on claude/project-thread-qfu3h3; rebuild cable-only with `K6_NATIVE_INBOX=1` and `K6_SIZE_TRIM=1` (no `K6_OTA_SERVICE=1` or SipHash needed), back up bench K6 under `~/.cache/flux/bench.lock`, flash, and verify level-33 `key_identity` on hardware.
 - Implement level 34 `store_read`/`store_write` using base ID 192 (192..223) with collision/bounds guards, 4 KiB sector accounting, and a host test; update `tools/k6_install.py` and `tools/k6_store.py` labels for IDs 192..223.
 - Push local main (and claude/project-thread-qfu3h3) to origin when ready.
 - Virtual keys, sound, themed screen, inbox_post, SURF and POCSAG pilots.
