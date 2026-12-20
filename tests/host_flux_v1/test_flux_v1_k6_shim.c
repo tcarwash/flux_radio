@@ -11,6 +11,8 @@ static int fails = 0;
 
 static int g_poll = 0;
 static int fake_key_poll(void) { return g_poll; }
+static int g_id = -1;
+static int fake_key_identity(void) { return g_id; }
 static uint32_t fake_ms(void) { return 1234u; }
 static uint16_t fake_fd_read(uint8_t reg) { (void)reg; return 0u; }
 
@@ -43,6 +45,14 @@ int main(void) {
   CHECK(v.key_held(FLUX_KEY_MENU) == 0);
   /* UV-21 SELECT and SIDE3 have no K6 id */
   CHECK(v.key_held(FLUX_KEY_SELECT) == FLUX_E_UNSUPPORTED);
+  /* level 33: key_identity reports physical keys */
+  k.level = 33; k.key_identity = fake_key_identity;
+  g_poll = 1; g_id = FLUX_KEY_MENU;
+  CHECK(v.key_held(FLUX_KEY_MENU) == 1);
+  CHECK(v.key_held(FLUX_KEY_UP) == 0);
+  g_id = -1;
+  CHECK(v.key_held(FLUX_KEY_MENU) == 0);
+  k.level = 27; k.key_identity = 0;
 
   /* stubs and gated calls answer explicitly */
   CHECK(v.store_read(0, 0, 0) == FLUX_E_UNSUPPORTED);

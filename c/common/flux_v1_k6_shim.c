@@ -6,7 +6,7 @@
  *
  * Known limit: the K6 key calls report "a key is held" without saying which key,
  * except for virtual keys (2 + N). key_held therefore answers only for virtual
- * keys. Physical key identity needs a firmware change (phase 2, step 2a).
+ * keys on API level < 33. From level 33, key_identity also reports physical keys.
  * SPDX-License-Identifier: MIT */
 #include "flux_mod_v1.h"
 #include "../k6/k6_mod.h"
@@ -44,8 +44,11 @@ static int s_tx_pa(int on) {
    v1 key ids 0..20 use the same order, so the mapping is the identity. Physical keys
    report 1 with no identity, so this answers 0 for them. */
 static int s_key_held(uint8_t key) {
-  if (!g_k6 || !g_k6->key_poll) return FLUX_E_UNSUPPORTED;
+  if (!g_k6) return FLUX_E_UNSUPPORTED;
   if (key > FLUX_KEY_SIDE2) return FLUX_E_UNSUPPORTED; /* UV-21 SELECT and SIDE3 have no K6 id */
+  if (g_k6->level >= 33 && g_k6->key_identity) /* physical + virtual keys */
+    return g_k6->key_identity() == (int)key ? 1 : 0;
+  if (!g_k6->key_poll) return FLUX_E_UNSUPPORTED;
   int r = g_k6->key_poll();
   return (r >= 2 && r - 2 == (int)key) ? 1 : 0;
 }
