@@ -166,9 +166,8 @@ class UV21Bridge:
         self.lock = threading.Lock()
 
     def _open_link(self):
-        uv21_tools = Path("/home/tyler/dev/flux-uv21-consolidated-20261212/tools")
-        if str(uv21_tools) not in sys.path:
-            sys.path.insert(0, str(uv21_tools))
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
         import serial
         from flux_live_serial import UV21Link
         s = serial.Serial(port=None, baudrate=115200, timeout=0.1, exclusive=True)
