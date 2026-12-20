@@ -32,7 +32,9 @@ done
 if [ ! -d "$WORK_REAL/.git" ]; then
   rm -rf "$WORK_REAL"
 fi
-ln -s "$WORK_REAL" "$STAGE/firmware/k6-aura/build/aura-fd6818b-port"
+if [ ! -e "$STAGE/firmware/k6-aura/build/aura-fd6818b-port" ]; then
+  ln -s "$WORK_REAL" "$STAGE/firmware/k6-aura/build/aura-fd6818b-port"
+fi
 
 if [ -d "$HERE/build/aura-fd6818b-port/.git" ] && [ -z "${AURA_REPO:-}" ]; then
   export AURA_REPO="$HERE/build/aura-fd6818b-port"
