@@ -44,7 +44,7 @@ starts on the band holding the pager's frequency (70 cm on the bench), centred o
 
 | key | does |
 |---|---|
-| UP / DOWN | the middle one channel up / down (the band's step); held, it repeats. The scale moves with it, each bin keeping the level of the old one nearest it |
+| UP / DOWN | the middle one channel up / down (the band's step); held, it repeats and speeds up: after 0.4 s one channel every 120 ms, from about 1.1 s two every 70 ms, from about 2.5 s five every 45 ms (stopping on the band edge). The scale moves with it, each bin keeping the level of the old one nearest it |
 | SIDE1 / SIDE2 (orange) | the nearest caret (remembered peak, below) above / below, on screen or off it, whether or not it is on the air now; it moves to the middle on the channel raster. No search: the sweeps go on as they were. If only a coarse outer bin heard the caret, the loudest channel of the lens within that bin's width is then taken instead; a caret a fine bin heard is its channel and stays (until 2026-11-11 any louder channel in the whole lens won, which pulled a jump to the weaker of two close stations straight back: Jeff on the radio). With no caret that way, line 5 says "no peak" and the middle stays (Jeff, 2026-11-11; until then a press searched what was on the air at that moment) |
 | 2 | Toggle the normal bargraph and the optional 21-sweep monochrome waterfall. Newest **completed** sweep on top; older scans below. A change in frequency, band, or zoom resets waterfall history so columns cannot be mistaken for old frequencies. Markers and frequency ruler remain visible. |
 | A/B short | how fast the carets fall: 1 min (the start), 5 min, 20 min, 15 s for the whole height (line 5 says "fall 5m" for 1.5 s) |
