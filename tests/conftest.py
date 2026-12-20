@@ -6,7 +6,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
-for path in (str(ROOT), str(TESTS)):
+for path in (str(ROOT / "tools"), str(ROOT), str(TESTS)):
     if path not in sys.path:
         sys.path.insert(0, path)
 
