@@ -50,8 +50,21 @@ export K6_AURA_FEATURES="${K6_AURA_FEATURES:-blowfang-host,lean,spilib,txdog-qui
 export K6_AURA_WORK="$STAGE/firmware/k6-aura/build/aura-fd6818b-port"
 export K6_OUT="$OUT_REAL"
 export K6_IMAGE_NAME="${K6_IMAGE_NAME:-flux-fd6818}"
-export K6_CONFIG_FSK=0
-export K6_FSK_RX_SERVICE=0
+export K6_ORANGE_FSK="${K6_ORANGE_FSK:-0}"
+export K6_ORANGE_FSK_TX="${K6_ORANGE_FSK_TX:-0}"
+case "$K6_ORANGE_FSK" in 0|1) ;; *) echo "K6_ORANGE_FSK must be 0 or 1" >&2; exit 1 ;; esac
+case "$K6_ORANGE_FSK_TX" in 0|1) ;; *) echo "K6_ORANGE_FSK_TX must be 0 or 1" >&2; exit 1 ;; esac
+if [ "$K6_ORANGE_FSK_TX" = 1 ] && [ "$K6_ORANGE_FSK" != 1 ]; then
+  echo "K6_ORANGE_FSK_TX requires K6_ORANGE_FSK=1" >&2
+  exit 1
+fi
+if [ "$K6_ORANGE_FSK" = 1 ]; then
+  export K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-1}"
+  export K6_CONFIG_FSK="${K6_CONFIG_FSK:-0}"
+else
+  export K6_CONFIG_FSK=0
+  export K6_FSK_RX_SERVICE=0
+fi
 export K6_PA_BIAS_BENCH=0
 export K6_LIVE_SERIAL="${K6_LIVE_SERIAL:-1}"
 export K6_REMOTE_UI="${K6_REMOTE_UI:-1}"
