@@ -26,10 +26,7 @@ int uv21_cardlink_rx_once(const uv21_cardlink_ops_t *ops,
     return -1;
   if (!ops->rx_ready()) return 0;
   if (ops->rx_read(words) < 0) return -2;
-  for (unsigned i = 0; i < 8u; ++i) {
-    wire[2u * i] = (uint8_t)(words[i] >> 8);
-    wire[2u * i + 1u] = (uint8_t)words[i];
-  }
+  if (flux_cardlink_words_to_wire(words, wire) < 0) return 0;
   rc = flux_cardlink_rx_feed(rx, wire);
   if (rc != 2) return rc;
   if (pxk6_card_open(rx->buf, rx->total_bytes, &card) < 0) return -3;

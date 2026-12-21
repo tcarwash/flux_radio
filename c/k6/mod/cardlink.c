@@ -467,6 +467,16 @@ int k6_main(const k6_api_t *api) {
   if (!cardlink_has_store(api)) {
     api->say("STORE UNAVAILABLE");
   }
+  /* API level and a non-null pointer do not prove configurable FSK: builds without
+     K6_CONFIG_FSK (the full 4-pack) install a stub that rejects every call. Start and stop
+     receive once (receive only, never keys TX) so a stub build says so instead of failing
+     every transfer later. */
+  if (api->fsk_configured(0, 0, 8, CARD_FSK_CONFIG) < 0) {
+    api->fsk_rx_stop();
+    api->say("NO CONFIG FSK IN FW");
+    return -1;
+  }
+  api->fsk_rx_stop();
   scratch = (uint8_t *)api->scratch(&scratch_bytes);
   if (!scratch || scratch_bytes < PXK6_MAX_RECORD_BYTES) {
     api->say("CARD LINK needs 2800 B RAM");

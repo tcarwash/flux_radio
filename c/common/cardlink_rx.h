@@ -26,6 +26,27 @@ static inline uint32_t flux_cl_le32(const uint8_t *p) {
          ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+/* Turn 8 FIFO words into a 16-byte frame. FD6818B/BK48xx FIFO byte order is not yet
+   confirmed on air, so accept either orientation, as the K6 receiver does. Returns 0 when
+   one orientation decodes. */
+static inline int flux_cardlink_words_to_wire(const uint16_t words[8],
+                                              uint8_t wire[K6_CA_FRAME_BYTES]) {
+  uint8_t swapped[K6_CA_FRAME_BYTES];
+  k6_card_air_frame_t f;
+  for (unsigned i = 0; i < 8u; ++i) {
+    wire[2u * i] = (uint8_t)(words[i] >> 8);
+    wire[2u * i + 1u] = (uint8_t)words[i];
+    swapped[2u * i] = (uint8_t)words[i];
+    swapped[2u * i + 1u] = (uint8_t)(words[i] >> 8);
+  }
+  if (k6_card_air_decode(wire, &f) == 0) return 0;
+  if (k6_card_air_decode(swapped, &f) == 0) {
+    memcpy(wire, swapped, K6_CA_FRAME_BYTES);
+    return 0;
+  }
+  return -1;
+}
+
 static inline void flux_cardlink_rx_reset(flux_cardlink_rx_t *rx) {
   if (rx) memset(rx, 0, sizeof *rx);
 }
@@ -57,6 +78,8 @@ static inline int flux_cardlink_rx_feed(flux_cardlink_rx_t *rx,
     size_t rem = (size_t)rx->total_bytes - off;
     size_t take = rem < K6_CA_PAYLOAD_BYTES ? rem : K6_CA_PAYLOAD_BYTES;
     if (f.sequence != rx->expected_seq || off >= rx->total_bytes) return -4;
+    for (size_t i = take; i < K6_CA_PAYLOAD_BYTES; ++i)
+      if (f.payload[i]) return -4;
     memcpy(rx->buf + off, f.payload, take);
     rx->expected_seq++;
     return 1;
@@ -67,8 +90,11 @@ static inline int flux_cardlink_rx_feed(flux_cardlink_rx_t *rx,
     uint32_t end_crc = flux_cl_le32(f.payload + 2);
     if (f.sequence != rx->expected_seq || max_off < rx->total_bytes) return -5;
     if (end_n != rx->total_bytes || end_crc != rx->expected_crc) return -7;
-    if (rx->total_bytes < PXK6_CRC_BYTES ||
-        pxk6_crc32(rx->buf, rx->total_bytes - PXK6_CRC_BYTES) != rx->expected_crc)
+    /* BEGIN/END carry CRC32 over the whole record, inner CRC included, exactly as the K6
+       sender (cardlink.c send_card) and tools/k6_cardlink_rx.py compute it. The record's
+       own inner CRC is checked separately by pxk6_card_open(). */
+    if (rx->total_bytes < PXK6_HEADER_BYTES + PXK6_CRC_BYTES ||
+        pxk6_crc32(rx->buf, rx->total_bytes) != rx->expected_crc)
       return -6;
     rx->complete = 1;
     return 2;

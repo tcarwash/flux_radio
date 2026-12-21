@@ -5,11 +5,6 @@
 #include "c/k6/card_record.h"
 #include "c/k6/card_air.h"
 
-static uint32_t be32(const uint8_t *p) {
-  return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
-         ((uint32_t)p[2] << 8) | (uint32_t)p[3];
-}
-
 int main(void) {
   /* 2x2 PXK6 card: green (0,15,0) -> 0x07E0, blue (0,0,15) -> 0x001F */
   uint8_t rec[16 + 5 + 4 + 6 + 1 + 4];
@@ -36,7 +31,7 @@ int main(void) {
 
   uint8_t wire[K6_CA_FRAME_BYTES];
   k6_card_air_frame_t f = { .kind = K6_CA_BEGIN, .transfer_id = 0x1234, .sequence = 0 };
-  k6_card_air_record_meta(f.payload, (uint16_t)sizeof rec, be32(rec + sizeof rec - 4));
+  k6_card_air_record_meta(f.payload, (uint16_t)sizeof rec, pxk6_crc32(rec, sizeof rec));
   assert(k6_card_air_encode(&f, wire) == 0);
   assert(flux_cardlink_rx_feed(&rx, wire) == 1);
 
@@ -57,7 +52,7 @@ int main(void) {
   f.kind = K6_CA_END;
   f.transfer_id = 0x1234;
   f.sequence = seq;
-  k6_card_air_record_meta(f.payload, (uint16_t)sizeof rec, be32(rec + sizeof rec - 4));
+  k6_card_air_record_meta(f.payload, (uint16_t)sizeof rec, pxk6_crc32(rec, sizeof rec));
   assert(k6_card_air_encode(&f, wire) == 0);
   assert(flux_cardlink_rx_feed(&rx, wire) == 2);
 
