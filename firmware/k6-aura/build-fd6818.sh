@@ -6,6 +6,26 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 WORK_REAL=${K6_AURA_WORK:-"$HERE/build/aura-fd6818-port"}
 OUT_REAL=${K6_OUT:-"$HERE/out-fd6818"}
+
+# Validate Orange FSK gates up front before staging or cloning.
+if [ "${K6_FSK_RX_SERVICE:-1}" = 0 ] && [ -z "${K6_ORANGE_FSK+x}" ]; then
+  K6_ORANGE_FSK=0
+else
+  K6_ORANGE_FSK="${K6_ORANGE_FSK:-1}"
+fi
+case "$K6_ORANGE_FSK" in 0|1) ;; *) echo "K6_ORANGE_FSK must be 0 or 1" >&2; exit 1 ;; esac
+if [ "$K6_ORANGE_FSK" = 1 ]; then
+  K6_ORANGE_FSK_TX="${K6_ORANGE_FSK_TX:-1}"
+else
+  K6_ORANGE_FSK_TX="${K6_ORANGE_FSK_TX:-0}"
+fi
+case "$K6_ORANGE_FSK_TX" in 0|1) ;; *) echo "K6_ORANGE_FSK_TX must be 0 or 1" >&2; exit 1 ;; esac
+if [ "$K6_ORANGE_FSK_TX" = 1 ] && [ "$K6_ORANGE_FSK" != 1 ]; then
+  echo "K6_ORANGE_FSK_TX requires K6_ORANGE_FSK=1" >&2
+  exit 1
+fi
+export K6_ORANGE_FSK K6_ORANGE_FSK_TX
+
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/flux-fd6818-stage.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 
@@ -50,17 +70,14 @@ export K6_AURA_FEATURES="${K6_AURA_FEATURES:-blowfang-host,lean,spilib,txdog-qui
 export K6_AURA_WORK="$STAGE/firmware/k6-aura/build/aura-fd6818b-port"
 export K6_OUT="$OUT_REAL"
 export K6_IMAGE_NAME="${K6_IMAGE_NAME:-flux-fd6818}"
-export K6_ORANGE_FSK="${K6_ORANGE_FSK:-0}"
-export K6_ORANGE_FSK_TX="${K6_ORANGE_FSK_TX:-0}"
-case "$K6_ORANGE_FSK" in 0|1) ;; *) echo "K6_ORANGE_FSK must be 0 or 1" >&2; exit 1 ;; esac
-case "$K6_ORANGE_FSK_TX" in 0|1) ;; *) echo "K6_ORANGE_FSK_TX must be 0 or 1" >&2; exit 1 ;; esac
-if [ "$K6_ORANGE_FSK_TX" = 1 ] && [ "$K6_ORANGE_FSK" != 1 ]; then
-  echo "K6_ORANGE_FSK_TX requires K6_ORANGE_FSK=1" >&2
-  exit 1
-fi
 if [ "$K6_ORANGE_FSK" = 1 ]; then
   export K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-1}"
-  export K6_CONFIG_FSK="${K6_CONFIG_FSK:-0}"
+  export K6_LEAN_TXDOG="${K6_LEAN_TXDOG:-1}"
+  if [ "$K6_LEAN_TXDOG" = 1 ]; then
+    export K6_CONFIG_FSK="${K6_CONFIG_FSK:-1}"
+  else
+    export K6_CONFIG_FSK="${K6_CONFIG_FSK:-0}"
+  fi
   # Same serial transport and native-FM gates as the B-chip Data pack. Without them the
   # generated tree lacks crc16_xmodem_from (cps/frame.rs) and the native Inbox RAM0 gate fails.
   export K6_SERIAL_TRANSPORT="${K6_SERIAL_TRANSPORT:-1}"

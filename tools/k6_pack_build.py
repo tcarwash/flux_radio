@@ -238,6 +238,10 @@ def main():
                 )
                 if full_combo:
                     env["K6_INBOX_TIM17_PWM"] = "0"
+            if chip == 'fd6818':
+                env['K6_ORANGE_FSK'] = '1' if 'data' in plan['packs'] else '0'
+                if 'data' in plan['packs']:
+                    env.setdefault('K6_ORANGE_FSK_TX', '1')
             # Overlays are not all idempotent on a reused generated Aura tree;
             # rebuild it from the pinned revision unless explicitly disabled.
             env.setdefault('K6_AURA_RESET_GENERATED', '1')

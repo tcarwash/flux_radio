@@ -124,12 +124,19 @@ def test_apply_orange_fsk_idempotent_and_gates_tx_and_4800(tmp_path: Path):
 def test_build_fd6818_rejects_tx_without_rx():
     res = subprocess.run(
         ["sh", str(ROOT / "firmware/k6-aura/build-fd6818.sh")],
-        env={"PATH": "/usr/bin:/bin", "K6_ORANGE_FSK_TX": "1"},
+        env={"PATH": "/usr/bin:/bin", "K6_ORANGE_FSK": "0", "K6_ORANGE_FSK_TX": "1"},
         capture_output=True,
         text=True,
     )
     assert res.returncode != 0
     assert "K6_ORANGE_FSK_TX requires K6_ORANGE_FSK=1" in res.stderr
+
+
+def test_build_fd6818_defaults_orange_fsk_on_and_respects_no_fsk_service():
+    script = (ROOT / "firmware/k6-aura/build-fd6818.sh").read_text()
+    assert 'K6_ORANGE_FSK="${K6_ORANGE_FSK:-1}"' in script
+    assert 'K6_ORANGE_FSK_TX="${K6_ORANGE_FSK_TX:-1}"' in script
+    assert 'git clone -q "$REPO" "$WORK_REAL"' in script
 
 
 def test_build_fd6818b_rejects_orange_with_fd6818b_feature():
