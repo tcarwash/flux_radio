@@ -110,6 +110,11 @@ def lean_build_id():
         "c/common/flux_acquisition_evidence.h",
         "radios/uv21-reference/flux_module_ui2.h",
         "radios/uv21-reference/flux_module_ui2.c",
+        "radios/uv21-reference/flux_module_fsk3.h",
+        "radios/uv21-reference/flux_module_fsk3.c",
+        "radios/uv21-reference/wdt.h",
+        "radios/uv21-reference/wdt.c",
+        "c/k6/user_object_ids.h",
         "radios/uv21-reference/rf_rx.h",
         "c/common/flux_vfo.h",
         "c/common/flux_standby_view.h",
@@ -163,7 +168,7 @@ def lean_build_id():
     return "flux-" + digest.hexdigest()[:8]
 
 
-def lean_build(source, with_surf=True, with_explore=True, tx_band_lock=1):
+def lean_build(source, with_surf=True, with_explore=True, tx_band_lock=1, with_fsk=None):
     """Copy only the required pinned source files; never edit the reference checkout."""
     overlay = Path(__file__).resolve().parents[1] / "radios/uv21-reference/lean-overlay.py"
     spec = importlib.util.spec_from_file_location("uv21_lean_overlay", overlay)
@@ -182,15 +187,19 @@ def lean_build(source, with_surf=True, with_explore=True, tx_band_lock=1):
         repo = Path(__file__).resolve().parents[1]
         for name in ("flux_acquisition_evidence.h", "flux_display.h", "flux_display.c", "flux_rf.h", "flux_scan.h", "flux_surf_lens.h", "flux_surf_peaks.h", "flux_surf_sampling.h", "flux_explore.h", "flux_explore.c", "flux_explore_observe.h", "flux_explore_observe.c", "flux_explore_bands.h", "flux_input.h", "flux_app_nav.h", "flux_launcher.h", "flux_launcher_catalog.def", "flux_settings.h", "flux_settings.c", "flux_settings_schema.h", "flux_settings_menu.h", "flux_module_browser.h", "flux_widgets.h", "flux_station_presence.h", "flux_smart_scan.h", "flux_scan_history.h", "flux_priority_memories.h", "flux_wire.h", "flux_dashboard_bindings.h", "flux_dashboard_bindings.c", "flux_station_browser.h", "flux_network.h", "flux_widgets.c", "flux_theme.h", "flux_theme.c", "flux_vfo.h", "flux_standby_view.h", "flux_vfo.c", "flux_rx_memories.h", "flux_rx_memories.c", "flux_station_snapshot.h", "flux_station_snapshot.c", "flux_rx_health.h", "flux_rx_squelch.h", "flux_rx_squelch.c"):
             shutil.copyfile(repo / "c/common" / name, root / "c/common" / name)
-        for name in ("rf_rx.h", "flux_panel.h", "flux_panel.c", "wdt.h", "wdt.c"):
+        for name in ("rf_rx.h", "flux_panel.h", "flux_panel.c", "wdt.h", "wdt.c", "flux_module_fsk3.h", "flux_module_fsk3.c"):
             shutil.copyfile(repo / "radios/uv21-reference" / name, root / "radios/uv21/base" / name)
+        shutil.copyfile(repo / "c/k6/user_object_ids.h", root / "c/k6/user_object_ids.h")
         for name in SHARED_FILES:
             shutil.copyfile(overlay_source(repo, name), root / name)
-        subprocess.run(["make", "-C", str(root / "radios/uv21"), "base",
-                        "FLUX_WITH_SURF=" + ("1" if with_surf else "0"),
-                        "FLUX_WITH_EXPLORE=" + ("1" if with_explore else "0"),
-                        "UV21_TX_BAND_LOCK=" + str(int(tx_band_lock)),
-                        "BUILD_ID=" + lean_build_id()], check=True)
+        make_cmd = ["make", "-C", str(root / "radios/uv21"), "base",
+                    "FLUX_WITH_SURF=" + ("1" if with_surf else "0"),
+                    "FLUX_WITH_EXPLORE=" + ("1" if with_explore else "0"),
+                    "UV21_TX_BAND_LOCK=" + str(int(tx_band_lock)),
+                    "BUILD_ID=" + lean_build_id()]
+        if with_fsk is not None:
+            make_cmd.append("FLUX_UV21_CONFIG_FSK=" + ("1" if with_fsk else "0"))
+        subprocess.run(make_cmd, check=True)
         built = root / "radios/uv21/build"
         for name in ("base.bin", "base.elf"):
             dest = output / name
@@ -200,7 +209,7 @@ def lean_build(source, with_surf=True, with_explore=True, tx_band_lock=1):
     return output
 
 
-def build(source, sotto=False, target=TARGET, with_surf=True, with_explore=True, tx_band_lock=1):
+def build(source, sotto=False, target=TARGET, with_surf=True, with_explore=True, tx_band_lock=1, with_fsk=None):
     source = validate_source(source, require_sotto=sotto)
     if sotto:
         subprocess.run(["make", "-B", "-C", str(source / "radios/uv21"), "base",
@@ -209,7 +218,7 @@ def build(source, sotto=False, target=TARGET, with_surf=True, with_explore=True,
                         "UV21_TX_BAND_LOCK=" + str(int(tx_band_lock))], check=True)
         directory = source / "radios/uv21/build"
     else:
-        directory = lean_build(source, with_surf=with_surf, with_explore=with_explore, tx_band_lock=tx_band_lock)
+        directory = lean_build(source, with_surf=with_surf, with_explore=with_explore, tx_band_lock=tx_band_lock, with_fsk=with_fsk)
     image = (directory / "base.bin").read_bytes()
     report = subprocess.check_output(["llvm-size", "-A", str(directory / "base.elf")], text=True)
     result = inspect_image(image, report, target=target)

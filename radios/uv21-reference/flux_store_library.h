@@ -202,14 +202,6 @@ static int fs_library_request(const uint8_t *line,uint32_t n,int idle){
         if(idle){fs_error("session");return CONT;}
         return fs_handle_put(line);
     }
-    if(n==12&&line[0]=='f'&&line[1]=='s'&&line[2]==' '&&
-       line[3]=='r'&&line[4]=='e'&&line[5]=='m'&&line[6]=='o'&&
-       line[7]=='v'&&line[8]=='e'&&line[9]==' '){
-        uint32_t id;
-        if(!idle){con_puts("fs bad busy");con_nl();return CONT;}
-        if(!num(line+10,2,&id)||id>=KU_IDS){con_puts("fs bad id");con_nl();return CONT;}
-        pending_fs=FS_REMOVE;pending_id=id;return LEAVE;
-    }
     if(n==9&&line[0]=='f'&&line[1]=='s'&&line[2]==' '&&
        line[3]=='r'&&line[4]=='u'&&line[5]=='n'&&line[6]==' '){
         uint32_t id;
@@ -244,6 +236,7 @@ static void fs_library_session(const um_api_t *api){
             if(n>=sizeof h&&!fs_read(a,h,sizeof h)){
                 if(h[0]=='U'&&h[1]=='2'&&h[2]=='M'&&h[13]==1&&h[15]==i)kind="module";
                 else if(h[0]=='K'&&h[1]=='6'&&h[2]=='T')kind="theme";
+                else if(h[0]=='P'&&h[1]=='X'&&h[2]=='K'&&h[3]=='6')kind="card";
             }
             con_puts("fs object");con_kv_hex("id",i,2);con_kv_dec("len",n);
             con_puts(" kind=");con_puts(kind);con_nl();count++;

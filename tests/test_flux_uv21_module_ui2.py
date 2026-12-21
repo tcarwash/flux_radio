@@ -42,7 +42,8 @@ b=board.UV21Board(fw,syms,band=[
     board.Station('carrier',439515000,-65,width_hz=3000)],noise_db=0)
 assert 'boot done' in b.run(until='boot done',limit=300000000)
 assert until(b,'flux home',5)[0]
-assert struct.unpack('<HH',b.mu.mem_read(syms['um_api'],4))==(2,2)
+abi,lvl=struct.unpack('<HH',b.mu.mem_read(syms['um_api'],4))
+assert abi==2 and lvl>=2,(abi,lvl)
 code=uv21mod.build(sys.argv[2],defines=['FLUX_MODULE_TARGET_UV21=1'])
 ret,out=upload(b,board.signed(code))
 assert ret>=1,(ret,out[-750:])
@@ -86,7 +87,7 @@ def test_u2m_append_only_api_contract_preserves_level1_prefix():
     native=(ROOT/"radios/uv21-reference/flux_module_ui2.c").read_text()
     assert "um_api_t v1;" in adapter
     assert "api->level<2" in adapter
-    assert "#define UM_LEVEL 2" in overlay
+    assert "#define UM_LEVEL 3" in overlay
     assert "mod_api" in overlay and "front_end" in overlay
     assert "flux_uv21_mod_ui_reset();" in overlay
     assert "key_poll" in native and "keys_pop" in native
