@@ -8,6 +8,7 @@ from pathlib import Path
 
 root=Path(__file__).parent/'build/aura-fd6818b-port/src'
 attr='#[cfg(not(k6_no_native_fm))]'
+MOVED={'    fm_channels: [u16; flash_map::FM_CHANNEL_COUNT],': '    fm_channels: FmChannels,'}
 
 def gate(filename, anchor):
     p=root/filename
@@ -16,6 +17,10 @@ def gate(filename, anchor):
     indent=anchor[:len(anchor)-len(anchor.lstrip())]
     guarded=indent+attr+'\n'+anchor
     if guarded in s:
+        return
+    # apply-fm-channels-main-sram.py retypes this field on a reused tree.
+    moved=MOVED.get(anchor)
+    if moved and indent+attr+'\n'+moved in s:
         return
     if s.splitlines().count(anchor) != 1:
         raise SystemExit(f'FM state: expected one anchor {filename}: {anchor!r}, found {s.splitlines().count(anchor)}')
