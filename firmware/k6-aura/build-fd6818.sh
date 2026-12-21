@@ -55,6 +55,10 @@ fi
 if [ "$K6_ORANGE_FSK" = 1 ]; then
   export K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-1}"
   export K6_CONFIG_FSK="${K6_CONFIG_FSK:-0}"
+  # Same serial transport and native-FM gates as the B-chip Data pack. Without them the
+  # generated tree lacks crc16_xmodem_from (cps/frame.rs) and the native Inbox RAM0 gate fails.
+  export K6_SERIAL_TRANSPORT="${K6_SERIAL_TRANSPORT:-1}"
+  export K6_NATIVE_FM="${K6_NATIVE_FM:-0}"
 else
   export K6_CONFIG_FSK=0
   export K6_FSK_RX_SERVICE=0
