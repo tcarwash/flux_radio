@@ -301,6 +301,7 @@ python3 "$HERE/apply-compact-channel-list.py"
 python3 "$HERE/apply-configurable-fsk.py"
 python3 "$HERE/apply-fm-budget-gate.py"
 python3 "$HERE/apply-native-fm-state-gate.py"
+python3 "$HERE/apply-fm-channels-main-sram.py"
 if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-font-subset.py"; fi
 python3 "$HERE/apply-live-serial.py"
 python3 "$HERE/apply-pa-bias-down-guard.py"
