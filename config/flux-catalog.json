@@ -38,7 +38,10 @@
       "required_packs": [],
       "source_module": "aprsapp",
       "expected_api": 6,
-      "native_flux": true
+      "native_flux": true,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprs-gps-sync": {
       "title": "GPS Sync",
@@ -47,7 +50,10 @@
       "required_packs": [],
       "source_module": "aprsgpssync",
       "expected_api": 23,
-      "native_flux": true
+      "native_flux": true,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprs-beacon": {
       "title": "APRS Beacon",
@@ -56,7 +62,10 @@
       "required_packs": [],
       "source_module": "aprsbeacon",
       "expected_api": 15,
-      "native_flux": true
+      "native_flux": true,
+      "required_caps": [
+        "TX"
+      ]
     },
     "aprs-kiss-rx": {
       "title": "APRS KISS RX",
@@ -64,7 +73,10 @@
       "status": "experimental",
       "required_packs": [],
       "source_module": "aprskissrx",
-      "expected_api": 14
+      "expected_api": 14,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "cardlink": {
       "title": "Card Link",
@@ -75,7 +87,12 @@
       ],
       "source_module": "cardlink",
       "expected_api": 24,
-      "native_flux": true
+      "native_flux": true,
+      "required_caps": [
+        "FSK_RX",
+        "FSK_TX",
+        "CARD_STORE"
+      ]
     },
     "explore_scan": {
       "title": "Explore Scan",
@@ -85,7 +102,10 @@
         "scan"
       ],
       "source_module": "explore_scan",
-      "expected_api": 21
+      "expected_api": 21,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "surf": {
       "title": "SURF",
@@ -95,7 +115,10 @@
         "scan"
       ],
       "source_module": "surf",
-      "expected_api": 16
+      "expected_api": 16,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "gw": {
       "title": "Groundwave",
@@ -104,7 +127,8 @@
       "required_packs": [],
       "source_module": "gw_flux",
       "expected_api": 6,
-      "expected_sha256": "06724be2155c54b35444a0801ce68de7ec69fd57906d12332f0f4b226da54f34"
+      "expected_sha256": "06724be2155c54b35444a0801ce68de7ec69fd57906d12332f0f4b226da54f34",
+      "required_caps": []
     },
     "rflimits": {
       "title": "RF Limits",
@@ -113,7 +137,8 @@
       "required_packs": [],
       "source_module": "rflimits",
       "expected_api": 4,
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": []
     },
     "rfbaseb": {
       "title": "RF IF B",
@@ -122,7 +147,8 @@
       "required_packs": [],
       "source_module": "rfbaseb",
       "expected_api": 4,
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": []
     },
     "rffskrx": {
       "title": "RF FSK RX",
@@ -133,7 +159,11 @@
       ],
       "source_module": "rffskrx",
       "expected_api": 10,
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": [
+        "RAW_RF",
+        "RAW_RF"
+      ]
     },
     "rffsktx": {
       "title": "RF FSK TX",
@@ -144,7 +174,11 @@
       ],
       "source_module": "rffsktx",
       "expected_api": 15,
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": [
+        "TX",
+        "RAW_RF"
+      ]
     },
     "aisclk": {
       "title": "AIS Clock",
@@ -152,7 +186,8 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "aisclk",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": []
     },
     "aisships": {
       "title": "AIS Ships",
@@ -160,7 +195,8 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "aisships",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": []
     },
     "alarm": {
       "title": "Alarm",
@@ -168,7 +204,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "alarm",
-      "expected_api": 8
+      "expected_api": 8,
+      "required_caps": [
+        "CLOCK"
+      ]
     },
     "clkget": {
       "title": "Clock",
@@ -177,7 +216,8 @@
       "required_packs": [],
       "source_module": "clkget",
       "expected_api": 8,
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": []
     },
     "cwkey": {
       "title": "CW Key",
@@ -185,7 +225,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "cwkey",
-      "expected_api": 3
+      "expected_api": 3,
+      "required_caps": [
+        "TX"
+      ]
     },
     "cwlisten": {
       "title": "CW Listen",
@@ -193,7 +236,8 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "cwlisten",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": []
     },
     "dmrrx": {
       "title": "DMR RX",
@@ -201,7 +245,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "dmrrx",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "ft8rx": {
       "title": "FT8 RX",
@@ -209,7 +256,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "ft8rx",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "ft8tx": {
       "title": "FT8 TX",
@@ -217,7 +267,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "ft8tx",
-      "expected_api": 3
+      "expected_api": 3,
+      "required_caps": [
+        "TX"
+      ]
     },
     "midi": {
       "title": "MIDI",
@@ -225,7 +278,8 @@
       "status": "tested",
       "required_packs": [],
       "source_module": "midi",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": []
     },
     "morse": {
       "title": "Morse",
@@ -233,7 +287,8 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "morse",
-      "expected_api": 15
+      "expected_api": 15,
+      "required_caps": []
     },
     "pocsag": {
       "title": "POCSAG",
@@ -241,7 +296,8 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "pocsag",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": []
     },
     "rangerx": {
       "title": "Range RX",
@@ -249,7 +305,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "rangerx",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "rangetx": {
       "title": "Range TX",
@@ -257,7 +316,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "rangetx",
-      "expected_api": 3
+      "expected_api": 3,
+      "required_caps": [
+        "TX"
+      ]
     },
     "rtls": {
       "title": "Station List",
@@ -266,7 +328,8 @@
       "required_packs": [],
       "source_module": "rtls",
       "expected_api": 5,
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": []
     },
     "rxmap": {
       "title": "RX Map",
@@ -275,7 +338,10 @@
       "required_packs": [],
       "source_module": "rxmap",
       "expected_api": 2,
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "samerx": {
       "title": "SAME RX",
@@ -283,7 +349,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "samerx",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "stockfont": {
       "title": "Stock Font",
@@ -292,7 +361,8 @@
       "required_packs": [],
       "source_module": "stockfont",
       "expected_api": 6,
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": []
     },
     "wsprbcn": {
       "title": "WSPR Beacon",
@@ -300,7 +370,10 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "wsprbcn",
-      "expected_api": 3
+      "expected_api": 3,
+      "required_caps": [
+        "TX"
+      ]
     },
     "wspriq": {
       "title": "WSPR IQ",
@@ -308,7 +381,8 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "wspriq",
-      "expected_api": 2
+      "expected_api": 2,
+      "required_caps": []
     },
     "wsprtx": {
       "title": "WSPR TX",
@@ -316,103 +390,170 @@
       "status": "wip",
       "required_packs": [],
       "source_module": "wsprtx",
-      "expected_api": 3
+      "expected_api": 3,
+      "required_caps": [
+        "TX"
+      ]
     },
     "aprs-8k-cap": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprs-8k-disc": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprs-if-8k": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprs-if-cal": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsbstream-7e": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsbstream-7e-diag": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsbstream-7e-status": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsbstream-bnative": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsclk": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsdfsk": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsdfsk-burstfix": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsdfsk-burstfix2": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsdfsk-fifo-fix": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsdfsk-stream": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsdfskcap-probe": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsfskbcap": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsfskcap1200": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsfskformat2-format2": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "aprsfskstreamcap": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "if-carrier": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": []
     },
     "if-survey": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": []
     },
     "if-survey-fm": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": []
     },
     "refcal-dry": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": []
     },
     "explore-scan-fit": {
       "status": "wip",
-      "summary": "Archived development probe; not intended for normal FD6818B radio operation."
+      "summary": "Archived development probe; not intended for normal FD6818B radio operation.",
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "flux-tnc": {
       "title": "Flux KISS TNC",
@@ -423,16 +564,22 @@
       ],
       "source_module": "fluxtnc",
       "expected_api": 14,
-      "native_flux": true
+      "native_flux": true,
+      "required_caps": [
+        "RAW_RF"
+      ]
     },
     "powlab": {
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": []
     },
     "standbylab": {
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": []
     },
     "wfilab": {
-      "audience": "bench"
+      "audience": "bench",
+      "required_caps": []
     },
     "arcade-nim": {
       "title": "Radio Arcade: Nim",
@@ -441,7 +588,8 @@
       "required_packs": [],
       "source_module": "arcade_nim",
       "expected_api": 6,
-      "native_flux": true
+      "native_flux": true,
+      "required_caps": []
     }
   }
 }

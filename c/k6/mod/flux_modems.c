@@ -241,7 +241,7 @@ int k6_main(const k6_api_t *api) {
   int32_t result = 0;
   int rc;
 
-  if (!api || api->level != 27)
+  if (!api || api->level < 27)
     return -3;
 
   sc = (fm_scratch_t *)api->scratch(&room);

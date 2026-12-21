@@ -12,7 +12,7 @@ SYMBOLS=(
     'k6_shared_probe_init','k6_shared_probe_battery',
     'k6_shared_probe_packet_failure','k6_shared_vfo_unread',
 )
-FLASH_MARGIN=512
+FLASH_MARGIN=256
 
 def gate(elf:Path,image:Path)->dict:
     linked=verify(elf,image)

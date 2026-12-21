@@ -4,6 +4,20 @@
 #define K6_MODULE_OPT z
 #include "../k6_mod.h"
 #include "../card_air.h"
+#include "../../common/flux_mod_v1.h"
+
+static int cardlink_has_rx(const k6_api_t *api) {
+  return api && api->level >= 24 && api->fsk_configured && api->fsk_rx_stop;
+}
+
+static int cardlink_has_tx(const k6_api_t *api) {
+  return api && api->level >= 24 && api->fsk_configured && api->fsk_rx_stop &&
+         api->tx_on && api->tx_off;
+}
+
+static int cardlink_has_store(const k6_api_t *api) {
+  return api && api->level >= 12 && api->card_store;
+}
 #include "../card_record.h"
 #include "k6ui.h"
 
@@ -117,6 +131,7 @@ static int radio_receive(const k6_api_t *api, ui_t *ui, uint8_t raw[K6_CA_FRAME_
                          uint32_t timeout_ms) {
   uint16_t words[8];
   uint32_t start = api->ms();
+  if (!cardlink_has_rx(api)) return FLUX_E_UNSUPPORTED;
   if (api->fsk_configured(0, 0, 8, CARD_FSK_CONFIG) < 0) return -2;
   while ((uint32_t)(api->ms() - start) < timeout_ms) {
     if (user_stop(api, ui)) {
@@ -415,7 +430,7 @@ static int run_receiver(const k6_api_t *api, ui_t *ui, uint8_t *scratch, size_t 
         parse_meta(frame.payload, &meta_len, &meta_crc) && meta_len == length &&
         meta_crc == expected_crc && pxk6_crc32(scratch, length) == expected_crc &&
         pxk6_card_open(scratch, length, &card) == 0) {
-      int slot = api->card_store(scratch, (uint32_t)length);
+      int slot = cardlink_has_store(api) ? api->card_store(scratch, (uint32_t)length) : FLUX_E_UNSUPPORTED;
       if (slot < 0) {
         send_control(api, K6_CA_NAK, transfer_id, expected_seq);
         ui_text(ui, 2, "STORE FAILED"); ui_now(ui);
@@ -442,10 +457,15 @@ int k6_main(const k6_api_t *api) {
   uint32_t scratch_bytes = 0;
   uint8_t *scratch;
   int key, result;
-  if (api->level < 24 ||
-      api->card_store == 0 || api->scratch == 0) {
-    api->say("CARD LINK needs API 24");
+  if (!cardlink_has_rx(api) || api->scratch == 0) {
+    api->say("CARD LINK needs FSK RX");
     return -1;
+  }
+  if (!cardlink_has_tx(api)) {
+    api->say("TX LOCKED (RX ONLY)");
+  }
+  if (!cardlink_has_store(api)) {
+    api->say("STORE UNAVAILABLE");
   }
   scratch = (uint8_t *)api->scratch(&scratch_bytes);
   if (!scratch || scratch_bytes < PXK6_MAX_RECORD_BYTES) {
