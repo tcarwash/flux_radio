@@ -43,22 +43,34 @@ typedef struct {
 } flux_cardlink_io_t;
 
 static inline void flux_cl_zero(void *dst, size_t n) {
+#ifdef K6_MODULE_NO_LIBC
+  memset(dst, 0, n);
+#else
   uint8_t *d = (uint8_t *)dst;
   while (n--) *d++ = 0u;
+#endif
 }
 
 static inline void flux_cl_copy(void *dst, const void *src, size_t n) {
+#ifdef K6_MODULE_NO_LIBC
+  memcpy(dst, src, n);
+#else
   uint8_t *d = (uint8_t *)dst;
   const uint8_t *s = (const uint8_t *)src;
   while (n--) *d++ = *s++;
+#endif
 }
 
 static inline int flux_cl_eq(const void *a, const void *b, size_t n) {
+#ifdef K6_MODULE_NO_LIBC
+  return memcmp(a, b, n) == 0;
+#else
   const uint8_t *x = (const uint8_t *)a, *y = (const uint8_t *)b;
   while (n--) {
     if (*x++ != *y++) return 0;
   }
   return 1;
+#endif
 }
 
 static inline void flux_cardlink_raw_to_words(const uint8_t raw[K6_CA_FRAME_BYTES],

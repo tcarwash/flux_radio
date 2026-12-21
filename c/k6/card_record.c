@@ -91,6 +91,7 @@ static unsigned round_even(unsigned numerator, unsigned denominator) {
 }
 
 
+#ifndef K6_CARD_NO_RGB565
 static uint16_t rgb444_to_rgb565(unsigned r, unsigned g, unsigned b) {
   unsigned r5 = (r << 1) | (r >> 3);
   unsigned g6 = (g << 2) | (g >> 2);
@@ -139,6 +140,7 @@ int pxk6_card_render_rgb565_row(const pxk6_card_t *c, unsigned row,
   }
   return 0;
 }
+#endif
 
 int pxk6_card_preview(const pxk6_card_t *c, uint8_t *out, unsigned width, unsigned height) {
   static const uint8_t bayer[4][4] = {

@@ -168,10 +168,15 @@ static int uv_io_tx_words(void *c, const uint16_t words[8], uint32_t cfg) {
   const um3_api_t *api = ((uv_cl_ctx_t *)c)->api;
   int r;
   if (api->level < 3u || !api->tx_on || !api->tx_off || !api->fsk_configured) return -1;
+  um_wait_us((const um_api_t *)api, 100000u); /* half-duplex peer TX->RX turnaround */
   r = api->tx_on(1800u);
-  if (r < 0) return r;
+  if (r < 0) {
+    api->say("tx_on err");
+    return r;
+  }
   r = api->fsk_configured(2u, (uint16_t *)(uintptr_t)words, 8u, cfg);
   api->tx_off();
+  api->say(r == 0 ? "tx ok" : "tx err");
   return r;
 }
 static int uv_io_store(void *c, const uint8_t *rec, uint32_t bytes) {
@@ -211,6 +216,7 @@ static void uv_io_complete(void *c, const pxk6_card_t *card, const uint8_t *rec,
   uv_render_color_card(u->api, card, "PIXELQSO CARD", "FULL CARD SAVED");
 }
 
+#if CARDLINK_AUTO_MODE != 2
 static int uv_browse_and_send(flux_cardlink_io_t *io, uv_cl_ctx_t *u,
                               uint8_t *buf, uint32_t cap) {
   const um3_api_t *api = u->api;
@@ -267,6 +273,7 @@ confirm_send:
   }
   return r;
 }
+#endif
 
 int um_main(const um_api_t *api1, uint8_t *ram, uint32_t ram_len) {
   const um3_api_t *api = (const um3_api_t *)api1;

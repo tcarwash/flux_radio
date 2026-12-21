@@ -20,6 +20,14 @@ static int valid_kind(uint8_t kind) {
   return kind >= K6_CA_BEGIN && kind <= K6_CA_NAK;
 }
 
+/* Fixed DC-balanced XOR whitening on wire bytes 1..15 (leaving magic byte 0 = 0xD6).
+ * Prevents 64-bit runs of 0x00/0xFF (common in ACK frames and PXK6 black/empty pixel rows)
+ * from drooping the BK4829/FD6818B FSK demodulator at 1200 baud with REG_59 scrambler off. */
+static void ca_whiten(uint8_t buf[K6_CA_FRAME_BYTES]) {
+  for (unsigned i = 1u; i < K6_CA_FRAME_BYTES; ++i)
+    buf[i] ^= (uint8_t)((i & 1u) ? 0x55u : 0xAAu);
+}
+
 int k6_card_air_encode(const k6_card_air_frame_t *f, uint8_t out[K6_CA_FRAME_BYTES]) {
   uint16_t crc;
   if (!f || !out || !valid_kind(f->kind)) return -1;
@@ -33,19 +41,24 @@ int k6_card_air_encode(const k6_card_air_frame_t *f, uint8_t out[K6_CA_FRAME_BYT
   crc = k6_card_air_crc16(out, 14);
   out[14] = (uint8_t)crc;
   out[15] = (uint8_t)(crc >> 8);
+  ca_whiten(out);
   return 0;
 }
 
 int k6_card_air_decode(const uint8_t in[K6_CA_FRAME_BYTES], k6_card_air_frame_t *f) {
+  uint8_t tmp[K6_CA_FRAME_BYTES];
   uint16_t crc;
-  if (!in || !f || in[0] != K6_CA_MAGIC || !valid_kind(in[1])) return -1;
-  crc = k6_card_air_crc16(in, 14);
-  if (in[14] != (uint8_t)crc || in[15] != (uint8_t)(crc >> 8)) return -2;
+  if (!in || !f || in[0] != K6_CA_MAGIC) return -1;
+  memcpy(tmp, in, K6_CA_FRAME_BYTES);
+  ca_whiten(tmp);
+  if (!valid_kind(tmp[1])) return -1;
+  crc = k6_card_air_crc16(tmp, 14);
+  if (tmp[14] != (uint8_t)crc || tmp[15] != (uint8_t)(crc >> 8)) return -2;
   memset(f, 0, sizeof(*f));
-  f->kind = in[1];
-  f->transfer_id = (uint16_t)(in[2] | (uint16_t)in[3] << 8);
-  f->sequence = (uint16_t)(in[4] | (uint16_t)in[5] << 8);
-  memcpy(f->payload, in + 6, K6_CA_PAYLOAD_BYTES);
+  f->kind = tmp[1];
+  f->transfer_id = (uint16_t)(tmp[2] | (uint16_t)tmp[3] << 8);
+  f->sequence = (uint16_t)(tmp[4] | (uint16_t)tmp[5] << 8);
+  memcpy(f->payload, tmp + 6, K6_CA_PAYLOAD_BYTES);
   return 0;
 }
 
