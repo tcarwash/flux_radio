@@ -53,27 +53,24 @@ def test_build_target_sh_resolves_all_three_radios():
 
 
 def test_target_aware_pack_planning_gates():
-    tid, _ = check_packs_for_target("k6-fd6818", ["base", "scan", "designer"])
+    tid, _ = check_packs_for_target("k6-fd6818", ["base", "scan", "designer", "data"])
     assert tid == "k6-fd6818"
-    with pytest.raises(ValueError, match="fsk_raw"):
-        check_packs_for_target("k6-fd6818", ["data"])
+    _, orange = resolve_target("k6-fd6818")
+    assert "fsk_raw" in orange["capabilities"]
 
     ok_cli = subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "k6.py"), "plan", "base", "scan", "--target", "fd6818"],
+        [sys.executable, str(ROOT / "tools" / "k6.py"), "plan", "base", "data", "--target", "fd6818"],
         capture_output=True, text=True, check=True,
     )
-    assert json.loads(ok_cli.stdout)["hardware_target"] == "k6-fd6818"
+    planned = json.loads(ok_cli.stdout)
+    assert planned["hardware_target"] == "k6-fd6818"
+    assert planned["target"] == "fd6818"
+    assert "fd6818b" not in planned["cargo_features"]
+    assert "cardlink" in planned["modules"]
 
-    bad_cli = subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "k6.py"), "plan", "data", "--target", "fd6818"],
+    bad_uv21 = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "k6.py"), "plan", "base", "--target", "uv21"],
         capture_output=True, text=True,
     )
-    assert bad_cli.returncode != 0
-    assert "fsk_raw" in bad_cli.stderr
-
-    bad_pack_build = subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "k6_pack_build.py"), "data", "--target", "fd6818"],
-        capture_output=True, text=True,
-    )
-    assert bad_pack_build.returncode != 0
-    assert "fsk_raw" in bad_pack_build.stderr
+    assert bad_uv21.returncode != 0
+    assert "txdog" in bad_uv21.stderr

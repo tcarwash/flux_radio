@@ -50,6 +50,7 @@
         "color": false
       },
       "capabilities": [
+        "fsk_raw",
         "txdog",
         "spilib",
         "native_inbox"
