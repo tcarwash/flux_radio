@@ -42,13 +42,23 @@ print(f"target=$TARGET build={res['build_id']} flash={res['flash_bytes']} free={
 PY
 
 if [ "$TARGET" = "uv21-slim" ]; then
-  KEY_FLAG=""
-  if [ -f "$HOME/.config/flux/k6-mod.key" ]; then
+  TMP_KEY=""
+  if [ -n "${UV21_MOD_KEY_FILE:-}" ] && [ -f "$UV21_MOD_KEY_FILE" ]; then
+    KEY_FLAG="--key-file $UV21_MOD_KEY_FILE"
+  elif [ -f "$HOME/.config/flux/k6-mod.key" ]; then
     KEY_FLAG="--key-file $HOME/.config/flux/k6-mod.key"
+  elif [ -f "$HOME/.config/sotto/k6-mod.key" ]; then
+    KEY_FLAG="--key-file $HOME/.config/sotto/k6-mod.key"
+  else
+    TMP_KEY=$(mktemp "${TMPDIR:-/tmp}/uv21-placeholder-key.XXXXXX")
+    trap 'rm -f "$TMP_KEY"' EXIT
+    printf '736f74746f2d4b364d4f442d6b657921\n' > "$TMP_KEY"
+    KEY_FLAG="--key-file $TMP_KEY"
   fi
   (
     cd "$UV21_REF"
     python3 -m modem.uv21mod build "$UV21_REPO/radios/uv21-reference/mod/explore_mod.c" $KEY_FLAG -o "$OUT_DIR/explore.u2m"
     python3 -m modem.uv21mod build "$UV21_REPO/radios/uv21-reference/mod/surf_mod.c" $KEY_FLAG -o "$OUT_DIR/surf.u2m"
+    python3 -m modem.uv21mod build "$UV21_REPO/radios/uv21-reference/mod/cardlink_mod.c" $KEY_FLAG -o "$OUT_DIR/cardlink.u2m"
   )
 fi

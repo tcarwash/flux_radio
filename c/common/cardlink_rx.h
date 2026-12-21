@@ -2,8 +2,11 @@
    Shared by host tests and UV-21 U2M receive modules. SPDX-License-Identifier: MIT */
 #ifndef FLUX_CARDLINK_RX_H
 #define FLUX_CARDLINK_RX_H
+#include <stddef.h>
 #include <stdint.h>
+#ifndef K6_MODULE_NO_LIBC
 #include <string.h>
+#endif
 #include "../k6/card_record.h"
 #include "../k6/card_air.h"
 
