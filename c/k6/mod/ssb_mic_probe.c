@@ -1,26 +1,16 @@
 /* Record the RFIC's mic converter while keyed with the PA off, then print it as base64.
  * 446 MHz dummy load, needs the K6_SSB_PAON_BENCH host with its mic bit. Build defines:
  * MP_PGA (REG_18 mic gain, 0-31), MP_30 (REG_30 with the mic converter on),
- * MP_EDGE (time the stream's edges with TIM3 instead of sampling it), MP_COUNT (let the timers
- * count it).
+ * MP_EDGE (time the stream's edges with TIM3 instead of sampling it), MP_GATE (a comparator
+ * gates a timer; the value is CPU clocks a sample), MP_COMP and MP_ROUTE (find which comparator input
+ * is PB1, and which output reaches which timer), MP_REG with MP_CLR and MP_SET (try one more register).
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 3
 #include "../k6_mod.h"
-#if defined MP_GATE
+#if defined MP_GATE || defined MP_ROUTE || defined MP_COMP
 #include "ssb_live_gate.h"
 #define RINGS 0u
 #define STATE gate_saved_t
-#elif defined MP_LOCK
-#include "ssb_live_lock.h"
-#define RINGS 0u
-#ifndef MP_EVERY
-#define MP_EVERY 600u
-#endif
-#define STATE lock_saved_t
-#elif defined MP_COUNT
-#include "ssb_live_count.h"
-#define RINGS 0u
-#define STATE cnt_saved_t
 #elif defined MP_EDGE
 #include "ssb_live_edge.h"
 #define RINGS EDGE_RINGS
@@ -48,12 +38,6 @@
 #ifndef MP_33
 #define MP_33 0x0100u        /* REG_33 bits to clear: 0x0100 turns GP0's output on */
 #endif
-#ifndef MP_MUL
-#define MP_MUL 12u
-#endif
-#ifndef MP_STEP
-#define MP_STEP 1066u
-#endif
 #ifndef MP_OUT
 #define MP_OUT 6u            /* audio samples a slot */
 #endif
@@ -65,7 +49,7 @@
 int k6_main(const k6_api_t *a) {
   static const uint8_t regs[] = {0x18, 0x7d, 0x34, 0x33, 0x50};
   uint32_t bytes = 0;
-#if !defined MP_GATE && !defined MP_COUNT && !defined MP_LOCK
+#ifndef GT
   uint32_t clocks[4];
 #endif
   uint8_t *mem = a->scratch(&bytes), *raw = mem;
@@ -128,39 +112,39 @@ int k6_main(const k6_api_t *a) {
   gate_stop(m);
   line[0] = (char)('0' + (m->pull >> 2 & 3)), line[1] = 0;
 #elif defined MP_ROUTE
-  (void)lock_clock, (void)lock_start, (void)lock_stop;
+  (void)gate_start, (void)gate_stop, (void)gate_sum;
   {
     volatile uint32_t *csr = (volatile uint32_t *)0x4001001Cu;
-    uint32_t a2 = LK(LK_RCC + 0x18), a1 = LK(LK_RCC + 0x1C), q, c, w, o, x, y;
-    static const uint32_t tm[3] = {LK_TIM1, LK_TIM3, LK_TIM15};
-    LK(LK_RCC + 0x18) = a2 | 1u | 1u << 11 | 1u << 16, LK(LK_RCC + 0x1C) = a1 | 2u;
+    uint32_t a2 = GT(GT_RCC + 0x18), a1 = GT(GT_RCC + 0x1C), q, c, w, o, x, y;
+    static const uint32_t tm[3] = {0x40012C00u, 0x40000400u, 0x40014000u};
+    GT(GT_RCC + 0x18) = a2 | 1u | 1u << 11 | 1u << 16, GT(GT_RCC + 0x1C) = a1 | 2u;
     csr[1] = 1u, csr[2] = 64, csr[3] = 64;
     for (c = 0; c < 3; c++) for (o = 0; o < (c ? 8u : 4u); o++) {
       char *p = line; *p++ = (char)('1' + c); *p++ = (char)('0' + o); *p++ = ' ';
       if (c == 0) csr[0] = 1u | 4u << 1 | o << 9; else if (c == 1) csr[0] = (1u | 3u << 1 | o << 8) << 16; else csr[4] = 1u | 1u << 1 | o << 8;
       for (q = 0; q < 3; q++) for (w = 4; w < 8; w++) {
         uint32_t t = tm[q];
-        LK(t) = 0; LK(t + 8) = 0; LK(t + 0x20) = 0; LK(t + 0x18) = 0x0101u; LK(t + 0x20) = 0; LK(t + 0x2C) = 0xFFFF; LK(t + 0x24) = 0;
-        LK(t + 8) = w << 4 | (w == 4 ? 7u : 5u);
-        LK(t) = 1;
+        GT(t) = 0; GT(t + 8) = 0; GT(t + 0x20) = 0; GT(t + 0x18) = 0x0101u; GT(t + 0x20) = 0; GT(t + 0x2C) = 0xFFFF; GT(t + 0x24) = 0;
+        GT(t + 8) = w << 4 | (w == 4 ? 7u : 5u);
+        GT(t) = 1;
         for (y = 0; y < 5000; y++) __asm volatile("");
-        x = LK(t + 0x24) >> 8 & 255u; LK(t) = 0; LK(t + 8) = 0;
+        x = GT(t + 0x24) >> 8 & 255u; GT(t) = 0; GT(t + 8) = 0;
         *p++ = "0123456789abcdef"[x >> 4]; *p++ = "0123456789abcdef"[x & 15]; if (w == 7) *p++ = ' ';
       }
       csr[0] = 0, csr[4] = 0;
       *p = 0; a->say(line); a->delay_us(30000);
     }
     csr[1] = 0, csr[2] = 0, csr[3] = 0;
-    LK(LK_RCC + 0x18) = a2; LK(LK_RCC + 0x1C) = a1; r = 97; goto put;
+    GT(GT_RCC + 0x18) = a2; GT(GT_RCC + 0x1C) = a1; r = 97; goto put;
   }
 #elif defined MP_COMP
-  (void)lock_clock, (void)lock_start, (void)lock_stop;
+  (void)gate_start, (void)gate_stop, (void)gate_sum;
   {
     volatile uint32_t *csr = (volatile uint32_t *)0x4001001Cu;
-    uint32_t en = LK(LK_RCC + 0x18), md = LK(0x48000400u), v, u, q, j, c, z, w;
-    LK(LK_RCC + 0x18) = en | 1u;
+    uint32_t en = GT(GT_RCC + 0x18), md = GT(0x48000400u), v, u, q, j, c, z, w;
+    GT(GT_RCC + 0x18) = en | 1u;
     for (z = 0; z < 2; z++) {
-      LK(0x48000400u) = z ? md | 0xCu : md & ~0xCu;
+      GT(0x48000400u) = z ? md | 0xCu : md & ~0xCu;
       csr[1] = 1u | MP_COMP << 1; csr[2] = 64; csr[3] = 64;
       for (c = 0; c < 3; c++) for (u = 0; u < 4; u++) {
         char *p = line; *p++ = (char)('1' + c); *p++ = z ? 'a' : 'i'; *p++ = (char)('0' + u); *p++ = ' ';
@@ -178,78 +162,8 @@ int k6_main(const k6_api_t *a) {
       }
     }
     csr[1] = 0, csr[2] = 0, csr[3] = 0;
-    LK(0x48000400u) = md; LK(LK_RCC + 0x18) = en; r = 97; goto put;
+    GT(0x48000400u) = md; GT(GT_RCC + 0x18) = en; r = 97; goto put;
   }
-#elif defined MP_LOCK
-  if (lock_clock(13)) { lock_clock(12); r = -7; goto put; }
-  i = (unsigned)lock_start(m);
-  if (i) { lock_stop(m); lock_clock(12); r = (int)i - 20; goto put; }
-  {
-    lock_t was, now;
-    uint32_t zero = lock_zero(LK_TIM17);
-    volatile int hist[16];
-    uint32_t skip = 1500, all = 0;
-    int32_t sum = 0;
-    for (i = 0; i < 16; i++) hist[i] = 0;
-    for (i = 0; i < 400; i++) { lock_track(&zero); for (k = 0; k < 100; k++) __asm volatile(""); }
-    was = lock_read();
-    while (n < most) {
-      for (;;) {
-        uint32_t left = MP_LOCK - (uint16_t)((uint16_t)LK(LK_TIM3 + LK_CNT) - was.t), part;
-        if (left >= 0x8000u || !left) break;
-        part = left > MP_EVERY ? MP_EVERY : left;
-        for (part >>= 2; part; part--) __asm volatile("");
-        if (left > MP_EVERY) hist[(lock_track(&zero) + 8) & 15]++;
-      }
-      now = lock_read();
-      if (skip) skip--;
-      else {
-        int32_t x = lock_sum(was, now);
-        sum += x, all += (uint16_t)(now.t - was.t);
-#ifdef MP_EDGE
-        x = (int32_t)(((zero - LK(LK_TIM3 + 0x40u)) & 31u) | ((lock_zero(LK_TIM17) - zero) & 31u) << 5 | ((lock_zero(LK_TIM16) - zero) & 31u) << 10), pcm[n++] = (int16_t)x;
-#else
-        pcm[n++] = (int16_t)(x * 4);
-#endif
-      }
-      was = now;
-#ifndef MP_FREE
-      hist[(lock_track(&zero) + 8) & 15]++;
-#endif
-    }
-    k = (uint32_t)sum, made = n, n = all;
-    { char *q = line; for (i = 0; i < 16; i++) { static const char h[] = "0123456789abcdef"; *q++ = h[hist[i] >> 8 & 15], *q++ = h[hist[i] >> 4 & 15], *q++ = h[hist[i] & 15]; } *q = 0; }
-  }
-  lock_stop(m);
-  if (lock_clock(12)) r = -8;
-#elif defined MP_COUNT
-  if (cnt_start(m)) { r = -6; goto put; }
-  {
-    /* TIM17 as a 16 MHz clock */
-    volatile uint32_t *rcc = (volatile uint32_t *)0x40021018u, *t17 = (volatile uint32_t *)0x40014800u;
-    uint32_t en = *rcc, ones = 0, all = 0, skip = 1500;
-    uint16_t due;
-    cnt_t was, now;
-    if (MP_MUL != 12 && cnt_clock(MP_MUL)) { cnt_clock(12); cnt_stop(m); r = -7; goto put; }
-    *rcc = en | 1u << 18;
-    t17[0] = 0, t17[10] = MP_MUL == 12 || !CNT_PPRE ? 5 : 1, t17[11] = 0xFFFF, t17[5] = 1, t17[0] = 1;
-    a->delay_us(200);
-    due = (uint16_t)t17[9], was = cnt_read();
-    while (n < most) {
-      uint32_t o, q;
-      due = (uint16_t)(due + MP_STEP);
-      /* wait in RAM: every look at a peripheral holds the reads up */
-      for (int16_t left; (left = (int16_t)(due - (uint16_t)t17[9])) > 0;)
-        for (left = (int16_t)(left + (left >> 2)); left > 0; left--) __asm volatile("nop");
-      now = cnt_read(), o = cnt_ones(was, now), q = cnt_reads(was, now) * CNT_USE, was = now;
-      if (skip) skip--;
-      else pcm[n++] = (int16_t)((2 * (int32_t)o - (int32_t)q) * 16), ones += o, all += q;
-    }
-    k = ones, made = n, n = all;
-    t17[0] = 0, *rcc = en;
-    if (MP_MUL != 12) cnt_clock(12);
-  }
-  cnt_stop(m);
 #elif defined MP_EDGE
   i = (unsigned)edge_start(m, (uint32_t *)(void *)raw, clocks);
   if (i) { r = i == ~0u ? -6 : -7; goto put; }
@@ -315,7 +229,7 @@ out:
 #ifdef MP_EDGE
   if (r == -8 || r == -9) a->say(line);
 #endif
-#if defined MP_LOCK || defined MP_GATE
+#ifdef MP_GATE
   a->say(line);
 #endif
   if (r == 96) {

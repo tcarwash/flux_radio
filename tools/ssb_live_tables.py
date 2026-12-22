@@ -21,7 +21,7 @@ import mini_fmssb as mf                                            # noqa: E402
 from ssb_paon_gen import CHIPS                                     # noqa: E402
 from ssb_paon_model import KNOTS                                   # noqa: E402
 
-RATE, K = 2500, 6                      # slots a second, audio samples a slot
+RATE, K = 4000, 4                      # slots a second, audio samples a slot
 MODELS = {'4829': 'bench-4829.json', '4819': 'orange-4819.json'}
 # skip: at the bench K6's strongest code, 0xa2, the PA now and then sends 10 dB too much for one slot, and its
 # loop then takes milliseconds to settle. Not seen at any weaker code. The Orange has not been checked for it.
@@ -29,7 +29,7 @@ DEFAULTS = {'4829': dict(trim=-1.6, bias=0.0, skip=1), '4819': dict(trim=-5.0, b
 
 
 def tables(chip, lo=300, hi=1800, dial=1200, taps=96, trim=None, bias=None, smooth=1.0, emph=1.0, late=None,
-           clip=3.0, release=10.0, peak_min=141.0, quiet=136.0, apc_max=0x58, input_gain=1.0, rate=RATE, k=K, am_us=1800, skip=None):
+           clip=0.0, release=10.0, peak_min=141.0, quiet=136.0, apc_max=0x58, input_gain=1.0, rate=RATE, k=K, am_us=1860, skip=None):
     c, m = CHIPS[chip], json.loads((ROOT / 'docs/evidence/ssb-loop-models' / MODELS[chip]).read_text())
     skip = DEFAULTS[chip]['skip'] if skip is None else skip
     c = dict(c, codes=c['codes'][skip:])               # leave the strongest driver codes out
@@ -83,13 +83,13 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('chip', choices=('4829', '4819'))
     p.add_argument('out')
-    for k, d in dict(lo=300, hi=1800, dial=1200, smooth=1.0, emph=1.0, clip=3.0, release=10.0, peak_min=141.0, quiet=136.0,
+    for k, d in dict(lo=300, hi=1800, dial=1200, smooth=1.0, emph=1.0, clip=0.0, release=10.0, peak_min=141.0, quiet=136.0,
                      input_gain=1.0).items():
         p.add_argument('--' + k.replace('_', '-'), type=float, default=d)
     p.add_argument('--trim', type=float)
     p.add_argument('--bias', type=float)
     p.add_argument('--late', type=int, help='slots')
-    p.add_argument('--am-us', type=float, default=1800)
+    p.add_argument('--am-us', type=float, default=1860)
     p.add_argument('--rate', type=int, default=RATE, help='slots a second')
     p.add_argument('--k', type=int, default=K, help='audio samples a slot')
     p.add_argument('--skip', type=int, help='strongest driver codes to leave out')

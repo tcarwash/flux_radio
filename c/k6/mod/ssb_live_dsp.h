@@ -1,4 +1,4 @@
-/* Live SSB: audio samples in, RFIC commands out, one 400 us slot at a time. Fixed point, no
+/* Live SSB: audio samples in, RFIC commands out, one slot (250 us) at a time. Fixed point, no
  * statics, no divides, so it runs in a K6 module and in tests/test_ssb_live.py alike. Include a table
  * header from tools/ssb_live_tables.py first (SL_*, sl_*).
  *

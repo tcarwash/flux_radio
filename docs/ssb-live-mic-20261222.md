@@ -3,6 +3,9 @@
 `c/k6/mod/ssb_live.c` turns the mic signal into USB on the radio itself, 446 MHz, PA on, dummy load only.
 Bench K6 (0x4829): works. Orange (0x4819): built, mic tap works, live transmit NOT tested (see below).
 
+**The numbers below were improved twice the same day: see "Second mic gain stage", then "Where the noise was" and
+"4,000 slots a second" for the current state.**
+
 ## Results, bench K6
 
 Audio went in through the AIOC sound card, output was recorded with an RTL-SDR, 3 s per run. S/D is against ideal
@@ -75,20 +78,64 @@ runs since, the envelope never rose more than 2 dB over its 98 % point (before: 
 - 3000 slots/s needs `--rate 3000 --k 5` and `SL_TWICE=0`. The model promises 1.2 dB, the air gave little, so 2500 stays the default.
 - REG_36 and REG_70 writes in the lab image now take 16 us instead of 51 with the DMA running. All checks are unchanged.
 
-## Where the noise is: not settled
+## Where the noise was: in how the pin was read
 
-An earlier version of this file said the mic noise is already in the chip's bit stream, so better reading cannot remove it. That is NOT
-shown. The edge reader (`ssb_live_edge.h`) behind it loses edges: two DMA transfers per edge take about 34 clocks and two rises can be 29
-clocks apart. The lost pairs give an offset, 13 % and 6 % harmonics and a flat noise floor of their own, so its 22 dB on the tone
-says nothing about the stream. The reader in use is linear (0.5 % harmonic) and is probably limited by sampling at
-random times; a simulation of that gives the 25 to 27 dB that is measured. A reader that loses nothing might still help quiet speech.
+The converter's stream is clean. In transmit it runs at 6.5 Mbit/s, and with every bit recovered from a
+raw capture its noise at 20 to 40 kHz is 43 dB below random bits. Every reader that sampled the pin
+missed bits and took others twice, because the MCU's clock and the RF chip's drift past each other, and
+that folds the converter's shaped noise into the voice. The bench K6's two clocks differ by 0.17 %.
 
-Three DMA facts about this MCU, both found the hard way:
+The KD32F328 has comparators (`COMP` in the SVD, not used by the base firmware). Tyler proposed them, and
+probing with the PA off (`ssb_mic_probe.c`, MP_COMP and MP_ROUTE) found:
+
+| Comparator | Input that is PB1 | Output that is TIM1's input 1 | Output that is TIM3's input 1 |
+|---|---|---|---|
+| 1 | 4 | 1 | 3 |
+| 2 | 3 | 2 | 6 |
+| 3 | 1 | none found | none found |
+
+`ssb_live_gate.h` lets comparator 1 gate TIM3, which counts CPU clocks while the stream is high, and reads
+it in the same moment as TIM15, which runs free. No DMA, no sample memory. PB1 is analog with its pull-up
+off. The reference was swept from code 48 to 118 of 127; 112 is used.
+
+| 1 kHz tone at -6 dBFS, PA off | SNR 300 to 1800 Hz | 2nd harmonic |
+|---|---|---|
+| Two DMA channels sampling the pin | 26.7 dB | |
+| Comparator, code 48 | 34.5 dB | |
+| Comparator, code 112 | 45.5 dB | -43 to -44 dB |
+
+With the reader in place, REG_7D bits 4-0, REG_4B bit 5, REG_7E bits 5-3 and REG_2B bits 2-0 change neither
+the level nor the noise. REG_19 bit 15 (mic AGC) was not tried, because the host refuses writes to REG_19.
+The level follows the input exactly from -12 to -3 dBFS, so that AGC looks idle.
+
+DMA facts about this MCU, found the hard way:
 
 - Write a channel's count (CNDTR) before its address (CMAR). An address written first gets the last run's progress added
   on, and the ring then runs over other memory. That was the cause of the edge reader's hangs. `ssb_live_mic.h` had the same order and is fixed.
 - A timer's DMA request only ends on an access through its DMAR. A channel that reads anything else runs flat out.
 - TIM16 leaves its request standing after `ssb_live_mic.h`: reset it (0x4002100C bit 17) before using DMA channel 3 again.
+
+## 4,000 slots a second, and loud speech
+
+The reader leaves most of the CPU free, so the tables now default to 4,000 slots a second with 4 samples each
+(it was 2,500 with 6). On air that is worth 1 to 1.5 dB; 5,000 is no better and 6,000 is worse. Reading the
+keypad takes 95 us and makes a mic sample late, so it is now done about 16 times a second.
+
+Signal to distortion on the bench K6's dummy load, slow frequency wander removed, two runs each, against the
+file that was played:
+
+| Setting | Loud, -12 dB | Loud | Plain speech | Loud, not limited |
+|---|---|---|---|---|
+| Clip 3 dB | 11.7, 12.2 | 11.5, 11.7 | 8.2, 8.2 | 10.0, 10.0 |
+| Clip 0 (now the default) | 11.9, 12.1 | 12.9, 12.7 | 8.3, 8.2 | 10.5, 11.4 |
+| Clip -2 dB | 12.3, 12.1 | 11.9, 12.5 | 8.6, 8.8 | 10.2, 10.1 |
+
+- `loud_one.wav` is itself a limited copy of the plain speech and scores 5.1 dB against it, so it sounds
+  distorted before it reaches the radio. Use `clean_loud_one.wav` to judge loud speech by ear.
+- Mic overload is not a cause: at most 2 of about 38,000 samples a run were too large.
+- A slower attack in the level control makes it worse.
+- Amplitude timing between 1,740 and 1,980 us makes no clear difference; 1,860 is the default.
+- Not tested: the built-in mic element, and the Orange K6 with this reader.
 
 ## How it works
 

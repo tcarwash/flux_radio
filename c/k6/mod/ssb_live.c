@@ -120,7 +120,7 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     if (over > busy) busy = over;
     if (SL_AM_AT >= SLOT * 2u / 5u) AMPLITUDE();
     if (i >= 2) word = next;
-    /* Reading the keypad takes 95 us and makes one mic sample late, so do that ten times a second. */
+    /* Reading the keypad takes 95 us and makes one mic sample late, so do that only now and then. */
     if (km_power_switch_off() || ((i & 255u) == 1u && a->key_down())) return -7;
   }
   stats[0] = busy, stats[1] = late, stats[2] = m->worst, stats[3] = (uint32_t)v->dsp.peak >> 8;

@@ -42,7 +42,7 @@ def library(tmp, chip, twice=1, **opts):
 
 def speech(seconds=2.0, start=0.0, peak=8000):
     x = np.fromfile(SPEECH, np.int16).astype(float)[int(start * 8000):][:int(seconds * 8000)]
-    x = scipy_signal.resample_poly(x, 15, 8)
+    x = scipy_signal.resample_poly(x, FS, 8000)
     return np.round(x / abs(x).max() * peak).astype(np.int16)
 
 
