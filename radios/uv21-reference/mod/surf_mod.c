@@ -1,5 +1,4 @@
-/* Standalone UV-21 SURF module (U2M ABI 2, API level 2).
- * Interactive spectrum/RSSI surf around rx_hz() with UP/DOWN stepping
+/* Standalone UV-21 SURF module (U2M ABI 2, API level 2).\n * Interactive spectrum/RSSI surf around rx_hz() with UP/DOWN stepping\
  * and EXIT return. SPDX-License-Identifier: MIT */
 #include "uv21_mod.h"
 
@@ -67,7 +66,11 @@ int um_main(const um_api_t *api1, uint8_t *ram, uint32_t ram_len) {
       if (norm < 0) norm = 0;
       if (norm > 60) norm = 60;
       api->lcd_bar(2, (uint32_t)norm, 60u);
-      api->lcd_flush();
+      
+      // Only flush every 3 ticks to reduce flickering
+      if (tick % 3 == 0) {
+        api->lcd_flush();
+      }
     }
     api->delay_us(20000u);
   }
