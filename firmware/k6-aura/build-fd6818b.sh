@@ -304,6 +304,7 @@ python3 "$HERE/apply-live-serial.py"
 python3 "$HERE/apply-pa-bias-down-guard.py"
 python3 "$HERE/apply-ssb-exciter-bench.py"
 python3 "$HERE/apply-ssb-exciter-fast-bench.py"
+python3 "$HERE/apply-ssb-paon-bench.py"
 python3 "$HERE/apply-ssb-fine-vreg-bench.py"
 K6_MODE_REGISTRY=${K6_MODE_REGISTRY:-0}
 K6_MODE_RFTEST=${K6_MODE_RFTEST:-0}

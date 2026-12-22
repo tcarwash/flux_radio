@@ -93,7 +93,7 @@ def fit_envelope(obs,low_ratio=GAIN_LOW_RATIO,rate=RATE,fit_ratio=False):
                            'Calibration low/high voltage ratio from different SDR capture',
                            '10+ periods of warmup before evaluation']}
 
-def analyze(iq,window=(.716,.796),fit_ratio=False):
+def analyze(iq,window=(.730,.810),fit_ratio=False):
     z=np.asarray(iq,np.complex64)
     y=resample_poly(z*np.exp(2j*np.pi*281200*np.arange(len(z))/FS),1,FS//RATE)
     a,b=window
@@ -104,7 +104,7 @@ def analyze(iq,window=(.716,.796),fit_ratio=False):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('iq',type=Path);p.add_argument('--window',type=float,nargs=2,default=[.716,.796])
+    p.add_argument('iq',type=Path);p.add_argument('--window',type=float,nargs=2,default=[.730,.810])
     p.add_argument('--fit-ratio',action='store_true');p.add_argument('--out',type=Path)
     args=p.parse_args()
     iq=np.fromfile(args.iq,np.complex64)
