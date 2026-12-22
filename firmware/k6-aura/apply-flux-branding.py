@@ -29,6 +29,22 @@ def replace_once(text, old, new, label):
 def boot(text):
     text = replace_once(text, 'draw_firmware_banner(lcd, "UV-K6x Aura", 40);',
                         'draw_firmware_banner(lcd, "FLUX RADIO", 40);', "boot banner")
+    # Message mode is the settings default. With no custom text, Aura greets with
+    # "UV-K6x / Aura"; show the Flux splash instead and drop that greeting.
+    start = text.find("#[cfg(not(feature = \"pager-only\"))]\n/// Falls back to a generic greeting")
+    if start >= 0:
+        end = text.index("/// Boot display mode 3: stored logo bitmap.", start)
+        text = text[:start] + text[end:]
+    text = replace_once(text, """    let (l1, l2) = text_lines(settings);
+    draw_headlines(lcd, l1, l2);
+""", """    let l1 = ascii_line(&settings.boot_text_line1);
+    let l2 = ascii_line(&settings.boot_text_line2);
+    if l1.is_empty() && l2.is_empty() {
+        draw_flux_splash(lcd, settings);
+    } else {
+        draw_headlines(lcd, l1, l2);
+    }
+""", "empty boot message")
     marker = '/// Boot display mode 1: "VOLTAGE" / actual battery voltage, f4hwn-style.\n'
     if "Flux Vector glyph v1" not in text:
         fn = '''/// Flux startup splash with a small one-bit logo and optional user boot text.
@@ -65,7 +81,8 @@ where D: DrawTarget<Color = BinaryColor>, {
     lcd.draw_iter(logo_pixels).ok();
     Rectangle::new(Point::new(44, 5), Size::new(70, 23))
         .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1)).draw(lcd).ok();
-    draw_centered_big(lcd, "FLUX", 22);
+    // Centre the word in its frame, which sits right of the logo.
+    put(lcd, BIG, 44 + (70 - 4 * BIG.character_size.width as i32) / 2, 22, "FLUX", BinaryColor::On);
     draw_centered_small(lcd, "AG7SU  /  K6", 42);
     let a = ascii_line(&settings.boot_text_line1);
     let b = ascii_line(&settings.boot_text_line2);
