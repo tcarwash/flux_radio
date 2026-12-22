@@ -65,7 +65,7 @@ def on_air(info, g, w, up=8):
     return 10 ** (np.repeat(amp, up) / 20) * np.exp(2j * np.pi * (np.cumsum(f) - f / 2) + 1j * np.radians(np.repeat(pm, up)))
 
 
-def quality(info, x, q, lo=300, hi=1800, up=8):
+def quality(info, x, q, lo=300, hi=2800, up=8):
     """signal to distortion and opposite sideband, dB, against the voice as the radio's own filter hears it"""
     z = np.convolve(x, np.conj(info['h']))[:len(x)]
     z = scipy_signal.resample_poly(z, up, info['k'])
@@ -96,7 +96,7 @@ def test_polar(tmp_path):
             assert abs(lv.value / 256 - 20 * np.log10(r * 1.64676)) < (.05 if r > 1000 else .4)
 
 
-@pytest.mark.parametrize('chip,sd,opp', [('4829', 9.5, 19), ('4819', 9.5, 18)])
+@pytest.mark.parametrize('chip,sd,opp', [('4829', 8.8, 19), ('4819', 8.8, 18)])
 def test_speech(tmp_path, chip, sd, opp):
     info, lib = library(tmp_path, chip)
     x = speech()
@@ -110,15 +110,18 @@ def test_speech(tmp_path, chip, sd, opp):
 
 
 def test_level_control(tmp_path):
-    """30 dB quieter speech comes out at the same level; hiss alone is pushed down"""
+    """30 dB quieter speech comes out at the same level; hiss after normal speech is pushed down"""
     _, lib = library(tmp_path, '4829')
     loud, quiet = (commands(lib, speech(peak=p))[1][1000:] for p in (16000, 500))
     top = lambda w: np.isin(w & 255, (0xa2, 0x9a, 0x98)).mean()                       # noqa: E731
     assert abs(top(loud) - top(quiet)) < .03
-    hiss = np.random.default_rng(1).normal(0, 132, 30000).astype(np.int16)              # 5 dB over the mic input's own noise
-    w = commands(lib, hiss)[1][100:]
-    print('hiss: output codes above -14 dB %.3f of the time' % np.isin(w & 255, (0xa2, 0x9a, 0x98, 0x92, 0x91, 0x90, 0x8a, 0x89)).mean())
-    assert np.isin(w & 255, (0x88, 0x82, 0x81, 0x80)).mean() > .8
+    # The mic input's own noise is let through at a low level, because muting it took quiet consonants with it.
+    hiss = np.random.default_rng(1).normal(0, 83, 30000)
+    low = lambda w: np.isin(w & 255, (0x88, 0x82, 0x81, 0x80)).mean()                   # noqa: E731
+    alone = low(commands(lib, hiss.astype(np.int16))[1][1000:])
+    after = low(commands(lib, np.r_[speech(peak=8000), hiss].astype(np.int16))[1][8000:][400:2400])
+    print('hiss: lowest four output codes %.2f of the time alone, %.2f in the half second after speech' % (alone, after))
+    assert after > .95
 
 
 def test_mic_stream(tmp_path):

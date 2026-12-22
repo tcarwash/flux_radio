@@ -169,11 +169,42 @@ mean level relative to the first column:
 Runs scatter by 1 to 1.5 dB. With silence at the input the output stays at the SDR's noise, so the mic input
 is not noisier with the PA on. The AIOC was plugged in: the built-in element and room noise are still not measured.
 
+## Readable quiet speech: a wider filter, and less muting
+
+Tyler found the -20 dB run above hard to read and heard only a few consonants at -30, although its S/D was fine.
+S/D can't see what the filter and the muting take away. A speech recognizer can (faster-whisper base.en, local):
+in the model it got 65 % of the words at normal level and none at -20. Three 15 s passages, model, mic noise 111 dB:
+
+| Voice filter, `quiet` / `peak_min`, `comp` | 0 dB | -20 | -30 |
+|---|---|---|---|
+| 300-1800 Hz, 126 / 131, 0 | 65 % | 0 % | 0 % |
+| 300-2400 Hz, same | 85 % | 47 % | 6 % |
+| 300-2800 Hz, 116 / 126, 0 | 89 % | 55 % | 0 % |
+| **300-2800 Hz, 116 / 126, 0.3 (now the default)** | 93 % | 55 % | 11 % |
+| 300-3200 Hz, 116 / 126, 0.3 | 92 % | 52 % | 0 % |
+| Same as the default plus 3 dB of clipping | 90 % | 11 % | 0 % |
+| No transmitter at all, just the mic noise and a 300-2800 Hz filter | 95 % | 72 % | 14 % |
+
+`comp` lifts a weak syllable by that share of its distance to the loudest one (at most 15 dB). It counts for little.
+A treble boost, more `comp` and a filter from 200 Hz did not help the recognizer.
+
+On the air, bench K6, dummy load, one 15 s passage (`male_ve9qrp_15s`, played from the AIOC) in five 3 s bursts:
+
+| | Normal level | -20 dB | -30 dB |
+|---|---|---|---|
+| Before | 81 % | 0 % | 0 % |
+| Now | 95 % | 70 % | 3 % |
+| Now, but from 200 Hz | not run | 51 % | 3 % |
+
+One passage of 37 words, so a few words more or less mean nothing. At -30 dB the mic input's noise is the
+limit, not the transmitter: both analog gain stages are already full. The price is hiss: with nothing said for a
+few seconds the gain is all the way up and hiss goes out about 13 dB under full output (model).
+
 ## How it works
 
 - Mic: REG_18 = saved | 0xF807 is full gain, REG_30 = 0xC1FE turns the mic converter on, REG_34 low nibble 12 puts its 1-bit 6.5 Mbit/s stream on GP0, which is
   MCU PB1. Two free-running DMA channels sample PB1 at 11.3 M/s. A third gives 1-2 dB more but does not fit in RAM.
-- DSP (`ssb_live_dsp.h`): complex band-pass 300-1800 Hz, CORDIC, peak gain control, PA-loop planner, phase tracker.
+- DSP (`ssb_live_dsp.h`): complex band-pass 300-2800 Hz, CORDIC, peak gain control, PA-loop planner, phase tracker.
 - RF: the held-FSK phase trick (REG_70) and REG_36 of the earlier labs.
 - REG_50 bit 15 (TX mute) also silences the FSK path. With it set, the phase never moves and only the
   amplitude follows the voice.

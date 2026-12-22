@@ -126,6 +126,9 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   /* Between words, push the mic input's hiss down by twice what it is under SL_QUIET. */
   s->near -= SL_FADE;
   if (level > s->near) s->near = level;
+  /* Weak syllables and consonants come up, by SL_COMP / 256 of what they are under the loudest. */
+  d = (((s->peak >> 8) - s->near) * SL_COMP) >> 8;
+  w += d < SL_BOOST ? d : SL_BOOST;
   if (s->near < SL_QUIET) w -= 2 * (SL_QUIET - s->near);
   if (w < -60 * 256) w = -60 * 256;
   s->want[SL_AT(n)] = (int16_t)(w += SL_TRIM + SL_BIAS);

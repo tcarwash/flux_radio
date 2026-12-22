@@ -29,8 +29,9 @@ MODELS = {'4829': 'bench-4829.json', '4819': 'orange-4819.json'}
 DEFAULTS = {'4829': dict(trim=-1.6, bias=0.0, skip=1), '4819': dict(trim=-5.0, bias=-4.0, skip=0)}
 
 
-def tables(chip, lo=300, hi=1800, dial=1200, taps=96, trim=None, bias=None, smooth=1.0, emph=1.0, late=None,
-           clip=0.0, release=10.0, peak_min=131.0, quiet=126.0, apc_max=0x58, input_gain=1.0, rate=RATE, k=K, am_us=1860, skip=None):
+def tables(chip, lo=300, hi=2800, dial=1200, taps=96, trim=None, bias=None, smooth=1.0, emph=1.0, late=None,
+           clip=0.0, release=10.0, peak_min=126.0, quiet=116.0, apc_max=0x58, input_gain=1.0, rate=RATE, k=K, am_us=1860, skip=None,
+           comp=0.3, boost=15.0, tilt=0.0):
     c, m = CHIPS[chip], json.loads((ROOT / 'docs/evidence/ssb-loop-models' / MODELS[chip]).read_text())
     skip = DEFAULTS[chip]['skip'] if skip is None else skip
     c = dict(c, codes=c['codes'][skip:])               # leave the strongest driver codes out
@@ -46,6 +47,11 @@ def tables(chip, lo=300, hi=1800, dial=1200, taps=96, trim=None, bias=None, smoo
     # Band-pass with no mirror image: the oldest sample comes first.
     h = firwin(taps, (hi - lo) / 2, fs=fs, window=('kaiser', 5.0))
     h = h * np.exp(2j * np.pi * (hi + lo) / 2 * (np.arange(taps) - (taps - 1) / 2) / fs)
+    if tilt:                                           # dB an octave over the band
+        n = 4096
+        f = np.fft.fftfreq(n, 1 / fs)
+        w = np.where((f >= lo) & (f <= hi), (np.maximum(f, 1) / hi) ** (tilt / 6.02), 0)
+        h = np.fft.ifft(w * np.exp(-1j * np.pi * f / fs * (taps - 1)))[:taps] * np.kaiser(taps, 5.0)
     h = np.conj(h) * 2 ** 15 / abs(h.real).sum() * .98 * input_gain
     g, f = mf.gain_table(json.loads(c['cal'].read_text()))
     f = np.interp(np.arange(97), g, f) - dial
@@ -72,7 +78,7 @@ def tables(chip, lo=300, hi=1800, dial=1200, taps=96, trim=None, bias=None, smoo
             ('SL_MAP_LO', '(%d)' % lo_db), ('SL_MAP_N', n_db), ('SL_KB', q12(m['kb'])), ('SL_TS', q12(1 - np.exp(-sub / m['ts']))),
             ('SL_UP', q12(sub * m['gup'])), ('SL_DOWN', q12(sub * m['gdn'])), ('SL_BIAS', '(%d)' % q8(bias)),
             ('SL_TRIM', '(%d)' % q8(trim)), ('SL_CLIP', q8(clip)), ('SL_RELEASE', int(round(release / rate * 65536))),
-            ('SL_PEAK_MIN', int(peak_min)), ('SL_QUIET', q8(quiet)), ('SL_FADE', int(round(100 / rate * 256))), ('SL_APC_MAX', apc_max), ('SL_REST_APC', int(round(cur[0] / 256 + m['kb'] * bias))),
+            ('SL_PEAK_MIN', int(peak_min)), ('SL_QUIET', q8(quiet)), ('SL_COMP', int(round(256 * comp))), ('SL_BOOST', q8(boost)), ('SL_FADE', int(round(100 / rate * 256))), ('SL_APC_MAX', apc_max), ('SL_REST_APC', int(round(cur[0] / 256 + m['kb'] * bias))),
             ('SL_WINDOW', int(round(.5 * 65536 - (hi + lo) / 2 / rate * 65536))))) +
         arr('int16_t', 'sl_ci', np.round(h.real)) + arr('int16_t', 'sl_cq', np.round(h.imag)) +
         arr('int16_t', 'sl_adv', adv) + arr('int16_t', 'sl_map', cur) + arr('int16_t', 'sl_smooth', t) +
@@ -84,8 +90,8 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('chip', choices=('4829', '4819'))
     p.add_argument('out')
-    for k, d in dict(lo=300, hi=1800, dial=1200, smooth=1.0, emph=1.0, clip=0.0, release=10.0, peak_min=131.0, quiet=126.0,
-                     input_gain=1.0).items():
+    for k, d in dict(lo=300, hi=2800, dial=1200, smooth=1.0, emph=1.0, clip=0.0, release=10.0, peak_min=126.0, quiet=116.0,
+                     input_gain=1.0, comp=0.3, boost=15.0, tilt=0.0).items():
         p.add_argument('--' + k.replace('_', '-'), type=float, default=d)
     p.add_argument('--trim', type=float)
     p.add_argument('--bias', type=float)
