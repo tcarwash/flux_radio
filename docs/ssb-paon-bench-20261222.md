@@ -1,9 +1,50 @@
 # K6 SSB with the PA on: bench results, Dec 22 2026
 
+## Round 2 (morning): speech works on both radios
+
+Two things were wrong in round 1, and both are fixed.
+
+1. **Timing.** REG_70 (phase) reaches the air about 2.0 ms after REG_36 (amplitude), measured on both radios at
+   0.96-0.99 correlation (`tools/ssb_paon_latency.py`). Round 1 sent them together, so the voice's amplitude was 2 ms early.
+   A 500 Hz two-tone hides this because 2 ms is one full beat.
+   Round 1's level tables and learning runs were also read 2 ms off, so its "same code lands 7-20 dB apart" and
+   "learning does not converge" conclusions do not hold. Repeating one run gives the same levels within about 1-2 dB.
+2. **PA loop.** The loop can't be switched off from REG_36, but it can be left with nothing to correct: APC target and
+   driver code move together along the line where the gate bias stays put. A small fitted model of the loop
+   (`tools/ssb_paon_model.py`) picks the APC target and compensates the driver code for the bias it still predicts
+   (`--plan`). It needs only a few ms of look-ahead, so it does not depend on knowing the utterance in advance.
+
+Signal to distortion (S/D) below has carrier wander slower than about 20 ms removed. That wander is a few Hz.
+Round 1's best speech scores 4.9 dB on the same measure. The ceiling is what perfect hardware would reach at this slot rate.
+
+| Test | Bench K6 (0x4829) | Orange (0x4819) |
+|---|---|---|
+| Recorded speech, three 1 s pieces, S/D | 10.0, 9.7, 15.0 dB | 5.9, 4.4, 7.2 dB |
+| Same, opposite sideband down | 17.5, 18.5, 24.5 dB | 17.1, 15.3, 19.7 dB |
+| Best 1.2 s piece | 13.3 dB (ceiling 16.2) | 8.9 dB (ceiling about 13) |
+| 800/1300 Hz two-tone (0.35), 300 Hz product | -35.4 dBc (round 1: -22.6) | -25.8 dBc |
+| Equal two-tone, 300 Hz product | -11.7 dBc, still poor | not run |
+| Speech peak level, re factory Low carrier | about -18 dB | about -20 dB |
+
+3.3 k slots/s works on the bench K6 (S/D 11.2-11.8, opposite sideband 22 dB). Audio to 2400 Hz also works (8.4-8.9 dB).
+
+Per-radio constants matter: the clock stretch is 1.00204 on the bench K6 and 1.0002 on the Orange (a 0.2 % error slides the
+two paths apart by 2 ms over a second), and the Orange's held-FSK frequency table is 0.863 times the bench one.
+The Orange's loop model still misses by about 1.5 dB (bench: under 1 dB), which is the main reason it sounds rougher.
+
+Not done: live microphone audio, on-radio generation of the commands (they are computed on the PC and loaded
+in pieces of about 1.2 s), other frequencies, calibrated power, and any spectral-mask check for on-air use.
+
+Orange lab image: `tools/k6_build_ssb_paon_orange.sh`, limited to its own factory Low word 0xAAD7.
+
+---
+
+## Round 1 (night before)
+
 Both K6s on dummy loads (confirmed by Tyler), 446 MHz, factory Low power or below, bursts under 2 s,
 one RTL-SDR listening. All levels are relative to the same radio's own Low carrier. Power was not calibrated.
 
-## Result
+### Result (superseded by round 2)
 
 SSB is not ruled out, and it is not usable yet. Phase control is good on both radio chips. With the PA on,
 amplitude control works for a steady two-tone but not cleanly for speech.

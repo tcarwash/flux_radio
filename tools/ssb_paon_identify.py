@@ -6,7 +6,7 @@ import sys
 
 import numpy as np
 import mini_fmssb as mf
-from ssb_paon_gen import CAL, CLOCK
+from ssb_paon_gen import CHIPS
 from ssb_paon_ladder_analysis import load
 
 
@@ -30,8 +30,8 @@ def align(mod, iq, r=32000):
     meta, seq, drv, apc = sent(mod)
     y, on, df, r, noise = load(iq, r)
     ref = np.sqrt(np.mean(abs(y[on + r // 100:on + r // 28]) ** 2))
-    g, h = mf.gain_table(json.loads(CAL.read_text()))
-    slot = CLOCK / meta['rate']
+    g, h = mf.gain_table(json.loads(CHIPS[meta.get('chip', '4829')]['cal'].read_text()))
+    slot = CHIPS[meta.get('chip', '4829')]['clock'] / meta['rate']
     N = int(len(seq) * slot * r)
     idx = np.minimum((np.arange(N) / r / slot).astype(int), len(seq) - 1)
     ph = 2 * np.pi * np.cumsum(np.interp(seq, g, h)[idx]) / r
@@ -52,7 +52,7 @@ def align(mod, iq, r=32000):
 
 if __name__ == '__main__':
     meta, seq, drv, apc, idx, q, t0 = align(*sys.argv[1:3])
-    r, slot = 32000, CLOCK / meta['rate']
+    r, slot = 32000, CHIPS[meta.get('chip', '4829')]['clock'] / meta['rate']
     print('grid starts %.2f ms after key-up' % (t0 * 1e3))
     # settled part of each slot: the last half
     fr = (np.arange(len(idx)) / r / slot) % 1

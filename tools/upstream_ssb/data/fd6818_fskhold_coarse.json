@@ -1,0 +1,42 @@
+{
+ "what": "FD6818 (Orange) held-FSK frequency map: the K6B shape scaled by 0.863, which matches the measured points 16, 32, 48, 64 and 96 within 1 %",
+ "target": "RFIC 0x4819",
+ "frequency_hz": 446000000,
+ "rate_baud": 1200,
+ "gain_min": 0,
+ "gain_max": 96,
+ "pos": [
+  [
+   0,
+   621.2
+  ],
+  [
+   8,
+   776.7
+  ],
+  [
+   16,
+   932.8
+  ],
+  [
+   21,
+   1028.7
+  ],
+  [
+   32,
+   1243.7
+  ],
+  [
+   48,
+   1868.7
+  ],
+  [
+   64,
+   2494.0
+  ],
+  [
+   96,
+   4998.8
+  ]
+ ]
+}

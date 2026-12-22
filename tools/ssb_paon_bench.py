@@ -77,6 +77,10 @@ def main():
             link, serials = LiveLink(port), Serials()
             assert link.info()['build_id'].hex() == a.build, 'wrong firmware'
             before = link.status()['vfos'][0]['hz']
+            if SLOT in link.library_directory():     # left by a run whose cable link dropped
+                serials.advance_after(link.serial_watermark())
+                link.mutate_library(k6mod.image(b'K6ERASE', 0, serials.next(), None, level=1, lib=SLOT, remove=True))
+                print('removed a leftover slot 30 module', flush=True)
             try:
                 for label, code, entry in mods:
                     assert SLOT not in link.library_directory()

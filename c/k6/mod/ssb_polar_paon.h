@@ -6,6 +6,10 @@
  * Held symbol setup is ssb_fsk_speech_paon.c's. SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 3
 #include "../k6_mod.h"
+#ifndef SP_CHIP
+#define SP_CHIP 0x4829u   /* bench K6; the Orange is 0x4819 with PA-off word 0x7f */
+#define SP_OFF 0x22u
+#endif
 static const uint8_t regs[] = {0x3f, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x70, 0x72};
 static const uint16_t vals[] = {0x8000, 0x00e1, 0x0008, 0xffff, 0xffff, 0x5625, 0x4100, 0x0080, 0x3065};
 static int keyed(const k6_api_t *a) { return (a->fd_read(0x30) & 2u) != 0; }
@@ -30,12 +34,12 @@ int k6_main(const k6_api_t *a) {
   uint16_t saved[9], last = SP_REST, late = 0;
   unsigned i;
   int r = -4, mod = 0, bad = 0;
-  if (!a || a->abi != 1 || a->rx_hz() != 446000000u || a->fd_read(0) != 0x4829 || a->key_down() ||
-      km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || a->fd_read(0x58) ||
-      a->fd_read(0x59) || a->fd_read(0x70) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
+  if (!a || a->abi != 1 || a->rx_hz() != 446000000u || a->fd_read(0) != SP_CHIP || a->key_down() ||
+      km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) ||
+      (SP_CHIP == 0x4829u && (a->fd_read(0x58) || a->fd_read(0x59) || a->fd_read(0x70))) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
     return -1;
   if (a->tx_on(SP_LEASE)) return -3;
-  if (hold(a, 40000) || a->tx_pa(0) || a->fd_read(0x36) != 0x22u) goto out;
+  if (hold(a, 40000) || a->tx_pa(0) || a->fd_read(0x36) != SP_OFF) goto out;
   for (i = 0; i < 9; i++) saved[i] = a->fd_read(regs[i]);
   mod = 1;
   if (cmd(a, 0x02, 0)) goto out;
@@ -69,7 +73,11 @@ out:
     static const uint16_t stop[][2] = {{0x59, 0x0008}, {0x59, 0x8008}, {0x59, 0x0008}, {0x3f, 0}, {0x02, 0}};
     for (i = 0; i < 5; i++) bad |= a->fd_write((uint8_t)stop[i][0], stop[i][1]);
     for (i = 9; i > 0; i--)
-      if (!keyed(a) || a->fd_write(regs[i - 1], saved[i - 1]) || a->fd_read(regs[i - 1]) != saved[i - 1]) bad = 1;
+    {
+      /* The 0x4819 host arms FSK receive in REG59: leave that to its own return to receive. */
+      uint16_t v = SP_CHIP != 0x4829u && i == 3 ? 0x0008 : saved[i - 1];
+      if (!keyed(a) || a->fd_write(regs[i - 1], v) || (SP_CHIP == 0x4829u && a->fd_read(regs[i - 1]) != v)) bad = 1;
+    }
   }
   a->tx_off();
   a->say(r == 96 ? "polar PA-on ok" : "polar PA-on stopped");
