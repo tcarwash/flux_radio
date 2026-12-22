@@ -158,8 +158,16 @@ for the DMA reader's hiss, about 18 dB higher. Model only, S/D and mean output, 
 | Before | 11.3 (-16) | 11.1 (-16) | 10.9 (-21) | 0.8 (-33) | -33 |
 | Now | 11.3 (-16) | 10.8 (-16) | 9.3 (-16) | 7.2 (-20) | -33 |
 
-Not run on the air: the bench K6's battery was at 6.89 V. The mic noise with the PA on and room noise at
-the mic are not measured; with 4 dB more noise the last two become 6.5 and 4.5, and hiss alone -27.
+On the air, bench K6, dummy load, `speech_one.wav` turned down, one run each (two at -20), slow wander removed,
+mean level relative to the first column:
+
+| | 0 dB | -10 | -20 | -30 |
+|---|---|---|---|---|
+| Before | not repeated | 9.2 (-1 dB) | 7.7 (-6 dB) | 0.7 (muted) |
+| Now | 9.0 | 8.5 (0 dB) | 7.0, 8.6 (-1 dB) | 6.5 (-6 dB) |
+
+Runs scatter by 1 to 1.5 dB. With silence at the input the output stays at the SDR's noise, so the mic input
+is not noisier with the PA on. The AIOC was plugged in: the built-in element and room noise are still not measured.
 
 ## How it works
 
