@@ -340,11 +340,11 @@ def build_registry():
 def test_build_pic_and_size(build_plain):
     code, entry = build_plain
     assert entry % 2 == 0
-    assert 200 < len(code) < 3072  # room in the module arena
+    assert 200 < len(code) <= 4096  # room in the module arena
     assert k6mod.source_level(TNC) == 14
     assert k6mod.module_name(code) == "FLUX TNC"
     img = k6mod.image(code, entry, 4242, bytes(range(16)), level=14)
-    assert len(k6mod.packets(img, 7, 128)) <= 26
+    assert len(k6mod.packets(img, 7, 128)) <= 33
 
 
 def set_req(mode):

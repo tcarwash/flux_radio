@@ -58,6 +58,15 @@
       "expected_api": 15,
       "native_flux": true
     },
+    "sstv-id": {
+      "title": "SSTV ID",
+      "summary": "Sends a color-bar card with the radio's APRS callsign as Robot 36 SSTV after a MENU confirmation. 37 seconds, low power, any key stops. Emulator-tested; radio RF validation pending.",
+      "status": "experimental",
+      "required_packs": [],
+      "source_module": "sstvid",
+      "expected_api": 15,
+      "native_flux": true
+    },
     "aprs-kiss-rx": {
       "title": "APRS KISS RX",
       "summary": "Receive-only KISS serial bridge; physical UART validation pending.",
@@ -416,7 +425,7 @@
     },
     "flux-tnc": {
       "title": "Flux KISS TNC",
-      "summary": "Versioned KISS mode-control interface and bounded APRS-1200 AX.25 TX. Exclusive programming UART. Additional installed modem packet adapters and native APRS receive are not yet implemented; radio RF validation pending.",
+      "summary": "Versioned KISS mode-control interface with bounded APRS-1200 AX.25 TX and Robot 36 color SSTV pictures sent from the computer. Exclusive programming UART. Additional installed modem packet adapters and native APRS receive are not yet implemented; radio RF validation pending.",
       "status": "experimental",
       "required_packs": [
         "data"

@@ -57,6 +57,28 @@ when an appropriate installed module can be verified; it is VOICE
 only until an FDV1 arbitrary datagram TX/RX adapter is implemented.
 A voice-only mode must refuse KISS data and never key RF for it.
 
+## Mode 2: ROBOT-36 pictures
+
+Color SSTV, Robot 36 only (VIS 8, 320x240), the mode the OpenD74 SSTV module receives.
+
+    python3 tools/k6_kiss_tnc.py sstv photo.jpg --call N0CALL --preview out.png   # no TX
+    python3 tools/k6_kiss_tnc.py sstv photo.jpg --call N0CALL                     # TRANSMITS
+    python3 tools/k6_kiss_tnc.py sstv --card --call N0CALL                        # TRANSMITS
+
+The computer scales the picture, draws the callsign on it and converts it to rows; the radio
+transmits while the rest arrives, because a picture (115,200 bytes) is ten times the module
+arena. The row format and flow control are in `c/k6/mod/flux_sstv_kiss.h`. It needs about
+4.1 KB of scratch and is not listed without it. TX is about 38 s at low power on the
+current frequency, after the same band and carrier checks as APRS. Any key, any control
+frame, four missing rows or the module TX time limit keys down. Receive is not implemented.
+
+Without a computer, the SSTV ID module (`c/k6/mod/sstvid.c`, API 15, no Data pack) sends a
+callsign card drawn on the radio from the APRS callsign setting.
+
+Tests, all offline: `PYTHONPATH=tools python3 -m pytest -q tests/test_k6_sstv.py`. The
+emulator's register-write and UART costs are assumptions; pixel timing on the radio and
+deviation are not measured yet.
+
 ## Installed modems and the next ABI
 
 The existing foreground modules share ONE code/stack arena and cannot

@@ -42,6 +42,7 @@ MAX_FRAME = 1024
 MAX_BRIDGE_QUEUE = 16384
 MODE_LABELS = {
     1: "APRS-1200",
+    2: "ROBOT-36",
     0x100: "SOTTO-1200",
 }
 
@@ -214,6 +215,28 @@ def stop_module(s):
     return True
 
 
+def send_picture(s, rows, *, progress=None):
+    """Select ROBOT-36 and send one picture. This TRANSMITS for about 38 s."""
+    from k6_sstv import HEIGHT, MODE_ROBOT36, Sender
+    set_mode(s, MODE_ROBOT36)
+    sender = Sender(rows)
+    s.write(sender.start())
+    heard = time.monotonic()
+    while not sender.done:
+        data = s.read(max(1, s.in_waiting))
+        now = time.monotonic()
+        if data:
+            heard = now
+        elif now - heard > 5:
+            raise TimeoutError(f"radio went quiet at line {sender.next} of {HEIGHT}")
+        out = sender.feed(data)
+        if out:
+            s.write(out)
+        if progress:
+            progress(sender.next, HEIGHT)
+    return sender.missed
+
+
 def serve(s, *, host="127.0.0.1", tcp_port=8001, stop_after=None):
     """Bounded one-client KISS TCP to cable bridge. No queue, no redial, no broadcast."""
     if not 0 < tcp_port < 65536:
@@ -298,6 +321,13 @@ def cli(argv=None):
     sub.add_parser("stop", help="orderly exit from FLUX TNC, restoring live serial")
     p = sub.add_parser("set", help="select a mode ID or exact name (does NOT transmit)")
     p.add_argument("mode")
+    p = sub.add_parser("sstv", help="TRANSMIT a picture as Robot 36 color SSTV (about 38 s)")
+    p.add_argument("image", nargs="?", help="any picture file; leave out with --card")
+    p.add_argument("--call", required=True, help="your callsign, drawn on the picture")
+    p.add_argument("--card", action="store_true", help="send a plain callsign card")
+    p.add_argument("--stretch", action="store_true", help="fill the frame, ignoring aspect")
+    p.add_argument("--preview", metavar="PNG",
+                   help="write what would be sent and stop: no radio, no transmission")
     p = sub.add_parser("serve", help="bridge serial KISS to one KISS TCP client")
     p.add_argument("--listen", default="127.0.0.1")
     p.add_argument("--tcp-port", type=int, default=8001)
@@ -308,8 +338,29 @@ def cli(argv=None):
         parser.error("current radio KISS UART uses 115200 baud")
     if args.command == "serve" and args.listen not in ("127.0.0.1", "::1", "localhost") and not args.allow_lan:
         parser.error("non-loopback KISS TCP listener needs --allow-lan (no authentication)")
+    rows = None
+    if args.command == "sstv":
+        import k6_sstv
+        if bool(args.image) == args.card:
+            parser.error("sstv needs a picture file or --card, not both")
+        try:
+            picture = (k6_sstv.card(args.call) if args.card else
+                       k6_sstv.prepare(args.image, args.call, args.stretch))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        if args.preview:
+            picture.save(args.preview)
+            print(f"Wrote {args.preview}; nothing transmitted")
+            return 0
+        rows = k6_sstv.encode(picture)
     try:
         with radio(args.port, args.baud) as s:
+            if args.command == "sstv":
+                missed = send_picture(s, rows, progress=lambda n, of: print(
+                    f"\rLine {n} of {of}", end="", file=sys.stderr, flush=True))
+                print(file=sys.stderr)
+                print("Picture sent" + (f", {missed} lines gray" if missed else ""))
+                return 0
             if args.command == "modes":
                 modes = list_modes(s)
                 if args.json:

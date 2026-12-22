@@ -35,7 +35,7 @@ ports/commands are ignored and never key.
 | CAPS | none | `max_rx u16le, max_tx u16le` (rx is 0: no native receive) |
 | STATUS | none | `tx_success u16le, tx_fail u16le` (saturating) |
 
-Mode 1 is APRS 1200 DATA, flags `0x01` (TX only; no `0x02` RX bit without a
+Mode 2 is ROBOT-36 SSTV, see [k6-kiss-multimode.md](k6-kiss-multimode.md). Mode 1 is APRS 1200 DATA, flags `0x01` (TX only; no `0x02` RX bit without a
 native receiver, never `0x04` voice-as-data). It is listed only when
 `api->afsk_tx_send` is present; otherwise LIST returns just the terminator
 and SET answers unsupported.

@@ -11,6 +11,9 @@
    bounded tx_on(3000), afsk_tx_send, tx_off always, no retry. Host KISS
    DATA itself is the explicit TX request (no UI confirmation step), but
    mode selection (SET) never transmits.
+   Mode 2, ROBOT-36 (flux_sstv_kiss.h, robot36_tx.h), sends an SSTV picture a row a DATA
+   frame, on the air while the rest arrives. It is listed only when scratch has room for
+   its rows, and it goes through the same band and carrier checks.
    No libraries, no division, no writable statics: state lives in scratch.
    SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 14
@@ -18,6 +21,7 @@
 #include "../k6_mod.h"
 #include "aprs_tx.h"
 #include "flux_kiss_mux.h"
+#include "flux_sstv_kiss.h"
 
 K6_MODULE_NAME("FLUX TNC");
 
@@ -37,12 +41,17 @@ typedef struct {
   uint8_t kiss_on;
   uint8_t keyed;
   uint8_t stop_requested; /* host stop acknowledged before leaving raw UART */
+  uint8_t sstv_ok;        /* scratch has room for sstv below: mode 2 is offered */
+  uint8_t sstv_missed, sstv_gap, sstv_cancel, sstv_key;
+  const k6_api_t *api;
+  fluxs_rx_t sstv;        /* LAST, and touched only when sstv_ok */
 } fluxtnc_t;
+#define FLUXTNC_BASE ((unsigned)__builtin_offsetof(fluxtnc_t, sstv))
 
 static void fluxtnc_zero(fluxtnc_t *s) {
   uint8_t *p = (uint8_t *)s;
   unsigned i;
-  for (i = 0; i < (unsigned)sizeof *s; i++)
+  for (i = 0; i < FLUXTNC_BASE; i++)
     p[i] = 0;
 }
 
@@ -64,6 +73,41 @@ static void fluxtnc_send(const k6_api_t *api, fluxtnc_t *s, unsigned op,
   if (n)
     api->serial_write(s->out, (uint16_t)n);
 }
+
+/* ---- mode 2: the picture ---- */
+#define R36_CTX fluxtnc_t
+/* Rows keep arriving at 115200 through every pixel: one byte a call, straight to its slot.
+   Any whole control frame while on the air means stop; it is not answered. */
+static void r36_poll(fluxtnc_t *s) {
+  unsigned n;
+  int c = s->api->serial_read();
+  if (c >= 0 && fluxs_feed(&s->sstv, (uint8_t)c, &n) == FLUXS_CTL)
+    s->sstv_cancel = 1;
+}
+static void fluxtnc_sstv_note(fluxtnc_t *s, unsigned state) {
+  uint8_t b[3];
+  b[0] = (uint8_t)state;
+  b[1] = s->sstv.next;
+  b[2] = s->sstv_missed;
+  fluxtnc_send(s->api, s, FLUXK_OP_SSTV, FLUXK_OK, b, 3);
+}
+static int r36_stop(fluxtnc_t *s) {
+  if (s->api->key_poll() || km_power_switch_off())
+    s->sstv_key = 1;
+  return s->sstv_key || s->sstv_cancel || s->sstv_gap >= FLUXS_GIVE_UP;
+}
+static const uint8_t *r36_row(fluxtnc_t *s, unsigned row) {
+  const uint8_t *p = fluxs_take(&s->sstv, row);
+  if (p)
+    s->sstv_gap = 0;
+  else {
+    s->sstv_gap++;
+    s->sstv_missed++;
+  }
+  fluxtnc_sstv_note(s, FLUXS_SENDING);
+  return p;
+}
+#include "robot36_tx.h"
 
 /* The API26 callback is NEW and is not wire-compatible with all older
    experimental API26+ images. Generic Data-pack bundles compile it OUT.
@@ -139,6 +183,10 @@ static void fluxtnc_sethw(const k6_api_t *api, fluxtnc_t *s,
           fluxtnc_send(api, s, op, FLUXK_OK, e, el);
         }
       }
+      if (s->sstv_ok)
+        fluxtnc_send(api, s, op, FLUXK_OK, e,
+                     fluxk_list_body(e, FLUXK_MODE_ROBOT36, FLUXK_FLAG_TX,
+                                     FLUXS_FRAME, "ROBOT-36", 8));
       if (FLUXTNC_CAN_DISCOVER(api)) {
         k6_mode_info_t info;
         unsigned seen = 0;
@@ -177,7 +225,11 @@ static void fluxtnc_sethw(const k6_api_t *api, fluxtnc_t *s,
       uint16_t id =
           (uint16_t)((unsigned)args[0] | ((unsigned)args[1] << 8));
       const fluxk_backend_t *b = fluxk_backend_find(id);
-      if (b) {
+      if (id == FLUXK_MODE_ROBOT36 && s->sstv_ok) {
+        fluxs_reset(&s->sstv);
+        s->cur_mode = id;
+        blen = fluxk_put_u16le(body, id);
+      } else if (b) {
         if (!afsk_ok)
           st = FLUXK_ERR_UNSUPPORTED;
         else {
@@ -212,6 +264,7 @@ static void fluxtnc_sethw(const k6_api_t *api, fluxtnc_t *s,
     } else if (op == FLUXK_OP_CAPS) {
       blen = fluxk_put_u16le(body, 0);   /* max_rx: no native receive */
       blen += fluxk_put_u16le(body + blen,
+                             s->cur_mode == FLUXK_MODE_ROBOT36 ? FLUXS_FRAME :
                              (afsk_ok && s->cur_mode == FLUXK_MODE_APRS1200) ?
                                FLUXK_MAX_PAYLOAD : 0);
     } else {                       /* STATUS */
@@ -222,6 +275,34 @@ static void fluxtnc_sethw(const k6_api_t *api, fluxtnc_t *s,
   fluxtnc_send(api, s, op, st, body, blen);
 }
 
+/* TX goes on the current frequency: a ham TX band, and two separated samples not above the
+   observed B-chip idle floor, as in aprsbeacon.c. This coarse carrier check is NOT a full
+   CSMA scheme. */
+static int fluxtnc_channel_ok(const k6_api_t *api) {
+  if (!fluxk_hz_ok(api->rx_hz()))
+    return 0;
+  api->delay_us(200000);
+  if (KM_RSSI_DBM(api->fd_read(0x67)) > FLUXK_BUSY_DBM)
+    return 0;
+  api->delay_us(100000);
+  return KM_RSSI_DBM(api->fd_read(0x67)) <= FLUXK_BUSY_DBM;
+}
+
+/* The first rows are in: the rest arrive while these go out. */
+static void fluxtnc_picture(const k6_api_t *api, fluxtnc_t *s) {
+  int r;
+  s->sstv_missed = s->sstv_gap = s->sstv_cancel = 0;
+  r = fluxtnc_channel_ok(api) ? r36_send(api, s) : -7;
+  fluxk_sat_inc(r ? &s->tx_fail : &s->tx_ok);
+  if (r == -7 || r == -3) {        /* never keyed */
+    uint8_t mode[2];
+    fluxk_put_u16le(mode, s->cur_mode);
+    fluxtnc_send(api, s, 0, r == -7 ? FLUXK_ERR_BUSY : FLUXK_ERR_REFUSED, mode, 2);
+  } else
+    fluxtnc_sstv_note(s, r ? FLUXS_STOPPED : FLUXS_SENT);
+  fluxs_reset(&s->sstv);
+}
+
 /* DATA dispatch: encode + guarded TX chain, or drop without keying.
    Returns 1 when exactly one packet was staged into the host mailbox: the
    caller must then release the UART/foreground and return K6MB_TNC_STAGED
@@ -229,7 +310,6 @@ static void fluxtnc_sethw(const k6_api_t *api, fluxtnc_t *s,
    nested). Returns 0 otherwise (sent natively, refused, or dropped). */
 static int fluxtnc_data(const k6_api_t *api, fluxtnc_t *s,
                         const uint8_t *p, unsigned n, int afsk_ok) {
-  uint32_t hz;
   if (!fluxk_data_tx_ok(s->cur_mode, n, afsk_ok)) {
     uint8_t mode[2];
     unsigned st = n > FLUXK_MAX_PAYLOAD ? FLUXK_ERR_TOO_LONG :
@@ -262,20 +342,7 @@ static int fluxtnc_data(const k6_api_t *api, fluxtnc_t *s,
     fluxk_sat_inc(&s->tx_fail);
     return 0;
   }
-  hz = api->rx_hz();               /* TX on the current frequency */
-  if (!fluxk_hz_ok(hz)) {
-    fluxk_sat_inc(&s->tx_fail);
-    return 0;
-  }
-  /* Two separated samples above the observed B-chip idle floor, as in
-     aprsbeacon.c. This coarse carrier check is NOT a full CSMA scheme. */
-  api->delay_us(200000);
-  if (KM_RSSI_DBM(api->fd_read(0x67)) > FLUXK_BUSY_DBM) {
-    fluxk_sat_inc(&s->tx_fail);
-    return 0;
-  }
-  api->delay_us(100000);
-  if (KM_RSSI_DBM(api->fd_read(0x67)) > FLUXK_BUSY_DBM) {
+  if (!fluxtnc_channel_ok(api)) {
     fluxk_sat_inc(&s->tx_fail);
     return 0;
   }
@@ -303,9 +370,11 @@ int k6_main(const k6_api_t *api) {
       !api->serial_write)
     return -3;
   s = (fluxtnc_t *)api->scratch(&room);
-  if (!s || room < (uint32_t)sizeof *s)
+  if (!s || room < FLUXTNC_BASE)
     return -8;
   fluxtnc_zero(s);
+  s->api = api;
+  s->sstv_ok = room >= (uint32_t)sizeof *s;
   /* afsk_tx_send is level 13: present when level >= 14, but check the
      pointer anyway so a non-B image degrades to control-plane only. */
   afsk_ok = api->level >= 13 && api->afsk_tx_send != 0;
@@ -334,7 +403,21 @@ int k6_main(const k6_api_t *api) {
         break;
       {
         unsigned type = 0, n = 0;
-        int fr = fluxk_rx_feed(&s->kiss, (uint8_t)(c & 255), &type,
+        int fr;
+        if (s->cur_mode == FLUXK_MODE_ROBOT36) {
+          fr = fluxs_feed(&s->sstv, (uint8_t)(c & 255), &n);
+          if (fr == FLUXS_ROW && fluxs_ready(&s->sstv)) {
+            fluxtnc_picture(api, s);
+            if (s->sstv_key)
+              break;
+          } else if (fr == FLUXS_CTL && s->sstv.type == FLUXK_CMD_SETHW) {
+            fluxtnc_sethw(api, s, s->sstv.ctl, n, afsk_ok);
+            if (s->stop_requested)
+              break;
+          }
+          continue;
+        }
+        fr = fluxk_rx_feed(&s->kiss, (uint8_t)(c & 255), &type,
                               s->pay, &n);
         if (fr == FLUXK_KISS_FRAME) {
           unsigned port = (type >> 4) & 15u, cmd = type & 15u;
@@ -361,6 +444,11 @@ int k6_main(const k6_api_t *api) {
           /* Other ports/commands: ignored, never key. */
         }
       }
+    }
+    if (s->sstv_key) {
+      r = -2;
+      stopped = 1;
+      break;
     }
     if (s->stop_requested) {
       /* Let the bounded KISS UART ACK drain before restoring CPS mode. */
