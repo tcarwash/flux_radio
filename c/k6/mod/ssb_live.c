@@ -1,0 +1,139 @@
+/* Live SSB transmit: the microphone, as USB on 446 MHz, with the PA on. Dummy load only; needs
+ * the K6_SSB_PAON_BENCH + K6_SSB_MIC lab host. Build with -DSL_TABLES='"..."' naming a table
+ * header from tools/ssb_live_tables.py. SL_SECONDS_X10 bounds the transmission.
+ *
+ * The carrier's phase comes from the held-FSK trick of ssb_polar_paon.h (REG_70) and its
+ * amplitude from REG_36, both worked out here from the mic's samples, 400 us at a time.
+ * SPDX-License-Identifier: MIT */
+#define K6_MODULE_LEVEL 3
+#include "../k6_mod.h"
+#include SL_TABLES
+#include "ssb_live_mic.h"
+#include "ssb_live_dsp.h"
+#ifndef SL_SECONDS_X10
+#define SL_SECONDS_X10 30u
+#endif
+#define SLOTS (SL_SECONDS_X10 * (100000u / SL_SLOT_US))
+#define SLOT (SL_SLOT_US * 16u)       /* TIM17 counts */
+#define REST ((uint16_t)(SL_REST_APC << 8 | sl_drv[SL_CODES - 1]))
+
+typedef struct {
+  sl_t dsp;
+  mic_t mic;
+  int16_t in[SL_K];
+} live_t;
+
+static const uint8_t regs[] = {0x3f, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x70, 0x72, 0x18, 0x7d, 0x50, 0x34, 0x33};
+static const uint16_t vals[] = {0x8000, 0x00e1, 0x0008, 0xffff, 0xffff, 0x5625, 0x4100, 0x0080, 0x3065};
+#define FSK_REGS 9u
+#define REGS 14u
+
+static int keyed(const k6_api_t *a) { return (a->fd_read(0x30) & 2u) != 0; }
+static int safe(const k6_api_t *a) { return keyed(a) && !a->key_down() && !km_power_switch_off(); }
+static int hold(const k6_api_t *a, unsigned us) {
+  while (us) {
+    unsigned n = us > 2000u ? 2000u : us;
+    if (!safe(a)) return -1;
+    a->delay_us(n);
+    us -= n;
+  }
+  return 0;
+}
+static int cmd(const k6_api_t *a, uint8_t r, uint16_t v) { return !safe(a) || a->fd_write(r, v) || !keyed(a); }
+static int wr(const k6_api_t *a, uint8_t r, uint16_t v) { return cmd(a, r, v) || a->fd_read(r) != v; }
+
+static char *hex(char *p, uint32_t v, unsigned digits) {
+  while (digits--) *p++ = "0123456789abcdef"[v >> (4 * digits) & 15];
+  *p++ = ' ';
+  return p;
+}
+
+/* Talk until the time is up or a key is pressed. Returns 96 when it ran to the end. */
+static int talk(const k6_api_t *a, live_t *v, const uint8_t *raw, uint32_t stats[4]) {
+  uint16_t due = (uint16_t)(MIC_TIM() + SLOT), last = REST, word = REST, next;
+  uint32_t i, busy = 0, late = 0;
+  uint8_t gain = 0;
+  for (i = 0; i < SLOTS; i++, due = (uint16_t)(due + SLOT)) {
+    uint32_t end;
+    uint16_t over;
+    if ((int16_t)(MIC_TIM() - due) > 0) late++;
+    while ((int16_t)(MIC_TIM() - due) < 0) mic_pump(&v->mic, raw, 1);
+    /* Where the mic stream stands at the slot's start: about 5.5 samples a microsecond. */
+    end = mic_total(&v->mic, MIC_RAW - MIC_CNDTR());
+    over = (uint16_t)(MIC_TIM() - due);
+    end -= (over * 5500u) >> 14;
+    if (over > 3u * SLOT) { stats[0] = over, stats[1] = i, stats[2] = busy, stats[3] = late; return -8; }
+    if (a->fd_write(0x70, (uint16_t)(0x80u | gain))) return -12;
+    while (v->mic.got < end) mic_pump(&v->mic, raw, 1);
+    if (i < 2) v->mic.at = end, v->mic.gi = end / MIC_GROUP, v->mic.cum = 0;
+    else {
+      mic_slot(&v->mic, end, v->in, SL_K, 65536u / SL_K);
+      mic_pump(&v->mic, raw, 99);
+      sl_step(&v->dsp, v->in, &gain, &next);
+    }
+    over = (uint16_t)(MIC_TIM() - due);
+    if (over > busy) busy = over;
+    while ((int16_t)(MIC_TIM() - due) < (int16_t)(SLOT / 2)) mic_pump(&v->mic, raw, 1);
+    if (word != last && a->fd_write(0x36, word)) return -11;
+    last = word;
+    if (i >= 2) word = next;
+    mic_pump(&v->mic, raw, 99);
+    if ((i & 63u) == 1u && (a->key_down() || km_power_switch_off())) return -7;
+  }
+  stats[0] = busy, stats[1] = late, stats[2] = v->mic.lag, stats[3] = (uint32_t)v->dsp.peak >> 8;
+  return 96;
+}
+
+int k6_main(const k6_api_t *a) {
+  uint16_t saved[REGS];
+  uint32_t bytes = 0, clocks[2], stats[4] = {0, 0, 0, 0};
+  uint8_t *raw = a->scratch(&bytes);
+  live_t *v = (live_t *)(void *)(raw + MIC_RINGS);
+  unsigned i;
+  int r = -4, mod = 0, bad = 0;
+  char line[61], *p = line;
+  if (bytes < MIC_RINGS + sizeof *v) return -2;
+  if (a->abi != 1 || a->rx_hz() != 446000000u || a->fd_read(0) != SL_CHIP || a->key_down() ||
+      km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
+    return -1;
+  sl_init(&v->dsp);
+  if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) return -3;
+  if (hold(a, 40000) || a->tx_pa(0) || a->fd_read(0x36) != SL_OFF) goto out;
+  for (i = 0; i < REGS; i++) saved[i] = a->fd_read(regs[i]);
+  mod = 1;
+  /* The mic converter on, its gain up, and its bits on GP0. Leave REG_50 alone: its TX mute also
+   * silences the FSK path that carries the phase, and in FSK mode the voice path adds nothing seen. */
+  if (cmd(a, 0x30, 0xc1fe) || cmd(a, 0x18, saved[9] | 0xf800u) ||
+      cmd(a, 0x7d, saved[10] | 0x1fu) || cmd(a, 0x34, (uint16_t)((saved[12] & ~15u) | 12u)) ||
+      cmd(a, 0x33, saved[13] & ~0x0100u)) goto out;
+  if (cmd(a, 0x02, 0)) goto out;
+  for (i = 0; i < FSK_REGS; i++)
+    if (wr(a, regs[i], vals[i])) goto out;
+  if (cmd(a, 0x59, 0x8008) || wr(a, 0x59, 0x0008)) goto out;
+  for (i = 0; i < 33; i++)
+    if (cmd(a, 0x5f, 0xffff)) goto out;
+  /* Hold the FSK modulator on its "one" side: see ssb_polar_paon.h. */
+  if (cmd(a, 0x59, 0x0808) || hold(a, 100000) || wr(a, 0x72, 0x0400) || wr(a, 0x70, 0x0080)) goto out;
+  if (hold(a, 200000)) goto out;            /* the mic's bias settles */
+  if (a->fd_write(0x36, REST) || hold(a, 60000)) { r = -10; goto out; }
+  if (mic_start(&v->mic, raw, clocks)) { r = -6; goto out; }
+  r = talk(a, v, raw, stats);
+  mic_stop(clocks);
+out:
+  if (a->tx_pa(0) || !keyed(a)) { a->tx_off(); return -20; }
+  if (mod) {
+    static const uint16_t stop[][2] = {{0x59, 0x0008}, {0x59, 0x8008}, {0x59, 0x0008}, {0x3f, 0}, {0x02, 0}};
+    for (i = 0; i < 5; i++) bad |= a->fd_write((uint8_t)stop[i][0], stop[i][1]);
+    for (i = REGS; i > 0; i--) {
+      /* The 0x4819 host arms FSK receive in REG59: leave that to its own return to receive. */
+      uint16_t s = SL_CHIP != 0x4829u && i == 3 ? 0x0008 : saved[i - 1];
+      if (a->fd_write(regs[i - 1], s) || (SL_CHIP == 0x4829u && a->fd_read(regs[i - 1]) != s)) bad = 1;
+    }
+    a->fd_write(0x30, 0xc1fa);
+  }
+  a->tx_off();
+  p = hex(p, stats[0], 4), p = hex(p, stats[1], 4), p = hex(p, stats[2], 4), p = hex(p, stats[3], 6);
+  *p = 0;
+  a->say(line);
+  return bad && r == 96 ? -5 : r;
+}

@@ -7,6 +7,10 @@ setting: APC target <= 0xB4, driver field <= 4, vreg field <= 2, bit 6 clear. Al
 the slow lab's owner, frequency, chip, bias, power-switch and watchdog checks stay.
 K6_SSB_CHIP=4819 is the FD6818 (Orange) variant, whose factory Low word is 0xAAD7.
 The lease limit goes from 650 to 2500 ms so the slow APC loop can settle.
+K6_SSB_MIC=1 (live microphone SSB) lets a keyed module switch the mic converter on,
+REG_30 0xC1FA -> 0xC1FE and nothing else, and raises the lease limit to 4200 ms. It also
+clocks the keyed module's REG_36 and REG_70 writes at about 4 MHz: the stock driver takes 50 us a
+write, 110 us while DMA samples the mic, and live SSB needs two writes and its arithmetic in 400 us.
 """
 import os
 from pathlib import Path
@@ -84,6 +88,107 @@ def pager(s):
              .replace(lease, 'max_ms > 2500'))
 
 
+def mic_policy(s):
+    if s.count('state == 0xc1fa') != 1:
+        raise ValueError('mic policy anchor')
+    return s.replace('state == 0xc1fa', 'matches!(state, 0xc1fa | 0xc1fe)')
+
+
+def mic_pager(s):
+    a = '    } else if MOD_NO_WRITE.contains(&reg) {'
+    if s.count(a) != 1 or s.count('max_ms > 2500') != 1:
+        raise ValueError('mic pager anchor')
+    s = s.replace(a, """    } else if reg == 0x30 && unsafe { (*addr_of!(MOD_CTX)).tx }
+        && matches!(value, MOD_TX_STATE | 0xc1fe) {
+        // the mic converter's enable bit, for live SSB
+""" + a)
+    return s.replace('max_ms > 2500', 'max_ms > 4200')
+
+
+FAST = '''
+    /// REG_36 / REG_70 of a keyed lab module: the same frame as write_reg, clocked at about 4 MHz.
+    pub(crate) fn reg_write_fast(&mut self, addr: u8, value: u16) {
+        let set = 0x4800_0418 as *mut u32; // GPIOB BSRR: PB3 select, PB5 clock, PB6 data
+        let mut v = ((addr as u32 & 0x7F) << 24) | ((value as u32) << 8);
+        unsafe {
+            set.write_volatile(1 << 19);
+            cortex_m::asm::delay(12);
+            for _ in 0..24 {
+                set.write_volatile(1 << 21 | if v & 0x8000_0000 != 0 { 1 << 6 } else { 1 << 22 });
+                v <<= 1;
+                cortex_m::asm::delay(8);
+                set.write_volatile(1 << 5);
+                cortex_m::asm::delay(8);
+            }
+            set.write_volatile(1 << 3);
+            cortex_m::asm::delay(12);
+            set.write_volatile(1 << 21);
+        }
+    }
+
+    /// Its read-back, at about 2 MHz.
+    pub(crate) fn reg_read_fast(&mut self, addr: u8) -> u16 {
+        let set = 0x4800_0418 as *mut u32;
+        let idr = 0x4800_0410 as *const u32;
+        let mut v = ((addr as u32) | 0x80) << 24;
+        let mut data = 0u16;
+        unsafe {
+            set.write_volatile(1 << 19);
+            cortex_m::asm::delay(12);
+            for _ in 0..8 {
+                set.write_volatile(1 << 21 | if v & 0x8000_0000 != 0 { 1 << 6 } else { 1 << 22 });
+                v <<= 1;
+                cortex_m::asm::delay(12);
+                set.write_volatile(1 << 5);
+                cortex_m::asm::delay(12);
+            }
+            set.write_volatile(1 << 21);
+            board::set_fd6818_sda_input(self.gpiob);
+            cortex_m::asm::delay(24);
+            for _ in 0..16 {
+                set.write_volatile(1 << 5);
+                data = data << 1 | (idr.read_volatile() >> 6 & 1) as u16;
+                cortex_m::asm::delay(12);
+                set.write_volatile(1 << 21);
+                cortex_m::asm::delay(24);
+            }
+            board::set_fd6818_sda_output(self.gpiob);
+            set.write_volatile(1 << 3);
+            cortex_m::asm::delay(12);
+            set.write_volatile(1 << 21 | 1 << 22);
+        }
+        data
+    }
+'''
+
+
+def fast_driver(s):
+    a = '    pub(crate) fn reg_write('
+    if s.count(a) != 1:
+        raise ValueError('fast driver anchor')
+    return s.replace(a, FAST.lstrip('\n') + '\n' + a)
+
+
+def fast_pager(s):
+    i = s.index('unsafe extern "C" fn mod_fd_write(')
+    j = s.index('if unsafe { (*addr_of!(MOD_CTX)).ssb_exciter_fast_armed } {', i)
+    k = s.index('let owner = unsafe {', s.index('& 15 == 0', j))
+    m = s.index('\n}\n', k)
+    head, armed, rest, tail = s[:j], s[j:k], s[k:m], s[m:]
+    w, r = 'app.radio.fd6818.reg_write(syst, 0x36, value);', 'app.radio.fd6818.reg_read(syst, 0x36) != value'
+    last = '    app.radio.fd6818.reg_write(syst, reg, value);'
+    if armed.count(w) != 1 or armed.count(r) != 1 or rest.count(last) != 1:
+        raise ValueError('fast pager anchor')
+    armed = armed.replace(w, 'app.radio.fd6818.reg_write_fast(0x36, value);').replace(
+        r, 'app.radio.fd6818.reg_read_fast(0x36) != value')
+    rest = rest.replace(last, '''    if reg == 0x70 && unsafe { (*addr_of!(MOD_CTX)).tx } {
+        app.radio.fd6818.reg_write_fast(reg, value);
+        return 0;
+    }
+''' + last)
+    return head + armed + rest + tail
+
+
 def main():
     mode = os.getenv('K6_SSB_PAON_BENCH', '0')
     if mode not in ('0', '1'):
@@ -99,6 +204,12 @@ def main():
     for name, fn in (('pager.rs', pager), ('ssb_exciter_policy.rs', lambda s: policy(s, chip))):
         p = app / name
         p.write_text(fn(p.read_text()))
+    if os.getenv('K6_SSB_MIC', '0') == '1':
+        for name, fn in (('pager.rs', lambda s: fast_pager(mic_pager(s))), ('ssb_exciter_policy.rs', mic_policy)):
+            p = app / name
+            p.write_text(fn(p.read_text()))
+        p = app.parent / ('drivers/fd6818b.rs' if chip == '4829' else 'drivers/fd6818.rs')
+        p.write_text(fast_driver(p.read_text()))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,113 @@
+/* Record the RFIC's mic converter while keyed with the PA off, then print it as base64.
+ * 446 MHz dummy load, needs the K6_SSB_PAON_BENCH host with its mic bit. Build defines:
+ * MP_PGA (REG_18 mic gain, 0-31), MP_30 (REG_30 with the mic converter on).
+ * SPDX-License-Identifier: MIT */
+#define K6_MODULE_LEVEL 3
+#include "../k6_mod.h"
+#include "ssb_live_mic.h"
+#ifndef MP_PGA
+#define MP_PGA 31u
+#endif
+#ifndef MP_7D
+#define MP_7D 31u
+#endif
+#ifndef MP_30
+#define MP_30 0xc1feu
+#endif
+#ifndef MP_OUT
+#define MP_OUT 6u            /* audio samples a slot */
+#endif
+#ifndef MP_STOP
+#define MP_STOP 0
+#endif
+#define SLOT 6400u           /* 400 us at 16 MHz */
+
+int k6_main(const k6_api_t *a) {
+  static const uint8_t regs[] = {0x18, 0x7d, 0x34, 0x33, 0x50};
+  uint32_t bytes = 0, clocks[2];
+  uint8_t *mem = a->scratch(&bytes), *raw = mem;
+  mic_t *m = (mic_t *)(void *)(raw + MIC_RINGS);
+  int16_t *pcm = (int16_t *)(void *)(m + 1);
+  uint16_t saved[5];
+  unsigned i, n = 0, made = 0, most, k = 0;
+  char line[61];
+  int r = 96;
+  if (bytes < MIC_RINGS + sizeof *m + 2048u) return -2;
+  most = (bytes - MIC_RINGS - (unsigned)sizeof *m) / 2u;
+  if (most > 3000u) most = 3000u;
+#if MP_STOP == 1
+  return 1;
+#endif
+  if (a->rx_hz() != 446000000u || a->key_down() || km_power_switch_off()) return -1;
+  if (a->tx_on(1500)) return -3;
+  a->tx_pa(0);
+#if MP_STOP == 2
+  r = 2; goto out;
+#endif
+  for (i = 0; i < 5; i++) saved[i] = a->fd_read(regs[i]);
+  if (a->fd_write(0x30, MP_30)) { r = -4; goto out; }
+  a->fd_write(0x50, saved[4] | 0x8000u);
+  a->fd_write(0x18, (uint16_t)((saved[0] & 0x07ffu) | MP_PGA << 11));
+  a->fd_write(0x7d, (uint16_t)((saved[1] & ~31u) | MP_7D));
+  a->fd_write(0x34, (uint16_t)((saved[2] & ~15u) | 12u));
+  if (a->fd_write(0x33, saved[3] & ~0x0100u)) { r = -5; goto put; }
+  a->delay_us(600000);
+#if MP_STOP == 3
+  r = 3; goto put;
+#endif
+  if (mic_start(m, raw, clocks)) { r = -6; goto put; }
+  {
+#if MP_STOP == 4
+    mic_stop(clocks); r = 4; goto put;
+#endif
+    uint16_t due = (uint16_t)(MIC_TIM() + SLOT);
+    unsigned slot = 0;
+
+    while (n + MP_OUT <= most) {
+      uint32_t end;
+      uint16_t late;
+      while ((int16_t)(MIC_TIM() - due) < 0) {
+        mic_pump(m, raw, 1);
+        
+      }
+      end = mic_total(m, MIC_RAW - MIC_CNDTR());
+      late = (uint16_t)(MIC_TIM() - due);
+      end -= (late * 5700u) >> 14;              /* about 5.7 samples a microsecond */
+      while (m->got < end) mic_pump(m, raw, 1);
+      if (slot++ < 2) m->at = end, m->gi = end / MIC_GROUP, m->cum = 0;
+      else {
+        mic_slot(m, end, pcm + n, MP_OUT, 65536u / MP_OUT);
+        if (slot > 100) n += MP_OUT;            /* let the offset filter settle */
+      }
+      due = (uint16_t)(due + SLOT);
+    }
+    k = m->worst | m->lag << 16, made = n;
+    n = (unsigned)(m->at >> 6);
+  }
+  mic_stop(clocks);
+put:
+  for (i = 5; i > 0; i--) a->fd_write(regs[i - 1], saved[i - 1]);
+  a->fd_write(0x30, 0xc1fau);
+out:
+  a->tx_off();
+  if (r == 96) {
+    static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const uint8_t *p = (const uint8_t *)(const void *)pcm;
+    unsigned len = made * 2u, j;
+    uint32_t v[3];
+    v[0] = k, v[1] = n, v[2] = (uint32_t)saved[0] << 16 | saved[1];
+    for (j = 0, i = 0; j < 3; j++)
+      for (k = 0; k < 8; k++) line[i++] = "0123456789abcdef"[v[j] >> (28 - 4 * k) & 15];
+    line[i] = 0;
+    a->say(line);
+    for (i = 0; i < len; i += 45) {
+      for (j = 0, k = 0; j < 45 && i + j < len; j += 3) {
+        uint32_t w = (uint32_t)p[i + j] << 16 | (i + j + 1 < len ? (uint32_t)p[i + j + 1] << 8 : 0) | (i + j + 2 < len ? p[i + j + 2] : 0);
+        line[k++] = b64[w >> 18], line[k++] = b64[w >> 12 & 63], line[k++] = b64[w >> 6 & 63], line[k++] = b64[w & 63];
+      }
+      line[k] = 0;
+      a->say(line);
+    }
+  }
+  return r;
+}
