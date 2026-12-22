@@ -25,15 +25,19 @@ RING = 320                       # the firmware's UART receive ring
 LEAD_US = 500_000                # R36_LEAD_MS
 CALL_US = {"fd_write": 25, "fd_read": 25, "serial_read": 4, "key_poll": 6, "tx_pa": 30,
            "tx_on": 30_000}      # assumed costs, not measured ones; 2 us for the rest
+ARENA = 11776
+DMA_HZ = 5.49e6
+REGS = {0x33: 0x9000, 0x34: 0x5555, 0x43: 0x3028, 0x73: 0x4681}
 build = functools.cache(k6mod.build)
 
 
 class Radio:
     """The module API with a clock. host(bytes) -> bytes is the computer at the other end;
-    press is [(from us, to us, 'M' or 'X')]."""
+    press is [(from us, to us, 'M' or 'X')]. air: what the DMA reads from PB1 from the moment
+    it starts, a byte each 1/DMA_HZ s; then noise, or air again after it (loop)."""
 
-    def __init__(self, name, level, host=None, room=5500, rssi=RAW_IDLE, hz=145_500_000,
-                 settings=bytes(212), press=(), dead_us=None):
+    def __init__(self, name, level, host=None, room=None, rssi=RAW_IDLE, hz=145_500_000,
+                 settings=bytes(212), press=(), dead_us=None, air=None, look_us=20):
         u = pytest.importorskip("unicorn")
         from unicorn import arm_const as A
         self.A = A
@@ -49,6 +53,8 @@ class Radio:
         self.mu.mem_write(api, struct.pack("<HH", 1, level) + b"".join(
             struct.pack("<I", self.stubs + 16 * i | 1) for i in range(len(API_NAMES))))
         self.mu.mem_write(self.stop, b"\x00\xbf" * 8)
+        # what an 11,776-byte arena leaves: the host keeps 1040 for its LCD stack
+        room = room or ARENA - 1040 - 24 - len(code)
         self.scratch, self.room, self.sp0 = ram + 0x40000, room, ram + 0xF000
         self.mu.mem_write(self.sp0 - 2048, b"\xa5" * 2048)
         self.mu.mem_write(self.scratch, b"\xa5" * 0x4000)
@@ -59,6 +65,11 @@ class Radio:
         self.ring, self.lost = bytearray(), 0
         self.fd, self.log, self.said, self.lcd = [], [], [], {}
         self.keyed = False
+        self.air = np.random.default_rng(1).integers(0, 2, 1 << 20, np.uint8) * 2 if air is None else air
+        self.dma, self.ahb, self.regs = {}, 0x14, dict(REGS)
+        self.dma_us = self.dma_at = self.dma_ring = 0
+        self.look_us, self.tunes, self.pb1 = look_us, [], 0
+        self.mu.mmio_map(0x40020000, 0x2000, self._dma_r, None, self._dma_w, None)
         self.mu.mmio_map(0x40001000, 0x1000, self._tim_r, None, self._tim_w, None)
         self.mu.mmio_map(0x48000000, 0x2000, self._gpio_r, None, self._gpio_w, None)
         self.mu.hook_add(u.UC_HOOK_CODE, self._stub, begin=self.stubs,
@@ -96,6 +107,35 @@ class Radio:
             self.tim0 = self.us
         assert off != 0x28 or val == 95
 
+    def _dma_r(self, uc, off, size, _):
+        """CNDTR: puts in the ring what the DMA has read by now"""
+        if off == 0x1014:
+            return self.ahb
+        if off == 0x08:
+            return self.dma.get(8, 0)
+        assert off == 0x0C and self.dma.get(8, 0) & 1
+        self.us += self.look_us
+        n, ring = self.dma[0x0C], self.dma[0x14]
+        to = int((self.us - self.dma_us) * DMA_HZ / 1e6)
+        at = max(self.dma_at, to - n)
+        data = np.take(self.air, np.arange(at, to), mode="wrap").tobytes()
+        k = min(len(data), n - at % n)
+        uc.mem_write(ring + at % n, data[:k])
+        uc.mem_write(ring, data[k:])
+        self.dma_at = to
+        return n - to % n
+
+    def _dma_w(self, uc, off, size, val, _):
+        if off == 0x1014:
+            self.ahb = val
+            return
+        assert self.ahb & 1
+        self.dma[off] = val
+        if off == 8 and val & 1:
+            assert val == 0x30A1 and self.dma[0x10] == 0x48000410 and self.regs[0x34] & 15 == 13
+            assert self.scratch <= self.dma[0x14] < self.scratch + self.room - self.dma[0x0C]
+            self.dma_us, self.dma_at = self.us, 0
+
     def _gpio_w(self, uc, off, size, val, _):
         if off == 0x418:
             self.row = None
@@ -105,7 +145,7 @@ class Radio:
     def _gpio_r(self, uc, off, size, _):
         """columns read high but for the held key's: M and X are on the row of PB11"""
         held = self.key() if self.row == 1 << 11 else None
-        return {0x810: 0x4000 if held == "M" else 0x6000,
+        return {0x400: self.pb1, 0x810: 0x4000 if held == "M" else 0x6000,
                 0x1410: 0 if held == "X" else 1 << 6, 0x410: 1 << 14}.get(off, 0)
 
     def _stub(self, uc, addr, size, _):
@@ -118,10 +158,16 @@ class Radio:
         if self.keyed and self.dead_us and self.us > self.dead_us:
             self.keyed = False
         if name == "fd_write":
-            self.fd.append((r0, r1, self.us))
+            assert r0 not in (0x30, 0x36, 0x37)
+            if r0 in self.regs:
+                self.regs[r0] = r1
+            else:
+                self.fd.append((r0, r1, self.us))
         elif name == "fd_read":
-            assert r0 == 0x67
-            ret = self.rssi
+            ret = self.rssi if r0 == 0x67 else self.regs[r0]
+        elif name == "tune":
+            self.us += 30_000
+            self.tunes.append((r0, r1))
         elif name == "serial_read":
             self._uart()
             ret = self.ring.pop(0) if self.ring else -1
@@ -131,6 +177,7 @@ class Radio:
             if self.host:
                 self.send(self.host(out) or b"")
         elif name == "tx_on":
+            assert not self.dma.get(8) and self.regs == REGS
             self.keyed = True
             self.log.append(("tx_on", self.us, r0))
         elif name == "tx_off":
@@ -162,7 +209,8 @@ class Radio:
 
     def run(self):
         self.mu.emu_start(self.pc, self.stop)
-        assert not self.keyed
+        assert not self.keyed and not self.dma.get(8) and self.ahb == 0x14
+        assert self.regs == REGS and (not self.tunes or self.tunes[-1] == (self.hz, 1))
         r = self.mu.reg_read(self.A.UC_ARM_REG_R0)
         return r - (1 << 32) if r >> 31 else r
 
@@ -250,7 +298,7 @@ def test_sizes():
     for name, level in (("fluxtnc", 14), ("sstvid", 15)):
         src = os.path.join(MOD, name + ".c")
         assert k6mod.source_level(src) == level
-        assert len(build(src)[0]) <= 4096            # a live install takes up to 7168
+        assert len(build(src)[0]) <= 7168            # the most a live install takes
 
 
 @need_clang
@@ -269,6 +317,7 @@ def test_picture_over_kiss_arrives_whole():
     modes = [tnc.parse_mode_reply(r) for r in host.replies if r["op"] == tnc.LIST]
     assert [m and (m["id"], m["name"], m["max_payload"]) for m in modes] == [
         (1, "APRS-1200", 75), (2, "ROBOT-36", 481), None]
+    assert modes[1]["packet_tx"] and modes[1]["packet_rx"] and not modes[0]["packet_rx"]
 
 
 @need_clang
@@ -286,7 +335,7 @@ def test_one_damaged_row_goes_gray_and_the_rest_is_right():
 def test_host_gone_keys_down_soon():
     _, radio, _ = send(quit_at=20, press=[(20e6, 20.2e6, "X")])
     on, off = radio.log
-    assert (off[1] - on[1]) / 1e6 < 0.5 + 0.91 + 0.15 * (20 + 7 + 4 + 2)
+    assert (off[1] - on[1]) / 1e6 < 0.5 + 0.91 + 0.15 * (20 + 6 + 4 + 2)
 
 
 @need_clang
@@ -311,7 +360,7 @@ def test_never_keys_on_a_busy_channel_or_outside_the_bands(kw):
 
 @need_clang
 def test_not_offered_without_the_memory():
-    host, radio, _ = send(room=4000, press=[(3e6, 3.2e6, "X")])
+    host, radio, _ = send(room=3500, press=[(3e6, 3.2e6, "X")])
     assert [r["status"] for r in host.replies if r["op"] == tnc.SET] == [2]
     assert radio.log == []
 

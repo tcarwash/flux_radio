@@ -2,7 +2,8 @@
 
 prepare() fits any picture to 320x240 and puts the callsign on it, card() draws a plain
 callsign card, encode() turns either into the 240 rows the radio sends, and Sender holds the
-flow control: bytes from the radio in, bytes for the radio out, no I/O of its own.
+flow control: bytes from the radio in, bytes for the radio out, no I/O of its own. Receiver
+collects the rows of pictures the radio hears, and decode() makes one a picture again.
 SPDX-License-Identifier: MIT"""
 from __future__ import annotations
 
@@ -14,8 +15,9 @@ MODE_ROBOT36 = 2
 SSTV = 0x07                      # Flux command of the radio's progress reports
 WIDTH, HEIGHT = 320, 240
 STRIDE = WIDTH + WIDTH // 2
-AHEAD = 7                        # rows the radio takes from the next one it reports on
+AHEAD = 6                        # rows the radio takes from the next one it reports on
 SENDING, SENT, STOPPED = 1, 2, 3
+HEARING, HEARD, LOST = 4, 5, 6
 
 
 def callsign(text):
@@ -79,6 +81,54 @@ def encode(image):
             for r in range(HEIGHT)]
 
 
+def decode(rows):
+    """{row number: 320 Y and 160 chroma} as a 320x240 picture; lines not heard are black"""
+    from PIL import Image
+    y, half = bytearray(WIDTH * HEIGHT), WIDTH // 2
+    color = [bytearray(b"\x80" * (half * HEIGHT // 2)) for _ in range(2)]
+    for r, row in rows.items():
+        if not 0 <= r < HEIGHT or len(row) != STRIDE:
+            raise ValueError("invalid SSTV row")
+        y[r * WIDTH:(r + 1) * WIDTH] = row[:WIDTH]
+        # the outer color samples are blurred with the sync and the porch beside them
+        c = row[WIDTH + 1:WIDTH + 2] + row[WIDTH + 1:-1] + row[-2:-1]
+        color[r & 1][(r >> 1) * half:((r >> 1) + 1) * half] = c
+    cr, cb = (Image.frombytes("L", (half, HEIGHT // 2), bytes(c)).resize((WIDTH, HEIGHT), Image.BILINEAR)
+              for c in color)
+    return Image.merge("YCbCr", (Image.frombytes("L", (WIDTH, HEIGHT), bytes(y)), cb, cr)).convert("RGB")
+
+
+class Receiver:
+    """Everything the radio says goes to feed(), which returns the pictures that ended with
+    it: a list of (rows for decode(), whether the signal lasted to the last line, lines
+    without a sync). line is the number of lines of a picture under way, else None."""
+
+    def __init__(self):
+        self.rows, self.line = {}, None
+        self.decoder = KISSDecoder()
+
+    def feed(self, data):
+        done = []
+        for frame in self.decoder.feed(data):
+            if frame[0] == 0 and len(frame) == 2 + STRIDE and frame[1] < HEIGHT:
+                if self.line is not None:
+                    self.rows[frame[1]] = frame[2:]
+                    self.line = frame[1] + 1
+                continue
+            reply = decode_control(frame)
+            if reply is None or reply["op"] != SSTV or len(reply["payload"]) != 3:
+                continue
+            state, good, missed = reply["payload"]
+            if state == HEARING:
+                self.rows, self.line = {}, 0
+            elif state in (HEARD, LOST) and self.line is not None:
+                rows = {r: row for r, row in self.rows.items() if r < good}
+                self.rows, self.line = {}, None
+                if rows:
+                    done.append((rows, state == HEARD, missed))
+        return done
+
+
 class Sender:
     """One picture. Write start(), then feed() everything the radio says and write what it
     returns, until done. Raises ProtocolError if the radio refuses or stops."""
@@ -99,14 +149,18 @@ class Sender:
     def feed(self, data):
         out = b""
         for frame in self.decoder.feed(data):
+            if frame[0] == 0:
+                raise ProtocolError("not sent: the radio is receiving a picture")
             reply = decode_control(frame)
             if reply is None:
                 continue
             if reply["op"] == 0:
-                why = {4: "channel busy or not a TX band", 7: "radio refused to transmit"}
+                why = {4: "channel busy, or not a TX band", 7: "radio refused to transmit"}
                 raise ProtocolError("not sent: " + why.get(reply["status"], f"error {reply['status']}"))
             if reply["op"] != SSTV or reply["status"] != OK or len(reply["payload"]) != 3:
                 continue
+            if reply["payload"][0] >= HEARING:
+                continue                 # about a picture it heard
             state, self.next, self.missed = reply["payload"]
             if state == STOPPED:
                 raise ProtocolError(f"stopped at line {self.next} of {HEIGHT}")

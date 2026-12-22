@@ -425,7 +425,7 @@
     },
     "flux-tnc": {
       "title": "Flux KISS TNC",
-      "summary": "Versioned KISS mode-control interface with bounded APRS-1200 AX.25 TX and Robot 36 color SSTV pictures sent from the computer. Exclusive programming UART. Additional installed modem packet adapters and native APRS receive are not yet implemented; radio RF validation pending.",
+      "summary": "Versioned KISS mode-control interface with bounded APRS-1200 AX.25 TX and Robot 36 color SSTV pictures sent from the computer and received to it. Exclusive programming UART. Additional installed modem packet adapters and native APRS receive are not yet implemented; radio RF validation pending.",
       "status": "experimental",
       "required_packs": [
         "data"

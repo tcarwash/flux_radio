@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 import json
+from pathlib import Path
 import selectors
 import socket
 import sys
@@ -237,6 +238,22 @@ def send_picture(s, rows, *, progress=None):
     return sender.missed
 
 
+def receive_pictures(s, *, progress=None):
+    """Select ROBOT-36 and yield each picture heard, as k6_sstv.Receiver.feed gives them.
+    Never transmits; runs until the caller stops."""
+    from k6_sstv import MODE_ROBOT36, Receiver
+    set_mode(s, MODE_ROBOT36)
+    caps = request(s, CAPS)[0]["payload"]
+    if len(caps) != 4 or not int.from_bytes(caps[:2], "little"):
+        raise ProtocolError("this radio or FLUX TNC version can't receive ROBOT-36")
+    receiver = Receiver()
+    while True:
+        done = receiver.feed(s.read(max(1, s.in_waiting)))
+        if progress and receiver.line is not None:
+            progress(receiver.line)
+        yield from done
+
+
 def serve(s, *, host="127.0.0.1", tcp_port=8001, stop_after=None):
     """Bounded one-client KISS TCP to cable bridge. No queue, no redial, no broadcast."""
     if not 0 < tcp_port < 65536:
@@ -328,6 +345,10 @@ def cli(argv=None):
     p.add_argument("--stretch", action="store_true", help="fill the frame, ignoring aspect")
     p.add_argument("--preview", metavar="PNG",
                    help="write what would be sent and stop: no radio, no transmission")
+    p = sub.add_parser("sstv-receive", help="save Robot 36 pictures as the radio hears them "
+                       "(never transmits; Ctrl+C to stop)")
+    p.add_argument("--out", default=".", metavar="DIR", help="where the PNG files go")
+    p.add_argument("--count", type=int, help="stop after this many")
     p = sub.add_parser("serve", help="bridge serial KISS to one KISS TCP client")
     p.add_argument("--listen", default="127.0.0.1")
     p.add_argument("--tcp-port", type=int, default=8001)
@@ -360,6 +381,23 @@ def cli(argv=None):
                     f"\rLine {n} of {of}", end="", file=sys.stderr, flush=True))
                 print(file=sys.stderr)
                 print("Picture sent" + (f", {missed} lines gray" if missed else ""))
+                return 0
+            if args.command == "sstv-receive":
+                from k6_sstv import HEIGHT, decode
+                out = Path(args.out)
+                out.mkdir(parents=True, exist_ok=True)
+                print("Listening for Robot 36 on the radio's frequency", file=sys.stderr, flush=True)
+                heard = 0
+                for rows, whole, missed in receive_pictures(s, progress=lambda n: print(
+                        f"\rLine {n} of {HEIGHT}", end="", file=sys.stderr, flush=True)):
+                    path = out / time.strftime("sstv-%Y%m%d-%H%M%S.png")
+                    decode(rows).save(path)
+                    print(file=sys.stderr)
+                    print(f"{path}" + ("" if whole else f" (signal lost after {len(rows)} lines)")
+                          + (f", {missed} weak lines" if whole and missed else ""), flush=True)
+                    heard += 1
+                    if args.count and heard >= args.count:
+                        break
                 return 0
             if args.command == "modes":
                 modes = list_modes(s)
@@ -402,6 +440,11 @@ def cli(argv=None):
                               "inspect radio before starting live serial",
                               file=sys.stderr)
                 return 0
+    except KeyboardInterrupt:
+        if args.command != "sstv-receive":
+            raise
+        print(file=sys.stderr)
+        return 0
     except (RuntimeError, ProtocolError, OSError, TimeoutError) as exc:
         print(f"Flux KISS: {exc}", file=sys.stderr)
         return 2

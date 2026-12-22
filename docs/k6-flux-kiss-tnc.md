@@ -32,7 +32,7 @@ ports/commands are ignored and never key.
 | LIST | none | one frame PER mode: `mode_id u16le, flags u8, max_payload u16le, name_len u8, ASCII<=12`; then terminator `mode_id=0xFFFF` with zero fields |
 | GET | none | selected mode id `u16le` (0 = none) |
 | SET | mode id `u16le` | selected mode id `u16le` (selection only, never transmits) |
-| CAPS | none | `max_rx u16le, max_tx u16le` (rx is 0: no native receive) |
+| CAPS | none | `max_rx u16le, max_tx u16le` (max_rx is 0 except in mode 2) |
 | STATUS | none | `tx_success u16le, tx_fail u16le` (saturating) |
 
 Mode 2 is ROBOT-36 SSTV, see [k6-kiss-multimode.md](k6-kiss-multimode.md). Mode 1 is APRS 1200 DATA, flags `0x01` (TX only; no `0x02` RX bit without a

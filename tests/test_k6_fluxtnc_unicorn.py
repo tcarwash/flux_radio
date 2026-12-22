@@ -143,7 +143,8 @@ class Emu:
     def __init__(self, code, entry, level=14, rx_chunks=(), hz=144390000,
                  rssi=(RAW_IDLE,), tx_refuse=False, afsk_rc=0, afsk_none=False,
                  kiss_refuse=False, power_off=False, providers=None,
-                 providers_rc=0, room=4096, grace=5, trickle=None):
+                 providers_rc=0, room=3000,  # too little for mode 2: test_k6_sstv.py
+                 grace=5, trickle=None):
         u = pytest.importorskip("unicorn")
         from unicorn import arm_const as A
         self.A = A
@@ -340,11 +341,11 @@ def build_registry():
 def test_build_pic_and_size(build_plain):
     code, entry = build_plain
     assert entry % 2 == 0
-    assert 200 < len(code) <= 4096  # room in the module arena
+    assert 200 < len(code) <= 7168  # the most a live install takes
     assert k6mod.source_level(TNC) == 14
     assert k6mod.module_name(code) == "FLUX TNC"
     img = k6mod.image(code, entry, 4242, bytes(range(16)), level=14)
-    assert len(k6mod.packets(img, 7, 128)) <= 33
+    assert len(k6mod.packets(img, 7, 128)) <= 60
 
 
 def set_req(mode):
