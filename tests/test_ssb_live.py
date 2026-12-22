@@ -188,3 +188,100 @@ def test_hiss_suppression(tmp_path):
     cut = 10 * np.log10(band(hiss) / band(less(hiss)))
     print('hiss cut %.1f dB' % cut)
     assert 10 < cut < 15.5
+
+
+def test_gate_dt_compensation(tmp_path):
+    """gate_take normalizes late and jittered timer intervals so comparator DC does not click"""
+    (tmp_path / 'gate.c').write_text(
+        '#define SSB_LIVE_HOST\n#define GT_STEP 6000u\n#define GT_GAIN 7\n#include "ssb_live_gate.h"\n'
+        'void run(const uint16_t *t, const uint16_t *a, unsigned n, int16_t *out) {\n'
+        '  static gate_mic_t g; gate_mic_t z = {0}; g = z;\n'
+        '  g.last.t = t[0], g.last.a = a[0], g.next = (uint16_t)(t[0] + GT_STEP);\n'
+        '  for (unsigned i = 1; i < n; i++) {\n'
+        '    gate_t now = {t[i], a[i]}; gate_take(&g, now);\n'
+        '    out[i - 1] = g.out[(g.n - 1u) & (GT_RING - 1u)];\n  }\n}\n')
+    subprocess.run(['cc', '-O2', '-Wall', '-Wextra', '-Werror', '-fsanitize=undefined', '-fno-sanitize-recover',
+                    '-shared', '-fPIC', '-I' + str(ROOT / 'c/k6/mod'), str(tmp_path / 'gate.c'),
+                    '-o', str(tmp_path / 'gate.so')], check=True)
+    lib = ctypes.CDLL(str(tmp_path / 'gate.so'))
+
+    def run_stream(dt_seq, dc_frac=0.02, tone_amp=0.0):
+        t_acc = np.r_[0.0, np.cumsum(dt_seq)]
+        # Exact continuous-time integral of (1 + dc_frac + tone_amp * sin(2*pi*1000*t/96e6)) / 2
+        if tone_amp:
+            w = 2 * np.pi * 1000.0 / 96e6
+            a_acc = 0.5 * ((1.0 + dc_frac) * t_acc - tone_amp / w * (np.cos(w * t_acc) - 1.0))
+        else:
+            a_acc = 0.5 * (1.0 + dc_frac) * t_acc
+        t16 = np.ascontiguousarray(np.round(t_acc).astype(np.int64) & 0xFFFF, np.uint16)
+        a16 = np.ascontiguousarray(np.round(a_acc).astype(np.int64) & 0xFFFF, np.uint16)
+        out = np.zeros(len(dt_seq), np.int16)
+        lib.run(t16.ctypes.data_as(ctypes.c_void_p), a16.ctypes.data_as(ctypes.c_void_p),
+                len(t16), out.ctypes.data_as(ctypes.c_void_p))
+        return out.astype(float)
+
+    # Pure +2% comparator DC offset with +-40-clock jitter and periodic 95 us (10038-clock) stalls
+    rng = np.random.default_rng(7)
+    dts = []
+    for i in range(6000):
+        if i >= 3500 and i % 256 == 1:
+            dts.extend([16038, 300, 1962, 7962])
+        else:
+            dts.append(6000 + int(rng.integers(-40, 41)))
+    y_dc = run_stream(np.array(dts[:6000], dtype=float), dc_frac=0.02, tone_amp=0.0)
+    assert np.abs(y_dc[3500:]).max() < 20
+
+    # 1 kHz tone + +2% DC offset on a fixed 6000-clock grid with +-30-clock jitter and +200-clock late polls
+    jitter = rng.integers(-30, 31, 6001)
+    jitter[0] = 0
+    jitter[3600::256] = 200
+    t_grid = np.arange(6001, dtype=float) * 6000.0 + jitter
+    y_tone = run_stream(np.diff(t_grid), dc_frac=0.02, tone_amp=0.08)[3500:]
+    k = np.exp(2j * np.pi * 1000 * np.arange(len(y_tone)) / FS)
+    A = np.stack([k.real, k.imag, np.ones(len(y_tone))], 1)
+    err = y_tone - A @ np.linalg.lstsq(A, y_tone, rcond=None)[0]
+    snr = 10 * np.log10(np.var(y_tone - err) / np.var(err))
+    print('gate jittered tone SNR %.1f dB' % snr)
+    assert snr > 48
+
+
+def test_hiss_suppression_blue_cap(tmp_path):
+    """default tilted DN_MOST tracks blue comparator noise in 2-3 kHz without suppressing a steady low tone"""
+    (tmp_path / 't.h').write_text(tab.tables('4829')[1])
+    (tmp_path / 'dn_def.c').write_text(
+        '#include "t.h"\n#include "ssb_live_dsp.h"\n#include "ssb_live_dn.h"\n'
+        'void run(int16_t *x, unsigned n) { static dn_t d; dn_init(&d);\n'
+        '  for (unsigned i = 0; i + DN_K <= n; i += DN_K) dn_step(&d, x + i); }\n')
+    subprocess.run(['cc', '-O2', '-Wall', '-Wno-unused-function', '-Werror', '-fsanitize=undefined', '-fno-sanitize-recover',
+                    '-shared', '-fPIC', '-I' + str(ROOT / 'c/k6/mod'), str(tmp_path / 'dn_def.c'),
+                    '-o', str(tmp_path / 'dn_def.so')], check=True)
+    lib = ctypes.CDLL(str(tmp_path / 'dn_def.so'))
+
+    def run(x):
+        y = np.ascontiguousarray(np.round(x), np.int16).copy()
+        lib.run(y.ctypes.data_as(ctypes.c_void_p), len(y))
+        return y.astype(float)
+
+    # Blue-tilted noise (+4 dB across 200..3000 Hz, std=95 matching 16 kHz comparator silence)
+    n = FS * 8
+    f = np.fft.rfftfreq(n, 1 / FS)
+    tilt = 10 ** (np.clip((f - 200.0) / 2800.0, 0.0, 1.0) * 4.0 / 20.0)
+    wn = np.fft.rfft(np.random.default_rng(3).normal(0, 1, n))
+    blue = np.fft.irfft(wn * tilt, n)
+    blue = blue / blue.std() * 95.0
+    out = run(blue)
+    f4 = np.fft.rfftfreq(FS * 4, 1 / FS)
+    P_in = np.abs(np.fft.rfft(blue[-FS * 4:])) ** 2
+    P_out = np.abs(np.fft.rfft(out[-FS * 4:])) ** 2
+    lo_cut = 10 * np.log10(P_in[(f4 > 300) & (f4 < 1000)].sum() / P_out[(f4 > 300) & (f4 < 1000)].sum())
+    hi_cut = 10 * np.log10(P_in[(f4 > 2000) & (f4 < 2800)].sum() / P_out[(f4 > 2000) & (f4 < 2800)].sum())
+    print('blue cap cut: lo=%.1f dB, hi=%.1f dB' % (lo_cut, hi_cut))
+    assert lo_cut > 7.5 and hi_cut > 7.5
+
+    # Steady 400 Hz tone well above DN_MOST must not be tracked as noise even after 4 s
+    t = np.arange(FS * 5) / FS
+    tone = 4000.0 * np.sin(2 * np.pi * 400.0 * t)
+    tone_out = run(tone)
+    loss_db = 10 * np.log10(np.var(tone[-FS:]) / np.var(tone_out[-FS:]))
+    print('steady 400 Hz tone loss %.2f dB' % loss_db)
+    assert abs(loss_db) < 0.5

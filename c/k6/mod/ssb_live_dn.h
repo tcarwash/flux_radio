@@ -11,8 +11,10 @@
 #define DN_FLOOR (-10 * 256)     /* most a band is turned down, Q8 dB */
 #endif
 #ifndef DN_MOST
-#define DN_MOST (52 * 256)       /* noise is never taken to be above this, Q8 dB, so speech is not taken for it: 1 dB
-                                  * over the modelled mic hiss. Measure the radio's own before trusting it. */
+#define DN_MOST (50 * 256)       /* low-band noise ceiling (188 Hz), Q8 dB, so held vowels are not taken for noise */
+#endif
+#ifndef DN_TILT
+#define DN_TILT 28               /* Q8 dB per 62.5 Hz band (~+4.9 dB to 3 kHz) matching the comparator's blue noise */
 #endif
 #ifndef DN_BIAS
 #define DN_BIAS 922              /* noise power above the smoothed minimum, Q8 dB; fits white noise */
@@ -143,7 +145,10 @@ static void dn_band(dn_t *d, uint32_t k) {
   g = dn_level(d->mag[b]);
   if (g < d->low[b]) d->low[b] = (int16_t)g;
   noise = (d->low[b] < d->was[b] ? d->low[b] : d->was[b]) + DN_BIAS;
-  if (noise > DN_MOST) noise = DN_MOST;
+  {
+    int32_t cap = (int32_t)DN_MOST + (int32_t)b * DN_TILT;
+    if (noise > cap) noise = cap;
+  }
   post = dn_level(u) - noise;
   if (post > DN_TOP) post = DN_TOP;
   SL_POLL(d->mic);

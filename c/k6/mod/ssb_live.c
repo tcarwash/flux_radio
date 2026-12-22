@@ -81,6 +81,22 @@ static char *hex(char *p, uint32_t v, unsigned digits) {
   return p;
 }
 
+/* All five keypad rows low at once (~3 us), read the four columns (PC13, PC14, PF6, PB14;
+ * side keys read low with no row driven), and restore the rows idle high. Matches Aura's
+ * non-lean mod_key_poll() without key_down()'s 95 us six-row scan (even on lean lab images). */
+static int fast_key_down(void) {
+  uint16_t t0;
+  int down;
+  GT(0x48000428u) = 0x0E11u;                       /* GPIOB BRR: PB0, PB4, PB9, PB10, PB11 low */
+  t0 = gate_now();
+  while ((uint16_t)(gate_now() - t0) < 300u) {}    /* ~3.1 us settle at 96 MHz */
+  down = ((GT(0x48000810u) & 0x6000u) != 0x6000u) ||
+         !(GT(0x48001410u) & (1u << 6)) ||
+         !(GT(0x48000410u) & (1u << 14));
+  GT(0x48000418u) = 0x0E11u;                       /* GPIOB BSRR: rows idle high */
+  return down;
+}
+
 /* TIM17 as a free 16 MHz clock beside the mic's timers. */
 static int clocks_on(live_t *v) {
   if ((GT(GT_RCC + 0x18) & 1u << 18) || gate_start(&v->was)) return -1;
@@ -138,8 +154,8 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     over = (uint16_t)(TICKS() - due);
     if (over > busy) busy = over;
 #endif
-    /* Reading the keypad takes 95 us and makes one mic sample late, so do that only now and then. */
-    if (km_power_switch_off() || ((i & 255u) == 1u && a->key_down())) return -7;
+    /* Fast all-rows-low key check (~3.5 us); poll the mic first so a due sample is never delayed. */
+    if (km_power_switch_off() || ((i & 63u) == 1u && (gate_poll(m), fast_key_down()))) return -7;
   }
   stats[0] = busy, stats[1] = late, stats[2] = m->worst, stats[3] = (uint32_t)v->dsp.peak >> 8;
   return 96;

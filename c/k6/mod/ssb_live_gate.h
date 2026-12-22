@@ -28,6 +28,12 @@
 typedef struct { uint32_t apb1, apb2, mode, pull; } gate_saved_t;
 typedef struct { uint16_t t, a; } gate_t;
 
+/* the stream's sum between two reads, in half clocks: plus or minus the time when it is all ones or zeros */
+static inline int32_t gate_sum(gate_t from, gate_t to) {
+  return 2 * (int32_t)(uint16_t)(to.a - from.a) - (int32_t)(uint16_t)(to.t - from.t);
+}
+
+#ifndef SSB_LIVE_HOST
 static inline gate_t gate_read(void) {
   volatile uint32_t *t = &GT(GT_TIME + 0x24), *a = &GT(GT_CNTR + 0x24);
   uint32_t m, x, y;
@@ -36,10 +42,6 @@ static inline gate_t gate_read(void) {
                  : "=&l"(m), "=&l"(x), "=&l"(y) : "l"(t), "l"(a) : "memory");
   r.t = (uint16_t)x, r.a = (uint16_t)y;
   return r;
-}
-/* the stream's sum between two reads, in half clocks: plus or minus the time when it is all ones or zeros */
-static inline int32_t gate_sum(gate_t from, gate_t to) {
-  return 2 * (int32_t)(uint16_t)(to.a - from.a) - (int32_t)(uint16_t)(to.t - from.t);
 }
 
 static void gate_stop(const gate_saved_t *s) {
@@ -65,6 +67,7 @@ static int gate_start(gate_saved_t *s) {
   GT(GT_TIME) = 1, GT(GT_CNTR) = 1;
   return 0;
 }
+#endif
 
 #ifdef GT_STEP
 /* The transmitter's side: a sample every GT_STEP clocks, taken by whoever calls gate_poll() last before it
@@ -81,20 +84,53 @@ typedef struct {
   int16_t out[GT_RING];
 } gate_mic_t;
 
+/* Exact unsigned floor(num / den) without __aeabi_uidiv (-nostdlib Thumb-1). */
+static uint32_t gate_udiv(uint32_t num, uint32_t den) {
+  uint32_t q = 0, bit = 1;
+  while ((den & 0x80000000u) == 0 && den < num) den <<= 1, bit <<= 1;
+  while (bit) {
+    if (num >= den) num -= den, q |= bit;
+    den >>= 1, bit >>= 1;
+  }
+  return q;
+}
+
+/* Fold one timer reading into the ring, normalized to GT_STEP clocks so a late sample does not
+ * turn the comparator's DC offset or amplitude into a click. A short catch-up window (< GT_STEP/2)
+ * repeats the previous normalized sample and leaves g->last alone so no bits are dropped or boosted. */
+static inline void gate_take(gate_mic_t *g, gate_t now) {
+  uint16_t dt = (uint16_t)(now.t - g->last.t);
+  g->next = (uint16_t)(g->next + GT_STEP);
+  if (dt < GT_STEP / 2u) {
+    int16_t prev = g->n ? g->out[(g->n - 1u) & (GT_RING - 1u)] : 0;
+    g->out[g->n++ & (GT_RING - 1u)] = prev;
+    return;
+  }
+  int32_t s = gate_sum(g->last, now), e = (int32_t)GT_STEP - (int32_t)dt, x;
+  if (e >= -64 && e <= 64) {
+    int32_t c = (e * (int32_t)(((1u << 24) + GT_STEP / 2u) / GT_STEP)) >> 8;
+    x = s * GT_GAIN;
+    x += (x * c + 32768) >> 16;
+  } else {
+    uint32_t mag = (uint32_t)(s < 0 ? -s : s);
+    uint32_t q = gate_udiv(mag * (uint32_t)(GT_STEP * (uint32_t)GT_GAIN) + (dt >> 1), dt);
+    x = s < 0 ? -(int32_t)q : (int32_t)q;
+  }
+  g->last = now;
+  g->dc += (x * 256 - g->dc) >> 9;
+  x -= g->dc >> 8;
+  g->out[g->n++ & (GT_RING - 1u)] = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+}
+
+#ifndef SSB_LIVE_HOST
 static inline uint16_t gate_now(void) { return (uint16_t)GT(GT_TIME + 0x24); }
 static __attribute__((noinline)) void gate_poll(gate_mic_t *g) {
   int16_t left = (int16_t)(g->next - gate_now());
-  gate_t now;
-  int32_t x;
   if (left > (int16_t)GT_SPIN) return;
   if (left < 0 && (uint16_t)-left > g->worst) g->worst = (uint16_t)-left;
   while ((int16_t)(g->next - gate_now()) > 8) {}
-  now = gate_read();
-  x = gate_sum(g->last, now) * GT_GAIN;
-  g->last = now, g->next = (uint16_t)(g->next + GT_STEP);
-  g->dc += (x * 256 - g->dc) >> 9;
-  x -= g->dc >> 8;
-  g->out[g->n++ & (GT_RING - 1)] = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+  gate_take(g, gate_read());
 }
+#endif
 #endif
 #endif
