@@ -18,7 +18,7 @@ import k6_install
 def make_repo(name, source, output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    aliases = {"aprsapp": "aprs", "aprsbeacon": "aprs-beacon", "aprsgpssync": "aprs-gps-sync", "aprskissrx": "aprs-kiss-rx", "fluxtnc": "flux-tnc", "gw_flux": "gw", "arcade_nim": "arcade-nim"}
+    aliases = {"aprsapp": "aprs", "aprsbeacon": "aprs-beacon", "aprsgpssync": "aprs-gps-sync", "aprskissrx": "aprs-kiss-rx", "fluxtnc": "flux-tnc", "sstvid": "sstv-id", "gw_flux": "gw", "arcade_nim": "arcade-nim"}
     dest = output / aliases.get(name,name)
     if dest.exists():
         raise FileExistsError(f"{dest} already exists; not overwriting it")
@@ -113,7 +113,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     # Keep the local starter catalog aligned with the current FD6818B Flux host.
     # Other upstream modules can be added when they are ported and validated there.
-    names = ["surf", "vfo", "gw_flux", "arcade_nim", "cardlink", "explore_scan", "aprsapp", "aprsbeacon", "aprsgpssync", "aprskissrx", "fluxtnc", "rflimits", "rffskrx", "rffsktx", "rfbaseb"]
+    names = ["surf", "vfo", "gw_flux", "arcade_nim", "cardlink", "explore_scan", "aprsapp", "aprsbeacon", "aprsgpssync", "aprskissrx", "fluxtnc", "sstvid", "rflimits", "rffskrx", "rffsktx", "rfbaseb"]
     failed = []
     for name in names:
         source = ROOT / "c/k6/mod" / (name + ".c")
