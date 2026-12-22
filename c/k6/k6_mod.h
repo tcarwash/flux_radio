@@ -111,6 +111,10 @@ extern "C" {
 #undef KM_LEVEL
 #define KM_LEVEL 32
 #endif
+#if defined(K6_KEY_IDENTITY) && KM_LEVEL < 33
+#undef KM_LEVEL
+#define KM_LEVEL 33
+#endif
 
 /* API 26 installed-provider record: mode ID u16LE, capability flags,
    name length + 12 name bytes, max packet payload u16LE. Naturally aligned
@@ -436,6 +440,9 @@ typedef struct k6_api {
   int (*workspace_read)(uint32_t off, void *dst, uint32_t n);
   int (*workspace_write)(uint32_t off, const void *src, uint32_t n);
   void (*workspace_close)(void);
+  /* API level 33: v1 id of the physical key held now (order of FLUX_KEY_* in
+     c/common/flux_mod_v1.h), or -1. Present only in builds with the level-33 patch. */
+  int (*key_identity)(void);
 } k6_api_t;
 
 #define KM_SETTINGS_BYTES 212u

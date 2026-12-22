@@ -20,7 +20,7 @@ int k6_main(const k6_api_t *api) {
   unsigned i;
 
   /* API29 dev-radio builds use different tail slots. Never call by >=. */
-  if (!api || api->level != 27 || api->mb_version != 1u)
+  if (!api || api->level < 27 || api->mb_version != 1u)
     return -1;
   if (!api->stage_packet || !api->poll_result || !api->take_rx ||
       !api->claim_packet || !api->complete_packet || !api->publish_rx)

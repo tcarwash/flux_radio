@@ -120,23 +120,31 @@ int flux_uv21_ptt_held(void) {
   return (now - ptt_low_since) >= 400u; /* 400 * 100 us = 40 ms */
 }
 
-__attribute__((noinline)) int flux_uv21_tx_begin(uint32_t hz) {
-  if (!tx_band_allowed(hz)) return 0;
-  if (txdog_active) return 1;
+__attribute__((noinline)) int flux_uv21_tx_begin_bounded(uint32_t hz, uint32_t max_ms) {
+  if (!max_ms || !tx_band_allowed(hz)) return -1;
+  if (txdog_active) return -2;
   bk_tune(hz, 1);
   if (rx_path_get_mode() != 0u) {
     gpio_set(RX_UHF, 0u);
     gpio_set(RX_VHF, 0u);
   }
-  flux_uv21_txdog_arm(TXDOG_MAX_MS);
-  bk_gpio_out(hz >= 300000000u ? 2u : 3u, 1u); /* GPIO2 UHF PA, GPIO3 VHF PA */
-  bk_gpio_out(5u, 1u);                         /* TX LED */
-  bk_write_reg(0x30u, 0xC1FEu);                /* BK4829 TX enable */
-  bk_write_reg(0x36u, 0x6F22u);                /* PA bias + moderate drive */
+  flux_uv21_txdog_arm(max_ms);
+  int uhf = hz >= 300000000u;
+  bk_gpio_out(uhf ? 2u : 3u, 1u); /* GPIO2 UHF PA, GPIO3 VHF PA */
+  bk_gpio_out(5u, 1u);            /* TX LED */
+  bk_write_reg(0x30u, 0x0000u);   /* clean BK4829 state transition */
+  bk_write_reg(0x30u, 0xC1FEu);   /* BK4829 TX enable */
+  bk_write_reg(0x36u, uhf ? 0x6FA2u : 0x6F88u); /* PACTL on (bit 7) + band gain */
   con_puts("flux tx on");
   con_kv_hex("hz", hz, 8);
   con_nl();
-  return 1;
+  return 0;
+}
+
+__attribute__((noinline)) int flux_uv21_tx_begin(uint32_t hz) {
+  if (!tx_band_allowed(hz)) return 0;
+  if (txdog_active) return 1;
+  return flux_uv21_tx_begin_bounded(hz, TXDOG_MAX_MS) == 0 ? 1 : 0;
 }
 
 __attribute__((noinline)) void flux_uv21_tx_end(uint32_t hz) {

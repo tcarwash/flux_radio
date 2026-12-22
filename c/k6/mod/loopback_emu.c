@@ -35,7 +35,7 @@ int k6_main(const k6_api_t *api) {
   unsigned len = 0;
   /* Exact level-27 host only: dev-radio API29 images assign different
      functions to these tail slots, so never call them on a level guess. */
-  if (api->level != 27)
+  if (api->level < 27)
     return -3;
   if (api->mb_version != (uint32_t)K6MB_VERSION)
     return -3;

@@ -11,21 +11,40 @@ def apply(root):
     root = Path(root)
     base = root / "radios/uv21/base"
     surf = base / "surf.c"
-    replace(surf, '#include "hw.h"', '#include "hw.h"\n#include "rf_rx.h"\n#include "flux_panel.h"\n#include "flux_module_ui2.h"\n#include "wdt.h"\nstatic uint8_t status_requested;')
-    # U2M level 2 appends four screen/key callbacks only; keep every
-    # old API-1 byte offset and the ABI/signing format unchanged.
+    replace(surf, '#include "hw.h"', '#include "hw.h"\n#include "rf_rx.h"\n#include "flux_panel.h"\n#include "flux_module_ui2.h"\n#include "flux_module_fsk3.h"\n#include "wdt.h"\nstatic uint8_t status_requested;')
+    # U2M level 2 appends four screen/key callbacks; level 3 appends key identity,
+    # RGB565 row blit, guarded TX + configurable FSK, and KUL2 PXK6 card store.
+    # Every older API-1/API-2 byte offset and the ABI/signing format stay unchanged.
     mod_api = root / "radios/uv21/mod/uv21_mod.h"
-    replace(mod_api, '#define UM_LEVEL 1', '#define UM_LEVEL 2')
+    replace(mod_api, '#define UM_LEVEL 1', '#define UM_LEVEL 3')
     replace(mod_api, '  int (*front_end)(int step);                   /* the receive band switch\'s mode (0 asks) */',
             '  int (*front_end)(int step);                   /* the receive band switch\'s mode (0 asks) */\n'
             '  void (*lcd_text)(unsigned line,const char *value); /* API 2 */\n'
             '  void (*lcd_bar)(unsigned line,uint32_t done,uint32_t total);\n'
             '  int (*lcd_flush)(void);\n'
-            '  int (*key_poll)(void);')
+            '  int (*key_poll)(void);\n'
+            '  int (*key_identity)(void); /* API 3 */\n'
+            '  int (*lcd_rgb565_row)(unsigned x,unsigned y,const uint16_t *px,unsigned w);\n'
+            '  int (*tx_on)(uint32_t max_ms);\n'
+            '  void (*tx_off)(void);\n'
+            '  int (*fsk_configured)(uint32_t op,uint16_t *words,uint32_t n,uint32_t cfg);\n'
+            '  int (*card_count)(void);\n'
+            '  int (*card_read_slot)(unsigned slot,uint8_t *dst,uint32_t cap,uint32_t *out_bytes);\n'
+            '  int (*card_store)(const uint8_t *record,uint32_t bytes);')
+    replace(surf, 'static int mod_fd_write(uint8_t reg, uint16_t v) {\n  bk_write_reg(reg, v);\n  return 0;                               /* (the gate masks; nothing is refused) */\n}',
+            'static int mod_fd_write(uint8_t reg, uint16_t v) {\n'
+            '  if (flux_uv21_txdog_armed()) return -1;\n'
+            '  bk_write_reg(reg, v);\n'
+            '  return 0;\n'
+            '}')
     replace(surf, '                                tune, rx_hz, ms, front_end};',
             '                                tune, rx_hz, ms, front_end,\n'
             '                                flux_uv21_mod_ui_text,flux_uv21_mod_ui_bar,\n'
-            '                                flux_uv21_mod_ui_flush,flux_uv21_mod_key_poll};')
+            '                                flux_uv21_mod_ui_flush,flux_uv21_mod_key_poll,\n'
+            '                                flux_uv21_mod_key_identity,flux_uv21_mod_ui_rgb565_row,\n'
+            '                                flux_uv21_mod_tx_on,flux_uv21_mod_tx_off,\n'
+            '                                flux_uv21_mod_fsk_configured,flux_uv21_mod_card_count,\n'
+            '                                flux_uv21_mod_card_read_slot,flux_uv21_mod_card_store};')
     replace(surf,
             '  uint32_t v = (raw >> 4) & 0xFFu;',
             '  /* Flux owns the factory threshold interpretation. */')
@@ -33,7 +52,7 @@ def apply(root):
             '  return v > t[5] ? 4 : v > t[4] ? 3 : v > t[3] ? 2 : v > t[2] ? 1 : 0;',
             '  return flux_rx_battery_bars(raw, t, 6);')
     replace(surf, 'static void tune(uint32_t hz, int wide) { bk_tune(hz, wide); }',
-            'static void tune(uint32_t hz, int wide) { flux_rf_tune_rx(0,hz,wide ? FLUX_RF_WIDE : FLUX_RF_NARROW); }')
+            'static void tune(uint32_t hz, int wide) { flux_uv21_mod_fsk3_set_hz(hz); flux_rf_tune_rx(0,hz,wide ? FLUX_RF_WIDE : FLUX_RF_NARROW); }')
     replace(surf, 'static uint32_t wake_now(void) { return api_p ? api_p->wake_hz : wake_hz; }', '')
     replace(surf, '''    if (e.key == K_0 && e.kind == KEV_LONG) {          /* the sotto receiver, where the wake is */
       umod_request_sotto(wake_now(), SOTTO_LISTEN_S);
@@ -134,10 +153,14 @@ void uv21_rx_monitor_set(int on) {
 void bk_tune(uint32_t hz, int wide) {''')
     umod = base / "umod.c"
     replace(umod, '#include "base.h"',
-            '#include "base.h"\n#include "flux_module_ui2.h"')
+            '#include "base.h"\n#include "flux_module_ui2.h"\n#include "flux_module_fsk3.h"')
     replace(umod, 'static void run_image(const um_api_t *api, uint32_t off, uint32_t len, uint32_t entry) {',
             'static void run_image(const um_api_t *api, uint32_t off, uint32_t len, uint32_t entry) {\n'
-            '  flux_uv21_mod_ui_reset();')
+            '  flux_uv21_mod_ui_reset();\n'
+            '  flux_uv21_mod_fsk3_set_hz(api->rx_hz());')
+    replace(umod, '  int r = f(api, arena + ram_at, ARENA_BYTES - ram_at);',
+            '  int r = f(api, arena + ram_at, ARENA_BYTES - ram_at);\n'
+            '  flux_uv21_mod_fsk3_cleanup(api->rx_hz());')
     # ISR and foreground poll share one bounded hardware drain. Preserve
     # PRIMASK across foreground polling; error bytes cannot complete reset.
     con=base/"con.c"
@@ -230,7 +253,10 @@ void panel_put(const uint16_t *px, int n) {
             'void panel_end(void);\nvoid ui_capture_begin(void);\nvoid ui_capture_end(void);')
     keys=base/"keys.c"
     replace(keys,'static void cols_idle(void) {',
-            """/* The physical keypad has priority. Queue complete gestures atomically. */
+            """int keys_held_key(void) {
+  return k.stable == NONE ? -1 : (int)k.stable;
+}
+/* The physical keypad has priority. Queue complete gestures atomically. */
 int keys_remote_tap(unsigned key,unsigned hold) {
   if(key>K_AB||k.len||k.stable!=NONE||k.raw_prev!=NONE)return 0;
   if(hold && key!=K_0)return 0;
@@ -239,7 +265,7 @@ int keys_remote_tap(unsigned key,unsigned hold) {
 }
 static void cols_idle(void) {""")
     replace(base/"base.h",'int keys_pop(key_event_t *e);',
-            'int keys_pop(key_event_t *e);\nint keys_remote_tap(unsigned key,unsigned hold);')
+            'int keys_pop(key_event_t *e);\nint keys_held_key(void);\nint keys_remote_tap(unsigned key,unsigned hold);')
     # One existing UART parser; never accept virtual input during upload.
     replace(umod,'  const uint8_t *tok[5] = {0};',
             """  if(n>=2&&line[0]=='u'&&line[1]=='i'){
@@ -375,6 +401,9 @@ static void cols_idle(void) {""")
     s = s[:a] + '''FLUX_WITH_SURF ?= 1
 FLUX_WITH_EXPLORE ?= 1
 UV21_TX_BAND_LOCK ?= 1
+ifdef FLUX_UV21_CONFIG_FSK
+CFLAGS += -DFLUX_UV21_CONFIG_FSK=$(FLUX_UV21_CONFIG_FSK)
+endif
 CFLAGS += -DFLUX_WITH_SURF=$(FLUX_WITH_SURF) -DFLUX_WITH_EXPLORE=$(FLUX_WITH_EXPLORE) -DUV21_TX_BAND_LOCK=$(UV21_TX_BAND_LOCK) -DFLUX_BIND_RX_ONLY -DFLUX_ENABLE_RGB565_THEMES -DMC_STORED_MODULES -DKU_BASE=0x160000u -ffunction-sections -fdata-sections -flto=full
 # Keep EABI libcalls and 64-bit crypto shifts in stable non-LTO objects.
 build/base/k6_mem.o build/base/common_mod_core.o: CFLAGS += -fno-lto
@@ -459,7 +488,7 @@ static uint32_t surf_theme_seen;
     # Force a complete repaint on live theme changes, including HOLD.
     screen.write_text(source)
     from shutil import copyfile
-    for name in ("flux_module_ui2.h", "flux_module_ui2.c"):
+    for name in ("flux_module_ui2.h", "flux_module_ui2.c", "flux_module_fsk3.h", "flux_module_fsk3.c"):
         copyfile(Path(__file__).with_name(name), base / name)
     copyfile(Path(__file__).with_name("flux_theme_uart.h"),
              base / "flux_theme_uart.h")

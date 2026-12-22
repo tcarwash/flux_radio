@@ -88,6 +88,9 @@ def command(argv):
         except (KeyError, ValueError) as exc:
             p.error(str(exc))
         resolved = resolve(json.loads(args.spec.read_text()), args.packs, args.theme, args.tx_profile)
+        if tid == 'k6-fd6818':
+            resolved['target'] = 'fd6818'
+            resolved['cargo_features'] = [f for f in resolved['cargo_features'] if f != 'fd6818b']
         resolved['hardware_target'] = tid
         print(json.dumps(resolved, indent=2))
         return 0

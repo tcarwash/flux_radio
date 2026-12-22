@@ -51,20 +51,28 @@ def crc16(data: bytes) -> int:
     return c
 
 
+def _whiten(raw: bytes) -> bytes:
+    """DC-balanced XOR whitening on wire bytes 1..15 (matching c/k6/card_air.c)."""
+    return raw[:1] + bytes(b ^ (0x55 if i & 1 else 0xAA) for i, b in enumerate(raw[1:], 1))
+
+
 def encode_frame(frame: Frame) -> bytes:
     body=(bytes([MAGIC,frame.kind]) +
           frame.transfer_id.to_bytes(2,"little") +
           frame.sequence.to_bytes(2,"little") + frame.payload)
-    return body+crc16(body).to_bytes(2,"little")
+    return _whiten(body+crc16(body).to_bytes(2,"little"))
 
 
 def decode_frame(wire: bytes) -> Frame:
-    if len(wire)!=FRAME_BYTES or wire[0]!=MAGIC or wire[1] not in (BEGIN,DATA,END,ACK,NAK):
+    if len(wire)!=FRAME_BYTES or wire[0]!=MAGIC:
         raise ValueError("Not a CardLink 16-byte frame")
-    if crc16(wire[:14])!=int.from_bytes(wire[14:16],"little"):
+    plain=_whiten(wire)
+    if plain[1] not in (BEGIN,DATA,END,ACK,NAK):
+        raise ValueError("Not a CardLink 16-byte frame")
+    if crc16(plain[:14])!=int.from_bytes(plain[14:16],"little"):
         raise ValueError("CardLink CRC16 mismatch")
-    return Frame(wire[1],int.from_bytes(wire[2:4],"little"),
-                 int.from_bytes(wire[4:6],"little"),bytes(wire[6:14]))
+    return Frame(plain[1],int.from_bytes(plain[2:4],"little"),
+                 int.from_bytes(plain[4:6],"little"),bytes(plain[6:14]))
 
 
 def _swap_fifo_words(wire: bytes) -> bytes:

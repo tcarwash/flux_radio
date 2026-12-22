@@ -715,6 +715,25 @@ if [ "${K6_CONFIG_FSK:-0}" = 1 ]; then
   [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] && [ "${K6_LEAN_TXDOG:-0}" = 1 ] || { echo "Config FSK requires Data and watchdog" >&2; exit 1; }
   PACK_CFG="$PACK_CFG --cfg k6_config_fsk"
 fi
+K6_ORANGE_FSK=${K6_ORANGE_FSK:-0}
+K6_ORANGE_FSK_TX=${K6_ORANGE_FSK_TX:-0}
+case "$K6_ORANGE_FSK" in 0|1) ;; *) echo "K6_ORANGE_FSK must be 0 or 1" >&2; exit 1 ;; esac
+case "$K6_ORANGE_FSK_TX" in 0|1) ;; *) echo "K6_ORANGE_FSK_TX must be 0 or 1" >&2; exit 1 ;; esac
+if [ "$K6_ORANGE_FSK_TX" = 1 ] && [ "$K6_ORANGE_FSK" != 1 ]; then
+  echo "K6_ORANGE_FSK_TX requires K6_ORANGE_FSK=1" >&2
+  exit 1
+fi
+if [ "$K6_ORANGE_FSK" = 1 ]; then
+  [ "${K6_FSK_RX_SERVICE:-0}" = 1 ] || { echo "K6_ORANGE_FSK requires K6_FSK_RX_SERVICE=1" >&2; exit 1; }
+  case ",$FEATURES," in
+    *,fd6818b,*) echo "K6_ORANGE_FSK is for original FD6818 (0x4819), not fd6818b" >&2; exit 1 ;;
+  esac
+  PACK_CFG="$PACK_CFG --cfg k6_orange_fsk"
+  if [ "$K6_ORANGE_FSK_TX" = 1 ]; then
+    PACK_CFG="$PACK_CFG --cfg k6_orange_fsk_tx"
+  fi
+  python3 "$HERE/apply-orange-fsk.py" "$WORK"
+fi
 if [ "${K6_EL_POWER:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_el_power"; fi
 if [ "${K6_LEAN_TXDOG:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_lean_txdog"; fi
 if [ "${K6_HEALTH_TELEMETRY:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_health_telemetry"; fi
@@ -870,6 +889,7 @@ if [ -n "$PACK_CFG" ]; then
   if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
   python3 "$HERE/apply-flash-dedup.py"
   if [ "${K6_SIZE_TRIM:-0}" = 1 ]; then python3 "$HERE/apply-size-trim.py"; fi
+  if [ "${K6_KEY_IDENTITY:-0}" = 1 ]; then python3 "$HERE/apply-key-identity-v33.py" "$WORK"; fi
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
@@ -910,6 +930,7 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
     if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
     python3 "$HERE/apply-flash-dedup.py"
     if [ "${K6_SIZE_TRIM:-0}" = 1 ]; then python3 "$HERE/apply-size-trim.py"; fi
+    if [ "${K6_KEY_IDENTITY:-0}" = 1 ]; then python3 "$HERE/apply-key-identity-v33.py" "$WORK"; fi
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
   else
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")

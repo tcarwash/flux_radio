@@ -10,6 +10,7 @@ void flux_uv21_txdog_arm(uint32_t max_ms);
 void flux_uv21_txdog_disarm(void);
 void flux_uv21_txdog_poll(void);
 int flux_uv21_txdog_armed(void);
+int flux_uv21_tx_begin_bounded(uint32_t hz, uint32_t max_ms);
 int flux_uv21_tx_begin(uint32_t hz);
 void flux_uv21_tx_end(uint32_t hz);
 int flux_uv21_ptt_held(void);

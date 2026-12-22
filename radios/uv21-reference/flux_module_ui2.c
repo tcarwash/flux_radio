@@ -1,7 +1,7 @@
-/* UV-21 module view/action adapter, U2M API2, ONLY native panel & keys.
- * Coherent module LCD 6-line compatibility model: 128x160 RGB565 portrait.
- * Each line is copied into a bounded static 21-column buffer (6px font).
- * No heap, no DMA/GP0, no UART polling, no TX, no NOR writes.
+/* UV-21 module view/action adapter, U2M API2/API3, ONLY native panel & keys.
+ * Coherent module LCD 6-line compatibility model: 128x160 RGB565 portrait,
+ * plus append-only RGB565 row streaming and FLUX_KEY_* identity.
+ * No heap, no DMA/GP0, no UART polling, no RF/PA writes, no flash writes.
  * SPDX-License-Identifier: MIT */
 #include "base.h"
 #include "hw.h"
@@ -12,6 +12,13 @@
 #define COLS 21u
 static char mod_text[LINES][COLS+1u];
 static uint8_t mod_bar_num[LINES],mod_bar_den[LINES];
+
+int keys_held_key(void);
+
+static int map_uv21_key(unsigned k) {
+    static const uint8_t side_map[3] = {20u, 19u, 22u}; /* BOT->SIDE2, TOP->SIDE1, MID->SIDE3 */
+    return k <= 17u ? (int)k : (k <= 20u ? (int)side_map[k - 18u] : -1);
+}
 
 void flux_uv21_mod_ui_reset(void) {
     for(unsigned i=0;i<LINES;i++) {
@@ -57,12 +64,28 @@ int flux_uv21_mod_ui_flush(void) {
     }
     return 0;
 }
-int flux_uv21_mod_key_poll(void) {
+static int pop_mod_key(void) {
     keys_poll();
     key_event_t e;
     while(keys_pop(&e)) {
         if(e.kind==KEV_PRESS || e.kind==KEV_LONG || e.kind==KEV_REPEAT)
-            return 1;
+            return (int)e.key;
     }
+    return -1;
+}
+int flux_uv21_mod_key_poll(void) {
+    return pop_mod_key() >= 0;
+}
+int flux_uv21_mod_key_identity(void) {
+    int k = pop_mod_key();
+    if(k < 0) k = keys_held_key();
+    return k >= 0 ? map_uv21_key((unsigned)k) : -1;
+}
+int flux_uv21_mod_ui_rgb565_row(unsigned x,unsigned y,const uint16_t *px,unsigned w) {
+    if(!px || !w || x>=(unsigned)LCD_W || y>=(unsigned)LCD_H || w>(unsigned)LCD_W-x)
+        return -1;
+    panel_window((int)x,(int)y,(int)w,1);
+    panel_put(px,(int)w);
+    panel_end();
     return 0;
 }

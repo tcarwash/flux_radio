@@ -246,7 +246,7 @@ bad=bytearray(image(101));bad[-1]^=1
 for id in (32,100,253):
     assert envelope(code,0,1,key,id)==image(id)
 objects={32:envelope(code,0,1,key,32),100:envelope(code,0,1,key,100),101:bytes(bad),102:image(103),103:image(103,flags=0),
-         104:image(104,magic=b'K6M'),105:image(105,level=3),106:image(106,key=b'X'*16),
+         104:image(104,magic=b'K6M'),105:image(105,level=4),106:image(106,key=b'X'*16),
          107:b'opaque',108:image(108)+b'junk',253:envelope(code,0,1,key,253),254:b'K6T'+bytes(40)}
 bank,_=build_bank(objects)
 b=board.UV21Board(picmod.key_image(p.read_bytes(),key),syms)

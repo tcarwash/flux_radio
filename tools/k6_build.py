@@ -66,7 +66,7 @@ def _build(out, extra, env, c):
     # KM_LEVEL monotonically (23 -> 26/27 -> 28/29/30/31) and rejects
     # impossible dependency combinations at compile time.
     gates = ('K6_MODE_REGISTRY', 'K6_PACKET_MAILBOX', 'K6_SOTTO_RESOURCES',
-             'K6_SOTTO_ASYNC_FSK', 'K6_SOTTO_MIC', 'K6_FSK4800_RX')
+             'K6_SOTTO_ASYNC_FSK', 'K6_SOTTO_MIC', 'K6_FSK4800_RX', 'K6_KEY_IDENTITY')
     for gate in gates:
         if env.get(gate, '0') == '1':
             flags.append('-D' + gate + '=1')

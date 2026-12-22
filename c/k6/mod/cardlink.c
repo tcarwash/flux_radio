@@ -1,10 +1,11 @@
-/* CARD LINK: send or receive lossless PixelQSO PXK6 records over FD6818B configurable native FSK.
-   The module is half duplex and uses per-frame stop-and-wait acknowledgements. */
+/* CARD LINK: send or receive lossless PixelQSO PXK6 records over FD6818/FD6818B configurable FSK.
+   Shares wire/meta/FIFO-order helpers with UV-21 and flux_v1 (c/common/cardlink_rx.h). */
 #define K6_MODULE_LEVEL 24
 #define K6_MODULE_OPT z
 #include "../k6_mod.h"
 #include "../card_air.h"
 #include "../card_record.h"
+#include "../../common/flux_mod_v1.h"
 #include "k6ui.h"
 
 K6_MODULE_NAME("CARD LINK");
@@ -51,15 +52,25 @@ static int cardlink_memcmp(const void *a, const void *b, size_t n) {
 #define memset cardlink_memset
 #define memcmp cardlink_memcmp
 #define K6_MODULE_NO_LIBC 1
+#define K6_CARD_NO_RGB565 1
 #include "../card_air.c"
 #include "../card_record.c"
-#undef K6_MODULE_NO_LIBC
 #undef be16
+#include "../../common/cardlink_rx.h"
+#undef K6_MODULE_NO_LIBC
 
-static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | (uint16_t)p[1] << 8); }
-static uint32_t le32(const uint8_t *p) {
-  return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+static int cardlink_has_rx(const k6_api_t *api) {
+  return api && api->level >= 24 && api->fsk_configured && api->fsk_rx_stop;
 }
+
+static int cardlink_has_tx(const k6_api_t *api) {
+  return cardlink_has_rx(api) && api->tx_on && api->tx_off;
+}
+
+static int cardlink_has_store(const k6_api_t *api) {
+  return api && api->level >= 12 && api->card_store;
+}
+
 static uint16_t be16_mod(const uint8_t *p) { return (uint16_t)((uint16_t)p[0] << 8 | p[1]); }
 
 static int user_stop(const k6_api_t *api, ui_t *ui) {
@@ -77,28 +88,8 @@ static void show_frequency(ui_t *ui, const k6_api_t *api, const char *mode) {
 }
 
 static void raw_to_words(const uint8_t raw[K6_CA_FRAME_BYTES], uint16_t words[8]) {
-  unsigned i;
-  /* FD6818B writes a 16-bit FIFO register high byte first; this byte order is still pending
-     confirmation from a real K6-to-K6 capture. The receiver accepts either word byte order. */
-  for (i = 0; i < 8; ++i) words[i] = (uint16_t)((uint16_t)raw[2 * i] << 8 | raw[2 * i + 1]);
-}
-
-static int words_to_raw(const uint16_t words[8], uint8_t raw[K6_CA_FRAME_BYTES]) {
-  uint8_t swapped[K6_CA_FRAME_BYTES];
-  unsigned i;
-  k6_card_air_frame_t frame;
-  for (i = 0; i < 8; ++i) {
-    raw[2 * i] = (uint8_t)(words[i] >> 8);
-    raw[2 * i + 1] = (uint8_t)words[i];
-    swapped[2 * i] = (uint8_t)words[i];
-    swapped[2 * i + 1] = (uint8_t)(words[i] >> 8);
-  }
-  if (k6_card_air_decode(raw, &frame) == 0) return 0;
-  if (k6_card_air_decode(swapped, &frame) == 0) {
-    memcpy(raw, swapped, K6_CA_FRAME_BYTES);
-    return 0;
-  }
-  return -1;
+  for (unsigned i = 0; i < 8u; ++i)
+    words[i] = (uint16_t)((uint16_t)raw[2u * i] << 8 | raw[2u * i + 1u]);
 }
 
 static int radio_send(const k6_api_t *api, const uint8_t raw[K6_CA_FRAME_BYTES]) {
@@ -119,13 +110,10 @@ static int radio_receive(const k6_api_t *api, ui_t *ui, uint8_t raw[K6_CA_FRAME_
   uint32_t start = api->ms();
   if (api->fsk_configured(0, 0, 8, CARD_FSK_CONFIG) < 0) return -2;
   while ((uint32_t)(api->ms() - start) < timeout_ms) {
-    if (user_stop(api, ui)) {
-      api->fsk_rx_stop();
-      return -3;
-    }
-    if (api->fsk_configured(1, words, 8, CARD_FSK_CONFIG) == 8) {
-      if (words_to_raw(words, raw) == 0) return 0;
-    }
+    if (user_stop(api, ui)) { api->fsk_rx_stop(); return -3; }
+    if (api->fsk_configured(1, words, 8, CARD_FSK_CONFIG) == 8 &&
+        flux_cardlink_words_to_wire(words, raw) == 0)
+      return 0;
     api->delay_us(2000);
   }
   api->fsk_rx_stop();
@@ -140,39 +128,22 @@ static int send_control(const k6_api_t *api, uint8_t kind, uint16_t transfer_id,
   f.kind = kind;
   f.transfer_id = transfer_id;
   f.sequence = next_sequence;
-  if (k6_card_air_encode(&f, raw) < 0) return -1;
-  return radio_send(api, raw);
+  return k6_card_air_encode(&f, raw) < 0 ? -1 : radio_send(api, raw);
 }
 
-/* Send one stop-and-wait frame. Lost ACKs are safe: the receiver recognizes duplicates and
-   answers with its current next-sequence value. */
 static int send_and_wait(const k6_api_t *api, ui_t *ui, const uint8_t raw[K6_CA_FRAME_BYTES],
                          uint16_t transfer_id, uint16_t next_sequence) {
-  unsigned attempt;
   uint8_t reply[K6_CA_FRAME_BYTES];
   k6_card_air_frame_t ack;
-  for (attempt = 0; attempt < FRAME_RETRIES; ++attempt) {
+  for (unsigned attempt = 0; attempt < FRAME_RETRIES; ++attempt) {
     if (user_stop(api, ui)) return -3;
     if (radio_send(api, raw) < 0) continue;
     if (radio_receive(api, ui, reply, AIR_TIMEOUT_MS) < 0) continue;
     if (k6_card_air_decode(reply, &ack) < 0 || ack.transfer_id != transfer_id) continue;
     if (ack.kind == K6_CA_ACK && ack.sequence == next_sequence) return 0;
-    if (ack.kind == K6_CA_NAK && ack.sequence == next_sequence - 1) continue;
+    if (ack.kind == K6_CA_NAK && ack.sequence == next_sequence - 1u) continue;
   }
   return -1;
-}
-
-static int encode_data_frame(uint16_t transfer_id, uint16_t sequence,
-                             const uint8_t *data, size_t count,
-                             uint8_t raw[K6_CA_FRAME_BYTES]) {
-  k6_card_air_frame_t f;
-  unsigned i;
-  memset(&f, 0, sizeof f);
-  f.kind = K6_CA_DATA;
-  f.transfer_id = transfer_id;
-  f.sequence = sequence;
-  for (i = 0; i < count; ++i) f.payload[i] = data[i];
-  return k6_card_air_encode(&f, raw);
 }
 
 static int send_card(const k6_api_t *api, ui_t *ui, const uint8_t *record, size_t bytes,
@@ -182,7 +153,6 @@ static int send_card(const k6_api_t *api, ui_t *ui, const uint8_t *record, size_
   uint32_t checksum = pxk6_crc32(record, bytes);
   uint16_t transfer_id = (uint16_t)(api->ms() ^ card->card_id ^ checksum);
   uint16_t seq = 1;
-  size_t off;
   char line[UI_COLS + 1], *p;
   if (!transfer_id) transfer_id = 1;
   memset(&f, 0, sizeof f);
@@ -195,9 +165,14 @@ static int send_card(const k6_api_t *api, ui_t *ui, const uint8_t *record, size_
     if (r < 0) return r;
   }
   show_frequency(ui, api, "SEND");
-  for (off = 0; off < bytes; off += K6_CA_PAYLOAD_BYTES, ++seq) {
+  for (size_t off = 0; off < bytes; off += K6_CA_PAYLOAD_BYTES, ++seq) {
     size_t n = bytes - off < K6_CA_PAYLOAD_BYTES ? bytes - off : K6_CA_PAYLOAD_BYTES;
-    if (encode_data_frame(transfer_id, seq, record + off, n, raw) < 0) return -1;
+    memset(&f, 0, sizeof f);
+    f.kind = K6_CA_DATA;
+    f.transfer_id = transfer_id;
+    f.sequence = seq;
+    memcpy(f.payload, record + off, n);
+    if (k6_card_air_encode(&f, raw) < 0) return -1;
     {
       int r = send_and_wait(api, ui, raw, transfer_id, (uint16_t)(seq + 1));
       if (r < 0) return r;
@@ -213,11 +188,7 @@ static int send_card(const k6_api_t *api, ui_t *ui, const uint8_t *record, size_
   f.sequence = seq;
   k6_card_air_record_meta(f.payload, (uint16_t)bytes, checksum);
   if (k6_card_air_encode(&f, raw) < 0) return -1;
-  {
-    int r = send_and_wait(api, ui, raw, transfer_id, (uint16_t)(seq + 1));
-    if (r < 0) return r;
-  }
-  return 0;
+  return send_and_wait(api, ui, raw, transfer_id, (uint16_t)(seq + 1));
 }
 
 static void show_preview(const k6_api_t *api, ui_t *ui, const pxk6_card_t *card,
@@ -239,12 +210,9 @@ static int read_slot(const k6_api_t *api, unsigned slot, uint8_t *record, size_t
   return 0;
 }
 
-/* Browse the radio's non-executable PXK6 store. Up/down changes the live grayscale preview;
-   1 selects the highlighted full-color record for sending. The card record is never altered. */
 static int select_card(const k6_api_t *api, ui_t *ui, uint8_t *record, size_t capacity,
                        size_t *record_bytes, pxk6_card_t *card) {
-  uint8_t slots[STORE_SLOTS], header[PXK6_HEADER_BYTES];
-  uint8_t preview[LCD_BYTES];
+  uint8_t slots[STORE_SLOTS], header[PXK6_HEADER_BYTES], preview[LCD_BYTES];
   unsigned n = 0, slot, selected = 0;
   int key;
   char line[UI_COLS + 1], *p;
@@ -296,7 +264,9 @@ static int select_card(const k6_api_t *api, ui_t *ui, uint8_t *record, size_t ca
 static int run_sender(const k6_api_t *api, ui_t *ui, uint8_t *scratch, size_t scratch_bytes) {
   size_t bytes = 0;
   pxk6_card_t card;
-  int r = select_card(api, ui, scratch, scratch_bytes, &bytes, &card);
+  int r;
+  if (!cardlink_has_tx(api)) return ERR_TX;
+  r = select_card(api, ui, scratch, scratch_bytes, &bytes, &card);
   if (r < 0) return r;
   ui_text(ui, 1, "Start peer RECEIVE");
   ui_text(ui, 2, "then press # here");
@@ -317,8 +287,8 @@ static int run_sender(const k6_api_t *api, ui_t *ui, uint8_t *scratch, size_t sc
 }
 
 static int parse_meta(const uint8_t payload[K6_CA_PAYLOAD_BYTES], size_t *bytes, uint32_t *crc) {
-  *bytes = le16(payload);
-  *crc = le32(payload + 2);
+  *bytes = flux_cl_le16(payload);
+  *crc = flux_cl_le32(payload + 2);
   return payload[6] == 1 && payload[7] == 0 &&
          *bytes >= PXK6_HEADER_BYTES + PXK6_CRC_BYTES && *bytes <= PXK6_MAX_RECORD_BYTES;
 }
@@ -344,7 +314,7 @@ static int run_receiver(const k6_api_t *api, ui_t *ui, uint8_t *scratch, size_t 
   uint32_t expected_crc = 0, last_frame = api->ms(), success_at = 0;
   uint16_t transfer_id = 0, expected_seq = 0;
   uint8_t raw[K6_CA_FRAME_BYTES], *preview;
-  int active = 0, stored = 0;
+  int active = 0, stored = 0, can_tx = cardlink_has_tx(api);
   pxk6_card_t card;
   char line[UI_COLS + 1], *p;
   if (scratch_bytes < PXK6_MAX_RECORD_BYTES + LCD_BYTES) return ERR_RAM;
@@ -369,7 +339,7 @@ static int run_receiver(const k6_api_t *api, ui_t *ui, uint8_t *scratch, size_t 
         scratch_bytes >= meta_len + LCD_BYTES) {
       length = meta_len; expected_crc = meta_crc; received = 0;
       transfer_id = frame.transfer_id; expected_seq = 1; active = 1; stored = 0;
-      send_control(api, K6_CA_ACK, transfer_id, expected_seq);
+      if (can_tx) send_control(api, K6_CA_ACK, transfer_id, expected_seq);
       ui_text(ui, 2, "Receiving full card"); ui_now(ui);
       continue;
     }
@@ -379,33 +349,31 @@ static int run_receiver(const k6_api_t *api, ui_t *ui, uint8_t *scratch, size_t 
         size_t offset = (size_t)(frame.sequence - 1) * K6_CA_PAYLOAD_BYTES;
         size_t count = length > offset ? length - offset : 0;
         if (count > K6_CA_PAYLOAD_BYTES) count = K6_CA_PAYLOAD_BYTES;
-        if (count && memcmp(scratch + offset, frame.payload, count) == 0)
-          send_control(api, K6_CA_ACK, transfer_id, expected_seq);
-        else send_control(api, K6_CA_NAK, transfer_id, expected_seq);
+        if (can_tx) {
+          if (count && memcmp(scratch + offset, frame.payload, count) == 0)
+            send_control(api, K6_CA_ACK, transfer_id, expected_seq);
+          else send_control(api, K6_CA_NAK, transfer_id, expected_seq);
+        }
         continue;
       }
-      if (frame.sequence != expected_seq || stored) {
-        send_control(api, K6_CA_NAK, transfer_id, expected_seq);
+      if (frame.sequence != expected_seq || stored || received >= length) {
+        if (can_tx) send_control(api, K6_CA_NAK, transfer_id, expected_seq);
         continue;
       }
       {
-        if (received >= length) {
-          send_control(api, K6_CA_NAK, transfer_id, expected_seq);
-          continue;
-        }
         size_t count = length - received;
         unsigned i;
         if (count > K6_CA_PAYLOAD_BYTES) count = K6_CA_PAYLOAD_BYTES;
         for (i = (unsigned)count; i < K6_CA_PAYLOAD_BYTES; ++i)
           if (frame.payload[i]) break;
         if (i != K6_CA_PAYLOAD_BYTES || !count) {
-          send_control(api, K6_CA_NAK, transfer_id, expected_seq);
+          if (can_tx) send_control(api, K6_CA_NAK, transfer_id, expected_seq);
           continue;
         }
         memcpy(scratch + received, frame.payload, count);
         received += count; ++expected_seq;
       }
-      send_control(api, K6_CA_ACK, transfer_id, expected_seq);
+      if (can_tx) send_control(api, K6_CA_ACK, transfer_id, expected_seq);
       p = ui_put(line, "RX "); p = ui_dec(p, (uint32_t)received, 4);
       *p++ = '/'; p = ui_dec(p, (uint32_t)length, 4); *p = 0;
       ui_text(ui, 2, line); ui_flush(ui, 250);
@@ -415,24 +383,25 @@ static int run_receiver(const k6_api_t *api, ui_t *ui, uint8_t *scratch, size_t 
         parse_meta(frame.payload, &meta_len, &meta_crc) && meta_len == length &&
         meta_crc == expected_crc && pxk6_crc32(scratch, length) == expected_crc &&
         pxk6_card_open(scratch, length, &card) == 0) {
-      int slot = api->card_store(scratch, (uint32_t)length);
+      int slot = cardlink_has_store(api) ? api->card_store(scratch, (uint32_t)length) : FLUX_E_UNSUPPORTED;
       if (slot < 0) {
-        send_control(api, K6_CA_NAK, transfer_id, expected_seq);
+        if (can_tx) send_control(api, K6_CA_NAK, transfer_id, expected_seq);
         ui_text(ui, 2, "STORE FAILED"); ui_now(ui);
         continue;
       }
       stored = 1; success_at = api->ms(); ++expected_seq;
-      send_control(api, K6_CA_ACK, transfer_id, expected_seq);
+      if (can_tx) send_control(api, K6_CA_ACK, transfer_id, expected_seq);
       show_preview(api, ui, &card, preview);
       continue;
     }
     if (stored && frame.kind == K6_CA_END && frame.sequence + 1 == expected_seq) {
-      send_control(api, K6_CA_ACK, transfer_id, expected_seq);
+      if (can_tx) send_control(api, K6_CA_ACK, transfer_id, expected_seq);
       show_preview(api, ui, &card, preview);
       success_at = api->ms();
       continue;
     }
-    if (frame.sequence >= expected_seq) send_control(api, K6_CA_NAK, transfer_id, expected_seq);
+    if (can_tx && frame.sequence >= expected_seq)
+      send_control(api, K6_CA_NAK, transfer_id, expected_seq);
     if ((uint32_t)(api->ms() - last_frame) > 300000u) return -1;
   }
 }
@@ -442,11 +411,16 @@ int k6_main(const k6_api_t *api) {
   uint32_t scratch_bytes = 0;
   uint8_t *scratch;
   int key, result;
-  if (api->level < 24 ||
-      api->card_store == 0 || api->scratch == 0) {
-    api->say("CARD LINK needs API 24");
+  if (!cardlink_has_rx(api) || api->scratch == 0) {
+    api->say("CARD LINK needs FSK RX");
     return -1;
   }
+  if (api->fsk_configured(0, 0, 8, CARD_FSK_CONFIG) < 0) {
+    api->fsk_rx_stop();
+    api->say("NO CONFIG FSK IN FW");
+    return -1;
+  }
+  api->fsk_rx_stop();
   scratch = (uint8_t *)api->scratch(&scratch_bytes);
   if (!scratch || scratch_bytes < PXK6_MAX_RECORD_BYTES) {
     api->say("CARD LINK needs 2800 B RAM");

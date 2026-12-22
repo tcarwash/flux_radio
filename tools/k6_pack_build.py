@@ -136,7 +136,7 @@ def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=F
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('packs', nargs='+')
-    p.add_argument('--output', type=Path, default=ROOT / 'firmware/k6-aura/out-fd6818b/packs')
+    p.add_argument('--output', type=Path, default=None)
     p.add_argument('--spec', type=Path, default=DEFAULT)
     p.add_argument('--skip-firmware-build', action='store_true', help='use an existing firmware image')
     p.add_argument('--firmware', type=Path, help='required with --skip-firmware-build')
@@ -153,10 +153,18 @@ def main():
     try:
         from k6_targets import check_packs_for_target
         target_id, _ = check_packs_for_target(args.target, args.packs)
+        if target_id not in ('k6-fd6818b', 'k6-fd6818'):
+            raise ValueError(f'k6_pack_build supports K6 Aura targets only, got {target_id!r}')
+        is_orange = target_id == 'k6-fd6818'
+        out_base = ROOT / ('firmware/k6-aura/out-fd6818' if is_orange else 'firmware/k6-aura/out-fd6818b')
+        output_dir = args.output if args.output is not None else (out_base / 'packs')
         spec = json.loads(args.spec.read_text())
         policy = json.loads(POLICY.read_text())
         validate(spec, policy)
         plan = resolve(spec, args.packs, args.theme, args.tx_profile)
+        if is_orange:
+            plan['target'] = 'fd6818'
+            plan['cargo_features'] = [f for f in plan['cargo_features'] if f != 'fd6818b']
         native_inbox = inbox_enabled(plan, no_inbox=args.no_inbox, iq=args.iq)
         if args.skip_firmware_build:
             if args.iq:p.error('IQ requires a fresh build')
@@ -175,7 +183,8 @@ def main():
             env['K6_THEME'] = DEFAULT_THEME if 'designer' in plan['packs'] else plan['theme']
             env['K6_TX_PROFILE'] = plan['tx_profile']
             env.pop('K6_DESIGNER_TEST_SLOT', None)
-            env['K6_IMAGE_NAME'] = 'flux-fd6818b-pack'
+            image_name = 'flux-fd6818-pack' if is_orange else 'flux-fd6818b-pack'
+            env['K6_IMAGE_NAME'] = image_name
             env.update(gate_environment(plan, policy))
             env.update(storage_environment(plan,iq=args.iq))
             # SURF's full 1836-byte UI state cannot fit the old 11776-byte
@@ -200,36 +209,40 @@ def main():
                 )
                 if full_combo:
                     env["K6_INBOX_TIM17_PWM"] = "0"
+            if is_orange:
+                env['K6_ORANGE_FSK'] = '1' if 'data' in plan['packs'] else '0'
+                if 'data' in plan['packs']:
+                    env.setdefault('K6_ORANGE_FSK_TX', '1')
             # Overlays are not all idempotent on a reused generated Aura tree;
             # rebuild it from the pinned revision unless explicitly disabled.
             env.setdefault('K6_AURA_RESET_GENERATED', '1')
             with exclusive_build():
                 subprocess.run(['sh', str(ROOT / 'firmware/k6-aura/build-target.sh'), '--target', target_id],
                                cwd=ROOT, env=env, check=True)
-                image = ROOT / 'firmware/k6-aura/out-fd6818b/flux-fd6818b-pack.bin'
-                size_file = ROOT / 'firmware/k6-aura/out-fd6818b/size.txt'
+                image = out_base / f'{image_name}.bin'
+                size_file = out_base / 'size.txt'
                 budget = assess(flash_bytes(size_file.read_text()), plan['packs'])
                 if not budget['pass']:
                     raise ValueError(f'firmware exceeds {budget["policy"]}: {budget["used"]} > {budget["limit"]}')
                 image_build_id(image.read_bytes())  # new linked builds must carry an ID
-                lock = assemble(plan, args.output, image, verified_firmware=False, theme_name=args.theme_name, system_page=image.parent/'channel-system.bin' if env.get('K6_CHANNEL_PAGE')=='1' else None, packed=env.get('K6_USER_STORE')=='1',system_pages=[image.parent/n for n,gate in [('iq-system.bin','K6_IQ_PAGE'),('settings-system.bin','K6_SETTINGS_PAGE')] if env.get(gate)=='1'], native_inbox=native_inbox)
+                lock = assemble(plan, output_dir, image, verified_firmware=False, theme_name=args.theme_name, system_page=image.parent/'channel-system.bin' if env.get('K6_CHANNEL_PAGE')=='1' else None, packed=env.get('K6_USER_STORE')=='1',system_pages=[image.parent/n for n,gate in [('iq-system.bin','K6_IQ_PAGE'),('settings-system.bin','K6_SETTINGS_PAGE')] if env.get(gate)=='1'], native_inbox=native_inbox)
                 linked_layout = json.loads((image.parent / 'ram0-layout.json').read_text())
                 if surf_arena_enabled(plan):
-                    validate_surf_pack_arena(linked_layout, lock['modules'], args.output)
+                    validate_surf_pack_arena(linked_layout, lock['modules'], output_dir)
                 for module in lock['modules']:
                     if 'resources' in module:
-                        check_fit(module['resources'], (args.output / module['path']).stat().st_size,
+                        check_fit(module['resources'], (output_dir / module['path']).stat().st_size,
                                   linked_layout['arena_bytes'], automatic=True,
                                   api_level=32 if env.get('K6_SPI_WORKSPACE') == '1' else 27)
                 if args.iq:lock['optional_services']=['serial-iq']
                 lock['flash_budget'] = budget
-                (args.output / 'pack.lock.json').write_text(json.dumps(lock, indent=2) + '\n')
-                write_receipt(args.output / 'firmware.receipt.json', args.output / 'firmware.bin', plan, {**gate_environment(plan, policy),**storage_environment(plan,iq=args.iq),'K6_NATIVE_INBOX':env['K6_NATIVE_INBOX']})
+                (output_dir / 'pack.lock.json').write_text(json.dumps(lock, indent=2) + '\n')
+                write_receipt(output_dir / 'firmware.receipt.json', output_dir / 'firmware.bin', plan, {**gate_environment(plan, policy),**storage_environment(plan,iq=args.iq),'K6_NATIVE_INBOX':env['K6_NATIVE_INBOX']})
             image = None
         if args.skip_firmware_build:
-            (args.output / 'firmware.receipt.json').unlink(missing_ok=True)
-            lock = assemble(plan, args.output, image, verified_firmware=False, theme_name=args.theme_name)
-        print(json.dumps({'lockfile': str(args.output / 'pack.lock.json'),
+            (output_dir / 'firmware.receipt.json').unlink(missing_ok=True)
+            lock = assemble(plan, output_dir, image, verified_firmware=False, theme_name=args.theme_name)
+        print(json.dumps({'lockfile': str(output_dir / 'pack.lock.json'),
                           'firmware_bytes': lock['firmware']['bytes'],
                           'modules': [m['name'] for m in lock['modules']],
                           'automatic_install': False}, indent=2))

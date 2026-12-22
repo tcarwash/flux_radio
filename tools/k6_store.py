@@ -450,7 +450,7 @@ class ModuleStore:
         return {**entry, **info, **local_compatibility(info, bundle), "path": path, "commit": commit,
                 "source_link": repo_url(entry["source"], commit), "bundle": bundle}
 
-    def catalog(self) -> list[dict]:
+    def catalog(self, available_caps: set[str] | None = None) -> list[dict]:
         repos = []
         for entry in self.sources():
             try:
@@ -461,7 +461,13 @@ class ModuleStore:
                               "screenshots": [], "readme": "", "error": str(exc),
                               "bundle": None, "path": self.location(entry)})
         order = {"tested": 0, "targeted": 1, "experimental": 2, "unreviewed": 3, "wip": 4, "blocked": 5}
-        return sorted(repos, key=lambda repo: order.get(repo.get("status"), 2))
+        items = sorted(repos, key=lambda repo: order.get(repo.get("status"), 2))
+        if available_caps is None:
+            return items
+        from flux_catalog_filter import filter_local_metadata
+        meta = self.local_policy().get("local_metadata", {})
+        allowed = set(filter_local_metadata({"local_metadata": meta}, available_caps).keys())
+        return [item for item in items if item.get("id") in allowed or item.get("name") in allowed]
 
     def by_id(self, repo_id: str, refresh: bool = False) -> dict:
         entry = next((e for e in self.sources() if e.get("id") == repo_id), None)
@@ -2209,9 +2215,21 @@ def main(argv=None) -> int:
                 parser.error(f"no repository with id {args.repo_id!r}")
             print(f"Removed {args.repo_id} from the catalog (cached checkout retained).")
         elif args.command == "list":
-            for entry in store.sources():
-                repo = store.repo(entry, refresh=args.refresh)
-                print_repo(repo)
+            from flux_catalog_filter import load_filtered_catalog
+            caps_arg = getattr(args, "caps", None)
+            avail_caps = {c.strip().upper() for c in caps_arg.split(",") if c.strip()} if caps_arg else None
+            if avail_caps is not None:
+                _ = load_filtered_catalog(Path(store.config), avail_caps)
+                meta = store.local_policy().get("local_metadata", {})
+                allowed = set(filter_local_metadata_ids := set(load_filtered_catalog(Path(store.config), avail_caps).keys()))
+                for entry in store.sources():
+                    repo = store.repo(entry, refresh=args.refresh)
+                    if repo.get("id") in allowed or repo.get("name") in allowed or not meta:
+                        print_repo(repo)
+            else:
+                for entry in store.sources():
+                    repo = store.repo(entry, refresh=args.refresh)
+                    print_repo(repo)
         elif args.command == "show":
             repo = store.by_id(args.repo_id, refresh=args.refresh)
             print_repo(repo)
