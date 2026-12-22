@@ -14,6 +14,12 @@
 #ifndef MP_30
 #define MP_30 0xc1feu
 #endif
+#ifndef MP_34
+#define MP_34 12u            /* what GP0 carries: 12 is the mic converter's stream */
+#endif
+#ifndef MP_33
+#define MP_33 0x0100u        /* REG_33 bits to clear: 0x0100 turns GP0's output on */
+#endif
 #ifndef MP_OUT
 #define MP_OUT 6u            /* audio samples a slot */
 #endif
@@ -49,8 +55,8 @@ int k6_main(const k6_api_t *a) {
   a->fd_write(0x50, saved[4] | 0x8000u);
   a->fd_write(0x18, (uint16_t)((saved[0] & 0x07ffu) | MP_PGA << 11));
   a->fd_write(0x7d, (uint16_t)((saved[1] & ~31u) | MP_7D));
-  a->fd_write(0x34, (uint16_t)((saved[2] & ~15u) | 12u));
-  if (a->fd_write(0x33, saved[3] & ~0x0100u)) { r = -5; goto put; }
+  a->fd_write(0x34, (uint16_t)((saved[2] & ~15u) | MP_34));
+  if (a->fd_write(0x33, saved[3] & ~MP_33)) { r = -5; goto put; }
   a->delay_us(600000);
 #if MP_STOP == 3
   r = 3; goto put;

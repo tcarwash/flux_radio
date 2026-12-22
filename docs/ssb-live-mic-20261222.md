@@ -31,6 +31,22 @@ USB in 100 ms blocks, after allowing for the mic input's frequency response and 
 - The stock RFIC write takes 104-117 us while the DMA runs. The lab image clocks REG_36 and REG_70 at about 4 MHz,
   with the same checks (owner, frequency, watchdog, power switch, never above factory Low) and the same read-back.
 
+## Is it really the mic signal?
+
+Bench K6, PA off, `ssb_mic_probe.c`, 1 kHz tone from the AIOC into the mic input, amplitude of the recovered tone in counts:
+
+| Condition | Tone |
+|---|---|
+| Normal: mic gain 31, converter on, GP0 code 12, tone at -6 dBFS | 2946 |
+| Tone 6 dB lower | 1521 (-5.7 dB) |
+| No tone | none |
+| Mic gain 20 / 10 / 0 (REG_18) | 2193 / 1697 / none |
+| Mic converter off (REG_30 = 0xC1FA) | none |
+| GP0 code 0 instead of 12 (REG_34) | none |
+
+So the signal passes through the chip's mic amp and converter, not bleed onto the PB1 line. Clearing REG_33 bit 8
+made no difference (it was already clear). The built-in mic element was not tested: audio came in through the jack.
+
 ## Orange
 
 Every time it keyed (three tries, one without audio) its AIOC fell off USB: the kernel logs
