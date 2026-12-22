@@ -155,3 +155,36 @@ def test_mic_stream(tmp_path):
     snr = 10 * np.log10(np.var(x - e) / pw[(f > 300) & (f < 1800)].sum())
     print('mic tone SNR %.1f dB, %.0f peak' % (snr, abs(x).max()))
     assert snr > 14
+
+
+def test_hiss_suppression(tmp_path):
+    """ssb_live_dn.h passes sound through unharmed with no reduction asked for, and turns steady hiss down"""
+    def build(floor):
+        name = 'dn%d' % -floor
+        (tmp_path / (name + '.c')).write_text(
+            '#include "t.h"\n#include "ssb_live_dsp.h"\n#define DN_FLOOR (%d)\n#define DN_MOST 32767\n#include "ssb_live_dn.h"\n' % floor +
+            'void run(int16_t *x, unsigned n) { static dn_t d; dn_init(&d);\n'
+            '  for (unsigned i = 0; i + DN_K <= n; i += DN_K) dn_step(&d, x + i); }\n')
+        subprocess.run(['cc', '-O2', '-Wall', '-Wno-unused-function', '-Werror', '-fsanitize=undefined', '-fno-sanitize-recover', '-shared',
+                        '-fPIC', '-I' + str(ROOT / 'c/k6/mod'), str(tmp_path / (name + '.c')), '-o', str(tmp_path / (name + '.so'))], check=True)
+        lib = ctypes.CDLL(str(tmp_path / (name + '.so')))
+
+        def run(x):
+            y = np.ascontiguousarray(np.round(x), np.int16).copy()
+            lib.run(y.ctypes.data_as(ctypes.c_void_p), len(y))
+            return y.astype(float)
+        return run
+
+    (tmp_path / 't.h').write_text(tab.tables('4829')[1])
+    same, less = build(0), build(-15 * 256)
+    t = np.arange(FS * 2) / FS
+    for amp in (30000, 1700, 170):
+        x = np.round(amp / 2 * (np.sin(2 * np.pi * 700 * t) + np.sin(2 * np.pi * 1930 * t)))
+        err = same(x)[4384:] - x[4000:-384]
+        assert 10 * np.log10((x ** 2).mean() / (err ** 2).mean()) > 43
+    hiss = np.random.default_rng(1).normal(0, 83, FS * 8)
+    f = np.fft.rfftfreq(FS * 6, 1 / FS)
+    band = lambda v: (abs(np.fft.rfft(v[-FS * 6:]))[(f > 300) & (f < 2800)] ** 2).sum()    # noqa: E731
+    cut = 10 * np.log10(band(hiss) / band(less(hiss)))
+    print('hiss cut %.1f dB' % cut)
+    assert 10 < cut < 15.5

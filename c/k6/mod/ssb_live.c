@@ -13,6 +13,13 @@
 #include "ssb_live_gate.h"
 #define SL_POLL(mic) gate_poll((gate_mic_t *)(mic))
 #include "ssb_live_dsp.h"
+/* SL_DENOISE: hiss suppression first; needs a table made with a lower --quiet and --peak-min. */
+#ifdef SL_DENOISE
+#include "ssb_live_dn.h"
+#define SL_VOICE(v) (v)->clean
+#else
+#define SL_VOICE(v) (v)->in
+#endif
 #ifndef SL_SECONDS_X10
 #define SL_SECONDS_X10 30u
 #endif
@@ -40,6 +47,10 @@ typedef struct {
   gate_mic_t mic;
   gate_saved_t was;
   int16_t in[SL_K];
+#ifdef SL_DENOISE
+  dn_t dn;
+  int16_t clean[SL_K];
+#endif
 #if SL_LOG
   uint16_t log[SL_LOG];      /* ((APC target - 0x36) * 12 + driver code number) * 97 + gain */
 #endif
@@ -107,7 +118,7 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     } while (0)
     if (SL_AM_AT < SLOT * 2u / 5u) AMPLITUDE();      /* before the work, or once it is done */
     if (i >= 2) {
-      sl_step(&v->dsp, v->in, &gain, &next);
+      sl_step(&v->dsp, SL_VOICE(v), &gain, &next);
 #if SL_LOG
       if (i - SL_LOG_AT < SL_LOG) {
         unsigned c = 0;
@@ -120,6 +131,13 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     if (over > busy) busy = over;
     if (SL_AM_AT >= SLOT * 2u / 5u) AMPLITUDE();
     if (i >= 2) word = next;
+#ifdef SL_DENOISE
+    /* Once the slot's amplitude is out; the result is the next slot's voice. */
+    for (k = 0; k < SL_K; k++) v->clean[k] = v->in[k];
+    dn_step(&v->dn, v->clean);
+    over = (uint16_t)(TICKS() - due);
+    if (over > busy) busy = over;
+#endif
     /* Reading the keypad takes 95 us and makes one mic sample late, so do that only now and then. */
     if (km_power_switch_off() || ((i & 255u) == 1u && a->key_down())) return -7;
   }
@@ -140,6 +158,10 @@ int k6_main(const k6_api_t *a) {
     return -1;
   sl_init(&v->dsp);
   v->dsp.mic = &v->mic;
+#ifdef SL_DENOISE
+  dn_init(&v->dn);
+  v->dn.mic = &v->mic;
+#endif
   if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) return -3;
   if (hold(a, 40000) || a->tx_pa(0) || a->fd_read(0x36) != SL_OFF) goto out;
   for (i = 0; i < REGS; i++) saved[i] = a->fd_read(regs[i]);

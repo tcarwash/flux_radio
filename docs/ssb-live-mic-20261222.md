@@ -242,3 +242,29 @@ cable before keying it again. No transmission was recorded.
     PYTHONPATH=tools python3 -m pytest tests/test_ssb_live.py
 
 Recordings and images: `~/flux-bench/ssb-live` on tyler-ldesktop. Both radios are back on their cards 4-packs.
+
+## Hiss suppression ahead of the level control (model only, not on a radio)
+
+`c/k6/mod/ssb_live_dn.h`, built in with `-DSL_DENOISE=1`: 256-point frames every 8 ms, each 62.5 Hz band turned
+down by up to 10 dB while it holds only steady noise. The noise level is capped 1 dB above the modelled mic hiss,
+so held vowels are not taken for noise. It needs a table made with `--quiet 110 --peak-min 120`.
+
+Eleven clips (ten LibriSpeech readers and `male_ve9qrp_15s`), 405 words, two noise runs each, C code and
+fitted PA-loop model, mic noise 111 dB white, faster-whisper base.en. The two runs differ by up to about 5 points:
+
+| | 0 dB | -20 | -25 | -30 | Hiss alone, below full output |
+|---|---|---|---|---|---|
+| As it was | 88 % | 58 % | 32 % | 11 % | 12.9 dB |
+| Only the lower thresholds (6 dB) | 87 % | 59 % | 31 % | 7 % | not run |
+| **Suppression, 10 dB, capped, 6 dB lower thresholds** | 88 % | 66 % | 44 % | 17 % | 15.8 dB |
+| Suppression, 15 dB, capped, 10 dB lower | 90 % | 62 % | 42 % | 19 % | 15.2 dB |
+| Suppression, 15 dB, not capped, 6 dB lower | 87 % | 60 % | 42 % | 15 % | 21.6 dB |
+| Suppression, 10 dB, not capped, thresholds as they were | 81 % | 53 % | 38 % | 14 % | not run |
+| No transmitter, no suppression, just hiss and the filter | 96 % | 71 % | 50 % | 17 % | |
+
+The row in bold is the best of 14 settings tried, so expect a little less. The gain at -25 dB showed up with every setting.
+
+Cost: 2.6 KB of RAM, 3.1 KB of code (module 7.5 KB instead of 4.3), 24 ms more delay. An instruction count of the
+Cortex-M0 code (single-cycle multiply assumed) gives 62 us a slot on average and 95 us at most; a slot is 250 us and the
+rest took 120 us at worst on the bench. The mic polling is not in that count. Not checked: the real timing, the module's RAM
+limit, and the real hiss level and spectrum, which the cap depends on.
