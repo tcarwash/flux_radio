@@ -110,16 +110,15 @@ def test_speech(tmp_path, chip, sd, opp):
 
 
 def test_level_control(tmp_path):
-    """12 dB quieter speech comes out at the same level; hiss alone is partly pushed down"""
+    """30 dB quieter speech comes out at the same level; hiss alone is pushed down"""
     _, lib = library(tmp_path, '4829')
-    loud, quiet = (commands(lib, speech(peak=p))[1][1000:] for p in (16000, 4000))
+    loud, quiet = (commands(lib, speech(peak=p))[1][1000:] for p in (16000, 500))
     top = lambda w: np.isin(w & 255, (0xa2, 0x9a, 0x98)).mean()                       # noqa: E731
     assert abs(top(loud) - top(quiet)) < .03
-    hiss = np.random.default_rng(1).normal(0, 684, 30000).astype(np.int16)              # the mic input's own noise
+    hiss = np.random.default_rng(1).normal(0, 132, 30000).astype(np.int16)              # 5 dB over the mic input's own noise
     w = commands(lib, hiss)[1][100:]
     print('hiss: output codes above -14 dB %.3f of the time' % np.isin(w & 255, (0xa2, 0x9a, 0x98, 0x92, 0x91, 0x90, 0x8a, 0x89)).mean())
-    # Known weak spot: hiss is only pushed right down about half of the time. This guards against worse.
-    assert np.isin(w & 255, (0x88, 0x82, 0x81, 0x80)).mean() > .4
+    assert np.isin(w & 255, (0x88, 0x82, 0x81, 0x80)).mean() > .8
 
 
 def test_mic_stream(tmp_path):

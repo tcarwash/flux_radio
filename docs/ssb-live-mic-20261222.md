@@ -137,6 +137,30 @@ file that was played:
 - Amplitude timing between 1,740 and 1,980 us makes no clear difference; 1,860 is the default.
 - Not tested: the built-in mic element, and the Orange K6 with this reader.
 
+## The built-in mic is quieter
+
+Nobody has recorded the built-in mic with this reader yet. The nearest evidence is the Sotto session of
+Dec 6 (`~/flux-bench/sotto-aioc-20261205`), where a hand-keyed voice clip follows a 1 kHz, -12 dBFS AIOC tone
+minutes later. Both went through the lossy Sotto codec, 40 ms frames, 250 to 2800 Hz:
+
+| | Old reader's noise | Tone | Voice, loudest 8 of 96 frames | Other voice frames |
+|---|---|---|---|---|
+| Clip 044300, full mic gain | -31 dB | -23 | -21 to -24 | about -31, lost in the noise |
+| Clip 043344, before that gain step | -31 dB | -27 | none above the noise | about -31 |
+
+So its loudest syllables may reach the AIOC at about -16 dBFS rms, like `speech_one.wav` (90 % point -15.7),
+or stay under -21. Which mic, and how close, was not written down. The level control now covers 20 to 30 dB
+less than `speech_one.wav`: `peak_min` 131 (was 141) and `quiet` 126 (was 136). The old values were set
+for the DMA reader's hiss, about 18 dB higher. Model only, S/D and mean output, mic noise 111 dB:
+
+| Speech level against `speech_one.wav` | 0 dB | -10 | -20 | -30 | Hiss alone |
+|---|---|---|---|---|---|
+| Before | 11.3 (-16) | 11.1 (-16) | 10.9 (-21) | 0.8 (-33) | -33 |
+| Now | 11.3 (-16) | 10.8 (-16) | 9.3 (-16) | 7.2 (-20) | -33 |
+
+Not run on the air: the bench K6's battery was at 6.89 V. The mic noise with the PA on and room noise at
+the mic are not measured; with 4 dB more noise the last two become 6.5 and 4.5, and hiss alone -27.
+
 ## How it works
 
 - Mic: REG_18 = saved | 0xF807 is full gain, REG_30 = 0xC1FE turns the mic converter on, REG_34 low nibble 12 puts its 1-bit 6.5 Mbit/s stream on GP0, which is

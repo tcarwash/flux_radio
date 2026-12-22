@@ -2,7 +2,8 @@
 """Write the constants c/k6/mod/ssb_live_dsp.h needs for one radio: ssb_live_tables.py 4829|4819 OUT.h
 
 Levels in the gain control (peak_min, quiet) are dB at the filter's output: a tone of A counts
-is 76.8 + 20 log10(A), and the bench K6's mic input alone gives about 130 with two DMA channels.
+is 76.8 + 20 log10(A). The bench K6's mic input alone gives about 110 with the comparator (PA off); a
+tone from the AIOC at L dBFS gives about 161.6 + L.
 
 They come from the same measurements as ssb_paon_gen.py: the driver codes, the held-FSK
 frequency table and the fitted PA-loop model.
@@ -29,7 +30,7 @@ DEFAULTS = {'4829': dict(trim=-1.6, bias=0.0, skip=1), '4819': dict(trim=-5.0, b
 
 
 def tables(chip, lo=300, hi=1800, dial=1200, taps=96, trim=None, bias=None, smooth=1.0, emph=1.0, late=None,
-           clip=0.0, release=10.0, peak_min=141.0, quiet=136.0, apc_max=0x58, input_gain=1.0, rate=RATE, k=K, am_us=1860, skip=None):
+           clip=0.0, release=10.0, peak_min=131.0, quiet=126.0, apc_max=0x58, input_gain=1.0, rate=RATE, k=K, am_us=1860, skip=None):
     c, m = CHIPS[chip], json.loads((ROOT / 'docs/evidence/ssb-loop-models' / MODELS[chip]).read_text())
     skip = DEFAULTS[chip]['skip'] if skip is None else skip
     c = dict(c, codes=c['codes'][skip:])               # leave the strongest driver codes out
@@ -83,7 +84,7 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('chip', choices=('4829', '4819'))
     p.add_argument('out')
-    for k, d in dict(lo=300, hi=1800, dial=1200, smooth=1.0, emph=1.0, clip=0.0, release=10.0, peak_min=141.0, quiet=136.0,
+    for k, d in dict(lo=300, hi=1800, dial=1200, smooth=1.0, emph=1.0, clip=0.0, release=10.0, peak_min=131.0, quiet=126.0,
                      input_gain=1.0).items():
         p.add_argument('--' + k.replace('_', '-'), type=float, default=d)
     p.add_argument('--trim', type=float)
