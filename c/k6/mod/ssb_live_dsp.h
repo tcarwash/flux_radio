@@ -11,8 +11,11 @@
 #define SSB_LIVE_DSP_H
 #include <stdint.h>
 
-#define SL_AHEAD 5u          /* slots the planner sees ahead: half its smoothing window */
+/* SL_AHEAD: slots the planner sees ahead, half its smoothing window */
 #define SL_RING 32u
+#ifndef SL_TWICE
+#define SL_TWICE 1           /* 0: a slot's level is the mean of its ends, which saves a filter run */
+#endif
 #define SL_AT(i) ((i) & (SL_RING - 1))
 
 typedef struct {
@@ -20,6 +23,7 @@ typedef struct {
   uint32_t n;                /* slots so far */
   uint32_t xi;
   int32_t peak;              /* Q16 dB, the level that gets full output */
+  int32_t last;              /* Q8 dB, at the last slot's end */
   int32_t near;              /* Q8 dB, the last syllable's level */
   int32_t f, b, carry;       /* Q8: filtered APC target, gate bias gain, APC rounding error */
   uint32_t tx;               /* phase on the air */
@@ -101,9 +105,10 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   for (i = 0; i < SL_K; i++) {
     s->x[s->xi] = s->x[s->xi + SL_TAPS] = in[i];
     if (++s->xi == SL_TAPS) s->xi = 0;
-    if (i == SL_K / 2 - 1) sl_analytic(s->x + s->xi, &level);
+    if (SL_TWICE && i == SL_K / 2 - 1) sl_analytic(s->x + s->xi, &level);
   }
   s->ph[SL_AT(n)] = sl_analytic(s->x + s->xi, &w);
+  if (!SL_TWICE) level = (w + s->last) / 2, s->last = w;
 
   /* Gain control: full output follows the voice's peaks up at once and down slowly. */
   s->peak -= SL_RELEASE;

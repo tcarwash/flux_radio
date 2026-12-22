@@ -49,20 +49,46 @@ plain-speech runs 20 ms off.
 REG_18 bits 15-11 look like five input resistors in parallel, not a dB scale (7 gives more than 16). Full is still best.
 REG_7D's low bits changed nothing at this tap. In REG_18, clearing bit 4 silences the mic; bits 3 and 5-10 did nothing seen.
 
-## Where the noise is
+## Power jumps, and what limits loud speech
 
-All earlier work read PB1 flat out and then filtered. `ssb_live_edge.h` instead times every edge of the stream with TIM3
-capture (both edges of PB1, DMA through TIM3_DMAR), so no bit is missed or doubled: in seven captures of about 7,800 bits
-every run was a whole 1 to 4 bits. The stream itself still has a flat noise floor, 9 to 12 dB below a random bit stream from 2 kHz
-to 400 kHz. So the noise comes out of the chip, reading it better cannot remove it, and a flat floor is why better
-decimation filters only ever gained about 1 dB. The edge reader measured 22 dB on the tone that the old reader measured at 27 (reason
-not found), so `ssb_live.c` keeps the old reader. `ssb_mic_probe.c` has it as `MP_EDGE`.
+`SL_LOG` makes `ssb_live.c` keep the commands of a stretch of slots and print them. Set against the recording, slot by
+slot, they showed that at driver code 0xa2, the strongest one, the PA now and then sends about 10 dB too much for exactly
+one 400 us slot (9 of 320 such slots; none of 261 at the next code down, 1 of 329 at the one after). The PA loop then pulls the
+output 3 to 5 dB low for several ms. It comes when the output is already running a little high. The commands were right, and
+writing REG_36 twice did not help, so it looks like the PA snapping to a stronger state. The jumps stay below factory Low: normal
+speech peaks are about 18 dB under it, and the highest jump seen was 14.6 dB. Older recordings have them too.
 
-Two DMA facts about this MCU, both found the hard way:
+The tables now leave 0xa2 out on the bench K6 (`skip`), which costs 1.6 dB of output. In the nine loud
+runs since, the envelope never rose more than 2 dB over its 98 % point (before: 9 to 15 dB). Loud speech, S/D:
+
+| | As scored | Dial wander slower than 12 Hz taken out |
+|---|---|---|
+| Before, first lab image (2 runs) | 7.3, 7.9 | 10.2, 10.3 |
+| Before, faster register writes (3 runs) | 7.7, 7.7, 7.8 | 8.8 (one run) |
+| 0xa2 left out, 2500 slots/s (4 runs) | 9.0, 7.3, 9.6, 7.8 | 10.4, 10.0 (two runs) |
+| 0xa2 left out, 3000 slots/s (3 runs) | 8.9, 8.5, 8.2 | 10.8, 10.4, 10.6 |
+
+- So the gain is small, about 0.7 dB, and runs scatter by 1 dB. Plain speech is unchanged (4.2, 4.4 against 4.5, 4.7).
+- Most of the scatter is the dial wandering by about 3 Hz rms, which nobody would hear. Its source (radio or SDR) is not separated.
+- What is left comes about equally from the method (the commands, played through the radio model, are 8 to 14 dB from the voice) and from
+  the radio's answer to them (12 to 16 dB). In the second part the phase dominates, about 12 degrees rms.
+- 3000 slots/s needs `--rate 3000 --k 5` and `SL_TWICE=0`. The model promises 1.2 dB, the air gave little, so 2500 stays the default.
+- REG_36 and REG_70 writes in the lab image now take 16 us instead of 51 with the DMA running. All checks are unchanged.
+
+## Where the noise is: not settled
+
+An earlier version of this file said the mic noise is already in the chip's bit stream, so better reading cannot remove it. That is NOT
+shown. The edge reader (`ssb_live_edge.h`) behind it loses edges: two DMA transfers per edge take about 34 clocks and two rises can be 29
+clocks apart. The lost pairs give an offset, 13 % and 6 % harmonics and a flat noise floor of their own, so its 22 dB on the tone
+says nothing about the stream. The reader in use is linear (0.5 % harmonic) and is probably limited by sampling at
+random times; a simulation of that gives the 25 to 27 dB that is measured. A reader that loses nothing might still help quiet speech.
+
+Three DMA facts about this MCU, both found the hard way:
 
 - Write a channel's count (CNDTR) before its address (CMAR). An address written first gets the last run's progress added
   on, and the ring then runs over other memory. That was the cause of the edge reader's hangs. `ssb_live_mic.h` had the same order and is fixed.
 - A timer's DMA request only ends on an access through its DMAR. A channel that reads anything else runs flat out.
+- TIM16 leaves its request standing after `ssb_live_mic.h`: reset it (0x4002100C bit 17) before using DMA channel 3 again.
 
 ## How it works
 
@@ -72,7 +98,7 @@ Two DMA facts about this MCU, both found the hard way:
 - RF: the held-FSK phase trick (REG_70) and REG_36 of the earlier labs.
 - REG_50 bit 15 (TX mute) also silences the FSK path. With it set, the phase never moves and only the
   amplitude follows the voice.
-- The stock RFIC write takes 104-117 us while the DMA runs. The lab image clocks REG_36 and REG_70 at about 4 MHz,
+- The stock RFIC write takes 104-117 us while the DMA runs. The lab image clocks REG_36 and REG_70 as fast as the port allows,
   with the same checks (owner, frequency, watchdog, power switch, never above factory Low) and the same read-back.
 
 ## Is it really the mic signal?

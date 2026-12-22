@@ -125,6 +125,8 @@ static int edge_start(edge_t *m, uint32_t *ring, uint32_t saved[4]) {
     return -1;
   }
   for (i = 0; i < sizeof *m / 4; i++) ((volatile uint32_t *)(void *)m)[i] = 0;
+  /* TIM16 shares DMA channel 3 and leaves its request standing after ssb_live_mic.h */
+  EDGE_R32(0x4002100Cu) |= 1u << 17, EDGE_R32(0x4002100Cu) &= ~(1u << 17);
   EDGE_RESET();                                  /* a half-done DMAR burst survives everything else */
   EDGE_R32(TIM3_AT) = 0, EDGE_R32(TIM3_AT + 0x28) = 0, EDGE_R32(TIM3_AT + 0x2C) = EDGE_MOD - 1u;
   EDGE_R32(TIM3_AT + 0x20) = 0, EDGE_R32(TIM3_AT + 0x14) = 1;

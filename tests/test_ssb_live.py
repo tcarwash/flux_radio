@@ -21,19 +21,20 @@ from ssb_paon_model import NAMES, simulate                         # noqa: E402
 FS = tab.RATE * tab.K
 
 
-def library(tmp, chip, **opts):
+def library(tmp, chip, twice=1, **opts):
     info, text = tab.tables(chip, **opts)
     (tmp / 't.h').write_text(text)
     (tmp / 'w.c').write_text(
-        '#define SSB_LIVE_HOST\n#include "t.h"\n#include "ssb_live_dsp.h"\n#include "ssb_live_mic.h"\n'
+        '#define SSB_LIVE_HOST\n#define SL_TWICE %d\n#include "t.h"\n#include "ssb_live_dsp.h"\n#include "ssb_live_mic.h"\n'
         'void run(const int16_t *x, unsigned slots, uint8_t *g, uint16_t *w) {\n  static sl_t s; sl_init(&s);\n'
         '  for (unsigned i = 0; i < slots; i++) sl_step(&s, x + SL_K * i, g + i, w + i);\n}\n'
+        'int slot_k(void) { return SL_K; }\n'
         'int polar(int i, int q, int *level) { return sl_polar(i, q, level); }\n'
         'void audio(uint8_t *raw, const uint8_t *bits, unsigned n, const unsigned *ends, unsigned slots, int16_t *out) {\n'
         '  static mic_t m; mic_t z = {0}; unsigned p = 0, s = 0; m = z;\n'
         '  while (p < n && s < slots) {\n    for (unsigned c = 0; c < MIC_CH; c++) raw[c * MIC_RAW + (p & (MIC_RAW - 1))] = bits[p * MIC_CH + c];\n'
-        '    p++; if (p % 97 == 0) mic_count(&m, raw, p, 99);\n'
-        '    if (p >= ends[s] + 100) { mic_count(&m, raw, p, 99); mic_slot(&m, ends[s], out + SL_K * s, SL_K, 65536 / SL_K); s++; }\n  }\n}\n')
+        '    p++; if (p %% 97 == 0) mic_count(&m, raw, p, 99);\n'
+        '    if (p >= ends[s] + 100) { mic_count(&m, raw, p, 99); mic_slot(&m, ends[s], out + SL_K * s, SL_K, 65536 / SL_K); s++; }\n  }\n}\n' % twice)
     subprocess.run(['cc', '-O2', '-Wall', '-Wextra', '-Werror', '-fsanitize=undefined', '-fno-sanitize-recover', '-shared', '-fPIC',
                     '-I' + str(ROOT / 'c/k6/mod'), str(tmp / 'w.c'), '-o', str(tmp / 'w.so')], check=True)
     return info, ctypes.CDLL(str(tmp / 'w.so'))
@@ -46,7 +47,7 @@ def speech(seconds=2.0, start=0.0, peak=8000):
 
 
 def commands(lib, x):
-    n = len(x) // tab.K
+    n = len(x) // lib.slot_k()
     g, w = np.zeros(n, np.uint8), np.zeros(n, np.uint16)
     x = np.ascontiguousarray(x, np.int16)
     lib.run(x.ctypes.data_as(ctypes.c_void_p), n, g.ctypes.data_as(ctypes.c_void_p), w.ctypes.data_as(ctypes.c_void_p))
@@ -57,7 +58,7 @@ def on_air(info, g, w, up=8):
     """what the radio would send: slots * up complex samples, dial at 0 Hz"""
     level = {c[0]: (c[1], c[2]) for c in info['codes']}
     lv, pm = np.array([level[v & 255] for v in w]).T
-    b = simulate(np.array([info['model'][k] for k in NAMES]), lv[None], (w >> 8)[None].astype(float), 1000 / tab.RATE)[0]
+    b = simulate(np.array([info['model'][k] for k in NAMES]), lv[None], (w >> 8)[None].astype(float), 1000 / info['rate'])[0]
     # A REG_36 word goes out with the step that is SL_LATE - 1 after the phase it belongs to.
     amp, pm = np.roll(lv + b, 1 - info['late']), np.roll(pm, 1 - info['late'])
     f = np.repeat(info['adv'][g] * 2 / 65536 / up, up)
@@ -67,24 +68,21 @@ def on_air(info, g, w, up=8):
 def quality(info, x, q, lo=300, hi=1800, up=8):
     """signal to distortion and opposite sideband, dB, against the voice as the radio's own filter hears it"""
     z = np.convolve(x, np.conj(info['h']))[:len(x)]
-    z = scipy_signal.resample_poly(z, up, tab.K)
-    lag = (tab_ahead() + 1) * up
+    z = scipy_signal.resample_poly(z, up, info['k'])
+    lag = (info['ahead'] + 1) * up
     z = np.r_[np.zeros(lag), z[:len(q) - lag]]
     skip = 4000
     z, q = z[skip:], q[skip:]
     # the gain control rides slowly: compare in blocks of 100 ms
-    m, e = tab.RATE * up // 10, np.zeros(len(q), complex)
+    rate = info['rate']
+    m, e = rate * up // 10, np.zeros(len(q), complex)
     for i in range(0, len(q), m):
         s = slice(i, i + m)
         e[s] = q[s] - np.vdot(z[s], q[s]) / max(np.vdot(z[s], z[s]).real, 1e-9) * z[s]
-    F, W = np.fft.fftfreq(len(q), 1 / (tab.RATE * up)), np.hanning(len(q))
+    F, W = np.fft.fftfreq(len(q), 1 / (rate * up)), np.hanning(len(q))
     pw = lambda v, a, b: (abs(np.fft.fft(v * W))[(F > a) & (F < b)] ** 2).sum()       # noqa: E731
     s = pw(q, lo - 50, hi + 50)
     return 10 * np.log10(s / pw(e, lo - 50, hi + 50)), 10 * np.log10(s / pw(q, -hi, -lo))
-
-
-def tab_ahead():
-    return 5
 
 
 def test_polar(tmp_path):

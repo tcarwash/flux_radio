@@ -106,22 +106,28 @@ def mic_pager(s):
 
 
 FAST = '''
-    /// REG_36 / REG_70 of a keyed lab module: the same frame as write_reg, clocked at about 4 MHz.
+    /// REG_36 / REG_70 of a keyed lab module: the same frame as write_reg, clocked as fast as the
+    /// port allows, which stays under the chip's 8 MHz. Calls to delay() here cost most of the 51 us
+    /// this once took with the mic DMA running.
     pub(crate) fn reg_write_fast(&mut self, addr: u8, value: u16) {
         let set = 0x4800_0418 as *mut u32; // GPIOB BSRR: PB3 select, PB5 clock, PB6 data
         let mut v = ((addr as u32 & 0x7F) << 24) | ((value as u32) << 8);
         unsafe {
             set.write_volatile(1 << 19);
-            cortex_m::asm::delay(12);
+            cortex_m::asm::nop();
             for _ in 0..24 {
-                set.write_volatile(1 << 21 | if v & 0x8000_0000 != 0 { 1 << 6 } else { 1 << 22 });
+                set.write_volatile(if v & 0x8000_0000 != 0 { 1 << 21 | 1 << 6 } else { 1 << 21 | 1 << 22 });
                 v <<= 1;
-                cortex_m::asm::delay(8);
+                cortex_m::asm::nop();
+                cortex_m::asm::nop();
                 set.write_volatile(1 << 5);
-                cortex_m::asm::delay(8);
+                cortex_m::asm::nop();
+                cortex_m::asm::nop();
             }
+            cortex_m::asm::nop();
             set.write_volatile(1 << 3);
-            cortex_m::asm::delay(12);
+            cortex_m::asm::nop();
+            cortex_m::asm::nop();
             set.write_volatile(1 << 21);
         }
     }

@@ -3,7 +3,7 @@
  * header from tools/ssb_live_tables.py. SL_SECONDS_X10 bounds the transmission.
  *
  * The carrier's phase comes from the held-FSK trick of ssb_polar_paon.h (REG_70) and its
- * amplitude from REG_36, both worked out here from the mic's samples, 400 us at a time.
+ * amplitude from REG_36, both worked out here from the mic's samples, one slot at a time.
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 3
 #include "../k6_mod.h"
@@ -18,14 +18,25 @@
 #ifndef SL_REG18
 #define SL_REG18 0xf807u
 #endif
-#define SLOTS (SL_SECONDS_X10 * (100000u / SL_SLOT_US))
-#define SLOT (SL_SLOT_US * 16u)       /* TIM17 counts */
+#define SLOTS (SL_SECONDS_X10 * SL_RATE / 10u)
+#define SLOT SL_SLOT                  /* TIM17 counts, 16 MHz */
 #define REST ((uint16_t)(SL_REST_APC << 8 | sl_drv[SL_CODES - 1]))
+
+/* SL_LOG: keep the commands of up to SL_LOG slots from SL_LOG_AT on and print them afterwards. */
+#ifndef SL_LOG
+#define SL_LOG 0u
+#endif
+#ifndef SL_LOG_AT
+#define SL_LOG_AT 3000u
+#endif
 
 typedef struct {
   sl_t dsp;
   mic_t mic;
   int16_t in[SL_K];
+#if SL_LOG
+  uint16_t log[SL_LOG];      /* ((APC target - 0x36) * 12 + driver code number) * 97 + gain */
+#endif
 } live_t;
 
 static const uint8_t regs[] = {0x3f, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x70, 0x72, 0x18, 0x7d, 0x50, 0x34, 0x33};
@@ -75,10 +86,17 @@ static int talk(const k6_api_t *a, live_t *v, const uint8_t *raw, uint32_t stats
       mic_slot(&v->mic, end, v->in, SL_K, 65536u / SL_K);
       mic_pump(&v->mic, raw, 99);
       sl_step(&v->dsp, v->in, &gain, &next);
+#if SL_LOG
+      if (i - SL_LOG_AT < SL_LOG) {
+        unsigned c = 0;
+        while (sl_drv[c] != (next & 255u)) c++;
+        v->log[i - SL_LOG_AT] = (uint16_t)((((next >> 8) - 0x36u) * 12u + c) * 97u + gain);
+      }
+#endif
     }
     over = (uint16_t)(MIC_TIM() - due);
     if (over > busy) busy = over;
-    while ((int16_t)(MIC_TIM() - due) < (int16_t)(SLOT / 2)) mic_pump(&v->mic, raw, 1);
+    while ((int16_t)(MIC_TIM() - due) < (int16_t)SL_AM_AT) mic_pump(&v->mic, raw, 1);
     if (word != last && a->fd_write(0x36, word)) return -11;
     last = word;
     if (i >= 2) word = next;
@@ -140,5 +158,14 @@ out:
   p = hex(p, stats[0], 4), p = hex(p, stats[1], 4), p = hex(p, stats[2], 4), p = hex(p, stats[3], 6);
   *p = 0;
   a->say(line);
+#if SL_LOG
+  if (r == 96)
+    for (i = 0; i < SL_LOG; i += 15) {
+      unsigned j;
+      for (p = line, j = i; j < i + 15 && j < SL_LOG; j++) p = hex(p, v->log[j], 4) - 1;
+      *p = 0;
+      a->say(line);
+    }
+#endif
   return bad && r == 96 ? -5 : r;
 }
