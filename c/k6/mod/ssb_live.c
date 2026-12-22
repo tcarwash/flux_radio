@@ -13,6 +13,11 @@
 #ifndef SL_SECONDS_X10
 #define SL_SECONDS_X10 30u
 #endif
+/* Mic gain, both stages at full: bits 15-11, and bits 2-0, which the chip leaves at 5. The second
+ * stage lifts the voice 7.5 dB and the converter's own noise not at all. */
+#ifndef SL_REG18
+#define SL_REG18 0xf807u
+#endif
 #define SLOTS (SL_SECONDS_X10 * (100000u / SL_SLOT_US))
 #define SLOT (SL_SLOT_US * 16u)       /* TIM17 counts */
 #define REST ((uint16_t)(SL_REST_APC << 8 | sl_drv[SL_CODES - 1]))
@@ -103,7 +108,7 @@ int k6_main(const k6_api_t *a) {
   mod = 1;
   /* The mic converter on, its gain up, and its bits on GP0. Leave REG_50 alone: its TX mute also
    * silences the FSK path that carries the phase, and in FSK mode the voice path adds nothing seen. */
-  if (cmd(a, 0x30, 0xc1fe) || cmd(a, 0x18, saved[9] | 0xf800u) ||
+  if (cmd(a, 0x30, 0xc1fe) || cmd(a, 0x18, saved[9] | SL_REG18) ||
       cmd(a, 0x7d, saved[10] | 0x1fu) || cmd(a, 0x34, (uint16_t)((saved[12] & ~15u) | 12u)) ||
       cmd(a, 0x33, saved[13] & ~0x0100u)) goto out;
   if (cmd(a, 0x02, 0)) goto out;

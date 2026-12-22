@@ -53,13 +53,13 @@ def on_air(q):
     return q[k[0]:k[-1]]
 
 
-def align(q, z):
+def align(q, z, first=0, last=None):
     """-> the ideal signal lined up with q (the player loops the WAV), frequency error, start"""
     m = R // 20
     n = len(q) // m * m
     tile = np.tile(z, 2 + n // len(z))
     best = (0,)
-    for lag in range(0, len(z), 8):                                 # half a millisecond at a time
+    for lag in range(first // 80 * 80, last or len(z), 8):                                 # half a millisecond at a time
         ref = tile[lag:lag + n].reshape(-1, m)
         if lag % 80 == 0 or best[0] and abs(lag - best[2]) < 160:
             # each 50 ms piece is allowed its own phase
@@ -71,26 +71,30 @@ def align(q, z):
     _, df, lag = best
     fine = lambda g, f: (abs((q[:n] * np.exp(-2j * np.pi * f * np.arange(n) / R) * tile[g:g + n].conj()                      # noqa: E731
                               ).reshape(-1, m).sum(1)) ** 2).sum()
-    lag = max(range(max(lag - 80, 0), lag + 80), key=lambda g: fine(g, df))
+    lag = max(range(max(lag - 80, first), min(lag + 80, last or len(z))), key=lambda g: fine(g, df))
     df = max(df + np.arange(-6, 6, .1), key=lambda f: fine(lag, f))
     return tile[lag:lag + len(q)], df, lag
 
 
 def drift(q, ref):
-    """dial frequency over the transmission: a parabola through each 100 ms piece's best offset"""
+    """dial frequency over the transmission: the parabola that lines up best over all 100 ms pieces
+    together, so that a piece with little voice in it can't pull the fit away"""
     m, k = R // 10, 1 << 15
-    f, F = [], np.fft.fftfreq(k, 1 / R)
+    F = np.fft.fftshift(np.fft.fftfreq(k, 1 / R))
+    near = abs(F) < 100
+    F, C, t = F[near], [], []
     for i in range(0, len(ref) - m, m):
         y, r = q[i:i + m] * np.hanning(m), ref[i:i + m]
-        c = abs(np.fft.fft(y * r.conj(), k)) * (abs(F) < 60)
-        f.append((i + m / 2, F[c.argmax()], c.max() / np.sqrt((abs(y) ** 2).sum() * (abs(r) ** 2).sum())))
-    t, f, w = np.array(f).T
-    keep = np.ones(len(t), bool)
-    for _ in range(4):
-        p = np.polyfit(t[keep] / R, f[keep], 2, w=w[keep] ** 2)
-        e = abs(f - np.polyval(p, t / R))
-        keep = e < max(3, 2 * np.median(e))
-    return np.polyval(p, np.arange(len(q)) / R)
+        C.append((abs(np.fft.fftshift(np.fft.fft(y * r.conj(), k)))[near] ** 2) / (abs(y) ** 2).sum())
+        t.append((i + m / 2) / len(q) * 2 - 1)
+    C, t, at = np.array(C), np.array(t), np.arange(len(t))
+    def fit(p):
+        return C[at, np.clip(np.rint((np.polyval(p, t) - F[0]) / (F[1] - F[0])).astype(int), 0, len(F) - 1)].sum()
+    best = max(((c, b, a) for c in range(-12, 13, 3) for b in range(-45, 46, 3) for a in range(-40, 41, 2)), key=fit)
+    for step in (1, .3):
+        g = np.arange(-3, 4) * step
+        best = max(((best[0] + c, best[1] + b, best[2] + a) for c in g for b in g for a in g), key=fit)
+    return np.polyval(best, np.arange(len(q)) / len(q) * 2 - 1), fit(best)
 
 
 def equalise(q, z, taps=24, rounds=6):
@@ -134,6 +138,8 @@ def main():
     p.add_argument('--chip', required=True)
     p.add_argument('--audio', required=True)
     p.add_argument('--wav', type=Path)
+    p.add_argument('--start', type=float, nargs=2, default=(0, 0),
+                   help='seconds: where to look for the start, for recordings too noisy to tell (see the others)')
     p.add_argument('iq', nargs='+', type=Path)
     a = p.parse_args()
     z = ideal(a.chip, a.audio)
@@ -142,14 +148,20 @@ def main():
         q, c = baseband(f)
         q = on_air(q)
         q = q[R // 4:]                                                # past the unmodulated lead-in
-        ref, df, lag = align(q, z)
+        ref, df, lag = align(q, z, *(int(v * R) for v in a.start))
         q = q * np.exp(-2j * np.pi * df * np.arange(len(q)) / R)
-        fd = drift(q, ref)
+        if a.start[1]:                                                # start and drift together
+            tile = np.tile(z, 2 + len(q) // len(z))
+            at = lambda g: drift(q, tile[g:g + len(q)])[1]            # noqa: E731
+            lag = max(range(int(a.start[0] * R), int(a.start[1] * R), 8), key=at)
+            lag = max(range(lag - 7, lag + 8, 2), key=at)
+            ref = tile[lag:lag + len(q)]
+        fd = drift(q, ref)[0]
         q = q * np.exp(-2j * np.pi * np.cumsum(fd) / R)
         raw = score(q, ref)[0]
         ref = equalise(q, ref)
         sd, opp, far, blocks = score(q[:len(ref)], ref)
-        print(f'{f.stem}: {len(q) / R:.2f} s, dial {c + df + LO - HZ:+.1f} Hz drifting {fd[-1] - fd[0]:+.0f} Hz, S/D {sd:.1f} dB ({raw:.1f} without the mic response), opposite sideband '
+        print(f'{f.stem}: {len(q) / R:.2f} s, dial {c + df + LO - HZ:+.1f} Hz drifting {fd[-1] - fd[0]:+.0f} Hz, start {lag / R:.3f} s, S/D {sd:.1f} dB ({raw:.1f} without the mic response), opposite sideband '
               f'{opp:.1f} dB, outside +-1.85 kHz {far:.1f} dB, 100 ms blocks {np.round(blocks).astype(int).tolist()}')
         if a.wav:
             y = np.convolve(q.real, fir, 'same')

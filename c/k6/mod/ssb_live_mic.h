@@ -121,8 +121,9 @@ static int mic_start(mic_t *m, uint8_t *raw, uint32_t saved[2]) {
     MIC_R32(t) = 0, MIC_R32(t + 0x28) = 5, MIC_R32(t + 0x2C) = 0xFFFF;
     MIC_R32(t + 0x14) = 1, MIC_R32(t + 0x10) = 0, MIC_R32(t + 0x0C) = 1u << 8, MIC_R32(t) = 1;
     MIC_R32(DMA1_AT + 0x04) = 0xFu << (8 * i);
-    MIC_R32(d + 8) = 0x48000410u, MIC_R32(d + 12) = (uint32_t)(uintptr_t)(raw + MIC_RAW * i);
+    /* Count first: an address written before it gets the last run's progress added on. */
     MIC_R32(d + 4) = MIC_RAW;
+    MIC_R32(d + 8) = 0x48000410u, MIC_R32(d + 12) = (uint32_t)(uintptr_t)(raw + MIC_RAW * i);
     MIC_R32(d) = (3u << 12) | (1u << 7) | (1u << 5) | 1u;
     MIC_R32(t + 0x14) = 1;               /* one update request starts a channel; it then runs flat out */
   }

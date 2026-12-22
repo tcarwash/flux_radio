@@ -1,12 +1,24 @@
 /* Record the RFIC's mic converter while keyed with the PA off, then print it as base64.
  * 446 MHz dummy load, needs the K6_SSB_PAON_BENCH host with its mic bit. Build defines:
- * MP_PGA (REG_18 mic gain, 0-31), MP_30 (REG_30 with the mic converter on).
+ * MP_PGA (REG_18 mic gain, 0-31), MP_30 (REG_30 with the mic converter on),
+ * MP_EDGE (time the stream's edges with TIM3 instead of sampling it).
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 3
 #include "../k6_mod.h"
+#ifdef MP_EDGE
+#include "ssb_live_edge.h"
+#define RINGS EDGE_RINGS
+#define STATE edge_t
+#else
 #include "ssb_live_mic.h"
+#define RINGS MIC_RINGS
+#define STATE mic_t
+#endif
 #ifndef MP_PGA
 #define MP_PGA 31u
+#endif
+#ifndef MP_18
+#define MP_18 0u             /* REG_18 bits below the gain to flip */
 #endif
 #ifndef MP_7D
 #define MP_7D 31u
@@ -30,16 +42,16 @@
 
 int k6_main(const k6_api_t *a) {
   static const uint8_t regs[] = {0x18, 0x7d, 0x34, 0x33, 0x50};
-  uint32_t bytes = 0, clocks[2];
+  uint32_t bytes = 0, clocks[4];
   uint8_t *mem = a->scratch(&bytes), *raw = mem;
-  mic_t *m = (mic_t *)(void *)(raw + MIC_RINGS);
+  STATE *m = (STATE *)(void *)(raw + RINGS);
   int16_t *pcm = (int16_t *)(void *)(m + 1);
   uint16_t saved[5];
   unsigned i, n = 0, made = 0, most, k = 0;
   char line[61];
   int r = 96;
-  if (bytes < MIC_RINGS + sizeof *m + 2048u) return -2;
-  most = (bytes - MIC_RINGS - (unsigned)sizeof *m) / 2u;
+  if (bytes < RINGS + sizeof *m + 2048u) return -2;
+  most = (bytes - RINGS - (unsigned)sizeof *m) / 2u;
   if (most > 3000u) most = 3000u;
 #if MP_STOP == 1
   return 1;
@@ -53,7 +65,7 @@ int k6_main(const k6_api_t *a) {
   for (i = 0; i < 5; i++) saved[i] = a->fd_read(regs[i]);
   if (a->fd_write(0x30, MP_30)) { r = -4; goto out; }
   a->fd_write(0x50, saved[4] | 0x8000u);
-  a->fd_write(0x18, (uint16_t)((saved[0] & 0x07ffu) | MP_PGA << 11));
+  a->fd_write(0x18, (uint16_t)(((saved[0] & 0x07ffu) ^ MP_18) | MP_PGA << 11));
   a->fd_write(0x7d, (uint16_t)((saved[1] & ~31u) | MP_7D));
   a->fd_write(0x34, (uint16_t)((saved[2] & ~15u) | MP_34));
   if (a->fd_write(0x33, saved[3] & ~MP_33)) { r = -5; goto put; }
@@ -61,6 +73,27 @@ int k6_main(const k6_api_t *a) {
 #if MP_STOP == 3
   r = 3; goto put;
 #endif
+#ifdef MP_EDGE
+  i = (unsigned)edge_start(m, (uint32_t *)(void *)raw, clocks);
+  if (i) { r = i == ~0u ? -6 : -7; goto put; }
+  uint32_t seen = 0, quiet = 0;
+  while (n < most) {
+    edge_pump(m, (const uint32_t *)(const void *)raw, 4);
+    for (; made < m->made; made++)
+      if (made >= 600u && n < most) pcm[n++] = m->out[made % EDGE_OUT];
+    if (m->lag > EDGE_N - 32u) { r = -8; break; }
+    if (m->got != seen) seen = m->got, quiet = 0;
+    else if (++quiet > 2000u) { r = -9; break; }   /* the edges stopped */
+  }
+  k = m->lag << 16, made = n, n = (unsigned)m->got;
+  if (r != 96) {
+    char *q = line;
+    uint32_t v[4] = {EDGE_R32(TIM3_AT + 0x10), EDGE_R32(EDGE_DMA3 + 4), m->lag, m->got};
+    for (i = 0; i < 32; i++) *q++ = "0123456789abcdef"[v[i >> 3] >> (28 - 4 * (i & 7)) & 15];
+    *q = 0;
+  }
+  edge_stop(clocks);
+#else
   if (mic_start(m, raw, clocks)) { r = -6; goto put; }
   {
 #if MP_STOP == 4
@@ -91,11 +124,15 @@ int k6_main(const k6_api_t *a) {
     n = (unsigned)(m->at >> 6);
   }
   mic_stop(clocks);
+#endif
 put:
   for (i = 5; i > 0; i--) a->fd_write(regs[i - 1], saved[i - 1]);
   a->fd_write(0x30, 0xc1fau);
 out:
   a->tx_off();
+#ifdef MP_EDGE
+  if (r == -8 || r == -9) a->say(line);
+#endif
   if (r == 96) {
     static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     const uint8_t *p = (const uint8_t *)(const void *)pcm;
