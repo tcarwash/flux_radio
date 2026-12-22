@@ -81,7 +81,8 @@ where D: DrawTarget<Color = BinaryColor>, {
     lcd.draw_iter(logo_pixels).ok();
     Rectangle::new(Point::new(44, 5), Size::new(70, 23))
         .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1)).draw(lcd).ok();
-    draw_centered_big(lcd, "FLUX", 22);
+    // Centre the word in its frame, which sits right of the logo.
+    put(lcd, BIG, 44 + (70 - 4 * BIG.character_size.width as i32) / 2, 22, "FLUX", BinaryColor::On);
     draw_centered_small(lcd, "AG7SU  /  K6", 42);
     let a = ascii_line(&settings.boot_text_line1);
     let b = ascii_line(&settings.boot_text_line2);
