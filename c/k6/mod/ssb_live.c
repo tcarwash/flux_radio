@@ -8,7 +8,10 @@
 #define K6_MODULE_LEVEL 3
 #include "../k6_mod.h"
 #include SL_TABLES
-#include "ssb_live_mic.h"
+#define GT_STEP (96000000u / SL_RATE / SL_K)
+#define GT_GAIN ((int32_t)(46000u / GT_STEP))
+#include "ssb_live_gate.h"
+#define SL_POLL(mic) gate_poll((gate_mic_t *)(mic))
 #include "ssb_live_dsp.h"
 #ifndef SL_SECONDS_X10
 #define SL_SECONDS_X10 30u
@@ -20,6 +23,8 @@
 #endif
 #define SLOTS (SL_SECONDS_X10 * SL_RATE / 10u)
 #define SLOT SL_SLOT                  /* TIM17 counts, 16 MHz */
+#define EARLY 1200u                  /* clocks from a slot's last mic sample to its end */
+#define TICKS() ((uint16_t)GT(0x40014824u))
 #define REST ((uint16_t)(SL_REST_APC << 8 | sl_drv[SL_CODES - 1]))
 
 /* SL_LOG: keep the commands of up to SL_LOG slots from SL_LOG_AT on and print them afterwards. */
@@ -32,7 +37,8 @@
 
 typedef struct {
   sl_t dsp;
-  mic_t mic;
+  gate_mic_t mic;
+  gate_saved_t was;
   int16_t in[SL_K];
 #if SL_LOG
   uint16_t log[SL_LOG];      /* ((APC target - 0x36) * 12 + driver code number) * 97 + gain */
@@ -64,27 +70,43 @@ static char *hex(char *p, uint32_t v, unsigned digits) {
   return p;
 }
 
+/* TIM17 as a free 16 MHz clock beside the mic's timers. */
+static int clocks_on(live_t *v) {
+  if ((GT(GT_RCC + 0x18) & 1u << 18) || gate_start(&v->was)) return -1;
+  GT(GT_RCC + 0x18) |= 1u << 18;
+  GT(0x40014828u) = 5, GT(0x4001482Cu) = 0xFFFF, GT(0x40014814u) = 1, GT(0x40014800u) = 1;
+  return 0;
+}
+static void clocks_off(live_t *v) {
+  GT(GT_RCC + 0x0C) |= 1u << 18, GT(GT_RCC + 0x0C) &= ~(1u << 18);
+  gate_stop(&v->was);
+}
+
 /* Talk until the time is up or a key is pressed. Returns 96 when it ran to the end. */
-static int talk(const k6_api_t *a, live_t *v, const uint8_t *raw, uint32_t stats[4]) {
-  uint16_t due = (uint16_t)(MIC_TIM() + SLOT), last = REST, word = REST, next;
-  uint32_t i, busy = 0, late = 0;
+static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
+  gate_mic_t *m = &v->mic;
+  uint16_t due = (uint16_t)(TICKS() + SLOT), last = REST, word = REST, next;
+  uint32_t i, k, busy = 0, late = 0;
   uint8_t gain = 0;
+  m->n = 0, m->dc = 0, m->worst = 0;
+  m->last = gate_read();
+  m->next = (uint16_t)(m->last.t + GT_STEP - EARLY);
   for (i = 0; i < SLOTS; i++, due = (uint16_t)(due + SLOT)) {
-    uint32_t end;
     uint16_t over;
-    if ((int16_t)(MIC_TIM() - due) > 0) late++;
-    while ((int16_t)(MIC_TIM() - due) < 0) mic_pump(&v->mic, raw, 1);
-    /* Where the mic stream stands at the slot's start: about 5.5 samples a microsecond. */
-    end = mic_total(&v->mic, MIC_RAW - MIC_CNDTR());
-    over = (uint16_t)(MIC_TIM() - due);
-    end -= (over * 5500u) >> 14;
+    if ((int16_t)(TICKS() - due) > 0) late++;
+    while ((int16_t)(TICKS() - due) < 0) gate_poll(m);
+    over = (uint16_t)(TICKS() - due);
     if (over > 3u * SLOT) { stats[0] = over, stats[1] = i, stats[2] = busy, stats[3] = late; return -8; }
     if (a->fd_write(0x70, (uint16_t)(0x80u | gain))) return -12;
-    while (v->mic.got < end) mic_pump(&v->mic, raw, 1);
-    if (i < 2) v->mic.at = end, v->mic.gi = end / MIC_GROUP, v->mic.cum = 0;
-    else {
-      mic_slot(&v->mic, end, v->in, SL_K, 65536u / SL_K);
-      mic_pump(&v->mic, raw, 99);
+    while (m->n < (i + 1u) * SL_K) gate_poll(m);
+    for (k = 0; k < SL_K; k++) v->in[k] = m->out[(i * SL_K + k) & (GT_RING - 1)];
+#define AMPLITUDE() do { \
+      while ((int16_t)(TICKS() - due) < (int16_t)SL_AM_AT) gate_poll(m); \
+      if (word != last && a->fd_write(0x36, word)) return -11; \
+      last = word; \
+    } while (0)
+    if (SL_AM_AT < SLOT * 2u / 5u) AMPLITUDE();      /* before the work, or once it is done */
+    if (i >= 2) {
       sl_step(&v->dsp, v->in, &gain, &next);
 #if SL_LOG
       if (i - SL_LOG_AT < SL_LOG) {
@@ -94,32 +116,30 @@ static int talk(const k6_api_t *a, live_t *v, const uint8_t *raw, uint32_t stats
       }
 #endif
     }
-    over = (uint16_t)(MIC_TIM() - due);
+    over = (uint16_t)(TICKS() - due);
     if (over > busy) busy = over;
-    while ((int16_t)(MIC_TIM() - due) < (int16_t)SL_AM_AT) mic_pump(&v->mic, raw, 1);
-    if (word != last && a->fd_write(0x36, word)) return -11;
-    last = word;
+    if (SL_AM_AT >= SLOT * 2u / 5u) AMPLITUDE();
     if (i >= 2) word = next;
-    mic_pump(&v->mic, raw, 99);
-    if ((i & 63u) == 1u && (a->key_down() || km_power_switch_off())) return -7;
+    /* Reading the keypad takes 95 us and makes one mic sample late, so do that ten times a second. */
+    if (km_power_switch_off() || ((i & 255u) == 1u && a->key_down())) return -7;
   }
-  stats[0] = busy, stats[1] = late, stats[2] = v->mic.lag, stats[3] = (uint32_t)v->dsp.peak >> 8;
+  stats[0] = busy, stats[1] = late, stats[2] = m->worst, stats[3] = (uint32_t)v->dsp.peak >> 8;
   return 96;
 }
 
 int k6_main(const k6_api_t *a) {
   uint16_t saved[REGS];
-  uint32_t bytes = 0, clocks[2], stats[4] = {0, 0, 0, 0};
-  uint8_t *raw = a->scratch(&bytes);
-  live_t *v = (live_t *)(void *)(raw + MIC_RINGS);
+  uint32_t bytes = 0, stats[4] = {0, 0, 0, 0};
+  live_t *v = (live_t *)(void *)a->scratch(&bytes);
   unsigned i;
   int r = -4, mod = 0, bad = 0;
   char line[61], *p = line;
-  if (bytes < MIC_RINGS + sizeof *v) return -2;
+  if (bytes < sizeof *v) return -2;
   if (a->abi != 1 || a->rx_hz() != 446000000u || a->fd_read(0) != SL_CHIP || a->key_down() ||
       km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
     return -1;
   sl_init(&v->dsp);
+  v->dsp.mic = &v->mic;
   if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) return -3;
   if (hold(a, 40000) || a->tx_pa(0) || a->fd_read(0x36) != SL_OFF) goto out;
   for (i = 0; i < REGS; i++) saved[i] = a->fd_read(regs[i]);
@@ -139,9 +159,9 @@ int k6_main(const k6_api_t *a) {
   if (cmd(a, 0x59, 0x0808) || hold(a, 100000) || wr(a, 0x72, 0x0400) || wr(a, 0x70, 0x0080)) goto out;
   if (hold(a, 200000)) goto out;            /* the mic's bias settles */
   if (a->fd_write(0x36, REST) || hold(a, 60000)) { r = -10; goto out; }
-  if (mic_start(&v->mic, raw, clocks)) { r = -6; goto out; }
-  r = talk(a, v, raw, stats);
-  mic_stop(clocks);
+  if (clocks_on(v)) { r = -6; goto out; }
+  r = talk(a, v, stats);
+  clocks_off(v);
 out:
   if (a->tx_pa(0) || !keyed(a)) { a->tx_off(); return -20; }
   if (mod) {

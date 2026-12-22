@@ -36,11 +36,10 @@ def tables(chip, lo=300, hi=1800, dial=1200, taps=96, trim=None, bias=None, smoo
     trim = DEFAULTS[chip]['trim'] if trim is None else trim
     bias = DEFAULTS[chip]['bias'] if bias is None else bias
     fs, dt = rate * k, 1000 / rate
-    # REG_70 reaches the air am_us after REG_36: whole slots of delay, then a point inside the slot that
-    # leaves the DSP time to finish.
+    # REG_70 reaches the air am_us after REG_36: whole slots of delay, then a point inside the slot.
     d = am_us * 1e-6 * rate
-    late = int(d - .2) + 1 if late is None else late
-    am_at = float(np.clip(d - late + 1, .45, .95))
+    late = int(d + .12) + 1 if late is None else late
+    am_at = float(np.clip(d - late + 1, .1, .88))
     ahead = max(5, round(rate / 500))
     span = 2 * ahead + 1
     # Band-pass with no mirror image: the oldest sample comes first.

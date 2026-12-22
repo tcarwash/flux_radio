@@ -16,6 +16,9 @@
 #ifndef SL_TWICE
 #define SL_TWICE 1           /* 0: a slot's level is the mean of its ends, which saves a filter run */
 #endif
+#ifndef SL_POLL
+#define SL_POLL(mic) (void)(mic) /* called every few microseconds, to keep the mic's samples on time */
+#endif
 #define SL_AT(i) ((i) & (SL_RING - 1))
 
 typedef struct {
@@ -31,6 +34,7 @@ typedef struct {
   int16_t want[SL_RING];
   uint16_t ph[SL_RING];      /* voice phase at each slot's end */
   uint16_t word[SL_RING];
+  void *mic;                 /* for SL_POLL */
 } sl_t;
 
 /* atan(2^-i) in 1/2^24 turn */
@@ -60,11 +64,12 @@ static uint16_t sl_polar(int32_t i, int32_t q, int32_t *level) {
 }
 
 /* the last sample wanted is x[SL_TAPS - 1] */
-static uint16_t sl_analytic(const int16_t *x, int32_t *level) {
+static uint16_t sl_analytic(const int16_t *x, int32_t *level, void *mic) {
   int32_t i = 0, q = 0;
   unsigned k;
   for (k = 0; k < SL_TAPS; k += 4) {
     int32_t v = x[k];
+    if (!(k & 12u)) SL_POLL(mic);
     i += v * sl_ci[k], q += v * sl_cq[k];
     v = x[k + 1];
     i += v * sl_ci[k + 1], q += v * sl_cq[k + 1];
@@ -73,6 +78,7 @@ static uint16_t sl_analytic(const int16_t *x, int32_t *level) {
     v = x[k + 3];
     i += v * sl_ci[k + 3], q += v * sl_cq[k + 3];
   }
+  SL_POLL(mic);
   return sl_polar(i >> 2, q >> 2, level);
 }
 
@@ -105,11 +111,12 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   for (i = 0; i < SL_K; i++) {
     s->x[s->xi] = s->x[s->xi + SL_TAPS] = in[i];
     if (++s->xi == SL_TAPS) s->xi = 0;
-    if (SL_TWICE && i == SL_K / 2 - 1) sl_analytic(s->x + s->xi, &level);
+    if (SL_TWICE && i == SL_K / 2 - 1) sl_analytic(s->x + s->xi, &level, s->mic);
   }
-  s->ph[SL_AT(n)] = sl_analytic(s->x + s->xi, &w);
+  s->ph[SL_AT(n)] = sl_analytic(s->x + s->xi, &w, s->mic);
   if (!SL_TWICE) level = (w + s->last) / 2, s->last = w;
 
+  SL_POLL(s->mic);
   /* Gain control: full output follows the voice's peaks up at once and down slowly. */
   s->peak -= SL_RELEASE;
   if (s->peak < SL_PEAK_MIN * 65536) s->peak = SL_PEAK_MIN * 65536;
@@ -134,6 +141,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   w = (v + 128) >> 8;
   s->carry = v - w * 256;
 
+  SL_POLL(s->mic);
   /* Driver code: what the wanted level needs at the gate bias the loop has now. */
   v = s->want[SL_AT(p)] - s->b;
   for (c = 0; c < SL_CODES - 1; c++)
@@ -148,6 +156,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   }
   *word = s->word[SL_AT(p - SL_LATE)];
 
+  SL_POLL(s->mic);
   /* Phase: be where slot p should start by the end of the slot before it. */
   v = (int32_t)(uint16_t)(s->ph[SL_AT(p - 1)] - sl_pm[c] - s->tx + SL_WINDOW) - SL_WINDOW;
   for (lo = 0, hi = SL_GAINS - 1; lo < hi;) {
