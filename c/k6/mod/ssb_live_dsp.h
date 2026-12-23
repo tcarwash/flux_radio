@@ -121,6 +121,9 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   /* Between words, push the mic input's hiss down by twice what it is under SL_QUIET. */
   s->near -= SL_FADE;
   if (level > s->near) s->near = level;
+  /* The PA cannot go silent: its leftover, moving with the hiss's phase, is noise in the receiver.
+   * Hold the phase instead, which leaves a weak carrier where an SSB receiver does not hear it. */
+  if (s->near < SL_QUIET) s->ph[SL_AT(n)] = s->ph[SL_AT(n - 1)];
   /* Weak syllables and consonants come up, by SL_COMP / 256 of what they are under the loudest. */
   d = (((s->peak >> 8) - s->near) * SL_COMP) >> 8;
   w += d < SL_BOOST ? d : SL_BOOST;
