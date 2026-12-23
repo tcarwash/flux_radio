@@ -23,7 +23,7 @@
 #define SL_RELEASE 164
 #define SL_PEAK_MIN 141
 #define SL_QUIET 34304
-#define SL_COMP 77
+#define SL_COMP 38
 #define SL_BOOST 3840
 #define SL_FADE 6
 #define SL_APC_MAX 88
