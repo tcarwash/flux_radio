@@ -113,13 +113,14 @@ where D: DrawTarget<Color=BinaryColor>
         cs[0] = b'!';
         let n = unsafe { k6_shared_vfo_last_callsign(cs.as_mut_ptr().add(1), 8) } as usize;
         let total = 1 + n.min(8);
-        let text = core::str::from_utf8(&cs[..total]).unwrap_or("!");
         let w = (total as u32) * 4 + 2;
         let x = 80i32 - w as i32;
         lcd.fill_solid(&Rectangle::new(Point::new(x, 0), Size::new(w, 8)), BinaryColor::Off).ok();
-        Text::new(text, Point::new(x + 1, 6),
-                  MonoTextStyle::new(&embedded_graphics::mono_font::ascii::FONT_4X6, BinaryColor::On))
-            .draw(lcd).ok();
+        if let Ok(text) = core::str::from_utf8(&cs[..total]) {
+            Text::new(text, Point::new(x + 1, 6),
+                      MonoTextStyle::new(&embedded_graphics::mono_font::ascii::FONT_4X6, BinaryColor::On))
+                .draw(lcd).ok();
+        }
     }
 }
 '''

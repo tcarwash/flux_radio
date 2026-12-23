@@ -183,6 +183,7 @@ def test_sotto_callsign_and_vfo_last_callsign_helper(tmp_path):
 #include <string.h>
 #include "k6_shared_resident_probe.c"
 #include "k6_shared_vfo_readout.c"
+#include "k6_native_inbox_host.c"
 
 int main(void) {
   uint8_t cs[8];
@@ -196,9 +197,8 @@ int main(void) {
   if (k6_shared_vfo_last_callsign(cs, sizeof cs) != 5u) return 5;
   if (memcmp(cs, "AG7SU", 5) != 0) return 6;
   if (k6_shared_notice_radio_frame_payload(K6_MODE_SOTTO, 11u, bin, sizeof bin) != K6SN_OK) return 7;
-  memset(cs, 0, sizeof cs);
-  if (k6_shared_vfo_last_callsign(cs, sizeof cs) != 5u) return 8;
-  if (memcmp(cs, "AG7SU", 5) != 0) return 9;
+  /* Matches k6_latest_radio_notice() / Widget Pane: newer callsign-less RX FRAME clears top-bar callsign */
+  if (k6_shared_vfo_last_callsign(cs, sizeof cs) != 0u) return 8;
   return 0;
 }
 """

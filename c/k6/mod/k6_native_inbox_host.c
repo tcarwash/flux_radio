@@ -96,6 +96,7 @@ const char *k6_mode_label(uint16_t mode_id) {
     case 1u: return "APRS-1200";
     case 0x0100u: return "SOTTO TEST";
     case 0x0101u: return "SOTTO RF";
+    case 0x0102u: return "SOTTO";
     case 0x0200u: return "LOOPBACK";
     case 0x0201u: return "FSK-1200";
     case 0x0202u: return "PIGFSK";
@@ -120,6 +121,24 @@ static const k6sn_notice_t *k6_latest_radio_notice(void) {
   return best;
 }
 
+/* Reuse k6_latest_radio_notice() so the top-bar badge and Widget Pane always
+ * agree on the newest unread radio callsign without duplicating the scan loop. */
+static unsigned k6_copy_call(const k6sn_notice_t *n, uint8_t *out, unsigned cap) {
+  unsigned j = 0;
+  if (!out || !cap || !n || !n->callsign[0]) return 0;
+  while (j < 8u && j < cap && n->callsign[j]) {
+    out[j] = n->callsign[j];
+    j++;
+  }
+  return j;
+}
+
+unsigned k6_shared_vfo_last_callsign(uint8_t *out, unsigned cap) {
+  const k6sn_notice_t *n = k6_latest_radio_notice();
+  if (!n || !n->unread || n->kind != K6SN_INBOX) return 0;
+  return k6_copy_call(n, out, cap);
+}
+
 unsigned k6_widget_pane_mode(void) {
   return (unsigned)(k6_widget_pane_state % K6_PANE_MODE_COUNT);
 }
@@ -142,10 +161,8 @@ int k6_widget_pane_format(unsigned rx_active, unsigned tx_active,
     pos = k6wp_append_int(out, pos, out_cap, (int)b->unread);
     pos = k6wp_append_str(out, pos, out_cap, " NEW");
     if (latest && latest->unread && latest->callsign[0]) {
-      unsigned j = 0;
       pos = k6wp_append_str(out, pos, out_cap, " ");
-      while (j < 8u && latest->callsign[j] && pos + 1u < out_cap)
-        out[pos++] = (char)latest->callsign[j++];
+      pos += k6_copy_call(latest, (uint8_t *)out + pos, out_cap - pos - 1u);
       out[pos] = '\0';
     }
     return (int)pos;
@@ -171,8 +188,7 @@ int k6_widget_pane_preview(char *out, unsigned out_cap) {
   if (!n || !out || out_cap < 2u) return 0;
   if (n->length == 0 || n->length > K6SN_TEXT_MAX) return 0;
   if (n->kind == K6SN_INBOX && n->callsign[0]) {
-    for (i = 0; i < 8u && n->callsign[i] && pos + 1u < out_cap; i++)
-      out[pos++] = (char)n->callsign[i];
+    pos += k6_copy_call(n, (uint8_t *)out + pos, out_cap - pos - 1u);
     if (pos + 2u < out_cap) { out[pos++] = ':'; out[pos++] = ' '; }
   }
   for (i = 0; i < n->length && pos + 1u < out_cap; i++) {

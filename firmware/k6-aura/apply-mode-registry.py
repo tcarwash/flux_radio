@@ -84,15 +84,9 @@ pub struct K6ModeInfo {
 /// Byte-exact 12-byte name compare (kl_info NUL-pads short names; the C
 /// info.name array is signed, so compare as unsigned bytes).
 #[cfg(k6_mode_registry)]
+#[inline(never)]
 fn k6mode_name_eq(a: &[u8; 12], b: &[u8; 12]) -> bool {
-    let mut i = 0;
-    while i < 12 {
-        if a[i] != b[i] {
-            return false;
-        }
-        i += 1;
-    }
-    true
+    a == b
 }
 
 /// Level 26: enumerate validated installed library providers in slot order.
@@ -102,6 +96,36 @@ fn k6mode_name_eq(a: &[u8; 12], b: &[u8; 12]) -> bool {
 /// and never transmits. Safe to call from a running module: it performs no
 /// code load, only the same NOR read path the level-5 fl_read callback uses
 /// while a module runs.
+/// Shared API 26 validation for installed library providers.
+#[cfg(k6_mode_registry)]
+#[inline(never)]
+fn k6mode_match_info(info: &ffi::KlInfo) -> Option<(u16, u8, &'static [u8; 12])> {
+    let max_lvl: u32 = if cfg!(k6_packet_mailbox) { 27 } else { 26 };
+    if info.flags != 1 || info.level == 0 || (info.level as u32) > max_lvl {
+        return None;
+    }
+    if k6mode_name_eq(&info.name, b"SOTTO TEST\0\0") {
+        return Some((0x0100, 10, b"SOTTO TEST\0\0"));
+    }
+    #[cfg(k6_sotto_mode)]
+    if k6mode_name_eq(&info.name, b"SOTTO\0\0\0\0\0\0\0") {
+        return Some((0x0102, 5, b"SOTTO\0\0\0\0\0\0\0"));
+    }
+    #[cfg(k6_ssb_tx)]
+    if info.level == 7 && k6mode_name_eq(&info.name, b"SSB USB\0\0\0\0\0") {
+        return Some((0x0103, 7, b"SSB USB\0\0\0\0\0"));
+    }
+    #[cfg(k6_mode_rftest)]
+    if k6mode_name_eq(&info.name, b"SOTTO RFTEST") {
+        return Some((0x0101, 12, b"SOTTO RFTEST"));
+    }
+    #[cfg(k6_packet_mailbox)]
+    if k6mode_name_eq(&info.name, b"FLUX-MODEMS\0") {
+        return Some((0x0201, 11, b"FLUX-MODEMS\0"));
+    }
+    None
+}
+
 unsafe extern "C" fn mod_mode_info(index: u32, out: *mut K6ModeInfo) -> i32 {
     #[cfg(not(k6_mode_registry))]
     {
@@ -125,40 +149,7 @@ unsafe extern "C" fn mod_mode_info(index: u32, out: *mut K6ModeInfo) -> i32 {
             let mut info = ffi::KlInfo::default();
             let r = unsafe { ffi::kl_info(slot, &LIB_FL, &mut info) };
             if r == 0 {
-                let mut id: u16 = 0;
-                let mut nlen: u8 = 10;
-                let mut nm: &[u8; 12] = b"SOTTO TEST\0\0";
-                let max_lvl: u32 = if cfg!(k6_packet_mailbox) { 27 } else { 26 };
-                if info.flags == 1 && info.level > 0 && (info.level as u32) <= max_lvl {
-                    if k6mode_name_eq(&info.name, nm) {
-                        id = 0x0100;
-                    }
-                    #[cfg(k6_sotto_mode)]
-                    if id == 0 && k6mode_name_eq(&info.name, b"SOTTO\0\0\0\0\0\0\0") {
-                        id = 0x0102;
-                        nlen = 5;
-                        nm = b"SOTTO\0\0\0\0\0\0\0";
-                    }
-                    #[cfg(k6_ssb_tx)]
-                    if id == 0 && info.level == 7 && k6mode_name_eq(&info.name, b"SSB USB\0\0\0\0\0") {
-                        id = 0x0103;
-                        nlen = 7;
-                        nm = b"SSB USB\0\0\0\0\0";
-                    }
-                    #[cfg(k6_mode_rftest)]
-                    if id == 0 && k6mode_name_eq(&info.name, b"SOTTO RFTEST") {
-                        id = 0x0101;
-                        nlen = 12;
-                        nm = b"SOTTO RFTEST";
-                    }
-                    #[cfg(k6_packet_mailbox)]
-                    if id == 0 && k6mode_name_eq(&info.name, b"FLUX-MODEMS\0") {
-                        id = 0x0201;
-                        nlen = 11;
-                        nm = b"FLUX-MODEMS\0";
-                    }
-                }
-                if id != 0 {
+                if let Some((id, nlen, nm)) = k6mode_match_info(&info) {
                     if seen == index {
                         let o = unsafe { &mut *out };
                         o.mode_id = id;
@@ -183,24 +174,19 @@ unsafe extern "C" fn mod_mode_info(index: u32, out: *mut K6ModeInfo) -> i32 {
 }
 
 /// Look up the highest installed, registry-validated library slot for a mode_id.
-/// Reuses the same flags/level/name validation as mod_mode_info (API 26).
+/// Reuses k6mode_match_info (API 26) so enumeration and dispatch stay in sync.
 #[cfg(k6_mode_registry)]
+#[inline(never)]
 pub(super) fn registered_mode_slot(app: &mut App, want_id: u16) -> Option<u8> {
     unsafe { CB_NOR = &mut app.storage.norflash as *mut _; }
-    let max_lvl: u32 = if cfg!(k6_packet_mailbox) { 27 } else { 26 };
     let mut slot = KL_SLOTS as i32 - 1;
     while slot >= 0 {
         let mut info = ffi::KlInfo::default();
-        if unsafe { ffi::kl_info(slot, &LIB_FL, &mut info) } == 0
-            && info.flags == 1
-            && info.level > 0
-            && (info.level as u32) <= max_lvl
-        {
-            let matched = (want_id == 0x0100 && k6mode_name_eq(&info.name, b"SOTTO TEST\0\0"))
-                || (cfg!(k6_sotto_mode) && want_id == 0x0102 && k6mode_name_eq(&info.name, b"SOTTO\0\0\0\0\0\0\0"))
-                || (cfg!(k6_ssb_tx) && want_id == 0x0103 && info.level == 7 && k6mode_name_eq(&info.name, b"SSB USB\0\0\0\0\0"));
-            if matched {
-                return Some(slot as u8);
+        if unsafe { ffi::kl_info(slot, &LIB_FL, &mut info) } == 0 {
+            if let Some((id, _, _)) = k6mode_match_info(&info) {
+                if id == want_id {
+                    return Some(slot as u8);
+                }
             }
         }
         slot -= 1;

@@ -83,7 +83,8 @@ int k6_shared_notice_radio_frame_payload(uint16_t mode_id, uint32_t generation,
       unsigned plen=k6rx_sanitize_preview(info,info_len,preview);
       if (plen>0u) {
         uint32_t seq;
-        const uint8_t *cs=k6sn_call_valid(callsign)?callsign:0;
+        /* k6sn_publish validates callsign; pass NULL when empty. */
+        const uint8_t *cs=callsign[0]?callsign:0;
         int rc=k6sn_publish(&K6_SHARED_RESIDENT.notifications,sample_clock,
                             mode_id,K6SN_INBOX,K6SN_ACT_OPEN,0,cs,
                             preview,plen,generation,3600000u,&seq);
