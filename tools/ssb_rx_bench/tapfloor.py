@@ -6,12 +6,13 @@ from pathlib import Path
 
 import numpy as np
 
-FIF, BW = 26e6 / 1536, 2400.0
+FIF, BW = 8031.0, 2400.0        # FD6818B with REG_3D 0x2AAB: 162.550 and 129.996 MHz carriers sit here; the older K6 uses 16.9 kHz
 
 
 def spectrum(x, fs):
     x = x - x.mean()
-    n, w = 1024, np.hanning(1024)
+    n = 1024 if len(x) > 2000 else 256
+    w = np.hanning(n)
     P = np.mean([np.abs(np.fft.rfft(x[i:i + n] * w)) ** 2 for i in range(0, len(x) - n + 1, n // 2)], 0)
     return np.fft.rfftfreq(n, 1 / fs), P * 2 / fs / (w ** 2).sum()
 
