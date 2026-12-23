@@ -306,6 +306,7 @@ python3 "$HERE/apply-ssb-exciter-bench.py"
 python3 "$HERE/apply-ssb-exciter-fast-bench.py"
 python3 "$HERE/apply-ssb-paon-bench.py"
 python3 "$HERE/apply-ssb-fine-vreg-bench.py"
+python3 "$HERE/apply-ssb-user-bench.py"
 K6_MODE_REGISTRY=${K6_MODE_REGISTRY:-0}
 K6_MODE_RFTEST=${K6_MODE_RFTEST:-0}
 K6_PACKET_MAILBOX=${K6_PACKET_MAILBOX:-0}
