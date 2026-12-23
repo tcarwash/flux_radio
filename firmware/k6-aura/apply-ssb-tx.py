@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""K6_SSB_TX=1: let a keyed module make SSB on the FD6818B (c/k6/mod/ssb_usb.c).
+"""K6_SSB_TX=1: let a keyed module make SSB on the FD6818B or FD6818 (c/k6/mod/ssb_usb.c).
 
 While the module transmitter is on (mod_tx_on: FCC 2 m / 70 cm only, factory Low, watchdog),
 a module may also write REG_70, the mic converter's bit of REG_30, and REG_36, the PA word.
@@ -47,8 +47,17 @@ def once(text, old, new):
     return text.replace(old, new)
 
 
-def pager(s):
-    s = once(s, 'const MOD_GPIO: u8 = 0x33;', POLICY)
+# The FD6818 (0x4819, Orange) PA word: off is 0x7F, on has bits 7-6 set (factory Low 0xAAD7).
+PA_4829 = '''        let off = matches!(v, 0x22 | 0x1a | 0x12 | 0x0a | 0x02);
+        if !off && !(v & 0xc0 == 0x80 && (v >> 3) & 7 <= 4 && v & 7 <= 2) { return Some(-1); }
+'''
+PA_4819 = '''        let off = v == 0x7f;
+        if !off && !(v & 0xc0 == 0xc0 && (v >> 3) & 7 <= 2) { return Some(-1); }
+'''
+
+
+def pager(s, b_chip):
+    s = once(s, 'const MOD_GPIO: u8 = 0x33;', POLICY if b_chip else once(POLICY, PA_4829, PA_4819))
     head = 'unsafe extern "C" fn mod_fd_write(reg: u8, value: u16) -> i32 {\n    mod_tx_guard();\n    let (app, syst) = unsafe { mod_ctx() };\n'
     s = once(s, head, head + '    if let Some(r) = ssb_write(app, reg, value) {\n        return r;\n    }\n')
     on = '    app.radio.fd6818.reg_write(syst, 0x30, MOD_TX_STATE);\n'
@@ -76,14 +85,14 @@ def main():
         raise SystemExit('K6_SSB_TX must be 0 or 1')
     if mode == '0':
         return
-    if 'fd6818b' not in os.getenv('K6_AURA_FEATURES', '').split(','):
-        raise SystemExit('K6_SSB_TX is for the FD6818B only')
+    b_chip = 'fd6818b' in os.getenv('K6_AURA_FEATURES', '').split(',')
     src = Path(sys.argv[1]) / 'src'
     if 'fn ssb_write(' in (src / 'app/pager.rs').read_text():
         return  # the build script passes its patch list twice
-    for name, fn in (('app/pager.rs', pager), ('drivers/fd6818b.rs', driver)):
-        p = src / name
-        p.write_text(fn(p.read_text()))
+    p = src / 'app/pager.rs'
+    p.write_text(pager(p.read_text(), b_chip))
+    p = src / ('drivers/fd6818b.rs' if b_chip else 'drivers/fd6818.rs')
+    p.write_text(driver(p.read_text()))
 
 
 if __name__ == '__main__':

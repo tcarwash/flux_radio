@@ -11,7 +11,7 @@
 #define RELEASED() 0
 #endif
 /* On the frequency on the screen, 70 cm only: the tables were measured at 446 MHz. */
-#define SL_FREQ_OK(hz) ((hz) >= 420000000u && (hz) <= 450000000u)
+#define SL_FREQ_OK(hz) (((hz) >= 144000000u && (hz) <= 148000000u) || ((hz) >= 420000000u && (hz) <= 450000000u))
 /* The voice sits 1200 Hz above the carrier, and the bench K6 reads about hz / 1300000 high: take both off with
  * the crystal register, whose step is hz / 5200000 Hz (rounded to the nearest step). */
 #define SL_XTAL_STEPS(hz) udiv((1200u + udiv((hz), 1300000u)) * 10u + udiv((hz), 1040000u), udiv((hz), 520000u))
