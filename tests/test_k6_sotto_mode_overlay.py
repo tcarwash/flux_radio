@@ -90,3 +90,21 @@ def test_overlay_applies_cleanly_with_ssb_tx_and_is_idempotent(tmp_path, monkeyp
     tx = (src / 'app/tx.rs').read_text()
     assert 'crate::device::radio::Modulation::Usb' in tx
     assert 'crate::device::radio::Modulation::Sotto' in tx
+
+
+def test_rx_fallthrough_gated_on_sotto_modulation():
+    mod = _load()
+    sample = (
+        'pub(super) fn poll(app: &mut App, syst: &mut SYST) {\n'
+        '    #[cfg(all(feature = "fd6818b", not(k6_no_sotto)))]\n'
+        '    {\n'
+        '        #[cfg(feature = "spilib")]\n'
+        '        poll_library_queue(app, syst);\n'
+        '    }\n'
+        '    // voice pager RX body\n'
+        '}\n'
+    )
+    out = mod.pager(sample)
+    assert 'if app.sides[app.master].cfg.modulation != crate::device::radio::Modulation::Sotto {' in out
+    assert 'return;' in out
+    assert '// voice pager RX body' in out

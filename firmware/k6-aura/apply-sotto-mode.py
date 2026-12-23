@@ -115,6 +115,25 @@ def pager(s):
             '        let want_id = if app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Sotto { 0x0102 } else { 0x0103 };\n'
             '        if let Some(slot) = registered_mode_slot(app, want_id) {',
         )
+    # Gate the resident Sotto RX/playback fall-through (K6_SOTTO_SERVICE=1) on VFO mode == Sotto
+    # so FM/AM/USB/CW/CWF stay untouched while switching to SOTTO enables voice RX automatically.
+    rx_anchor = (
+        '    #[cfg(all(feature = "fd6818b", not(k6_no_sotto)))]\n'
+        '    {\n'
+        '        #[cfg(feature = "spilib")]\n'
+        '        poll_library_queue(app, syst);\n'
+        '    }\n'
+    )
+    if rx_anchor in s:
+        s = once(
+            s,
+            rx_anchor,
+            rx_anchor
+            + '    #[cfg(all(feature = "fd6818b", not(k6_no_sotto)))]\n'
+            + '    if app.sides[app.master].cfg.modulation != crate::device::radio::Modulation::Sotto {\n'
+            + '        return;\n'
+            + '    }\n',
+        )
     return s
 
 
