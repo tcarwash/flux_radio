@@ -79,7 +79,20 @@ def spectrum_ui(s):
 def side_ops(s):
     return once(
         s,
-        '        Modulation::Cwf => Modulation::Fm,\n',
+        '    let s = &mut app.sides[app.master];\n'
+        '    s.cfg.modulation = match s.cfg.modulation {\n'
+        '        Modulation::Fm => Modulation::Am,\n'
+        '        Modulation::Am => Modulation::Usb,\n'
+        '        Modulation::Usb => Modulation::Cw,\n'
+        '        Modulation::Cw => Modulation::Cwf,\n'
+        '        Modulation::Cwf => Modulation::Fm,\n'
+        '    };\n',
+        '    let cur = app.sides[app.master].cfg.modulation;\n'
+        '    let next = match cur {\n'
+        '        Modulation::Fm => Modulation::Am,\n'
+        '        Modulation::Am => Modulation::Usb,\n'
+        '        Modulation::Usb => Modulation::Cw,\n'
+        '        Modulation::Cw => Modulation::Cwf,\n'
         '        Modulation::Cwf => {\n'
         '            if super::pager::registered_mode_slot(app, 0x0102).is_some() {\n'
         '                Modulation::Sotto\n'
@@ -87,7 +100,9 @@ def side_ops(s):
         '                Modulation::Fm\n'
         '            }\n'
         '        }\n'
-        '        Modulation::Sotto => Modulation::Fm,\n',
+        '        Modulation::Sotto => Modulation::Fm,\n'
+        '    };\n'
+        '    app.sides[app.master].cfg.modulation = next;\n',
     )
 
 
