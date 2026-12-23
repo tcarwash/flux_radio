@@ -246,8 +246,8 @@ int k6_main(const k6_api_t *a) {
 #ifndef SL_KEY_US
 #define SL_KEY_US 0u
 #endif
-  if (hold(a, SL_KEY_US) || a->tx_pa(0) || hold(a, 40000) || a->fd_read(0x36) != SL_OFF ||
-      a->fd_write(0x36, SL_MUTE)) goto out;
+  if (hold(a, SL_KEY_US) || a->tx_pa(0) || a->fd_read(0x36) != SL_OFF || a->fd_write(0x36, SL_MUTE) ||
+      hold(a, 40000) || a->fd_read(0x36) != SL_MUTE) goto out;
   for (i = 0; i < REGS; i++) saved[i] = a->fd_read(regs[i]);
   mod = 1;
   /* The mic converter on, its gain up, and its bits on GP0. Leave REG_50 alone: its TX mute also
@@ -272,6 +272,7 @@ int k6_main(const k6_api_t *a) {
   clocks_off(v);
 out:
   i = a->tx_pa(0) || !keyed(a);
+  if (!i) a->fd_write(0x36, SL_MUTE);
   if (shift) a->fd_write(0x3b, xtal);  /* before the return to receive, which takes it */
   if (i) { a->tx_off(); return -20; }
   if (mod) {
