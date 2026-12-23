@@ -243,7 +243,7 @@ cable before keying it again. No transmission was recorded.
 
 Recordings and images: `~/flux-bench/ssb-live` on tyler-ldesktop. Both radios are back on their cards 4-packs.
 
-## Hiss suppression ahead of the level control (model only, not on a radio)
+## Hiss suppression ahead of the level control (helps on air since the reader fix, one round so far)
 
 `c/k6/mod/ssb_live_dn.h`, built in with `-DSL_DENOISE=1`: 256-point frames every 8 ms, each 62.5 Hz band turned
 down by up to 10 dB while it holds only steady noise. The noise level is capped 1 dB above the modelled mic hiss,
@@ -268,3 +268,50 @@ Cost: 2.6 KB of RAM, 3.1 KB of code (module 7.5 KB instead of 4.3), 24 ms more d
 Cortex-M0 code (single-cycle multiply assumed) gives 62 us a slot on average and 95 us at most; a slot is 250 us and the
 rest took 120 us at worst on the bench. The mic polling is not in that count. Not checked: the real timing, the module's RAM
 limit, and the real hiss level and spectrum, which the cap depends on.
+
+### On the bench K6, dummy load, 446 MHz (Dec 22, evening)
+
+The numbers above are the first version's. On the radio it overran the slot, so it was rewritten for 8 kHz (128-point
+frames, 1.6 KB of state then, more with the double output buffer now). The host reads REG_36 back every 16th write,
+which takes 80 us more, so the work is done in 24 parts out of 32 slots and skips those slots. Worst slot 223 us of 250,
+nothing late in 40 bursts. In the model it does as well as the first: 89 / 64 / 49 / 18 % at 0 / -20 / -25 / -30 dB,
+against 88 / 58 / 32 / 11 % without.
+
+On air it does not help. One passage (37 words) in five 2.8 s bursts, two rounds, plain and suppressed alternating,
+six decodes each by faster-whisper small.en, and ESTOI against the clean clip:
+
+| | 0 dB | -20 | -25 | -30 |
+|---|---|---|---|---|
+| Plain (`w28h.h`), words, round 1 / 2 | 90 / 92 % | 66 / 26 % | 9 / 5 % | 0 / 0 % |
+| Suppressed (`dn28.h`), words, round 1 / 2 | 88 / 90 % | 26 / 14 % | 0 / 9 % | 2 / 0 % |
+| Plain, ESTOI | 0.495 | 0.285 | 0.178 | 0.038 |
+| Suppressed, ESTOI | 0.493 | 0.222 | 0.095 | 0.030 |
+
+The same bursts in the model with 31 rms of hiss: 0.577 / 0.396 / 0.309 / 0.205 plain, 0.563 / 0.447 / 0.346 / 0.243
+suppressed. The hiss measured with the PA off is 30 to 32 rms from 300 to 2800 Hz (46 in the model). Plain speech on air
+fits a model with about 65 rms best, and the pauses do not get quieter with suppression. So more, or less steady, mic noise
+while transmitting is the first suspect; it has not been measured. White noise alone does not explain why suppression
+is worse than nothing. Leave `SL_DENOISE` off until then.
+
+### Why it did not help, and the fix (same evening)
+
+The table above is void for the suppressed rows: that build had a faulty mic reader. To fit the 7,168 bytes, `GT_SMALL`
+had left out the exact division that corrects samples taken late, and a late sample then clicked (the clicks grow with the
+comparator's offset; simulated at 2 % they make 78 rms of 34). Read out inside the radio, 34 rms of hiss went in
+(300 to 2800 Hz) and 35 to 39 came out. `GT_SMALL` now uses a short series, exact enough up to 0.8 sample late, and
+12 and 21 rms came out in two 37 ms readings. The plain build always had the division.
+
+Not the cause: noise from the PA. The mic's whole noise is 91 and 103 rms with the PA on, 96 and 94 with it off.
+It rises toward 8 kHz; about 34 rms is in the voice band.
+
+Power jumps (driver code 0x9a) are in the recordings above too: at -20 dB 1 to 29 a burst plain, 0 to 3 suppressed. The
+rounds below use tables with 6 dB less PA bias. One round, five bursts each, words by small.en and ESTOI:
+
+| -20 dB | Plain | Suppressed |
+|---|---|---|
+| Faulty reader (round 3) | 61 %, 0.292 | 19 %, 0.252 |
+| **Fixed reader (round 4)** | 50 %, 0.277 | 77 %, 0.313 |
+
+base.en, round 4: 11 % and 71 %. ESTOI was higher with suppression in all five bursts. Round 4 was stopped partway: three
+pairs at -25 dB, nothing at normal level, so whether the fixed build leaves normal speech alone on air is not known.
+Plain rounds at -20 dB range from 26 to 66 %, so one round is not proof. `SL_DENOISE` stays off by default.

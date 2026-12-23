@@ -55,6 +55,8 @@ def tables(chip, lo=300, hi=2800, dial=1200, taps=96, trim=None, bias=None, smoo
         w = np.where((f >= lo) & (f <= hi), (np.maximum(f, 1) / hi) ** (tilt / 6.02), 0)
         h = np.fft.ifft(w * np.exp(-1j * np.pi * f / fs * (taps - 1)))[:taps] * np.kaiser(taps, 5.0)
     h = np.conj(h) * 2 ** 15 / abs(h.real).sum() * .98 * input_gain
+    # the C code keeps one half: the other is its mirror image, negated for the imaginary part
+    assert taps % 2 == 0 and (np.round(h) == np.conj(np.round(h))[::-1]).all()
     g, f = mf.gain_table(json.loads(c['cal'].read_text()))
     f = np.interp(np.arange(97), g, f) - dial
     adv = np.round(f / rate * 65536 * c['clock'] / 2).astype(int)
@@ -82,7 +84,7 @@ def tables(chip, lo=300, hi=2800, dial=1200, taps=96, trim=None, bias=None, smoo
             ('SL_TRIM', '(%d)' % q8(trim)), ('SL_CLIP', q8(clip)), ('SL_RELEASE', int(round(release / rate * 65536))),
             ('SL_PEAK_MIN', int(peak_min)), ('SL_QUIET', q8(quiet)), ('SL_COMP', int(round(256 * comp))), ('SL_BOOST', q8(boost)), ('SL_FADE', int(round(100 / rate * 256))), ('SL_APC_MAX', apc_max), ('SL_REST_APC', int(round(cur[0] / 256 + m['kb'] * bias))),
             ('SL_WINDOW', int(round(.5 * 65536 - (hi + lo) / 2 / rate * 65536))))) +
-        arr('int16_t', 'sl_ci', np.round(h.real)) + arr('int16_t', 'sl_cq', np.round(h.imag)) +
+        arr('int16_t', 'sl_ci', np.round(h.real)[:taps // 2]) + arr('int16_t', 'sl_cq', np.round(h.imag)[:taps // 2]) +
         arr('int16_t', 'sl_adv', adv) + arr('int16_t', 'sl_map', cur) + arr('int16_t', 'sl_smooth', t) +
         arr('uint8_t', 'sl_drv', [q[0] for q in codes]) + arr('int16_t', 'sl_lv', [q8(q[1]) for q in codes]) +
         arr('uint16_t', 'sl_pm', [round(q[2] / 360 * 65536) % 65536 for q in codes]))
