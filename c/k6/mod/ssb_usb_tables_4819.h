@@ -21,8 +21,8 @@
 #define SL_TRIM (-1280)
 #define SL_CLIP 1536
 #define SL_RELEASE 164
-#define SL_PEAK_MIN 126
-#define SL_QUIET 29696
+#define SL_PEAK_MIN 141
+#define SL_QUIET 34304
 #define SL_COMP 77
 #define SL_BOOST 3840
 #define SL_FADE 6
