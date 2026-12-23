@@ -35,6 +35,9 @@ typedef struct {
   uint16_t ph[SL_RING];      /* voice phase at each slot's end */
   uint16_t word[SL_RING];
   void *mic;                 /* for SL_POLL */
+#ifdef SL_BANDS
+  int32_t vhf; /* 2 m instead of 70 cm */
+#endif
 } sl_t;
 
 /* atan(2^-i) in 1/2^24 turn */
@@ -77,17 +80,28 @@ static uint16_t sl_analytic(const int16_t *x, int32_t *level, void *mic) {
   return sl_polar(i >> 2, q >> 2, level);
 }
 
+#ifndef SL_MAP
+#define SL_MAP sl_map
+#endif
+
 /* PA current, as an APC target, at output level v */
-static int32_t sl_current(int32_t v) {
+static int32_t sl_current(const sl_t *s, int32_t v) {
+  (void)s;
   v -= SL_MAP_LO * 256;
   if (v < 0) v = 0;
   if (v > (SL_MAP_N - 1) * 256 - 1) v = (SL_MAP_N - 1) * 256 - 1;
-  return sl_map[v >> 8] + (((sl_map[(v >> 8) + 1] - sl_map[v >> 8]) * (v & 255)) >> 8);
+  return SL_MAP[v >> 8] + (((SL_MAP[(v >> 8) + 1] - SL_MAP[v >> 8]) * (v & 255)) >> 8);
 }
 
 static void sl_init(sl_t *s) {
   uint32_t i;
+#ifdef SL_BANDS
+  int32_t vhf = s->vhf; /* the caller sets it first: the tables below depend on it */
+#endif
   for (i = 0; i < sizeof *s / 4; i++) ((uint32_t *)(void *)s)[i] = 0;
+#ifdef SL_BANDS
+  s->vhf = vhf;
+#endif
   s->peak = SL_PEAK_MIN * 65536;
   s->f = SL_REST_APC * 256;
   s->b = SL_BIAS;
@@ -128,7 +142,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   if (w < -60 * 256) w = -60 * 256;
   s->want[SL_AT(n)] = (int16_t)(w += SL_TRIM + SL_BIAS);
   v = sl_lv[SL_CODES - 1] + SL_BIAS;
-  s->s[SL_AT(n)] = (int16_t)(sl_current(w > v ? w : v) + ((SL_KB * SL_BIAS) >> 12));
+  s->s[SL_AT(n)] = (int16_t)(sl_current(s, w > v ? w : v) + ((SL_KB * SL_BIAS) >> 12));
 
   /* APC target for slot p: the smoothed need, with the target filter's lag undone. */
   p = n - SL_AHEAD;
@@ -147,7 +161,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   s->word[SL_AT(p)] = (uint16_t)((uint32_t)w << 8 | sl_drv[c]);
   for (i = 0; i < 2; i++) {
     s->f += ((w * 256 - s->f) * SL_TS) >> 12;
-    d = s->f - sl_current(sl_lv[c] + s->b) - ((SL_KB * s->b) >> 12);
+    d = s->f - sl_current(s, sl_lv[c] + s->b) - ((SL_KB * s->b) >> 12);
     s->b += (d * (d > 0 ? SL_UP : SL_DOWN) + 2048) >> 12;
     if (s->b < -25 * 256) s->b = -25 * 256;
     if (s->b > 22 * 256) s->b = 22 * 256;
