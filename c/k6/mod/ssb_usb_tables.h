@@ -40,6 +40,7 @@ static const int16_t sl_smooth_2m[] = {0, 0, 0, 0, 427, 1608, 2574, 2332, 1024, 
 #define SL_SMOOTH (s->vhf ? sl_smooth_2m : sl_smooth)
 #define SL_DRV(c) (s->vhf ? sl_drv[0] : sl_drv[c])
 #define SL_LV(c) (s->vhf ? 0 : sl_lv[c])
+#define SL_PM(c) (s->vhf ? sl_pm[0] : sl_pm[c]) /* the phase of the code that is sent */
 #define SL_FLOOR (s->vhf ? (-6400) : sl_lv[SL_CODES - 1] + SL_BIAS)
 #define SL_APC_MAX (s->vhf ? 127 : 88)
 #define SL_REST_APC (s->vhf ? 68 : 61)

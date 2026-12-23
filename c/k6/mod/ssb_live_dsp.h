@@ -99,6 +99,7 @@ static int32_t sl_current(const sl_t *s, int32_t v) {
 #define SL_LV(c) sl_lv[c]
 #define SL_FLOOR (sl_lv[SL_CODES - 1] + SL_BIAS)
 #define SL_SMOOTH sl_smooth
+#define SL_PM(c) sl_pm[c]
 #endif
 
 static void sl_init(sl_t *s) {
@@ -178,7 +179,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
 
   SL_POLL(s->mic);
   /* Phase: be where slot p should start by the end of the slot before it. */
-  v = (int32_t)(uint16_t)(s->ph[SL_AT(p - 1)] - sl_pm[c] - s->tx + SL_WINDOW) - SL_WINDOW;
+  v = (int32_t)(uint16_t)(s->ph[SL_AT(p - 1)] - SL_PM(c) - s->tx + SL_WINDOW) - SL_WINDOW;
   for (lo = 0, hi = SL_GAINS - 1; lo < hi;) {
     uint32_t mid = (lo + hi) >> 1;
     if (v > sl_adv[mid] + sl_adv[mid + 1]) lo = mid + 1;
