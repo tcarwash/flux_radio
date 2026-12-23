@@ -3,6 +3,8 @@
 #define K6_MODULE_OPT z
 #define SL_DENOISE 1
 #define SL_DEEPER 10
+/* The noise ceiling for the built-in mic, whose hiss seems louder than the cable input's. */
+#define DN_MOST (60 * 256)
 #define SL_MENU 0
 #ifndef UU_FAKE
 #define SL_REPORT 0

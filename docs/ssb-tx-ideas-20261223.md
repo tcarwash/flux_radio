@@ -16,7 +16,8 @@ differences count.
 | Exact frequency instead of crystal steps | Works on the radio | Up to 43 Hz of rounding at 446 MHz, 14 Hz at 144 MHz, now under 0.1 Hz by calculation. On the air at 432.100 the voice moved 32 Hz, 36 expected |
 | LSB | Works on the radio as `SL_LSB=1`, no menu or mode | Dummy load: 2 m about as clean as USB, 70 cm a little worse (below) |
 | Half the filter tables are unused | Done | 192 bytes less |
-| Hiss suppression (`SL_DENOISE`) | Most promising, but too big to install | 9332 bytes, and a module slot holds 7168 with its header. Model, voice 20 dB down: words right 0 to 42 % on 70 cm, 31 to 36 % on 2 m; normal level unchanged |
+| Hiss suppression (`SL_DENOISE`) | Fits and keeps up on the radio; needs a real voice | `ssb_usb_quiet.c`: 7075 bytes, was 9332. Worst slot 228 of 250 us, none late. How much it helps depends on how strong the mic's hiss is (below) |
+| Level limits 10 dB lower (`SL_DEEPER`) | Only with hiss suppression, or a mic with weak hiss | Model, below |
 | Voice band 300-2100 Hz | Cleaner, but only for a loud voice and a strong signal | Model: 3-6 kHz spill 4 dB lower on 2 m, 1.7 dB on 70 cm. 2 m words right 31 to 17 % with a quiet voice, 19 to 0 % with a weak signal |
 | 2 m: peaks at 200/256 of FM's target, 5-slot smoothing | Skip | Model: seven tones 7.8 to 10.1 dB, but quiet speech 31 to 0 % and a weak signal 19 to 1 % |
 | Fill the driver-code gap, 0x88 to 0x82 | Skip | Model: +0.3 dB |
@@ -73,7 +74,7 @@ differences under about 10 points mean nothing.
 | | 70 cm, 40 dB | 70 cm, voice 20 dB down, 40 dB | 2 m, 40 dB | 2 m, voice 20 dB down, 40 dB | 2 m, 8 dB |
 |---|---|---|---|---|---|
 | Today | 86 % | 0 % | 87 % | 31 % | 19 % |
-| Hiss suppression | 85 % | 42 % | 86 % | 36 % | 26 % |
+| Hiss suppression, limits as now | 85 % | 42 % | 86 % | 36 % | 26 % |
 | 300-2400 Hz | 87 % | 19 % | 88 % | 20 % | 17 % |
 | 300-2100 Hz | 86 % | 0 % | 84 % | 17 % | 0 % |
 | 2 m peaks at 200/256, 5 slots | | | 86 % | 0 % | 1 % |
@@ -102,12 +103,47 @@ Single runs, so differences of 1 or 2 dB mean nothing.
 - The receiver's own clock is only roughly known, so the change at 432.100 is the result there, not the absolute frequency.
 - On 70 cm, LSB is 3 dB worse on two tones and 6 dB worse on the wrong side.
 - The code used 96 to 101 us of each 250 us slot, and no slot was late.
-- `SL_DENOISE=1` was refused by the loader for its size, so its timing with the current module is unknown. The lab build of
-  Dec 22 took up to 223 of 250 us. `-Oz` saves only 184 bytes.
+- The module of that morning with `SL_DENOISE=1` was refused by the loader for its size.
+
+## Hiss suppression in a module slot
+
+`c/k6/mod/ssb_usb_quiet.c` is the SSB module with hiss suppression and without the menu screen, so it works from PTT in USB
+mode only. It is not in any pack. What made it fit: one transform stage serves both directions, the band gains work in place,
+the sine table is made at start, two tables became short formulas, and `-Oz`. On a test clip its sound is the old version's to
+45 dB or better, and the normal module's transmit commands are unchanged bit for bit. The work of a frame is now in 27 parts
+over 32 slots. In 11 to 17 s overs on both bands, every frame was done in time.
+
+**It is not what helps a quiet voice when the hiss is weak.** The level control gives nothing under a mic level of 141 dB full
+output. With the hiss assumed until now (113 dB), lowering that limit and the muting limit by 10 dB does as well alone as with
+suppression. Model, words right, clean receiver:
+
+| | 70 cm, 0 / -10 / -20 dB | 2 m, 0 / -10 / -20 dB |
+|---|---|---|
+| Today | 86 / 77 / 0 % | 87 / 79 / 31 % |
+| Limits 10 dB lower | 91 / 86 / 62 % | 92 / 82 / 56 % |
+| The same with suppression | 91 / 79 / 55 % | 90 / 84 / 55 % |
+
+A quiet voice today also sits close to the carrier that stays on between words: 5 dB over it on 2 m, 10 dB on 70 cm. With the
+lower limits it is 17 and 27 dB.
+
+**With strong hiss it turns round.** Notes from the built-in mic put its hiss at about 123 to 128 dB, with the voice at 148 to
+153. Model on 2 m with the settings now being tried there (resting target 62, 6 dB clipping), hiss 125 dB, voice peaks 150 dB,
+then 6 and 12 dB quieter. Gap: the first pause after speech, under the voice's peaks.
+
+| Full-output / muting limit | Words right | Gap |
+|---|---|---|
+| 141 / 134 dB, as now | 72 / 50 / 17 % | 19 / 23 / 25 dB |
+| 131 / 134 | 77 / 43 / 20 % | 18 / 16 / 17 dB |
+| 131 / 124 | 73 / 39 / 7 % | 5 / 2 / 2 dB |
+| 131 / 124 with suppression, noise ceiling 60 dB | 82 / 51 / 22 % | 19 / 17 / 19 dB |
+| 131 / 134 with suppression, noise ceiling 60 dB | 74 / 48 / 14 % | 22 / 26 / 28 dB |
+
+So the normal module keeps its limits, and `ssb_usb_quiet.c` uses 131 / 124 and a ceiling of 60 dB. With weak
+hiss that ceiling costs nothing seen (52 to 53 % against 55 % at -20 dB, 91 % at normal level). The gain with strong hiss is
+within the noise of one decode. White noise throughout; the real hiss level at the built-in mic decides which table applies.
 
 ## Next
 
-1. Make hiss suppression fit: about 2.2 kB has to go, or the slot has to grow. Then check its timing, and try it on and off with
-   a real voice at the built-in mic.
+1. Measure the built-in mic's hiss and a real voice there, then try `ssb_usb_quiet.c` against the normal module with that voice.
 2. A clock correction per radio.
 3. A way to choose LSB on the radio.
