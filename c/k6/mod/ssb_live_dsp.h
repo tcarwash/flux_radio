@@ -63,20 +63,15 @@ static uint16_t sl_polar(int32_t i, int32_t q, int32_t *level) {
   return (uint16_t)((a + 128u) >> 8);
 }
 
-/* the last sample wanted is x[SL_TAPS - 1] */
+/* the last sample wanted is x[SL_TAPS - 1]; the filter's second half mirrors its first */
 static uint16_t sl_analytic(const int16_t *x, int32_t *level, void *mic) {
-  int32_t i = 0, q = 0;
+  int32_t i = 0, q = 0, a, b;
+  const int16_t *y = x + SL_TAPS;
   unsigned k;
-  for (k = 0; k < SL_TAPS; k += 4) {
-    int32_t v = x[k];
-    if (!(k & 12u)) SL_POLL(mic);
-    i += v * sl_ci[k], q += v * sl_cq[k];
-    v = x[k + 1];
-    i += v * sl_ci[k + 1], q += v * sl_cq[k + 1];
-    v = x[k + 2];
-    i += v * sl_ci[k + 2], q += v * sl_cq[k + 2];
-    v = x[k + 3];
-    i += v * sl_ci[k + 3], q += v * sl_cq[k + 3];
+  for (k = 0; k < SL_TAPS / 2; k++) {
+    if (!(k & 7u)) SL_POLL(mic);
+    a = *x++, b = *--y;
+    i += (a + b) * sl_ci[k], q += (a - b) * sl_cq[k];
   }
   SL_POLL(mic);
   return sl_polar(i >> 2, q >> 2, level);

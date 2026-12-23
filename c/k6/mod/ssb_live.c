@@ -10,6 +10,9 @@
 #include SL_TABLES
 #define GT_STEP (96000000u / SL_RATE / SL_K)
 #define GT_GAIN ((int32_t)(46000u / GT_STEP))
+#ifdef SL_DENOISE
+#define GT_SMALL
+#endif
 #include "ssb_live_gate.h"
 #define SL_POLL(mic) gate_poll((gate_mic_t *)(mic))
 #include "ssb_live_dsp.h"
@@ -33,6 +36,13 @@
 #define EARLY 1200u                  /* clocks from a slot's last mic sample to its end */
 #define TICKS() ((uint16_t)GT(0x40014824u))
 #define REST ((uint16_t)(SL_REST_APC << 8 | sl_drv[SL_CODES - 1]))
+
+/* SL_PA_OFF: everything but the PA, for timing. */
+#ifdef SL_PA_OFF
+#define SL_AIR(w) ((void)(w), SL_OFF)
+#else
+#define SL_AIR(w) (w)
+#endif
 
 /* SL_LOG: keep the commands of up to SL_LOG slots from SL_LOG_AT on and print them afterwards. */
 #ifndef SL_LOG
@@ -114,13 +124,17 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
   gate_mic_t *m = &v->mic;
   uint16_t due = (uint16_t)(TICKS() + SLOT), last = REST, word = REST, next;
   uint32_t i, k, busy = 0, late = 0;
+#ifdef SL_DENOISE
+  uint32_t short_of = 0;               /* frames whose work wasn't done in time */
+#endif
   uint8_t gain = 0;
   m->n = 0, m->dc = 0, m->worst = 0;
   m->last = gate_read();
   m->next = (uint16_t)(m->last.t + GT_STEP - EARLY);
   for (i = 0; i < SLOTS; i++, due = (uint16_t)(due + SLOT)) {
     uint16_t over;
-    if ((int16_t)(TICKS() - due) > 0) late++;
+    over = (uint16_t)(TICKS() - due);
+    if ((int16_t)over > (int32_t)late) late = over;   /* the latest a slot began, 1/16 us */
     while ((int16_t)(TICKS() - due) < 0) gate_poll(m);
     over = (uint16_t)(TICKS() - due);
     if (over > 3u * SLOT) { stats[0] = over, stats[1] = i, stats[2] = busy, stats[3] = late; return -8; }
@@ -129,7 +143,7 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     for (k = 0; k < SL_K; k++) v->in[k] = m->out[(i * SL_K + k) & (GT_RING - 1)];
 #define AMPLITUDE() do { \
       while ((int16_t)(TICKS() - due) < (int16_t)SL_AM_AT) gate_poll(m); \
-      if (word != last && a->fd_write(0x36, word)) return -11; \
+      if (word != last && a->fd_write(0x36, SL_AIR(word))) return -11; \
       last = word; \
     } while (0)
     if (SL_AM_AT < SLOT * 2u / 5u) AMPLITUDE();      /* before the work, or once it is done */
@@ -150,14 +164,22 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
 #ifdef SL_DENOISE
     /* Once the slot's amplitude is out; the result is the next slot's voice. */
     for (k = 0; k < SL_K; k++) v->clean[k] = v->in[k];
-    dn_step(&v->dn, v->clean);
+    dn_io(&v->dn, v->clean);
+    /* The host reads every 16th REG_36 back, which takes 80 us more: leave the work to other slots then. */
+    if ((uint16_t)(TICKS() - due) < SL_AM_AT + 1000u) dn_work(&v->dn);
+    if ((v->dn.n & 31u) == 0 && v->dn.job < DN_JOBS) short_of++;
     over = (uint16_t)(TICKS() - due);
     if (over > busy) busy = over;
 #endif
     /* Fast all-rows-low key check (~3.5 us); poll the mic first so a due sample is never delayed. */
     if (km_power_switch_off() || ((i & 63u) == 1u && (gate_poll(m), fast_key_down()))) return -7;
   }
-  stats[0] = busy, stats[1] = late, stats[2] = m->worst, stats[3] = (uint32_t)v->dsp.peak >> 8;
+  stats[0] = busy, stats[1] = late, stats[2] = m->worst;
+#ifdef SL_DENOISE
+  stats[3] = short_of;
+#else
+  stats[3] = (uint32_t)v->dsp.peak >> 8;
+#endif
   return 96;
 }
 
@@ -196,7 +218,7 @@ int k6_main(const k6_api_t *a) {
   /* Hold the FSK modulator on its "one" side: see ssb_polar_paon.h. */
   if (cmd(a, 0x59, 0x0808) || hold(a, 100000) || wr(a, 0x72, 0x0400) || wr(a, 0x70, 0x0080)) goto out;
   if (hold(a, 200000)) goto out;            /* the mic's bias settles */
-  if (a->fd_write(0x36, REST) || hold(a, 60000)) { r = -10; goto out; }
+  if (a->fd_write(0x36, SL_AIR(REST)) || hold(a, 60000)) { r = -10; goto out; }
   if (clocks_on(v)) { r = -6; goto out; }
   r = talk(a, v, stats);
   clocks_off(v);
@@ -213,7 +235,7 @@ out:
     a->fd_write(0x30, 0xc1fa);
   }
   a->tx_off();
-  p = hex(p, stats[0], 4), p = hex(p, stats[1], 4), p = hex(p, stats[2], 4), p = hex(p, stats[3], 6);
+  for (i = 0; i < 4; i++) p = hex(p, stats[i], 6);
   *p = 0;
   a->say(line);
 #if SL_LOG

@@ -84,6 +84,7 @@ typedef struct {
   int16_t out[GT_RING];
 } gate_mic_t;
 
+#ifndef GT_SMALL                 /* GT_SMALL: only first order, for a build where nothing stalls the reader */
 /* Exact unsigned floor(num / den) without __aeabi_uidiv (-nostdlib Thumb-1). */
 static uint32_t gate_udiv(uint32_t num, uint32_t den) {
   uint32_t q = 0, bit = 1;
@@ -94,6 +95,7 @@ static uint32_t gate_udiv(uint32_t num, uint32_t den) {
   }
   return q;
 }
+#endif
 
 /* Fold one timer reading into the ring, normalized to GT_STEP clocks so a late sample does not
  * turn the comparator's DC offset or amplitude into a click. A short catch-up window (< GT_STEP/2)
@@ -107,14 +109,17 @@ static inline void gate_take(gate_mic_t *g, gate_t now) {
     return;
   }
   int32_t s = gate_sum(g->last, now), e = (int32_t)GT_STEP - (int32_t)dt, x;
-  if (e >= -64 && e <= 64) {
-    int32_t c = (e * (int32_t)(((1u << 24) + GT_STEP / 2u) / GT_STEP)) >> 8;
-    x = s * GT_GAIN;
-    x += (x * c + 32768) >> 16;
-  } else {
+#ifndef GT_SMALL
+  if (e < -64 || e > 64) {
     uint32_t mag = (uint32_t)(s < 0 ? -s : s);
     uint32_t q = gate_udiv(mag * (uint32_t)(GT_STEP * (uint32_t)GT_GAIN) + (dt >> 1), dt);
     x = s < 0 ? -(int32_t)q : (int32_t)q;
+  } else
+#endif
+  {
+    int32_t c = (e * (int32_t)(((1u << 24) + GT_STEP / 2u) / GT_STEP)) >> 8;
+    x = s * GT_GAIN;
+    x += (x * c + 32768) >> 16;
   }
   g->last = now;
   g->dc += (x * 256 - g->dc) >> 9;
