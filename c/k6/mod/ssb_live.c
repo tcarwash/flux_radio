@@ -124,7 +124,7 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
   gate_mic_t *m = &v->mic;
   uint16_t due = (uint16_t)(TICKS() + SLOT), last = REST, word = REST, next;
   uint32_t i, k, busy = 0, late = 0;
-#ifdef SL_DENOISE
+#ifdef SL_SHORT
   uint32_t short_of = 0;               /* frames whose work wasn't done in time */
 #endif
   uint8_t gain = 0;
@@ -157,8 +157,10 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
       }
 #endif
     }
+#ifndef SL_DENOISE
     over = (uint16_t)(TICKS() - due);
     if (over > busy) busy = over;
+#endif
     if (SL_AM_AT >= SLOT * 2u / 5u) AMPLITUDE();
     if (i >= 2) word = next;
 #ifdef SL_DENOISE
@@ -167,7 +169,9 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     dn_io(&v->dn, v->clean);
     /* The host reads every 16th REG_36 back, which takes 80 us more: leave the work to other slots then. */
     if ((uint16_t)(TICKS() - due) < SL_AM_AT + 1000u) dn_work(&v->dn);
+#ifdef SL_SHORT
     if ((v->dn.n & 31u) == 0 && v->dn.job < DN_JOBS) short_of++;
+#endif
     over = (uint16_t)(TICKS() - due);
     if (over > busy) busy = over;
 #endif
@@ -175,9 +179,9 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     if (km_power_switch_off() || ((i & 63u) == 1u && (gate_poll(m), fast_key_down()))) return -7;
   }
   stats[0] = busy, stats[1] = late, stats[2] = m->worst;
-#ifdef SL_DENOISE
+#if defined(SL_SHORT)                 /* no room for it as a rule */
   stats[3] = short_of;
-#else
+#elif !defined(SL_DENOISE)
   stats[3] = (uint32_t)v->dsp.peak >> 8;
 #endif
   return 96;

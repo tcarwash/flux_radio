@@ -243,7 +243,7 @@ cable before keying it again. No transmission was recorded.
 
 Recordings and images: `~/flux-bench/ssb-live` on tyler-ldesktop. Both radios are back on their cards 4-packs.
 
-## Hiss suppression ahead of the level control (helps in the model, not on air)
+## Hiss suppression ahead of the level control (helps on air since the reader fix, one round so far)
 
 `c/k6/mod/ssb_live_dn.h`, built in with `-DSL_DENOISE=1`: 256-point frames every 8 ms, each 62.5 Hz band turned
 down by up to 10 dB while it holds only steady noise. The noise level is capped 1 dB above the modelled mic hiss,
@@ -292,3 +292,26 @@ suppressed. The hiss measured with the PA off is 30 to 32 rms from 300 to 2800 H
 fits a model with about 65 rms best, and the pauses do not get quieter with suppression. So more, or less steady, mic noise
 while transmitting is the first suspect; it has not been measured. White noise alone does not explain why suppression
 is worse than nothing. Leave `SL_DENOISE` off until then.
+
+### Why it did not help, and the fix (same evening)
+
+The table above is void for the suppressed rows: that build had a faulty mic reader. To fit the 7,168 bytes, `GT_SMALL`
+had left out the exact division that corrects samples taken late, and a late sample then clicked (the clicks grow with the
+comparator's offset; simulated at 2 % they make 78 rms of 34). Read out inside the radio, 34 rms of hiss went in
+(300 to 2800 Hz) and 35 to 39 came out. `GT_SMALL` now uses a short series, exact enough up to 0.8 sample late, and
+12 and 21 rms came out in two 37 ms readings. The plain build always had the division.
+
+Not the cause: noise from the PA. The mic's whole noise is 91 and 103 rms with the PA on, 96 and 94 with it off.
+It rises toward 8 kHz; about 34 rms is in the voice band.
+
+Power jumps (driver code 0x9a) are in the recordings above too: at -20 dB 1 to 29 a burst plain, 0 to 3 suppressed. The
+rounds below use tables with 6 dB less PA bias. One round, five bursts each, words by small.en and ESTOI:
+
+| -20 dB | Plain | Suppressed |
+|---|---|---|
+| Faulty reader (round 3) | 61 %, 0.292 | 19 %, 0.252 |
+| **Fixed reader (round 4)** | 50 %, 0.277 | 77 %, 0.313 |
+
+base.en, round 4: 11 % and 71 %. ESTOI was higher with suppression in all five bursts. Round 4 was stopped partway: three
+pairs at -25 dB, nothing at normal level, so whether the fixed build leaves normal speech alone on air is not known.
+Plain rounds at -20 dB range from 26 to 66 %, so one round is not proof. `SL_DENOISE` stays off by default.
