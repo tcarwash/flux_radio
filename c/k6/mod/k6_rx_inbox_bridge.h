@@ -11,6 +11,9 @@
 #ifndef K6_MODE_ID_APRS_1200
 #define K6_MODE_ID_APRS_1200 1u
 #endif
+#ifndef K6_MODE_SOTTO
+#define K6_MODE_SOTTO 0x0102u
+#endif
 #ifndef K6_MODE_LOOPBACK_EMU
 #define K6_MODE_LOOPBACK_EMU 0x0200u
 #define K6_MODE_FSK_1200 0x0201u

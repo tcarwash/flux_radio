@@ -174,3 +174,41 @@ def test_resident_probe_payload_bridge_and_fallback(tmp_path):
     assert build.returncode == 0, build.stderr
     run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=10)
     assert run.returncode == 0, (run.returncode, run.stdout, run.stderr)
+
+
+def test_sotto_callsign_and_vfo_last_callsign_helper(tmp_path):
+    if shutil.which("cc") is None:
+        pytest.skip("host C compiler unavailable")
+    harness = r"""
+#include <string.h>
+#include "k6_shared_resident_probe.c"
+#include "k6_shared_vfo_readout.c"
+
+int main(void) {
+  uint8_t cs[8];
+  const uint8_t msg[] = "AG7SU: Voice call";
+  const uint8_t bin[] = {0x01, 0x02, 0x03};
+  if (k6_shared_probe_init() != 0) return 1;
+  if (k6_shared_vfo_last_callsign(cs, sizeof cs) != 0) return 2;
+  if (k6_shared_notice_radio_frame_payload(K6_MODE_SOTTO, 10u, msg, (unsigned)(sizeof msg - 1)) != K6SN_OK) return 3;
+  if (k6_shared_vfo_unread() != 1u) return 4;
+  memset(cs, 0, sizeof cs);
+  if (k6_shared_vfo_last_callsign(cs, sizeof cs) != 5u) return 5;
+  if (memcmp(cs, "AG7SU", 5) != 0) return 6;
+  if (k6_shared_notice_radio_frame_payload(K6_MODE_SOTTO, 11u, bin, sizeof bin) != K6SN_OK) return 7;
+  memset(cs, 0, sizeof cs);
+  if (k6_shared_vfo_last_callsign(cs, sizeof cs) != 5u) return 8;
+  if (memcmp(cs, "AG7SU", 5) != 0) return 9;
+  return 0;
+}
+"""
+    src = tmp_path / "sotto_cs.c"
+    exe = tmp_path / "sotto_cs"
+    src.write_text(harness)
+    build = subprocess.run(
+        ["cc", "-std=c99", "-O2", "-Wall", "-Wextra", "-Werror", "-I", str(INC), str(src), "-o", str(exe)],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert build.returncode == 0, build.stderr
+    run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=10)
+    assert run.returncode == 0, (run.returncode, run.stdout, run.stderr)

@@ -104,13 +104,21 @@ SHARED_BADGE_DRAW = '''
 pub(crate) fn draw_unread_badge<D>(lcd: &mut D)
 where D: DrawTarget<Color=BinaryColor>
 {
-    if unsafe {
-        extern "C" { fn k6_shared_vfo_unread() -> u32; }
-        k6_shared_vfo_unread() != 0
-    } {
-        lcd.fill_solid(&Rectangle::new(Point::new(73,0),Size::new(7,8)), BinaryColor::Off).ok();
-        Text::new("!", Point::new(74, FONT_5X8.baseline as i32),
-                  MonoTextStyle::new(&FONT_5X8, BinaryColor::On))
+    unsafe extern "C" {
+        fn k6_shared_vfo_unread() -> u32;
+        fn k6_shared_vfo_last_callsign(out: *mut u8, cap: u32) -> u32;
+    }
+    if unsafe { k6_shared_vfo_unread() } != 0 {
+        let mut cs = [0u8; 9];
+        cs[0] = b'!';
+        let n = unsafe { k6_shared_vfo_last_callsign(cs.as_mut_ptr().add(1), 8) } as usize;
+        let total = 1 + n.min(8);
+        let text = core::str::from_utf8(&cs[..total]).unwrap_or("!");
+        let w = (total as u32) * 4 + 2;
+        let x = 80i32 - w as i32;
+        lcd.fill_solid(&Rectangle::new(Point::new(x, 0), Size::new(w, 8)), BinaryColor::Off).ok();
+        Text::new(text, Point::new(x + 1, 6),
+                  MonoTextStyle::new(&embedded_graphics::mono_font::ascii::FONT_4X6, BinaryColor::On))
             .draw(lcd).ok();
     }
 }

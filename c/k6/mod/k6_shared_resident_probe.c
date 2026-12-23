@@ -67,11 +67,18 @@ int k6_shared_notice_radio_frame_payload(uint16_t mode_id, uint32_t generation,
   if (!mode_id || mode_id==0xffffu || !generation ||
       !(k6ne_route(K6NE_F_RADIO,K6NE_NOTICE)&K6NE_TO_INBOX))
     return K6SN_E_INVALID;
-  if (mode_id==K6_MODE_ID_APRS_1200 && frame && len) {
+  if (frame && len && (mode_id==K6_MODE_ID_APRS_1200 || mode_id==K6_MODE_SOTTO)) {
     uint8_t callsign[8];
     const uint8_t *info=0;
     unsigned info_len=0;
-    if (k6rx_extract_ax25_aprs(frame,len,callsign,&info,&info_len)==0) {
+    int ok=0;
+    if (mode_id==K6_MODE_ID_APRS_1200) {
+      ok=(k6rx_extract_ax25_aprs(frame,len,callsign,&info,&info_len)==0);
+    } else {
+      k6rx_extract_text_datagram(frame,len,callsign,&info,&info_len);
+      ok=(callsign[0]!=0);
+    }
+    if (ok) {
       uint8_t preview[K6SN_TEXT_MAX];
       unsigned plen=k6rx_sanitize_preview(info,info_len,preview);
       if (plen>0u) {
