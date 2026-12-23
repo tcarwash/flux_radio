@@ -30,13 +30,16 @@ typedef struct {
   int32_t near;              /* Q8 dB, the last syllable's level */
   int32_t f, b, carry;       /* Q8: filtered APC target, gate bias gain, APC rounding error */
   uint32_t tx;               /* phase on the air */
-  int16_t s[SL_RING];        /* APC target the loop needs for each slot's level */
+  int16_t s[SL_RING];        /* Q7: APC target the loop needs for each slot's level */
   int16_t want[SL_RING];
   uint16_t ph[SL_RING];      /* voice phase at each slot's end */
   uint16_t word[SL_RING];
   void *mic;                 /* for SL_POLL */
 #ifdef SL_BANDS
   int32_t vhf; /* 2 m instead of 70 cm */
+  int32_t cap; /* the highest APC target: FM's at the radio's power setting */
+  int32_t top; /* Q8 dB, the level of the voice's peaks on the map */
+  int32_t on;  /* SL_FULL: slots the carrier stays on, or, negative, off */
 #endif
 } sl_t;
 
@@ -83,6 +86,9 @@ static uint16_t sl_analytic(const int16_t *x, int32_t *level, void *mic) {
 #ifndef SL_MAP
 #define SL_MAP sl_map
 #endif
+#ifndef SL_MAP_SHIFT
+#define SL_MAP_SHIFT 0 /* a map past an APC target of 127 is in Q7 */
+#endif
 
 /* PA current, as an APC target, at output level v */
 static int32_t sl_current(const sl_t *s, int32_t v) {
@@ -90,7 +96,7 @@ static int32_t sl_current(const sl_t *s, int32_t v) {
   v -= SL_MAP_LO * 256;
   if (v < 0) v = 0;
   if (v > (SL_MAP_N - 1) * 256 - 1) v = (SL_MAP_N - 1) * 256 - 1;
-  return SL_MAP[v >> 8] + (((SL_MAP[(v >> 8) + 1] - SL_MAP[v >> 8]) * (v & 255)) >> 8);
+  return (SL_MAP[v >> 8] + (((SL_MAP[(v >> 8) + 1] - SL_MAP[v >> 8]) * (v & 255)) >> 8)) << SL_MAP_SHIFT;
 }
 
 /* A band whose driver codes hardly change the level sends one code and leaves it all to the APC. */
@@ -101,22 +107,40 @@ static int32_t sl_current(const sl_t *s, int32_t v) {
 #define SL_SMOOTH sl_smooth
 #define SL_PM(c) sl_pm[c]
 #endif
+/* A PA that can't hold the levels between a whisper and FM's: SL_FULL sends FM's own carrier while there is voice, so
+ * only the phase follows it. SL_GATE: how far under the peaks voice still counts. The mic hears that carrier switch, so
+ * it stays on for SL_STAY slots after the voice and then off for SL_REST: without that, silence keeps itself on. */
+#ifndef SL_FULL
+#define SL_FULL 0
+#endif
+#ifndef SL_GATE
+#define SL_GATE (-20 * 256)
+#endif
+#define SL_HOLD 8u
+#ifndef SL_STAY
+#define SL_STAY 160
+#endif
+#ifndef SL_REST
+#define SL_REST 40
+#endif
 
 static void sl_init(sl_t *s) {
   uint32_t i;
 #ifdef SL_BANDS
-  int32_t vhf = s->vhf; /* the caller sets it first: the tables below depend on it */
+  int32_t vhf = s->vhf, cap = s->cap; /* the caller sets these first: the rest depends on them */
 #endif
   for (i = 0; i < sizeof *s / 4; i++) ((uint32_t *)(void *)s)[i] = 0;
 #ifdef SL_BANDS
-  s->vhf = vhf;
+  s->vhf = vhf, s->cap = cap;
+  s->top = (SL_MAP_LO + SL_MAP_N - 1) * 256;
+  while (s->top > SL_MAP_LO * 256 && sl_current(s, s->top) > cap * SL_HEAD) s->top -= 64;
 #endif
   s->peak = SL_PEAK_MIN * 65536;
   s->f = SL_REST_APC * 256;
   s->b = SL_BIAS;
   for (i = 0; i < SL_RING; i++) {
     s->want[i] = -60 * 256;
-    s->s[i] = SL_REST_APC * 256;
+    s->s[i] = SL_REST_APC * 128;
     s->word[i] = (uint16_t)(SL_REST_APC << 8 | SL_DRV(SL_CODES - 1));
   }
 }
@@ -151,12 +175,12 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   if (w < -60 * 256) w = -60 * 256;
   s->want[SL_AT(n)] = (int16_t)(w += SL_TRIM + SL_BIAS);
   v = SL_FLOOR;
-  s->s[SL_AT(n)] = (int16_t)(sl_current(s, w > v ? w : v) + ((SL_KB * SL_BIAS) >> 12));
+  s->s[SL_AT(n)] = (int16_t)((sl_current(s, w > v ? w : v) + ((SL_KB * SL_BIAS) >> 12)) >> 1);
 
   /* APC target for slot p: the smoothed need, with the target filter's lag undone. */
   p = n - SL_AHEAD;
   for (v = 0, i = 0; i <= 2 * SL_AHEAD; i++) v += s->s[SL_AT(n - i)] * SL_SMOOTH[i];
-  v = (v >> 12) + s->carry;
+  v = (v >> 11) + s->carry;
   if (v < 0x36 * 256) v = 0x36 * 256;
   if (v > SL_APC_MAX * 256) v = SL_APC_MAX * 256;
   w = (v + 128) >> 8;
@@ -165,7 +189,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   SL_POLL(s->mic);
   /* Driver code: what the wanted level needs at the gate bias the loop has now. */
   v = s->want[SL_AT(p)] - s->b;
-  for (c = 0; c < SL_CODES - 1; c++)
+  for (c = 0; !SL_FULL && c < SL_CODES - 1; c++)
     if (v * 2 > SL_LV(c) + SL_LV(c + 1)) break;
   s->word[SL_AT(p)] = (uint16_t)((uint32_t)w << 8 | SL_DRV(c));
   for (i = 0; i < 2; i++) {
@@ -176,6 +200,18 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
     if (s->b > 22 * 256) s->b = 22 * 256;
   }
   *word = s->word[SL_AT(p - SL_LATE)];
+#ifdef SL_BANDS
+  if (SL_FULL) {
+    for (i = 0, v = -32768; i < SL_HOLD; i++) {
+      d = s->want[SL_AT(p - SL_LATE + SL_HOLD / 2 - i)];
+      if (d > v) v = d;
+    }
+    if (s->on < 0) s->on++;
+    else if (v > SL_GATE + SL_TRIM + SL_BIAS) s->on = SL_STAY;
+    else if (s->on && !--s->on) s->on = -SL_REST;
+    *word = (uint16_t)(s->on > 0 ? SL_FULL_WORD : SL_REST_APC << 8 | SL_DRV(SL_CODES - 1));
+  }
+#endif
 
   SL_POLL(s->mic);
   /* Phase: be where slot p should start by the end of the slot before it. */
