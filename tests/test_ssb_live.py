@@ -193,10 +193,11 @@ def test_hiss_suppression(tmp_path):
     assert 10 < cut < 15.5
 
 
-def test_gate_dt_compensation(tmp_path):
+@pytest.mark.parametrize('small', ['', '#define GT_SMALL\n'])
+def test_gate_dt_compensation(tmp_path, small):
     """gate_take normalizes late and jittered timer intervals so comparator DC does not click"""
     (tmp_path / 'gate.c').write_text(
-        '#define SSB_LIVE_HOST\n#define GT_STEP 6000u\n#define GT_GAIN 7\n#include "ssb_live_gate.h"\n'
+        small + '#define SSB_LIVE_HOST\n#define GT_STEP 6000u\n#define GT_GAIN 7\n#include "ssb_live_gate.h"\n'
         'void run(const uint16_t *t, const uint16_t *a, unsigned n, int16_t *out) {\n'
         '  static gate_mic_t g; gate_mic_t z = {0}; g = z;\n'
         '  g.last.t = t[0], g.last.a = a[0], g.next = (uint16_t)(t[0] + GT_STEP);\n'
@@ -228,7 +229,7 @@ def test_gate_dt_compensation(tmp_path):
     dts = []
     for i in range(6000):
         if i >= 3500 and i % 256 == 1:
-            dts.extend([16038, 300, 1962, 7962])
+            dts.extend([10731, 1269, 6000] if small else [16038, 300, 1962, 7962])   # the small one: the worst seen
         else:
             dts.append(6000 + int(rng.integers(-40, 41)))
     y_dc = run_stream(np.array(dts[:6000], dtype=float), dc_frac=0.02, tone_amp=0.0)

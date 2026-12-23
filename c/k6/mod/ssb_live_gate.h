@@ -84,7 +84,7 @@ typedef struct {
   int16_t out[GT_RING];
 } gate_mic_t;
 
-#ifndef GT_SMALL                 /* GT_SMALL: only first order, for a build where nothing stalls the reader */
+#ifndef GT_SMALL                 /* GT_SMALL: a short series instead of this division */
 /* Exact unsigned floor(num / den) without __aeabi_uidiv (-nostdlib Thumb-1). */
 static uint32_t gate_udiv(uint32_t num, uint32_t den) {
   uint32_t q = 0, bit = 1;
@@ -118,8 +118,19 @@ static inline void gate_take(gate_mic_t *g, gate_t now) {
 #endif
   {
     int32_t c = (e * (int32_t)(((1u << 24) + GT_STEP / 2u) / GT_STEP)) >> 8;
+#ifdef GT_SMALL                  /* 1 / (1 - u) = (1 + u)(1 + u^2)(1 + u^4)..., good to 1 % up to 0.8 step late */
+    uint32_t k = 5, u;
+    x = 2 * s;
+    do {
+      x += (x * c + 32768) >> 16;
+      u = (uint32_t)(c < 0 ? -c : c);
+      c = (int32_t)((u * u) >> 16);
+    } while (--k && c);
+    x = x * GT_GAIN >> 1;
+#else
     x = s * GT_GAIN;
     x += (x * c + 32768) >> 16;
+#endif
   }
   g->last = now;
   g->dc += (x * 256 - g->dc) >> 9;
