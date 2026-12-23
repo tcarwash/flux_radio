@@ -46,7 +46,15 @@ import re
 p=root/'app/settings_ops.rs';s=p.read_text()
 s=re.sub(r'        #\[cfg\(k6_designer\)\]\n        SettingItem::Theme => \{\n            let mut next=cur;.*?\n        \},\n','',s,flags=re.S)
 p.write_text(s)
-patch('app/settings_ops.rs','        SettingItem::Contrast => clamp_step(cur, up, 0, 4),','''        SettingItem::Contrast => clamp_step(cur, up, 0, 4),
+_contrast_anchors = (
+    '        SettingItem::Contrast => clamp_step(cur, up, 0, 4),',
+    '        SettingItem::Contrast | SettingItem::Save | SettingItem::Abr => clamp_step(cur, up, 0, 4),',
+)
+_contrast_text = (root / 'app/settings_ops.rs').read_text()
+_contrast_anchor = next((a for a in _contrast_anchors if _contrast_text.count(a) == 1), None)
+if _contrast_anchor is None:
+    raise SystemExit("app/settings_ops.rs: missing theme selection anchor for SettingItem::Contrast")
+patch('app/settings_ops.rs', _contrast_anchor, _contrast_anchor + '''
         #[cfg(k6_designer)]
         SettingItem::Theme => {
             let mut next=cur;

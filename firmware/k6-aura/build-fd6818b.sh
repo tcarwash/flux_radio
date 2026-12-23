@@ -49,6 +49,7 @@ if [ "$K6_NATIVE_INBOX" = 1 ]; then
   K6_C_LTO=${K6_C_LTO:-2}
   K6_GLYPH_PAGE_SHARE_OPT=${K6_GLYPH_PAGE_SHARE_OPT:-1}
   K6_TEXT_DRAW_ITER_OPT=${K6_TEXT_DRAW_ITER_OPT:-1}
+  K6_SIZE_TRIM=${K6_SIZE_TRIM:-1}
   K6_INBOX_TIM17_PWM=${K6_INBOX_TIM17_PWM:-1}
   if [ "${K6_RASTER_BOOT:-0}" = 1 ]; then
     K6_RASTER_PAGE_RENDER_OPT=${K6_RASTER_PAGE_RENDER_OPT:-1}
@@ -72,7 +73,7 @@ case "$K6_PA_BIAS_BENCH" in
   *) echo "K6_PA_BIAS_BENCH must be 0 or 1" >&2; exit 1 ;;
 esac
 export K6_PA_BIAS_BENCH
-export K6_NATIVE_INBOX K6_C_LTO K6_GLYPH_PAGE_SHARE_OPT K6_TEXT_DRAW_ITER_OPT
+export K6_SIZE_TRIM K6_NATIVE_INBOX K6_C_LTO K6_GLYPH_PAGE_SHARE_OPT K6_TEXT_DRAW_ITER_OPT
 # Validate all invariants *before* modifying the generated Aura checkout.
 case "$K6_NATIVE_INBOX" in
   0) ;;
@@ -181,6 +182,7 @@ case "${K6_AURA_RESET_GENERATED:-0}" in
   *) echo "K6_AURA_RESET_GENERATED must be 0 or 1" >&2; exit 1 ;;
 esac
 # Undo late text transforms before applying the source-anchor overlays.
+python3 "$HERE/apply-size-trim.py" --restore
 python3 "$HERE/apply-ui-out.py" --restore
 python3 "$HERE/apply-ascii-ui.py" --restore
 python3 "$HERE/apply-compact-text.py" --restore
@@ -451,6 +453,7 @@ if [ "${K6_REMOTE_UI:-0}" = 1 ]; then
     *) echo "Remote UI requires the Flux host LCD framebuffer" >&2; exit 1 ;;
   esac
   python3 "$HERE/apply-remote-ui.py"
+  python3 "$HERE/apply-module-live.py"
 fi
 grep -q 'FD6818B FSK TBD' "$WORK/src/ui/pager.rs" || {
   echo "FD6818B overlay is missing from $WORK; inspect that checkout before building" >&2
@@ -792,6 +795,18 @@ case "${K6_INBOX_HEADROOM:-0}" in
     ;;
   *) echo "K6_INBOX_HEADROOM must be 0 or 1" >&2; exit 1 ;;
 esac
+# Flash size trim (docs/k6-flash-trim-20261220.md): source edits that keep
+# behavior, plus two code-generation limits. Small match statements become
+# compare chains instead of jump tables, and shorter common tails are merged.
+case "${K6_SIZE_TRIM:-0}" in
+  0) ;;
+  1)
+    [ "${K6_NATIVE_INBOX:-0}" = 1 ] && [ "${K6_PACKET_MAILBOX:-0}" = 1 ] ||
+      { echo "Flash size trim is qualified for the native Inbox profile only" >&2; exit 1; }
+    INBOX_RUSTFLAGS="$INBOX_RUSTFLAGS -C llvm-args=-min-jump-table-entries=8 -C llvm-args=-tail-merge-size=2"
+    ;;
+  *) echo "K6_SIZE_TRIM must be 0 or 1" >&2; exit 1 ;;
+esac
 # C LLVM LTO is opt-in. Do not enable rustc linker-plugin-lto: it
 # broke ARM compiler builtins and the module-loader assembly entry.
 case "${K6_C_LTO:-0}" in
@@ -858,6 +873,7 @@ if [ -n "$PACK_CFG" ]; then
   esac
   if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
   python3 "$HERE/apply-flash-dedup.py"
+  if [ "${K6_SIZE_TRIM:-0}" = 1 ]; then python3 "$HERE/apply-size-trim.py"; fi
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
@@ -897,6 +913,7 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
     esac
     if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-ui-out.py"; fi
     python3 "$HERE/apply-flash-dedup.py"
+    if [ "${K6_SIZE_TRIM:-0}" = 1 ]; then python3 "$HERE/apply-size-trim.py"; fi
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
   else
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")

@@ -4,7 +4,7 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-UV21_REPO=${UV21_REPO:-/home/tyler/dev/flux-uv21-consolidated-20261212}
+UV21_REPO=${UV21_REPO:-$ROOT}
 UV21_REF=${UV21_REF:-/home/tyler/dev/blowfang-uv21-reference-20261208}
 TARGET=${K6_TARGET:-uv21-generic}
 OUT_DIR=${UV21_OUT_DIR:-"$ROOT/build/uv21/$TARGET"}

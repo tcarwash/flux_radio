@@ -118,7 +118,7 @@ static int open_id(const k6_api_t *api,const uint8_t *d,
     }
     if(base<USER_BASE||base>=USER_END||extent>USER_END-base)return 0;
     if(api->fl_read(base,h,12)!=0 || h[0]!='K'||h[1]!='6'||h[2]!='T'||
-       h[3]<6||h[3]>9)return 0;
+       h[3]<6||h[3]>10)return 0;
     if((unsigned)(12u+h[4]+((unsigned)h[5]<<8))>extent)return 0;
     out->api=api;out->base=base;out->extent=(uint16_t)extent;
     return 1;

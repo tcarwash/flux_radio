@@ -80,6 +80,8 @@ def main():
     for path in (DESIGNER, GENERATED_DESIGNER):
         if path.is_file():
             original = path.read_text()
+            if "SPLASH_OFF" in original and "1=>[" not in original:
+                continue
             updated = replace_designer_logo(original, 1, arrays["DIAMOND_LOGO"])
             updated = replace_designer_logo(updated, 2, arrays["ANTENNA_LOGO"])
             designer_sources[path] = (original, updated)

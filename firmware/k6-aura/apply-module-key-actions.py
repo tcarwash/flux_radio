@@ -35,6 +35,11 @@ if "fn refresh_catalog(" not in s:
     head = s[a:b].replace("fn menu_open(", "fn refresh_catalog(").replace("i.flags & 0x06 == 0", "i.flags == 1")
     s = s[:a] + head + '}\n\n#[cfg(all(feature = "spilib", any(feature = "explore", feature = "blowfang-host")))]\n#[inline(never)]\nfn menu_open(app: &mut App) {\n    refresh_catalog(app);\n    let m = menu();\n' + s[b:]
     p.write_text(s)
+s = p.read_text()
+old_cat = "        if unsafe { ffi::kl_info(n, &LIB_FL, &mut i) } == 0 && i.flags == 1 {"
+new_cat = "        if unsafe { ffi::kl_info(n, &LIB_FL, &mut i) } == 0 && i.flags == 1 && unsafe { ffi::kl_action(n, &LIB_FL) } != 35 {"
+if new_cat not in s and old_cat in s:
+    p.write_text(s.replace(old_cat, new_cat, 1))
 # One global ID maps to one installed provider. Ambiguous registrations fail closed.
 p = root / "app/pager.rs"
 t = p.read_text()
@@ -192,7 +197,13 @@ elif 'item == SettingItem::BandShort && idx == 9 {' in settings_text:
     # Later compact/reformat overlays may rearrange whitespace. Accept only
     # a single complete, correctly scoped installed guard, not a fragment.
     label_start = settings_text.index("            let idx = current_value(app, item) as u8;")
-    label_arm = settings_text[label_start:settings_text.index("        SettingItem::FLock => {", label_start)]
+    for end_marker in ("        SettingItem::FLock => {", "        SettingItem::FLock => "):
+        end_idx = settings_text.find(end_marker, label_start)
+        if end_idx != -1:
+            break
+    else:
+        raise ValueError("SettingItem::FLock arm not found after module key label")
+    label_arm = settings_text[label_start:end_idx]
     required = (
         'let idx = current_value(app, item) as u8;',
         'if item == SettingItem::BandShort && idx == 9 {',

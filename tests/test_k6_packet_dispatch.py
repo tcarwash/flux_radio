@@ -86,8 +86,8 @@ def test_overlay_source_gates():
     compile(src, str(OVERLAY), "exec")
     for needle in [
         'info.level == 27',
-        'mb_name_is(&info.name, b"LOOPBACK-EMU")', "kl_load_action",
-        "35,", "0x0200", "K6MB_TNC_STAGED", "K6MB_TTL_MS",
+        'mb_name_is(&info.name, target)', 'b"LOOPBACK-EMU"', "kl_load_action",
+        "35)", "0x0200", "K6MB_TNC_STAGED", "K6MB_TTL_MS",
         "mb_host_clock_ms()", "wrapping_sub", "tnc_phase",
         "mb_begin_tnc_phase", "mb_end_tnc_phase",
         "mb_dispatch_loopback_provider", "run_module(app, syst); // provider phase",
@@ -186,3 +186,22 @@ def test_overlay_chain_idempotent_on_fixture():
             "Path(" + repr(str(pager_rs)) + ")")
         exec(compile(code, str(ov), "exec"), {})
         assert pager_rs.read_text() == before
+
+
+def test_provider_catalog_filter_mode_picker_and_inbox_vfo_b_handoff():
+    cat_ov = (ROOT / "firmware/k6-aura/apply-module-key-actions.py").read_text()
+    assert "unsafe { ffi::kl_action(n, &LIB_FL) } != 35" in cat_ov
+
+    disp_ov = (ROOT / "firmware/k6-aura/apply-packet-dispatch.py").read_text()
+    assert "pub(super) fn mb_pick_mode(app: &mut App, cur: u16, advance: bool) -> u16" in disp_ov
+    assert 'mb_find_provider_named(app, b"LOOPBACK-EMU")' in disp_ov
+    assert r'mb_find_provider_named(app, b"FLUX-MODEMS\\0")' in disp_ov
+
+    rx_ov = (ROOT / "firmware/k6-aura/apply-notification-routing.py").read_text()
+    assert "k6_inbox_record_rx_freq(app.sides[app.master].rx_freq_hz)" in rx_ov
+
+    probe = (ROOT / "tools/k6_native_inbox_probe.py").read_text()
+    assert "pub(super) fn vfo_b_tune_inner(app: &mut App, hz: u32, mode: u8) -> i32" in probe
+    assert "super::pager::mb_pick_mode(app, app.inbox_reply_mode, true)" in probe
+    assert "if ev.kind==KeyEventKind::Long && ev.key==KeyId::Ab {" in probe
+    assert "super::pager::vfo_b_tune_inner(app, rx_hz, 0) == 0" in probe

@@ -43,21 +43,47 @@ K6MODE_FN uint16_t k6mode_match(uint8_t flags, uint8_t level, uint8_t api_level,
   return 0;
 }
 
-/* Packet-provider identity for the level-27 mailbox dispatcher. Returns the
-   LOOPBACK-EMU mode ID (0x0200) only for a byte-exact "LOOPBACK-EMU" library
-   image whose level lies inside the running API (which must be >= 27, the
-   first level with provider-phase callbacks); anything else yields 0. No
-   substring, prefix, or case folding: "LOOPBACK", "LOOPBACK-EMU-X", and
-   padded variants all refuse. SOTTO voice entries never match here. */
+/* Table-driven packet-provider descriptors for the level-27+ dispatcher.
+   Each entry binds an exact 12-byte NUL-padded kl_info name to a stable
+   mode_id, capability mask, and maximum packet payload. */
+typedef struct {
+  uint16_t mode_id;
+  uint8_t flags;
+  uint16_t max_payload;
+  char name[12];
+} k6mode_packet_desc_t;
+
+static const k6mode_packet_desc_t k6mode_packet_table[] = {
+  { (uint16_t)K6_MODE_LOOPBACK_EMU,
+    (uint8_t)(K6_MODE_PACKET_TX | K6_MODE_PACKET_RX), 128u, "LOOPBACK-EMU" },
+  { (uint16_t)K6_MODE_FSK_1200,
+    (uint8_t)(K6_MODE_PACKET_TX | K6_MODE_PACKET_RX), 128u, "FLUX-MODEMS" },
+  { (uint16_t)K6_MODE_FSK_1200,
+    (uint8_t)(K6_MODE_PACKET_TX | K6_MODE_PACKET_RX), 128u, "FSK-1200" },
+  { (uint16_t)K6_MODE_PIGFSK,
+    (uint8_t)(K6_MODE_PACKET_TX | K6_MODE_PACKET_RX), 128u, "PIGFSK" },
+  { (uint16_t)K6_MODE_MFSK_16,
+    (uint8_t)(K6_MODE_PACKET_TX | K6_MODE_PACKET_RX), 128u, "MFSK-16" },
+  { (uint16_t)K6_MODE_ARCADE_NIM,
+    (uint8_t)(K6_MODE_PACKET_TX | K6_MODE_PACKET_RX), 64u, "ARCADE-NIM" },
+};
+
+/* Packet-provider identity for the level-27+ mailbox dispatcher. Returns the
+   mode_id only for an exact 12-byte kl_info name match in k6mode_packet_table
+   whose level lies inside the running API (which must be >= 27).
+   SOTTO voice entries never match here. */
 K6MODE_FN uint16_t k6mode_match_packet(uint8_t flags, uint8_t level,
                                        uint8_t api_level, const char name[12]) {
-  static const char emu[12] = "LOOPBACK-EMU";
+  unsigned i;
+  unsigned n = (unsigned)(sizeof k6mode_packet_table / sizeof k6mode_packet_table[0]);
   if (api_level < 27)
     return 0;
   if (flags != KM_F_LIB || level == 0 || level > api_level)
     return 0;
-  if (k6mode_name_is(name, emu))
-    return (uint16_t)K6_MODE_LOOPBACK_EMU;
+  for (i = 0; i < n; i++) {
+    if (k6mode_name_is(name, k6mode_packet_table[i].name))
+      return k6mode_packet_table[i].mode_id;
+  }
   return 0;
 }
 
@@ -71,12 +97,16 @@ K6MODE_FN uint16_t k6mode_match_packet(uint8_t flags, uint8_t level,
    voice-only provider can never be dispatched for packet data. */
 K6MODE_FN int k6mode_provider_caps(uint16_t id, uint8_t *flags_out,
                                    uint16_t *max_out) {
+  unsigned i;
+  unsigned n = (unsigned)(sizeof k6mode_packet_table / sizeof k6mode_packet_table[0]);
   if (!flags_out || !max_out)
     return 0;
-  if (id == (uint16_t)K6_MODE_LOOPBACK_EMU) {
-    *flags_out = (uint8_t)(K6_MODE_PACKET_TX | K6_MODE_PACKET_RX);
-    *max_out = 128;
-    return 1;
+  for (i = 0; i < n; i++) {
+    if (k6mode_packet_table[i].mode_id == id) {
+      *flags_out = k6mode_packet_table[i].flags;
+      *max_out = k6mode_packet_table[i].max_payload;
+      return 1;
+    }
   }
   if (id == (uint16_t)K6_MODE_SOTTO_TEST ||
       id == (uint16_t)K6_MODE_SOTTO_RFTEST) {

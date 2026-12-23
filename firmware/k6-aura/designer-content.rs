@@ -1,7 +1,7 @@
 #[cfg(k6_designer)]
 #[inline(never)]
 pub(super) fn draw_flat_widget<D:DrawTarget<Color=BinaryColor>>(
-    lcd:&mut D,app:&app::App,w:&[u8;5],theme:&super::theme_reader::Theme,battery:&[u8;24],meter:&[u8;14],font:&[u8;132],modes:&[[&str;8];2],
+    lcd:&mut D,app:&app::App,w:&[u8;5],theme:&super::theme_reader::Theme,battery:&[u8;24],meter:&[u8;72],meter_on:bool,font:&[u8;132],modes:&[[&str;8];2],
 ){
     let tx=app.is_transmitting();
     let source=w[0];let x=i32::from(w[1]);let y=i32::from(w[2]);
@@ -13,13 +13,13 @@ pub(super) fn draw_flat_widget<D:DrawTarget<Color=BinaryColor>>(
         0=>{
             if tx {
                 let secs=app.tx_elapsed_seconds();
-                write!(line,"{:02}:{:02}",secs/60,secs%60).ok();
+                super::decimal_field(&mut line,(secs / 60) as u32,2,b'0'); let _=line.write_str(":"); super::decimal_field(&mut line,(secs % 60) as u32,2,b'0');
                 designer_small(lcd,line.as_str(),p);
                 return;
             }
             let c=&app.settings().aprs_callsign;
             let len=c.iter().position(|&b|b==0).unwrap_or(6).min(6);
-            if let Ok(s)=core::str::from_utf8(&c[..len]){designer_small(lcd,s,p);}
+            if let Ok(s)=crate::out::display_text(&c[..len]){designer_small(lcd,s,p);}
         }
         32|33=>{let side=usize::from(source-32);if app.side_is_channel_mode(side){designer_small(lcd,app.side_name_str(side),p);}}
         29=>{if !tx && app.power_save_active(){designer_small(lcd,"PS",p);}}
@@ -27,33 +27,14 @@ pub(super) fn draw_flat_widget<D:DrawTarget<Color=BinaryColor>>(
         31=>{if app.is_key_locked(){designer_small(lcd,"LK",p);}}
         1=>{if !tx && app.dual_standby_enabled(){designer_small(lcd,"DW",p);}}
         2=>{
-            if theme.battery_offset!=0 {designer_bitmap(lcd,battery,17,Point::new(x,y));}
+            if theme.has_battery {designer_bitmap(lcd,battery,17,Point::new(x,y));}
             else {super::icons::draw_battery(lcd,x+17,y,app.battery_bars()+2);}
         }
         3=>{if tx {designer_small(lcd,"MIC",p);}else if app.audio_open(){
-            let over=app.s_meter_over_s9_dbm();
-            if over>0 {write!(line,"{}dBm +{}",app.rssi_dbm(),over).ok();}
-            else {write!(line,"{}dBm S{}",app.rssi_dbm(),app.s_meter_s_number()).ok();}
+            format_rssi_line(app, &mut line);
             designer_small(lcd,line.as_str(),p);
         }}
-        4=>{if tx || app.audio_open(){
-            // Reuse the theme's existing 13-segment geometry for microphone level.
-            let n=if tx {((u16::from(app.mic_level())*13+127)/255) as u8} else {app.s_meter_level().min(13)};
-            if theme.meter==0 {draw_classic_bar(lcd,x,y+7,n,13);}
-            else if theme.meter==2 {
-                for (count,dx,filled) in [(n.min(9),0,true),(n.saturating_sub(9),45,false)] {
-                    if count==0{continue;}
-                    let style=if filled{PrimitiveStyle::with_fill(BinaryColor::On)}else{PrimitiveStyle::with_stroke(BinaryColor::On,1)};
-                    Rectangle::new(Point::new(x+dx,y+1),Size::new(u32::from(count)*5-1,7)).into_styled(style).draw(lcd).ok();
-                }
-            }else{
-                for i in 0..n {
-                    let p=Point::new(x+i32::from(i)*5,y+1);
-                    if theme.meter==3 {designer_bitmap(lcd,if i<9{&meter[..7]}else{&meter[7..]},5,p);}
-                    else {let style=if i<9{PrimitiveStyle::with_fill(BinaryColor::On)}else{PrimitiveStyle::with_stroke(BinaryColor::On,1)};Rectangle::new(p,Size::new(4,7)).into_styled(style).draw(lcd).ok();}
-                }
-            }
-        }}
+        4=>{if meter_on {designer_bitmap(lcd,meter,65,Point::new(x,y));}}
         9|14|15..=28=>{
             let (side,field)=match source {9=>(0,0),14=>(1,0),15..=21=>(0,usize::from(source-14)),_=>(1,usize::from(source-21))};
             let label=modes[side][field];
@@ -67,7 +48,7 @@ pub(super) fn draw_flat_widget<D:DrawTarget<Color=BinaryColor>>(
             let side=usize::from((source-5)/5);
             match (source-5)%5 {
                 0=>{if app.master_index()==side{
-                    if theme.marker.iter().any(|&b|b!=0){designer_bitmap(lcd,&theme.marker,7,Point::new(x,y));}
+                    if theme.marker!=[0;8]{designer_bitmap(lcd,&theme.marker,7,Point::new(x,y));}
                     else{designer_small(lcd,">",p);}
                 }}
                 1=>{
@@ -75,9 +56,13 @@ pub(super) fn draw_flat_widget<D:DrawTarget<Color=BinaryColor>>(
                     designer_small(lcd,state,p);
                 }
                 2=>{
-                    if app.side_is_channel_mode(side){write!(line,"M{}",app.side_channel_num(side)).ok();}
-                    else{write!(line,"VFO").ok();}
-                    designer_small(lcd,line.as_str(),p);
+                    if app.side_is_channel_mode(side){
+                        line.write_char('M').ok();
+                        super::decimal_field(&mut line,app.side_channel_num(side) as u32,1,b'0');
+                        designer_small(lcd,line.as_str(),p);
+                    } else {
+                        designer_small(lcd,"VFO",p);
+                    }
                 }
                 3=>{
                     let freq_hz=if tx && app.master_index()==side {app.side_tx_freq_hz(side)}else{app.side_freq_hz(side)};
@@ -112,7 +97,7 @@ pub(super) fn draw_flat_widget<D:DrawTarget<Color=BinaryColor>>(
 
 #[cfg(k6_designer)]
 #[inline(never)]
-fn format_designer_frequency(line:&mut TextBuf<20>,hz:u32){write!(line,"{:3}.{:05}",hz/1_000_000,(hz%1_000_000)/10).ok();}
+fn format_designer_frequency(line:&mut TextBuf<20>,hz:u32){super::frequency_field(line,hz/1_000_000,(hz%1_000_000)/10,5);}
 
 
 #[cfg(k6_designer)]

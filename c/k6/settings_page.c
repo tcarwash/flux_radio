@@ -43,6 +43,9 @@ case S_Save:if(v)p=signed_num(p,v,0);else s="OFF";break;
 case S_Offse:p=pair(p,(uint32_t)v/1000000,(uint32_t)v%1000000/100,4);break;
 case S_Rit:if(v)p=signed_num(p,v*10,1);else *p++='0';s="Hz";break;
 case S_AprsFreq:p=pair(p,(uint32_t)v/1000000,(uint32_t)v%1000000/1000,3);break;
+case S_FLock:{static const char*const t[]={"CE HAM","FCC HAM","GB HAM","400-430","400-438","PMR446","GMRS/FRS","CA HAM","ALL LOCK","UNLOCK"};s=t[(v>=0&&v<=9)?v:0];break;}
+case S_AprsSymbol:{static const char*const t[]={"PERSON","HANDHELD","CAR","TRUCK","BICYCLE","HOUSE","WEATHER","DIGIPEATER","HF_GATEWAY","BALLOON","AIRCRAFT"};s=t[(v>=0&&v<=10)?v:10];break;}
+case S_AprsLat:case S_AprsLon:{if(v==0x7fffffff){s="----";break;}uint32_t av=v<0?0u-(uint32_t)v:(uint32_t)v,frac=av%100000u;if(v<0)*p++='-';p=num(p,av/100000u,1);*p++='*';p=pair(p,frac*60u/100000u,(frac*60u%100000u)/1000u,2);s="'";break;}
 case S_AprsSsid:*p++='-';p=signed_num(p,v,0);break;
 default:p=signed_num(p,v,0);break;
 }if(s)p=str(p,s);return (int)(p-out);}

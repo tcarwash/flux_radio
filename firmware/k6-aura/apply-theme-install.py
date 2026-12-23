@@ -50,9 +50,9 @@ remove_helper="""#[cfg(k6_designer)]
 fn cable_remove_theme(app:&mut App,slot:u8)->i32 {
     if app.is_transmitting() || !(slot<=8 || (16..32).contains(&slot)){return -2;}
     let base=0x110000+u32::from(slot)*0x4000;
-    if crate::ui::theme_reader::open(&mut |off,dst|{
+    if !crate::ui::theme_reader::valid_envelope(&mut |off,dst|{
         app.storage.norflash.read_bytes_checked(base+u32::from(off),dst)
-    }).is_none(){return -2;}
+    }){return -2;}
     if app.settings.theme_selection==slot+2 || app.settings.theme_selection==0 {
         app.settings.theme_selection=1;
         app.save_settings();

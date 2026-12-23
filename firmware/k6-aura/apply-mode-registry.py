@@ -126,28 +126,35 @@ unsafe extern "C" fn mod_mode_info(index: u32, out: *mut K6ModeInfo) -> i32 {
             let r = unsafe { ffi::kl_info(slot, &LIB_FL, &mut info) };
             if r == 0 {
                 let mut id: u16 = 0;
-                if info.flags == 1 && info.level > 0 && (info.level as u32) <= 26 {
-                    if k6mode_name_eq(&info.name, b"SOTTO TEST\\0\\0") {
+                let mut nlen: u8 = 10;
+                let mut nm: &[u8; 12] = b"SOTTO TEST\0\0";
+                let max_lvl: u32 = if cfg!(k6_packet_mailbox) { 27 } else { 26 };
+                if info.flags == 1 && info.level > 0 && (info.level as u32) <= max_lvl {
+                    if k6mode_name_eq(&info.name, nm) {
                         id = 0x0100;
                     }
                     #[cfg(k6_mode_rftest)]
                     if id == 0 && k6mode_name_eq(&info.name, b"SOTTO RFTEST") {
                         id = 0x0101;
+                        nlen = 12;
+                        nm = b"SOTTO RFTEST";
+                    }
+                    #[cfg(k6_packet_mailbox)]
+                    if id == 0 && k6mode_name_eq(&info.name, b"FLUX-MODEMS\0") {
+                        id = 0x0201;
+                        nlen = 11;
+                        nm = b"FLUX-MODEMS\0";
                     }
                 }
                 if id != 0 {
                     if seen == index {
                         let o = unsafe { &mut *out };
                         o.mode_id = id;
-                        o.flags = 4; // VOICE only: never packet data
-                        o.max_payload = 0;
-                        if id == 0x0100 {
-                            o.name_len = 10;
-                            o.name = *b"SOTTO TEST\\0\\0";
-                        } else {
-                            o.name_len = 12;
-                            o.name = *b"SOTTO RFTEST";
-                        }
+                        let pkt = id >= 0x0200;
+                        o.flags = if pkt { 3 } else { 4 };
+                        o.max_payload = if pkt { 128 } else { 0 };
+                        o.name_len = nlen;
+                        o.name = *nm;
                         return 1;
                     }
                     seen += 1;

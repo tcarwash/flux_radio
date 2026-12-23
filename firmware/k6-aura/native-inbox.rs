@@ -18,12 +18,12 @@ pub(crate) struct Notice {
     created_ms: u32,
     ttl_ms: u32,
     nonce: u32,
-    source: u16,
-    kind: u8,
+    pub(crate) source: u16,
+    pub(crate) kind: u8,
     action: u8,
     unread: u8,
     length: u8,
-    callsign: [u8; 8],
+    pub(crate) callsign: [u8; 8],
     text: [u8; 24],
 }
 
@@ -31,19 +31,41 @@ unsafe extern "C" {
     fn k6_inbox_status() -> i32;
     fn k6_inbox_copy(index: u32, out: *mut Notice) -> i32;
     fn k6_inbox_local_action(sequence: u32, requested: u32) -> i32;
+    fn k6_inbox_notice_freq(index: u32) -> u32;
+    fn k6_mode_label(mode_id: u16) -> *const u8;
+}
+
+#[inline(never)]
+pub(crate) fn notice_freq(index: u8) -> u32 {
+    unsafe { k6_inbox_notice_freq(u32::from(index)) }
 }
 
 #[inline(never)]
 pub(crate) fn status() -> i32 { unsafe { k6_inbox_status() } }
 
 #[inline(never)]
-pub(crate) fn local_action(index: u8, requested: u32) -> bool {
-    if requested != 1 && requested != 4 { return false; }
+pub(crate) fn copy_notice(index: u8) -> Option<Notice> {
     let mut snapshot = core::mem::MaybeUninit::<Notice>::uninit();
     if unsafe { k6_inbox_copy(u32::from(index), snapshot.as_mut_ptr()) } != 0 {
-        return false;
+        return None;
     }
-    let notice = unsafe { snapshot.assume_init() };
+    Some(unsafe { snapshot.assume_init() })
+}
+
+#[inline(never)]
+pub(crate) fn reply_target(index: u8) -> Option<(u16, [u8; 8])> {
+    let n = copy_notice(index)?;
+    if (n.kind == 3 || n.kind == 4) && (0x0200..=0x0203).contains(&n.source) {
+        Some((n.source, if n.kind == 4 { n.callsign } else { [0; 8] }))
+    } else {
+        None
+    }
+}
+
+#[inline(never)]
+pub(crate) fn local_action(index: u8, requested: u32) -> bool {
+    if requested != 1 && requested != 4 { return false; }
+    let Some(notice) = copy_notice(index) else { return false; };
     notice.sequence != 0 &&
         unsafe { k6_inbox_local_action(notice.sequence, requested) } == 0
 }
@@ -58,7 +80,6 @@ fn small<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, x: i32, y: i32, bytes:
               MonoTextStyle::new(&FONT_4X6, ink)).draw(lcd).ok();
 }
 
-#[inline(never)]
 fn heading<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, text: &str, x: i32, y: i32) {
     Text::new(text, Point::new(x, y), MonoTextStyle::new(&FONT_6X10, BinaryColor::Off))
         .draw(lcd).ok();
@@ -66,33 +87,36 @@ fn heading<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, text: &str, x: i32, 
 
 // Copy printable ASCII into the line without formatting/allocations.
 // Resident C checks all message bytes and optional callsign before the copy.
+#[inline(never)]
 fn add(buf: &mut [u8; 32], offset: usize, bytes: &[u8]) -> usize {
     let len = bytes.len().min(buf.len().saturating_sub(offset));
     buf[offset..offset + len].copy_from_slice(&bytes[..len]);
     offset + len
 }
 
-fn caller(n: &Notice) -> &[u8] {
-    let len = n.callsign.iter().position(|b| *b == 0).unwrap_or(8);
-    if len == 0 { b"UNKNOWN" } else { &n.callsign[..len] }
+fn cstr_or<'a>(b: &'a [u8], fallback: &'a [u8]) -> &'a [u8] {
+    let len = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+    if len == 0 { fallback } else { &b[..len] }
 }
 
+fn caller(n: &Notice) -> &[u8] { cstr_or(&n.callsign, b"UNKNOWN") }
+
 fn mode_name(id: u16, fallback: &mut [u8; 6]) -> &[u8] {
-    match id {
-        1 => b"APRS-1200",
-        0x0100 => b"SOTTO TEST",
-        0x0101 => b"SOTTO RF",
-        0x0200 => b"LOOPBACK",
-        _ => {
-            let hex = b"0123456789ABCDEF";
-            fallback[0] = b'0';
-            fallback[1] = b'x';
-            for i in 0..4 {
-                fallback[2 + i] = hex[((id >> (12 - 4*i)) & 15) as usize];
-            }
-            fallback
+    let p = unsafe { k6_mode_label(id) };
+    if !p.is_null() {
+        unsafe {
+            let mut n = 0usize;
+            while n < 12 && *p.add(n) != 0 { n += 1; }
+            return core::slice::from_raw_parts(p, n);
         }
     }
+    let hex = b"0123456789ABCDEF";
+    fallback[0] = b'0';
+    fallback[1] = b'x';
+    for i in 0..4 {
+        fallback[2 + i] = hex[((id >> (12 - 4*i)) & 15) as usize];
+    }
+    fallback
 }
 
 #[inline(never)]
@@ -154,7 +178,7 @@ fn system_facility_level(n: &Notice) -> &'static [u8] {
 fn draw_details<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, index: u8) {
     let mut record = core::mem::MaybeUninit::<Notice>::uninit();
     if unsafe { k6_inbox_copy(u32::from(index), record.as_mut_ptr()) } != 0 {
-        small(lcd, 2, 44, b"ENTRY UNAVAILABLE", true);
+        small(lcd, 2, 44, b"NO ENTRY", true);
         return;
     }
     let n = unsafe { record.assume_init() };
@@ -184,15 +208,34 @@ fn draw_details<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, index: u8) {
     small(lcd, 2, 51, &n.text[..usize::from(n.length).min(24)], true);
 }
 
+#[inline(never)]
+fn draw_compose<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &app::App) {
+    let mut unknown = [0u8; 6];
+    small(lcd, 2, 15, cstr_or(&app.inbox_reply_to, b"ALL"), true);
+    small(lcd, 60, 15, mode_name(app.inbox_reply_mode, &mut unknown), true);
+
+    let mut msg = [b'_'; 16];
+    for (i, &b) in app.inbox_reply_edit.buf.iter().enumerate() {
+        if b == 0 { break; }
+        msg[i] = b;
+    }
+    small(lcd, 2, 29, &msg, true);
+    let cx = 2 + (app.inbox_reply_edit.cursor.min(15) as i32) * 4;
+    lcd.fill_solid(&Rectangle::new(Point::new(cx, 36), Size::new(4, 1)), BinaryColor::On).ok();
+}
+
 pub(crate) fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &app::App) {
     lcd.fill_solid(&Rectangle::new(Point::new(0,0),Size::new(128,64)),
                    BinaryColor::Off).ok();
     lcd.fill_solid(&Rectangle::new(Point::new(0,0),Size::new(128,11)),
                    BinaryColor::On).ok();
-    heading(lcd, "INBOX", 2, 9);
+    heading(lcd, if app.inbox_reply_active { "REPLY" } else { "INBOX" }, 2, 9);
+    if app.inbox_reply_active {
+        draw_compose(lcd, app);
+    } else {
     let state = status();
     if state < 0 {
-        small(lcd, 2, 25, b"INBOX UNAVAILABLE", true);
+        small(lcd, 2, 25, b"NO INBOX", true);
     } else {
         let count = (state as u8).min(4);
         let unread = ((state >> 8) as u8).min(4);
@@ -203,7 +246,7 @@ pub(crate) fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &app::A
         small(lcd, 108, 2, &unread_label, false);
         if count==0 {
             small(lcd, 2, 23, b"NO NOTIFICATIONS", true);
-            small(lcd, 2, 33, b"SYSTEM + RADIO MESSAGES", true);
+            small(lcd, 2, 33, b"SYSTEM + RADIO", true);
         } else {
             for i in 0..count { draw_item(lcd, i, selected); }
             lcd.fill_solid(&Rectangle::new(Point::new(0,40),Size::new(128,1)),
@@ -211,7 +254,12 @@ pub(crate) fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &app::A
             draw_details(lcd, selected);
         }
     }
+    }
     lcd.fill_solid(&Rectangle::new(Point::new(0,58),Size::new(128,6)),
                    BinaryColor::On).ok();
-    small(lcd, 2, 58, b"U/D SELECT  MENU ACK  # DEL EXIT", false);
+    small(lcd, 2, 58, if app.inbox_reply_active {
+        b"0-9 MSG * MODE MENU SEND"
+    } else {
+        b"0 NEW * RPY MENU ACK # DEL"
+    }, false);
 }

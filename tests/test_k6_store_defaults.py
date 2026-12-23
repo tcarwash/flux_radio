@@ -285,3 +285,35 @@ def test_legacy_radio_options_are_collapsed_by_default(tmp_path):
     page=client.get('/radio').data
     assert b'<details class="readme"><summary>Advanced connection options</summary><label><input type="checkbox" name="legacy" value="1">' in page
     assert b'<details class="readme"><summary>Advanced removal and recovery details</summary>' in page
+
+
+def test_radio_inventory_folds_leftover_legacy_slots(tmp_path,monkeypatch):
+    lines='Flux live serial, storage protocol 5\nslot 32 protected Internal object    345 B code, serial 0\n'
+    lines+='slot  0 module SURF           9640 B code, serial 7\n'
+    for s in (1,2,3,9,10):
+        lines+=f'slot {s:2d} unknown Unrecognized object  16384 B code, serial 0\n'
+    lines+='slot 17 unknown Unrecognized object    120 B code, serial 0\n'
+    monkeypatch.setattr(k6_store.subprocess,'run',lambda command,**kw:subprocess.CompletedProcess(command,0,lines,''))
+    client=k6_store.create_app(k6_store.ModuleStore(config=tmp_path/'config')).test_client()
+    client.post('/settings',data={'port':'COM5'})
+    page=client.post('/radio').data.decode().split('Show radio status output')[0]   # table, not raw output
+    assert page.count('Leftover pre-Flux data')==1 and '01–03, 09–10' in page and '81,920 B' in page
+    assert page.count('<strong>Unrecognized object</strong>')==1   # the small one stays listed
+    assert 'System record' in page and 'Internal object' not in page
+    for slot in (1,2,3,9,10,32):
+        assert f'name="slot" value="{slot}"' not in page
+    assert 'Free this space' in page and '/radio/clean-leftovers' in page
+    assert k6_store._slot_ranges([5,1,2,3,7])=='01–03, 05, 07'
+
+
+def test_clean_leftovers_route_runs_cable_cleanup(tmp_path,monkeypatch):
+    seen=[]
+    def run(command,**kwargs):
+        seen.append(command)
+        return subprocess.CompletedProcess(command,0,'Removed leftover data from slots 1, 2\n','')
+    monkeypatch.setattr(k6_store.subprocess,'run',run)
+    client=k6_store.create_app(k6_store.ModuleStore(config=tmp_path/'config')).test_client()
+    client.post('/settings',data={'port':'COM5'})
+    response=client.post('/radio/clean-leftovers')
+    assert response.status_code==200 and b'Removed leftover data' in response.data
+    assert seen[-1][-2:]==['clean-library','--yes'] and 'COM5' in seen[-1]

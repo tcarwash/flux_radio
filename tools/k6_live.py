@@ -33,7 +33,9 @@ CHIP_BYTES = 0x200000
 FEATURES = ("status", "read", "tune", "run", "mode", "vfo", "health", "bulk_read", "info", "v2", "ram_run", "ram_status", "fast_upload", "lib_mutate", "module_caps", "lib_large", "bulk_stream", "coop_cancel", "ptt", "screenshot", "virtual_keys")
 MODES = ("FM", "AM", "USB", "CW", "CWF")
 ERRORS = {1: "Radio busy; return to standby, release PTT or disable the conflicting mode.",
-          2: "Unsupported command, address or frequency.", 3: "SPI read failed."}
+          2: "Unsupported command, address or frequency.", 3: "SPI read failed.",
+          4: "A module is running; only status, screenshots and keys work until it exits.",
+          5: "The running module reads the keypad itself, so remote keys can't reach it. Use the radio's keys or stop the module."}
 
 
 class LiveBulkError(InstallError):
@@ -61,7 +63,8 @@ def decode_status(d):
         raise InstallError("Invalid live status response")
     return dict(version=1, master=master, watching=watching, transmitting=bool(flags & 1),
                 squelch_open=bool(flags & 2), standby_idle=bool(flags & 4),
-                sleeping=bool(flags & 8), battery_volts=cv / 100, rssi_dbm=rssi,
+                sleeping=bool(flags & 8), module_running=bool(flags & 64),
+                battery_volts=cv / 100, rssi_dbm=rssi,
                 vfos=[dict(hz=hz, mode=MODES[mod] if mod < len(MODES) else "N/A", wide=bool(wide), memory=bool(flags & bit), **({"mode_id": mod} if mod >= len(MODES) else {}))
                       for hz, mod, wide, bit in ((a, ma, wa, 16), (b, mb, wb, 32))])
 

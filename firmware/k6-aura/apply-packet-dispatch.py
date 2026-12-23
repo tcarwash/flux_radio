@@ -79,9 +79,11 @@ insert(ttl_anchor, ttl_anchor + "\n#[cfg(k6_packet_mailbox)]\nconst K6MB_TTL_MS:
 # 3. Stage hardening: LOOPBACK-EMU (0x0200) only; real clock + finite TTL.
 stage_anchor = "        if mode_id == 0 || mode_id == 0xFFFF {"
 stage_guard = (
-    "        // LOOPBACK-EMU only; voice, unknown and RF modem IDs refuse.\n"
+    "        // Registered packet providers only (LOOPBACK-EMU / FLUX-MODEMS).\n"
     "        if mode_id != 0x0200 {\n"
-    "            return -5;\n"
+    "            if mode_id != 0x0201 {\n"
+    "                return -5;\n"
+    "            }\n"
     "        }\n"
 )
 if "if mode_id != 0x0200 {" not in s:
@@ -143,7 +145,8 @@ fn mb_name_is(a: &[u8; 12], b: &[u8; 12]) -> bool {
 /// library loader: this slot is the one kl_load tag-checked before the
 /// run that just returned.
 #[cfg(all(k6_packet_mailbox, feature = "spilib"))]
-fn mb_tnc_slot_verified(app: &mut App, slot: u8) -> bool {
+#[inline(never)]
+fn mb_slot_is(app: &mut App, slot: u8, target: &[u8; 12]) -> bool {
     if slot as i32 >= KL_SLOTS {
         return false;
     }
@@ -152,7 +155,12 @@ fn mb_tnc_slot_verified(app: &mut App, slot: u8) -> bool {
     if unsafe { ffi::kl_info(slot as i32, &LIB_FL, &mut info) } != 0 {
         return false;
     }
-    info.flags == 1 && info.level == 27 && mb_name_is(&info.name, b"FLUX TNC\\0\\0\\0\\0")
+    info.flags == 1 && info.level == 27 && mb_name_is(&info.name, target)
+}
+
+#[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+fn mb_tnc_slot_verified(app: &mut App, slot: u8) -> bool {
+    mb_slot_is(app, slot, b"FLUX TNC\\0\\0\\0\\0")
 }
 
 /// The one known packet provider: exact "LOOPBACK-EMU" library image at
@@ -160,20 +168,7 @@ fn mb_tnc_slot_verified(app: &mut App, slot: u8) -> bool {
 /// images never match. Returns its slot, if installed.
 #[cfg(all(k6_packet_mailbox, feature = "spilib"))]
 fn mb_find_loopback_provider(app: &mut App) -> Option<u8> {
-    unsafe { CB_NOR = &mut app.storage.norflash as *mut _; }
-    let mut slot: i32 = 0;
-    while slot < KL_SLOTS {
-        let mut info = ffi::KlInfo::default();
-        if unsafe { ffi::kl_info(slot, &LIB_FL, &mut info) } == 0
-            && info.flags == 1
-            && info.level == 27
-            && mb_name_is(&info.name, b"LOOPBACK-EMU")
-        {
-            return Some(slot as u8);
-        }
-        slot += 1;
-    }
-    None
+    mb_find_provider_named(app, b"LOOPBACK-EMU")
 }
 
 /// Set the TNC phase only for a verified TNC slot; else stay fail-closed.
@@ -198,9 +193,9 @@ fn mb_end_tnc_phase() {
 /// run_module, which dekeys, restores GPIO/frequency and re-arms.
 #[cfg(all(k6_packet_mailbox, feature = "spilib"))]
 fn mb_dispatch_loopback_provider(app: &mut App, syst: &mut SYST, tnc_slot: u8) -> bool {
-    let (generation, state, ttl_ms, created_ms) = unsafe {
+    let (generation, state, ttl_ms, created_ms, mode_id) = unsafe {
         let bus = &*core::ptr::addr_of!(K6MB_BUS);
-        (bus.tx.generation, bus.tx.state, bus.tx.ttl_ms, bus.tx.created_ms)
+        (bus.tx.generation, bus.tx.state, bus.tx.ttl_ms, bus.tx.created_ms, bus.tx.mode_id)
     };
     if state != K6MB_STAGED as u8 || generation == 0 {
         return false; // normal TNC return: nothing staged, keep KEPT
@@ -215,30 +210,21 @@ fn mb_dispatch_loopback_provider(app: &mut App, syst: &mut SYST, tnc_slot: u8) -
         rl!("K6 MB refused: staged packet expired, no dispatch");
         return false;
     }
-    let prov = match mb_find_loopback_provider(app) {
+    let prov = match mode_id {
+        0x0200 => mb_find_provider_named(app, b"LOOPBACK-EMU"),
+        0x0201 => mb_find_provider_named(app, b"FLUX-MODEMS\\0"),
+        _ => None,
+    };
+    let prov = match prov {
         Some(p) => p,
         None => {
             rl!("K6 MB refused: LOOPBACK-EMU not installed, no dispatch");
             return false;
         }
     };
-    unsafe { ffi::km_reset() };
-    let r = unsafe {
-        ffi::kl_load_action(
-            prov as i32,
-            &LIB_FL,
-            arena::base(),
-            arena::ARENA_BYTES as u32,
-            35,
-        )
-    };
-    if r <= 0 {
-        rl!("K6 MB refused: provider auth failed r={}", r);
-        unsafe { ffi::km_reset() };
-        clear_store(app);
+    if !mb_prepare_provider(app, prov) {
         return true; // store cleared: caller must not set KEPT
     }
-    unsafe { LAST_SLOT = prov; }
     rl!("K6 MB dispatch LOOPBACK-EMU slot={} gen={}", prov, generation);
     run_module(app, syst); // provider phase (tnc_phase == false); dekeys + restores
     // UNSOLVED: no TNC auto-resume here; queued UART bytes may be lost.
@@ -249,6 +235,94 @@ fn mb_dispatch_loopback_provider(app: &mut App, syst: &mut SYST, tnc_slot: u8) -
 
 fn run_module(app: &mut App, syst: &mut SYST) {'''
 insert("fn run_module(app: &mut App, syst: &mut SYST) {", dispatch_block)
+
+lib_fn_anchor = "fn lib_run(app: &mut App, syst: &mut SYST, mut n: u8) {"
+reply_helper = """#[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+#[inline(never)]
+fn mb_find_provider_named(app: &mut App, target: &[u8; 12]) -> Option<u8> {
+    (0..KL_SLOTS as u8).find(|&s| mb_slot_is(app, s, target))
+}
+
+#[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+#[inline(never)]
+fn mb_prepare_provider(app: &mut App, prov: u8) -> bool {
+    unsafe { ffi::km_reset() };
+    let r = unsafe {
+        ffi::kl_load_action(prov as i32, &LIB_FL, arena::base(), arena::ARENA_BYTES as u32, 35)
+    };
+    if r <= 0 {
+        rl!("K6 MB refused: provider auth failed r={}", r);
+        unsafe { ffi::km_reset() };
+        clear_store(app);
+        return false;
+    }
+    unsafe { LAST_SLOT = prov; }
+    true
+}
+
+#[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+#[inline(never)]
+pub(super) fn mb_pick_mode(app: &mut App, cur: u16, advance: bool) -> u16 {
+    let mut mask = 0u8;
+    if mb_find_provider_named(app, b"LOOPBACK-EMU").is_some() {
+        mask |= 0x01;
+    }
+    if mb_find_provider_named(app, b"FLUX-MODEMS\\0").is_some() {
+        mask |= 0x0E;
+    }
+    if mask == 0 {
+        return if advance { 0x0200 | ((cur + 1) & 3) } else { cur };
+    }
+    let start = if advance { 1 } else { 0 };
+    for step in start..=4u16 {
+        let cand = (cur + step) & 3;
+        if (mask & (1 << cand)) != 0 {
+            return 0x0200 | cand;
+        }
+    }
+    cur
+}
+
+#[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+#[inline(never)]
+pub(super) fn mb_reply_send(app: &mut App, syst: &mut SYST) {
+    let (mb_mode, target, sub): (u16, &[u8; 12], u8) = if app.inbox_reply_mode == 0x0200 {
+        (0x0200, b"LOOPBACK-EMU", 0)
+    } else {
+        let sub = match app.inbox_reply_mode {
+            0x0201 => 1,
+            0x0202 => 3,
+            0x0203 => 2,
+            _ => return,
+        };
+        (0x0201, b"FLUX-MODEMS\\0", sub)
+    };
+    let Some(prov) = mb_find_provider_named(app, target) else { return; };
+    let mut buf = [0u8; 27];
+    let mut len = 0usize;
+    if sub != 0 { buf[0] = sub; len = 1; }
+    for &b in app.inbox_reply_to.iter() {
+        if b == 0 { break; }
+        buf[len] = b; len += 1;
+    }
+    if len > usize::from(sub != 0) { buf[len] = b':'; buf[len + 1] = b' '; len += 2; }
+    for &b in app.inbox_reply_edit.buf.iter() {
+        if b == 0 { break; }
+        buf[len] = b; len += 1;
+    }
+    if len <= usize::from(sub != 0) { return; }
+    unsafe { K6MB_BUS.tx.state = 0; K6MB_BUS.tnc_phase = true; }
+    let rc = unsafe { mod_mb_stage_packet(mb_mode, buf.as_ptr(), len as u16) };
+    unsafe { K6MB_BUS.tnc_phase = false; }
+    if rc != 0 { return; }
+    if mb_prepare_provider(app, prov) {
+        run_module(app, syst);
+    }
+    unsafe { K6MB_BUS.tx.state = 0; }
+}
+
+"""
+insert(lib_fn_anchor, reply_helper + lib_fn_anchor)
 
 # 6. lib_run: phase toggle around the TNC run, dispatch after it returns.
 lib_anchor = ("        run_module(app, syst);\n"

@@ -1,9 +1,8 @@
-// Read-only bench renderer. The native UI draws live data over the SPI art.
+// Compiled K6T v10 standby renderer. Pre-baked ST7565 base frames + sprite blits.
 // Cache validated metadata; production install/selection must invalidate it.
 use super::{theme_reader, standby};
 use crate::app::App;
 use embedded_graphics::{pixelcolor::BinaryColor, prelude::*, image::{Image,ImageRaw}};
-use embedded_graphics::primitives::Rectangle;
 const BENCH_SLOT: u32 = TEST_SLOT;
 fn slot(selection:u8)->u32 {
     match selection{0=>BENCH_SLOT,2..=33=>u32::from(selection-2),_=>255}
@@ -13,6 +12,11 @@ static mut RECORDS:[u8;170]=[0;170];
 static mut FONT:[u8;132]=[0;132];
 static mut CACHED: Option<theme_reader::Theme> = None;
 static mut CHECKED: bool = false;
+// Packed-store location of the cached theme, resolved once per validation.
+// Per-frame reads must not rescan the library directory (it costs several
+// times the whole standby frame and starves key handling).
+#[cfg(k6_user_store)]
+static mut CACHE_LOC: (u32, u32) = (0, 0);
 
 fn read(app: &mut App, slot:u32, off: u16, dst: &mut [u8]) -> bool {
     app.designer_read(0x110000 + slot * 0x4000 + u32::from(off), dst)
@@ -42,6 +46,25 @@ pub(crate) fn open_theme(app:&mut App,slot:u32)->Option<theme_reader::Theme>{
     {theme_reader::open(&mut |off,dst|read(app,slot,off,dst))}
 }
 
+#[inline(never)]
+fn frame_read(app: &mut App, slot: u32, off: u16, dst: &mut [u8]) -> bool {
+    #[cfg(k6_user_store)]
+    {
+        let _ = slot;
+        let (base, len) = unsafe { CACHE_LOC };
+        u32::from(off) + dst.len() as u32 <= len && app.designer_read(base + u32::from(off), dst)
+    }
+    #[cfg(not(k6_user_store))]
+    { read(app, slot, off, dst) }
+}
+
+fn read_table(app: &mut App, slot: u32, base_off: u16, buf: &mut [u8], step: usize) -> bool {
+    for (i, chunk) in buf.chunks_mut(step).enumerate() {
+        if !frame_read(app, slot, base_off + (i * step) as u16, chunk) { return false; }
+    }
+    true
+}
+
 pub(crate) fn theme_label(app:&mut App,w:&mut dyn core::fmt::Write){
     let v=app.settings().theme_selection;
     if v<=1 {let _=w.write_str("FACTORY");return;}
@@ -49,25 +72,49 @@ pub(crate) fn theme_label(app:&mut App,w:&mut dyn core::fmt::Write){
     unsafe {
         if NAME_SLOT!=slot {
             NAME_SLOT=slot; NAME_LEN=0; NAME_VALID=false;
-            // Reuse the renderer's already validated metadata when possible.
             let t=if CHECKED && CACHE_SLOT==slot {CACHED} else {open_theme(app,slot)};
             if let Some(t)=t {
                 NAME_VALID=true;
                 if t.name_len>0 {
                     let mut buf=[0u8;14];
-                    if read(app,slot,t.name_offset,&mut buf[..usize::from(t.name_len)]) {
+                    if read(app,slot,theme_reader::NAME_OFF,&mut buf[..usize::from(t.name_len)]) {
                         NAME=buf; NAME_LEN=t.name_len;
                     }
                 }
             }
         }
         if !NAME_VALID {let _=w.write_str("FACTORY");}
-        else if NAME_LEN!=0 {
-            let bytes=&*core::ptr::addr_of!(NAME);
-            if let Ok(label)=core::str::from_utf8(&bytes[..usize::from(NAME_LEN)]) {
-                let _=w.write_str(label);
-            } else {let _=write!(w,"SLOT {}",slot);}
-        } else {let _=write!(w,"SLOT {}",slot);}
+        else {
+            let label = if NAME_LEN != 0 {
+                let bytes = &*core::ptr::addr_of!(NAME);
+                crate::out::display_text(&bytes[..usize::from(NAME_LEN)]).ok()
+            } else { None };
+            if let Some(label) = label { let _ = w.write_str(label); }
+            else { let _ = w.write_str("SLOT "); crate::ui::decimal_field(w, slot, 1, b'0'); }
+        }
+    }
+}
+
+#[cfg(k6_designer_page)]
+#[inline(never)]
+fn run_designer_page(app: &mut App, slot: u32, ext_ops: u8) {
+    if ext_ops == 0 { return; }
+    let mut ops = [0u8; 96];
+    let byte_len = usize::from(ext_ops.min(16)) * 6;
+    if !read(app, slot, theme_reader::EXT_OFF, &mut ops[..byte_len]) { return; }
+    let state: [i32; 4] = [
+        i32::from(app.rssi_dbm()),
+        i32::from(app.s_meter_level()),
+        i32::from(app.mic_level()),
+        i32::from(app.battery_bars()),
+    ];
+    let Some(dst) = crate::app::chanmgr::load_system_page(app, 21, 1) else { return; };
+    let fb = core::ptr::addr_of_mut!(crate::MODULE_PAGE_BUFFER_STORAGE).cast::<u8>();
+    unsafe {
+        let f: unsafe extern "C" fn(*mut u8, *const u8, u32, *const i32) -> i32 =
+            core::mem::transmute(core::ptr::read_unaligned(dst.add(24).cast::<u32>()));
+        let _ = f(fb, ops.as_ptr(), u32::from(ext_ops.min(16)), state.as_ptr());
+        crate::restore_module_page_buffer(fb);
     }
 }
 
@@ -80,15 +127,13 @@ pub fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &mut App) -> b
         if !CHECKED || CACHE_SLOT!=slot {
             CACHE_SLOT=slot;
             CACHED = open_theme(app,slot);
+            #[cfg(k6_user_store)]
+            { CACHE_LOC = app.designer_location(slot).unwrap_or((0, 0)); }
             if let Some(t)=CACHED {
-                // Load the immutable descriptor table and optional font once.
-                for (i,chunk) in (&mut *core::ptr::addr_of_mut!(RECORDS))[..if t.separate_names {170}else{160}].chunks_mut(40).enumerate(){
-                    if !read(app,slot,t.flat_offset+i as u16*40,chunk){CACHED=None;break;}
-                }
-                if t.font_offset!=0 && CACHED.is_some(){
-                    for (i,chunk) in (&mut *core::ptr::addr_of_mut!(FONT)).chunks_mut(44).enumerate(){
-                        if !read(app,slot,t.font_offset+i as u16*44,chunk){CACHED=None;break;}
-                    }
+                if !read_table(app, slot, theme_reader::FLAT_OFF, &mut (&mut *core::ptr::addr_of_mut!(RECORDS))[..if t.separate_names {170} else {160}], 40)
+                    || (t.has_font && !read_table(app, slot, theme_reader::FONT_OFF, &mut *core::ptr::addr_of_mut!(FONT), 44))
+                {
+                    CACHED = None;
                 }
             }
             CHECKED = true;
@@ -99,35 +144,61 @@ pub fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &mut App) -> b
     if app.freq_input_len()!=0 || app.channel_input_len()!=0 || app.dtmf_dial_active() {
         return false;
     }
-    let active = app.master_index() + 1;
     let bars = app.battery_bars().min(4);
     let mut glyph = [0u8;24];
-    if theme.battery_offset != 0 &&
-        !read(app,slot,theme.battery_offset + u16::from(bars)*24,&mut glyph) {
+    if theme.has_battery &&
+        !frame_read(app,slot,theme_reader::BATTERY_OFF + u16::from(bars)*24,&mut glyph) {
         reset(); return false;
     }
-    let mut meter = [0u8;14];
-    if theme.meter_offset != 0 && !read(app,slot,theme.meter_offset,&mut meter) {
-        reset(); return false;
+    let tx = app.is_transmitting();
+    let meter_level = if tx || app.audio_open() {
+        if tx { ((u16::from(app.mic_level()) * 13 + 127) / 255) as u8 }
+        else { app.s_meter_level().min(13) }
+    } else { 0 };
+    let mut meter_spr = [0u8;72];
+    if meter_level > 0 {
+        let off = theme_reader::METER_OFF + u16::from(meter_level - 1) * 72;
+        if !read_table(app, slot, off, &mut meter_spr, 36) {
+            reset(); return false;
+        }
     }
-    lcd.clear(BinaryColor::Off).ok();
-    // Compose background and active cursor before drawing native text.
-    // Dynamic status and the meter are opaque reserved strips.
-    for layer in [theme.layers[0], theme.layers[active]] {
-        if !theme_reader::spans(&mut |off,dst| read(app,slot,off,dst), layer, |pos,n,ink| {
-            let y = i32::from(pos / 128);
-            let color = if ink { BinaryColor::On } else { BinaryColor::Off };
-            let x=i32::from(pos%128);
-            lcd.fill_solid(&Rectangle::new(Point::new(x,y),Size::new(u32::from(n),1)),color).ok();
-        }) { reset(); return false; }
+    // Stream pre-composited ST7565 page-major VFO A/B base frame directly.
+    let frame_off = if app.master_index() == 0 {
+        theme_reader::FRAME_A_OFF
+    } else {
+        theme_reader::FRAME_B_OFF
+    };
+    // Diff against the live page buffer and redraw only changed columns, so the
+    // ST7565 driver keeps its per-column dirty ranges instead of re-sending the
+    // whole 1 KiB frame on every standby pass.
+    let fb = core::ptr::addr_of!(crate::MODULE_PAGE_BUFFER_STORAGE).cast::<u8>();
+    let mut row = [0u8; 128];
+    for page in 0..8usize {
+        if !frame_read(app, slot, frame_off + (page as u16) * 128, &mut row) {
+            reset();
+            lcd.clear(BinaryColor::Off).ok();
+            return false;
+        }
+        for (x, &new) in row.iter().enumerate() {
+            // BufferPage<128> lays out as {dirty: Option<(usize,usize)>, data: [u8;128]}:
+            // 140 bytes per page with data at +12 (same assumption as the module page view).
+            if unsafe { *fb.add(page * 140 + 12 + x) } == new { continue; }
+            let _ = lcd.draw_iter((0..8i32).map(|b| Pixel(
+                Point::new(x as i32, page as i32 * 8 + b),
+                if new & (1 << b) != 0 { BinaryColor::On } else { BinaryColor::Off },
+            )));
+        }
     }
+
     let modes=[standby::mode_fields(app,0),standby::mode_fields(app,1)];
     let records=unsafe{&*core::ptr::addr_of!(RECORDS)};
     let font=unsafe{&*core::ptr::addr_of!(FONT)};
     for chunk in records[..if theme.separate_names {170}else{160}].chunks_exact(5) {
         let w:&[u8;5]=chunk.try_into().unwrap();
-        standby::draw_flat_widget(lcd,app,w,&theme,&glyph,&meter,font,&modes);
+        standby::draw_flat_widget(lcd,app,w,&theme,&glyph,&meter_spr,meter_level>0,font,&modes);
     }
+    #[cfg(k6_designer_page)]
+    run_designer_page(app, slot, theme.ext_ops);
     true
 }
 
@@ -139,19 +210,9 @@ pub(crate) fn boot_logo<D: DrawTarget<Color=BinaryColor>>(lcd: &mut D, storage: 
     let theme=theme_reader::open(&mut |off,dst| storage.norflash.read_bytes_checked(base+u32::from(off),dst));
     unsafe { CACHED=theme; CHECKED=false; CACHE_SLOT=slot; }
     let Some(t)=theme else {return;};
+    if t.splash == 0 { return; }
     let mut pixels=[0u8;32];
-    if t.splash == 3 {
-        if t.logo_offset == 0 || !storage.norflash.read_bytes_checked(base+u32::from(t.logo_offset), &mut pixels) {return;}
-    } else {
-        let rows: [u16;16]=match t.splash {
-            1=>[0x0000,0x0780,0x0840,0x103c,0x1002,0x33e2,0x4202,0x4204,0x4384,0x4202,0x2202,0x1204,0x1004,0x0878,0x0c80,0x0300],
-            2=>[0x2928,0x4fe4,0x2928,0x0100,0x0280,0x0540,0x0640,0x0540,0x04c0,0x0540,0x0640,0x0540,0x04c0,0x0540,0x0640,0x0920],
-            _=>return,
-        };
-        for (i,row) in rows.iter().enumerate() {
-            pixels[i*2..i*2+2].copy_from_slice(&row.to_be_bytes());
-        }
-    }
+    if !storage.norflash.read_bytes_checked(base+u32::from(theme_reader::SPLASH_OFF), &mut pixels) {return;}
     let image=ImageRaw::<BinaryColor>::new(&pixels,16);
     Image::new(&image,Point::new(20,8)).draw(lcd).ok();
 }

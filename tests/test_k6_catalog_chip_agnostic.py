@@ -1,6 +1,7 @@
 """Tests for chip-agnostic K6 handling, radio naming, and UV-21 area in Catalog."""
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -121,3 +122,14 @@ def test_catalog_reconfigures_tabs_for_active_uv21(tmp_path):
     assert r_bad.status_code == 400
     r_no_csrf = client.post("/api/uv21/theme/install", json={"colors": ["#000000"] * 7})
     assert r_no_csrf.status_code == 403
+
+
+def test_uv21_link_code_comes_from_this_checkout():
+    root = ROOT
+    for name in ("tools/k6_store.py", "tools/k6_companion.py", "firmware/uv21/build-uv21.sh"):
+        assert "flux-uv21-consolidated" not in (root / name).read_text(), name
+    script = ("import sys; sys.path.insert(0, sys.argv[1]); import k6_companion, flux_live_serial; "
+              "print(flux_live_serial.__file__)")
+    out = subprocess.run([sys.executable, "-c", script, str(root / "tools")],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    assert Path(out) == root / "tools/flux_live_serial.py"

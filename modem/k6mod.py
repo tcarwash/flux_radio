@@ -197,7 +197,7 @@ def image(code, entry, serial, key, level=LEVEL, tlm=0, lib=None, page=False, ma
     help cards (CARDS_FLAG), kept in the slot and never run."""
     code = bytes(code)
     if theme:
-        if lib is None or page or cards or entry or tlm or magic!=b"K6M" or (code != b"K6THDEL" if remove else code[:4] not in (b"K6T\x06", b"K6T\x07", b"K6T\x08", b"K6T\x09")):
+        if lib is None or page or cards or entry or tlm or magic!=b"K6M" or (code != b"K6THDEL" if remove else code[:4] not in (b"K6T\x06", b"K6T\x07", b"K6T\x08", b"K6T\x09", b"K6T\x0a")):
             raise ValueError("invalid theme envelope")
         cards=True
     if entry >= len(code) or entry & 1 or len(code) > 0xFFFF:

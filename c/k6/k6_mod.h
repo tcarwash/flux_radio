@@ -120,9 +120,12 @@ extern "C" {
 #define K6_MODE_VOICE 0x04u
 #define K6_MODE_SOTTO_TEST 0x0100u
 #define K6_MODE_SOTTO_RFTEST 0x0101u
-/* Non-APRS packet-capable emulated provider (RAM loopback, no RF).
-   Outside the native APRS range and the Sotto voice reservations. */
+/* Non-APRS packet-capable providers (outside native APRS and Sotto voice). */
 #define K6_MODE_LOOPBACK_EMU 0x0200u
+#define K6_MODE_FSK_1200 0x0201u
+#define K6_MODE_PIGFSK 0x0202u
+#define K6_MODE_MFSK_16 0x0203u
+#define K6_MODE_ARCADE_NIM 0x0204u
 /* Level-27 mailbox wire constants (mirrored from
    c/k6/mod/k6_packet_mailbox.h, which is authoritative for semantics;
    guarded so a module may include both headers). */
@@ -173,7 +176,11 @@ typedef struct k6_api {
   uint32_t (*ms)(void);                         /* ms since the module started, 32 bits (it sums
                                                    100 us ticks in ms and delay_us: a module that
                                                    calls neither for 6.5 s loses time) */
-  int (*key_down)(void);                        /* 1 while any key is held: a long module's way out */
+  int (*key_down)(void);                        /* 1 while any key is held: a long module's way out.
+                                                   Live remote-UI images also return 2 + N while
+                                                   the cable holds virtual key N (k6_live.py
+                                                   KEY_NAMES order: 0-9 * # MENU EXIT UP DOWN
+                                                   V/M A/B BAND SIDE1 SIDE2); test it as nonzero */
   void *(*scratch)(uint32_t *bytes);            /* RAM free while the module runs (the rest of the
                                                    module store, word aligned), its size in *bytes:
                                                    a module's tables and buffers, since it has no
@@ -197,7 +204,7 @@ typedef struct k6_api {
      sector of its own, after sotto's codebooks), up to KM_CAL_BYTES; its format is
      c/k6/mod/k6_cal.h's. cal_write erases the sector and writes n bytes: once a module run,
      never while keyed. A module that uses these declares K6_MODULE_LEVEL 4. */
-  int (*key_poll)(void);                        /* 1 while any key is held */
+  int (*key_poll)(void);                        /* 1 while any key is held (2 + N: as key_down) */
   int (*cal_read)(void *buf, uint32_t n);       /* n (at most KM_CAL_BYTES), or -1 */
   int (*cal_write)(const void *buf, uint32_t n);/* 0, or -1 (twice this run, keyed, n too big) */
   /* level 5 (2026-11-07, Jeff approved): the SPI flash, for the repeater table (c/k6/rt.h).

@@ -77,7 +77,7 @@
     if (!data || !Array.isArray(data.vfos) || data.vfos.length < 2) throw new Error('Incomplete radio status');
     $('connection-state').textContent = data.transmitting ? 'TX · connected' : 'RX · connected';
     $('connection-state').classList.add('online');
-    $('radio-state').textContent = data.transmitting ? 'TX' : data.sleeping ? 'Sleep' : 'RX';
+    $('radio-state').textContent = data.transmitting ? 'TX' : data.module_running ? 'Module' : data.sleeping ? 'Sleep' : 'RX';
     $('signal-state').textContent = `RSSI ${data.rssi_dbm ?? '—'} dBm`;
     $('battery-state').textContent = `Battery ${Number(data.battery_volts).toFixed(2)} V`;
     data.vfos.forEach((v, i) => {

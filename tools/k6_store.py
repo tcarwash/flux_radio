@@ -124,23 +124,33 @@ def readme_info(path: Path) -> dict:
             "readme": text, "readme_file": file.name, "screenshots": images[:8]}
 
 
-def bundled_sim_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
-    """Find a byte-matched actual K6 emulator screenshot for a local bundle.
+SIM_SHOTS = {
+    # prefix: (image suffix, manifest file, manifest method, alt text)
+    'sim-run': ('-run.png', 'run-manifest.json', 'simulated_module_run',
+                'K6 emulator screenshot of the module running'),
+    'sim-catalog': ('-sim.png', 'manifest.json', 'simulated_catalog_selection',
+                    'simulated on-radio Catalog selection (not a running module)'),
+}
 
-    Simulated Catalog selection, not a running-module screenshot. The SHA
-    prevents stale previews if the module binary is rebuilt independently.
-    Third-party repos cannot supply or impersonate these local previews.
+
+def _verified_sim_shot(root: Path, bundle_path: Path | None, prefix: str) -> dict | None:
+    """Find a byte-matched K6 emulator screenshot for a local bundle.
+
+    The recorded module SHA-256 prevents stale previews if the module binary is
+    rebuilt independently. Third-party repos cannot supply or impersonate these
+    local previews.
     """
+    suffix, manifest_name, method, alt = SIM_SHOTS[prefix]
     if (root.parent.resolve() != (ROOT / 'local-modules').resolve() or bundle_path is None
             or not re.fullmatch(r'[a-z0-9_-]+', root.name)):
         return None
     shots = TEMPLATES / 'static' / 'module-shots'
-    path = shots / f'{root.name}-sim.png'
+    path = shots / f'{root.name}{suffix}'
     if not path.is_file():
         return None
     try:
-        evidence = json.loads((shots / 'manifest.json').read_text())
-        if evidence.get('method') != 'simulated_catalog_selection':
+        evidence = json.loads((shots / manifest_name).read_text())
+        if evidence.get('method') != method:
             return None
         record = next((r for r in evidence['modules'] if r.get('slug') == root.name), None)
         bundle = json.loads((bundle_path / 'manifest.json').read_text())
@@ -152,10 +162,24 @@ def bundled_sim_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
         blob = (bundle_path / entries[0]['file']).read_bytes()
         if hashlib.sha256(blob).hexdigest() != record['source_sha']:
             return None
-        return {'alt': f"{record['title']} — simulated on-radio Catalog selection (not a running module)",
-                'src': f"sim-catalog:{root.name}"}
+        return {'alt': f"{record['title']} — {alt}", 'src': f"{prefix}:{root.name}"}
     except (OSError, KeyError, ValueError, TypeError):
         return None
+
+
+def bundled_sim_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
+    """Simulated Catalog selection, not a running-module screenshot."""
+    return _verified_sim_shot(root, bundle_path, 'sim-catalog')
+
+
+def bundled_run_screenshot(root: Path, bundle_path: Path | None) -> dict | None:
+    """Emulator screenshot taken while the module itself was running."""
+    return _verified_sim_shot(root, bundle_path, 'sim-run')
+
+
+def sim_shot_prefix(src: str) -> str | None:
+    prefix = src.partition(':')[0]
+    return prefix if prefix in SIM_SHOTS and src.startswith(prefix + ':') else None
 
 
 def find_bundle(path: Path) -> Path | None:
@@ -419,9 +443,10 @@ class ModuleStore:
             commit = "local"
         bundle_path = find_bundle(path)
         bundle = bundle_info(bundle_path)
-        shot = bundled_sim_screenshot(path, bundle_path)
-        if shot:
-            info['screenshots'] = [shot, *info['screenshots'][:7]]
+        shots = [shot for shot in (bundled_run_screenshot(path, bundle_path),
+                                   bundled_sim_screenshot(path, bundle_path)) if shot]
+        if shots:
+            info['screenshots'] = [*shots, *info['screenshots'][:8 - len(shots)]]
         return {**entry, **info, **local_compatibility(info, bundle), "path": path, "commit": commit,
                 "source_link": repo_url(entry["source"], commit), "bundle": bundle}
 
@@ -443,6 +468,44 @@ class ModuleStore:
         if entry is None:
             raise KeyError(repo_id)
         return self.repo(entry, refresh=refresh)
+
+
+
+LEGACY_SLOT_BYTES = 16384
+
+
+def _slot_ranges(numbers):
+    """Compact slot list, e.g. [1, 2, 3, 9] -> '01–03, 09'."""
+    runs = []
+    for n in sorted(numbers):
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return ", ".join(f"{a:02d}" if a == b else f"{a:02d}–{b:02d}" for a, b in runs)
+
+
+def classify_inventory(slots):
+    """Name non-module rows plainly and fold full-slot leftovers into one summary.
+
+    A KUL2 library migrated with preserve_opaque keeps every non-erased legacy slot it
+    could not type as an exact 16 KiB object. Those are pre-Flux data (on the bench radio,
+    stock voice-prompt ADPCM), not modules, so listing each as "Unrecognized object"
+    reads like a stuck module. Smaller unknown objects stay listed individually.
+    """
+    kept, leftover = [], []
+    for slot in slots:
+        if slot["kind"] == "unknown" and slot["size"] == LEGACY_SLOT_BYTES:
+            leftover.append(slot["slot"])
+            continue
+        if slot["kind"] == "protected" and slot["slot"] >= 32:
+            slot.update(kind="system", name="System record")
+        kept.append(slot)
+    summary = None
+    if leftover:
+        summary = {"slots": leftover, "ranges": _slot_ranges(leftover),
+                   "count": len(leftover), "size": len(leftover) * LEGACY_SLOT_BYTES}
+    return kept, summary
 
 
 def create_app(store: ModuleStore | None = None):
@@ -896,9 +959,6 @@ def create_app(store: ModuleStore | None = None):
 
     @contextlib.contextmanager
     def _uv21_open_link(port: str):
-        uv21_tools = Path("/home/tyler/dev/flux-uv21-consolidated-20261212/tools")
-        if str(uv21_tools) not in sys.path:
-            sys.path.insert(0, str(uv21_tools))
         import serial
         from flux_live_serial import UV21Link
         s = serial.Serial(port=None, baudrate=115200, timeout=0.1, exclusive=True)
@@ -1110,9 +1170,8 @@ def create_app(store: ModuleStore | None = None):
         key_path = Path.home() / ".config" / "flux" / "k6-mod.key"
         if not key_path.is_file():
             return jsonify(error="Signing key ~/.config/flux/k6-mod.key missing"), 400
-        uv21_root = Path("/home/tyler/dev/flux-uv21-consolidated-20261212")
-        for p in (str(uv21_root), str(uv21_root / "tools")):
-            if p not in sys.path: sys.path.insert(0, p)
+        if str(ROOT) not in sys.path:
+            sys.path.append(str(ROOT))  # for modem/, which is not next to this script
         import struct, zlib, flux_uv21_library as lib
         from modem import k6mod
         raw = u2m_path.read_bytes()
@@ -1804,6 +1863,7 @@ def create_app(store: ModuleStore | None = None):
                 kind = "protected"
             slots.append({"slot": int(slot), "kind": kind, "name": name.strip(),
                           "size": int(size), "serial": int(serial)})
+        slots, leftover = classify_inventory(slots)
         repos = catalog.catalog() if result.returncode == 0 else []
         for slot in slots:
             slot["source"] = None
@@ -1817,7 +1877,7 @@ def create_app(store: ModuleStore | None = None):
                     slot["source"] = {"id": repo["id"], "title": repo["title"]}
                     break
         return render_template("radio.html", inventory={"ok": result.returncode == 0,
-                               "output": output, "slots": slots, "storage": storage, "protocol": protocol, "legacy": request.form.get("legacy")=="1"}, port=port,
+                               "output": output, "slots": slots, "leftover": leftover, "storage": storage, "protocol": protocol, "legacy": request.form.get("legacy")=="1"}, port=port,
                                key_file=key_file, action_result=None)
 
     @app.post("/radio/cleanup")
@@ -1958,6 +2018,28 @@ def create_app(store: ModuleStore | None = None):
                                action_result={"ok": result.returncode == 0, "output": output}), (
                                    200 if result.returncode == 0 else 500)
 
+    @app.post("/radio/clean-leftovers")
+    def clean_radio_leftovers():
+        """Remove only audio-like 16 KiB pre-Flux leftovers; the tool backs up and journals first."""
+        try:
+            command = cable_command("clean-library", "--yes")
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("settings_page"))
+        settings = radio_settings()
+        port, key_file = settings["port"], settings["key_file"]
+        try:
+            result = subprocess.run(command, text=True, capture_output=True, timeout=1800)
+        except subprocess.TimeoutExpired as exc:
+            output = (exc.stdout or "") + ("\nLibrary cleanup timed out. Leave the radio on and run "
+                                           "k6_install.py clean-library --recover with the journal it printed.")
+            return render_template("radio.html", inventory=None, port=port, key_file=key_file,
+                                   action_result={"ok": False, "output": output}), 504
+        output = result.stdout + ("\n" + result.stderr if result.stderr else "")
+        return render_template("radio.html", inventory=None, port=port, key_file=key_file,
+                               action_result={"ok": result.returncode == 0, "output": output}), (
+                                   200 if result.returncode == 0 else 500)
+
     @app.post("/sources")
     def add_source():
         source = request.form.get("source", "").strip()
@@ -2045,13 +2127,15 @@ def create_app(store: ModuleStore | None = None):
     @app.context_processor
     def helpers():
         def screenshot_url(repo, src):
-            if src.startswith('sim-catalog:'):
+            prefix = sim_shot_prefix(src)
+            if prefix:
                 slug = src.partition(':')[2]
+                image = f"{slug}{SIM_SHOTS[prefix][0]}"
                 if (re.fullmatch(r'[a-z0-9_-]+', slug) and
                         Path(repo['path']).resolve().parent == (ROOT/'local-modules').resolve() and
                         Path(repo['path']).name == slug and
-                        (TEMPLATES/'static'/'module-shots'/f'{slug}-sim.png').is_file()):
-                    return url_for('static', filename=f'module-shots/{slug}-sim.png')
+                        (TEMPLATES/'static'/'module-shots'/image).is_file()):
+                    return url_for('static', filename=f'module-shots/{image}')
                 return ''
             parsed = urlparse(src)
             if parsed.scheme == "https":
@@ -2060,7 +2144,10 @@ def create_app(store: ModuleStore | None = None):
                 return ""
             clean = (Path(repo["readme_file"]).parent / src).as_posix()
             return url_for("repo_file", repo_id=repo["id"], filename=clean)
-        return {"screenshot_url": screenshot_url}
+        def screenshot_label(src, default):
+            return {'sim-run': 'EMULATOR · MODULE RUNNING',
+                    'sim-catalog': 'SIMULATED ON-RADIO CATALOG'}.get(sim_shot_prefix(src) or '', default)
+        return {"screenshot_url": screenshot_url, "screenshot_label": screenshot_label}
 
     return app
 

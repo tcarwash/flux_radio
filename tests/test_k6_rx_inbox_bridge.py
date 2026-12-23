@@ -82,6 +82,32 @@ int main(void) {
     return 13;
   if (nrc == K6SN_OK || k6_inbox_status() != (1 | (1 << 8))) return 14;
 
+  /* Drain the 4-entry RX ring before testing additional modes */
+  {
+    uint16_t mid = 0;
+    unsigned rlen = 0;
+    uint8_t rbuf[K6MB_MAX_PAYLOAD];
+    while (k6mb_rx_take(&K6_SHARED_RESIDENT.packets, rbuf, sizeof(rbuf), &mid, &rlen) == K6MB_OK) {}
+  }
+
+  /* 5. Registered text mode (MFSK-16 = 0x0203) with CALLSIGN: prefix -> Inbox */
+  static const uint8_t mfsk_msg[] = "AG7SU: 73 via MFSK-16";
+  if (k6rx_bridge_packet(&K6_SHARED_RESIDENT, 1400u, K6_MODE_MFSK_16,
+                         mfsk_msg, sizeof(mfsk_msg) - 1u, &gen, &nrc) != K6MB_OK)
+    return 15;
+  if (nrc != K6SN_OK || k6_inbox_status() != (2 | (2 << 8))) return 16;
+  if (k6_inbox_copy(1, &notice) != 0) return 17;
+  if (notice.source != K6_MODE_MFSK_16) return 18;
+  if (memcmp(notice.callsign, "AG7SU\0\0\0", 8) != 0) return 19;
+  if (notice.length != 14u || memcmp(notice.text, "73 via MFSK-16", 14) != 0) return 20;
+
+  /* 6. Registered text mode (PIGFSK = 0x0202) binary payload -> RX ring only */
+  static const uint8_t bin_pig[] = {0x48u, 0x49u, 0x00u, 0xFFu};
+  if (k6rx_bridge_packet(&K6_SHARED_RESIDENT, 1500u, K6_MODE_PIGFSK,
+                         bin_pig, sizeof(bin_pig), &gen, &nrc) != K6MB_OK)
+    return 21;
+  if (nrc == K6SN_OK || k6_inbox_status() != (2 | (2 << 8))) return 22;
+
   return 0;
 }
 '''
