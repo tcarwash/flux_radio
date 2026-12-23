@@ -93,6 +93,14 @@ static int32_t sl_current(const sl_t *s, int32_t v) {
   return SL_MAP[v >> 8] + (((SL_MAP[(v >> 8) + 1] - SL_MAP[v >> 8]) * (v & 255)) >> 8);
 }
 
+/* A band whose driver codes hardly change the level sends one code and leaves it all to the APC. */
+#ifndef SL_DRV
+#define SL_DRV(c) sl_drv[c]
+#define SL_LV(c) sl_lv[c]
+#define SL_FLOOR (sl_lv[SL_CODES - 1] + SL_BIAS)
+#define SL_SMOOTH sl_smooth
+#endif
+
 static void sl_init(sl_t *s) {
   uint32_t i;
 #ifdef SL_BANDS
@@ -108,7 +116,7 @@ static void sl_init(sl_t *s) {
   for (i = 0; i < SL_RING; i++) {
     s->want[i] = -60 * 256;
     s->s[i] = SL_REST_APC * 256;
-    s->word[i] = (uint16_t)(SL_REST_APC << 8 | sl_drv[SL_CODES - 1]);
+    s->word[i] = (uint16_t)(SL_REST_APC << 8 | SL_DRV(SL_CODES - 1));
   }
 }
 
@@ -141,12 +149,12 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   if (s->near < SL_QUIET) w -= 2 * (SL_QUIET - s->near);
   if (w < -60 * 256) w = -60 * 256;
   s->want[SL_AT(n)] = (int16_t)(w += SL_TRIM + SL_BIAS);
-  v = sl_lv[SL_CODES - 1] + SL_BIAS;
+  v = SL_FLOOR;
   s->s[SL_AT(n)] = (int16_t)(sl_current(s, w > v ? w : v) + ((SL_KB * SL_BIAS) >> 12));
 
   /* APC target for slot p: the smoothed need, with the target filter's lag undone. */
   p = n - SL_AHEAD;
-  for (v = 0, i = 0; i <= 2 * SL_AHEAD; i++) v += s->s[SL_AT(n - i)] * sl_smooth[i];
+  for (v = 0, i = 0; i <= 2 * SL_AHEAD; i++) v += s->s[SL_AT(n - i)] * SL_SMOOTH[i];
   v = (v >> 12) + s->carry;
   if (v < 0x36 * 256) v = 0x36 * 256;
   if (v > SL_APC_MAX * 256) v = SL_APC_MAX * 256;
@@ -157,11 +165,11 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   /* Driver code: what the wanted level needs at the gate bias the loop has now. */
   v = s->want[SL_AT(p)] - s->b;
   for (c = 0; c < SL_CODES - 1; c++)
-    if (v * 2 > sl_lv[c] + sl_lv[c + 1]) break;
-  s->word[SL_AT(p)] = (uint16_t)((uint32_t)w << 8 | sl_drv[c]);
+    if (v * 2 > SL_LV(c) + SL_LV(c + 1)) break;
+  s->word[SL_AT(p)] = (uint16_t)((uint32_t)w << 8 | SL_DRV(c));
   for (i = 0; i < 2; i++) {
     s->f += ((w * 256 - s->f) * SL_TS) >> 12;
-    d = s->f - sl_current(s, sl_lv[c] + s->b) - ((SL_KB * s->b) >> 12);
+    d = s->f - sl_current(s, SL_LV(c) + s->b) - ((SL_KB * s->b) >> 12);
     s->b += (d * (d > 0 ? SL_UP : SL_DOWN) + 2048) >> 12;
     if (s->b < -25 * 256) s->b = -25 * 256;
     if (s->b > 22 * 256) s->b = 22 * 256;
