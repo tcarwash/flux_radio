@@ -15,6 +15,10 @@
       "bytes": 844,
       "source": "docs/k6-feature-refactor-roadmap.md Base+OTA minus Base"
     },
+    "ssb": {
+      "bytes": 620,
+      "source": "2026-12-23 measured CE/Flux four-pack with SSB minus without"
+    },
     "designer": {
       "bytes": 7368,
       "source": "2026-11-27 measured CE/Flux single-pack delta with live defaults"
@@ -53,6 +57,14 @@
       "base+data+designer": {
         "bytes": 111512,
         "source": "2026-11-27 measured CE/Flux catalog link after compact text and shared CRC trims"
+      },
+      "base+data+designer+scan+ssb": {
+        "bytes": 120876,
+        "source": "2026-12-23 measured CE/Flux full pack with SSB, protected-stack layout"
+      },
+      "base+ssb": {
+        "bytes": 101884,
+        "source": "2026-12-23 measured CE/Flux link"
       },
       "base+data+designer+scan": {
         "bytes": 119360,

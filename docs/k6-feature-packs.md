@@ -12,6 +12,7 @@ The radio has two different storage budgets: MCU flash for common code/API and e
 | scan | scanner/candidate API, Explore UI and shared observation | surf, explore_scan | linked behind Scan gate |
 | data | raw FD6818 FSK and PXK6 cable record store | cardlink | linked behind Data gate |
 | designer | SPI theme renderer | none | linked behind Designer gate |
+| ssb | USB voice transmit: PTT in USB mode ([guide](manual/ssb.md)) | ssb_usb | linked behind SSB gate; power and harmonics unmeasured |
 | sotto | pager decoder and playback | none | linked behind Sotto gate |
 | ota | authenticated module upload | none | linked behind OTA gate |
 

@@ -6,11 +6,14 @@ loads with an RTL-SDR, unless it says otherwise.
 
 ## What there is
 
-- Firmware built with `K6_SSB_TX=1` (`firmware/k6-aura/apply-ssb-tx.py`, off by default) lets a keyed module write the PA
+- The `ssb` feature pack builds and installs all of it. The user guide is [manual/ssb.md](manual/ssb.md).
+- The pack sets `K6_SSB_TX=1` (`firmware/k6-aura/apply-ssb-tx.py`, off without it), which lets a keyed module write the PA
   word, the phase register and the mic converter bit. The PA target is clamped to what factory Low set for that key-up.
-- `c/k6/mod/ssb_usb.c` is the module. It is not part of a pack: install it once with `tools/ssb_bench/install.py`.
+- `c/k6/mod/ssb_usb.c` is the module. The pack builder picks the tables for the target's chip.
 - PTT in USB mode runs the module from its library slot: 420-450 MHz on both K6s, 144-148 MHz on the 0x4829 only.
-  The band lock still applies. Overs are limited to 30 s. The menu entry works too.
+  Anywhere else it sends nothing. The band lock applies to the whole signal, dial +/- 3 kHz, from the menu too.
+  Overs are limited to 30 s.
+- Hiss suppression (`SL_DENOISE`) stays off: on the air it was mixed. The mic is the radio's own.
 
 | Radio | Tables | 70 cm | 2 m |
 |---|---|---|---|
@@ -72,9 +75,8 @@ voice, so the tables use 300-2800 Hz.
 - Power on 2 m, and harmonics or spurs on either band. **Measure both before using an antenna.**
 - Frequency is calibrated against one receiver at 446 MHz only.
 - PTT by hand on 2 m.
-- The code in this branch as merged. The results above are from the same module on a neighbouring branch, with the older hiss
-  suppression and mic filter code. The filter gives the same numbers by construction and the module builds, but this exact
-  build has not been on a radio.
+- The feature pack's build on the air. The results above are from the same signal code on a neighbouring branch. The pack has
+  been installed on the bench K6 and its PTT handling checked on the simulated radio, but it has not transmitted yet.
 
 ## Ideas from other projects
 
@@ -106,16 +108,14 @@ notes were not confirmed.
 
 ## Reproduce
 
-    K6_SSB_TX=1 K6_AURA_RESET_GENERATED=1 python3 tools/k6_pack_build.py base scan designer data \
-        --target k6-fd6818b --tx-profile unlocked --output .local/ssb
-    K6_PORT=/dev/serial/by-id/... python3 tools/ssb_bench/install.py ssb_usb_tables.h
+    python3 tools/k6.py build base scan designer data ssb --tx-profile fcc --output .local/ssb
+    python3 tools/k6.py build base scan designer ssb --target k6-fd6818 --tx-profile fcc --output .local/ssb-orange
+    K6_SIM_SSB_PACK=.local/ssb python3 -m pytest tests/test_k6_ssb_ptt_sim.py      # PTT on the simulated radio
 
-For the Orange, install `ssb_usb_tables_4819.h`. On this branch only the direct Orange build works, not the 4-pack, which needs
-the CardLink branch's `build-fd6818.sh`. Clone the Aura source to `firmware/k6-aura/build/aura-fd6818-port` first:
+The Data pack is not available for the Orange here: its raw FSK support is part of the CardLink work.
 
-    K6_SSB_TX=1 K6_SERIAL_TRANSPORT=1 K6_NATIVE_FM=0 sh firmware/k6-aura/build-fd6818.sh
-
-The rest of `tools/ssb_bench` transmits: dummy load only, with an RTL-SDR near it.
+`tools/ssb_bench/install.py` puts one test build of the module in slot 29, which PTT then prefers over the pack's copy.
+Remove it afterwards. The rest of `tools/ssb_bench` transmits: dummy load only, with an RTL-SDR near it.
 
     K6_PORT=... bash tools/ssb_bench/sweep.sh 70 "SL_LATE=7" "SL_UP*0.6 SL_DOWN*0.6"
     K6_PORT=... SRC=ssb_pa_dyn.c RG=49 python3 tools/ssb_bench/tx.py 144.25e6 any.wav dyn_144_1.cf32 \
