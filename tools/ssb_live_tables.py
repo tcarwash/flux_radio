@@ -26,7 +26,9 @@ RATE, K = 4000, 4                      # slots a second, audio samples a slot
 MODELS = {'4829': 'bench-4829.json', '4819': 'orange-4819.json'}
 # skip: at the bench K6's strongest code, 0xa2, the PA now and then sends 10 dB too much for one slot, and its
 # loop then takes milliseconds to settle. Not seen at any weaker code. The Orange has not been checked for it.
-DEFAULTS = {'4829': dict(trim=-1.6, bias=0.0, skip=1), '4819': dict(trim=-5.0, bias=-4.0, skip=0)}
+# bias: at the PA's natural gate bias the next code down, 0x9a, does the same on 1 visit in 4, a buzz on the front of
+# words. 6 dB less bias stopped it (4 dB nearly did), for 5 dB less output.
+DEFAULTS = {'4829': dict(trim=-1.6, bias=-6.0, skip=1), '4819': dict(trim=-5.0, bias=-4.0, skip=0)}
 
 
 def tables(chip, lo=300, hi=2800, dial=1200, taps=96, trim=None, bias=None, smooth=1.0, emph=1.0, late=None,
