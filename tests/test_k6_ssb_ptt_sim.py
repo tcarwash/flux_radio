@@ -124,3 +124,17 @@ def test_usb_ptt_too_close_to_the_band_edge_sends_nothing(radio):
     assert not press(port)
     port.sleep(2)
     assert link.status()['standby_idle'] and link.status()['vfos'][0]['mode'] == 'USB'
+
+
+def test_usb_receives_through_the_narrow_filter_and_fm_does_not(radio):
+    port, link, _ = radio
+    link.tune(446_000_000)
+    link.set_mode('FM', False)
+    port.sleep(.3)
+    fm = port.board.fd_regs[0x43]
+    link.set_mode('USB', False)
+    port.sleep(.3)
+    assert port.board.fd_regs[0x43] == 0x4048
+    link.set_mode('FM', False)
+    port.sleep(.3)
+    assert port.board.fd_regs[0x43] == fm == 0x3028
