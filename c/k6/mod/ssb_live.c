@@ -99,7 +99,9 @@ static int keyed(const k6_api_t *a) { return (a->fd_read(0x30) & 2u) != 0; }
 #else
 #define RELEASED() 0
 #define LAMP(on) (void)0
+#ifndef SL_KEEP
 #define SL_KEEP(a, stats) (void)0
+#endif
 #endif
 /* One stray reading of the line or the keypad (RF near the radio) is not a release. */
 static int let_go(const k6_api_t *a) {
@@ -207,7 +209,19 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
       }
 #endif
       quiet = v->dsp.near < SL_QUIET ? quiet + 1u : 0;
-      if (quiet >= SL_HANG) next = SL_MUTE;
+#ifdef SL_SWEEP
+      /* Measuring a radio's mic hiss, from the second second on: lowest and highest of the held
+       * level, and its mean over about a second. */
+      if (i >= 4096u) {
+        uint32_t x = (uint32_t)v->dsp.near;
+        if (i == 4096u) stats[0] = x, stats[1] = x, stats[2] = 0;
+        if (x < stats[0]) stats[0] = x;
+        if (x > stats[1]) stats[1] = x;
+        if (i >= 8192u && i < 12288u) stats[2] += x >> 8;
+      }
+#endif
+      /* Not on the Orange: its off value leaks more than the gated PA puts out. */
+      if (SL_CHIP == 0x4829u && quiet >= SL_HANG) next = SL_MUTE;
     }
 #ifndef SL_DENOISE
     over = (uint16_t)(TICKS() - due);
@@ -232,18 +246,23 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     open = RELEASED() ? open + 1 : 0;
     if ((i & 63u) == 1u) gate_poll(m), keys = fast_key_down() ? keys + 1 : 0;
     if (km_power_switch_off() || open > SL_RATE / 25u || keys > 2) {
+#ifndef SL_SWEEP
       stats[0] = open, stats[1] = i, stats[2] = keys, stats[3] = (uint32_t)v->dsp.peak >> 8;
+#endif
+
       return -7;
     }
 #else
     if (km_power_switch_off() || ((i & 63u) == 1u && (gate_poll(m), fast_key_down()))) return -7;
 #endif
   }
+#ifndef SL_SWEEP
   stats[0] = busy, stats[1] = late, stats[2] = m->worst;
 #if defined(SL_SHORT)                 /* no room for it as a rule */
   stats[3] = short_of;
 #elif !defined(SL_DENOISE)
   stats[3] = (uint32_t)v->dsp.peak >> 8;
+#endif
 #endif
   return 96;
 }
