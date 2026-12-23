@@ -701,6 +701,16 @@ case "${K6_SOTTO_GP0_PGA_SWEEP:-0}" in
     PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_pga_sweep" ;;
   *) echo "K6_SOTTO_GP0_PGA_SWEEP must be 0 or 1" >&2; exit 1 ;;
 esac
+# Hardware-counted GP0 mic reader (comparator + gated TIM3) in place of the DMA popcount one.
+case "${K6_SOTTO_GP0_GATE:-0}" in
+  0) ;;
+  1)
+    [ "${K6_SOTTO_GP0_PGA_SWEEP:-0}" = 1 ] && [ "${K6_SOTTO_GP0_TRACE:-0}" = 0 ] || {
+      echo "K6_SOTTO_GP0_GATE requires the PGA host and no GP0 fault trace" >&2; exit 1;
+    }
+    PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_gate" ;;
+  *) echo "K6_SOTTO_GP0_GATE must be 0 or 1" >&2; exit 1 ;;
+esac
 # Bench-only compact PGA layout: move UART RX ring out of RAM0 and use
 # a 12,800B arena (the existing SURF-size contract). This restores a
 # >4KiB main stack while retaining enough room for the 2KiB raw GP0

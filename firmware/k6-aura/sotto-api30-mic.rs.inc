@@ -70,6 +70,10 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
         return (!crate::board::read_ptt(ga)) as i32;
     }
     mod_tx_guard();
+    // The module stops the mic first and sends its last packets after. Putting REG_30 back here
+    // took the carrier down with them, so only the counter stops; tx_off() restores the rest.
+    #[cfg(k6_sotto_gp0_gate)]
+    if op==1{crate::hal::gp0_capture::stop();return 0;}
     if op==1{sotto_mic_stop();return 0;}
     if op==2{return crate::hal::pcm_capture::peak() as i32;}
     // Op8 is unchanged. An explicit, opt-in op9 captures 4096 exact
@@ -78,12 +82,14 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
     // No raw GPIO, SPI contents, or key material ever leave the device.
     if op==8 || (cfg!(k6_sotto_gp0_popcount_air) && op==9) {
         let popcount_mode=op==9;
-        #[cfg(all(k6_live_serial,feature="spilib"))]
+        #[cfg(all(k6_live_serial,feature="spilib",not(k6_sotto_gp0_gate)))]
         if LIVE_ACTIVE.is_some(){return -1;}
         let start=ptr as usize;
         if !SOTTO_MIC_ROUTE || SOTTO_GP0_ROUTE || !c.tx ||
-           (!popcount_mode && n!=87260) || (popcount_mode && n!=4096)
-            || c.stack_from_arena || c.tlm_cap!=0
+           (cfg!(k6_sotto_gp0_gate) && (n==0||n>8192))   // the gain, /256
+            || (!cfg!(k6_sotto_gp0_gate) && (
+               (!popcount_mode && n!=87260) || (popcount_mode && n!=4096)
+               || c.stack_from_arena || c.tlm_cap!=0))
             || ptr.is_null() || start&3!=0 || start<c.scratch
             || start.saturating_add(644+(if popcount_mode{4096}else{0}))>scratch_end()
             || mod_fd_read(0)!=0x4829 || mod_tx_pa(0)!=0
@@ -105,12 +111,17 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
         SOTTO_GP0_ROUTE=true;
         return 0;
     }
+    // The gate reader's sample count and its latest reading in CPU clocks.
+    #[cfg(k6_sotto_gp0_gate)]
+    if op==4{return crate::hal::gp0_capture::samples() as i32;}
+    #[cfg(k6_sotto_gp0_gate)]
+    if op==5{return crate::hal::gp0_capture::latest() as i32;}
     // Cumulative raw 1-bit sampler counters. Read-only while the microphone
     // lease is live; stop/reset uses the existing audited cleanup path.
     if op==4{return if SOTTO_MIC_ROUTE{crate::hal::pcm_capture::raw_ones() as i32}else{-1};}
     if op==5{return if SOTTO_MIC_ROUTE{crate::hal::pcm_capture::raw_edges() as i32}else{-1};}
     if op==6{return if SOTTO_MIC_ROUTE{crate::hal::pcm_capture::raw_variation() as i32}else{-1};}
-    #[cfg(all(k6_live_serial,feature="spilib"))]
+    #[cfg(all(k6_live_serial,feature="spilib",not(k6_sotto_gp0_gate)))]
     if LIVE_ACTIVE.is_some(){return -1;}
     // Op7 grants only the RFIC microphone route, not the PA11 sampler.
     // This is required when the module needs TIM17 + DMA1 for a GP0/PB1
@@ -119,7 +130,7 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
     // This is a DEVELOPMENT-ONLY opt-in extension of the previously-unused
     // n parameter for op7; existing callers supply n=0 (no PGA write).
     #[cfg(k6_sotto_gp0_pga_sweep)]
-    if route_only && !matches!(n,0|8|9|10|11|12){return -1;}
+    if route_only && !matches!(n,0|8|9|10|11|12) && !(cfg!(k6_sotto_gp0_gate) && n==31){return -1;}
     if (op!=0 && !route_only) || SOTTO_MIC_ROUTE || !c.tx
         || (!route_only && (n!=644 || ptr.is_null() || (ptr as usize)&3!=0
         || (ptr as usize)<c.scratch
@@ -145,7 +156,9 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
         // It is NOT yet verified for the K6 B-chip under GP0 acquisition.
         // Do not touch this register unless a deliberate safe gain is passed.
         let before=fd.reg_read(syst,0x18);
-        let desired=(before&0x07ff)|((n as u16)<<11);
+        // 31: both gain stages full. Bits 2-0 are the second; it lifts the voice and not the
+        // converter's own noise (docs/ssb-live-mic-20261222.md).
+        let desired=if n==31{before|0xf807}else{(before&0x07ff)|((n as u16)<<11)};
         SOTTO_GP0_PGA_SAVED=before;
         SOTTO_GP0_PGA_ACTIVE=true;
         fd.reg_write(syst,0x18,desired);

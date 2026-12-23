@@ -21,7 +21,8 @@
 #endif
 #if SOTTO_GP0_PGA_CODE != 0 && SOTTO_GP0_PGA_CODE != 8 && \
     SOTTO_GP0_PGA_CODE != 9 && SOTTO_GP0_PGA_CODE != 10 && \
-    SOTTO_GP0_PGA_CODE != 11 && SOTTO_GP0_PGA_CODE != 12
+    SOTTO_GP0_PGA_CODE != 11 && SOTTO_GP0_PGA_CODE != 12 && \
+    !(defined(SOTTO_GP0_GATE) && SOTTO_GP0_PGA_CODE == 31)
 #error "Only physically bounded GP0 PGA codes 0,8,9,10,11,12 are accepted"
 #endif
 #include "../k6_mod.h"
@@ -39,8 +40,32 @@
 #ifdef SOTTO_GP0_WIENER_FIR
 #include "sotto_gp0_wiener_fir_q15.h"
 #endif
+/* SOTTO_GP0_GATE: the host counts the mic's stream in hardware (K6_SOTTO_GP0_GATE=1), gain in 1/256.
+ * SOTTO_BENCH_MS: no PTT, one over of that length started from the cable. Dummy load only. */
+#ifdef SOTTO_GP0_GATE
+#ifndef SOTTO_GATE_GAIN
+#define SOTTO_GATE_GAIN 256u
+#endif
+#define SOTTO_MIC_ARG SOTTO_GATE_GAIN
+#define SOTTO_SETTLE_US 200000u
+#else
+#define SOTTO_MIC_ARG 87260u
+#define SOTTO_SETTLE_US 800000u
+#endif
+#ifdef SOTTO_BENCH_MS
+/* A failed bench over returns -(line * 100 + the host's error), and doesn't hold the screen. */
+#define FAIL(text,why) do{r=(why);bench_fail=__LINE__*100-(r<0&&r>-100?r:0);goto fail;}while(0)
+#define PTT(a) 1
+#define SOTTO_TALK_MS SOTTO_BENCH_MS
+#else
+#define FAIL(text,why) do{r=(why);error=text;goto fail;}while(0)
+#define PTT(a) (a)->mic_stream(3,0,0)
+#define SOTTO_TALK_MS SOTTO_GP0_CAPTURE_LIMIT_MS
+#endif
 #ifdef SOTTO_GP0_WIENER_FIR
 K6_MODULE_NAME("SOTTO FIR");
+#elif defined(SOTTO_GP0_GATE)
+K6_MODULE_NAME("SOTTO");
 #else
 K6_MODULE_NAME("SOTTO GP0");
 #endif
@@ -100,7 +125,11 @@ int k6_main(const k6_api_t*a){
     uint32_t t0,pressed,last_progress,elapsed;
     uint8_t last_produced;
     int r;
-    const char *error="GP0 OTHER";
+#ifdef SOTTO_BENCH_MS
+    int bench_fail=0;
+#else
+    const char *error;
+#endif
     if(!a||a->level<30||a->abi!=1)return -3;
     scratch=a->scratch(&room);
     if(!scratch||((uintptr_t)scratch&3u)||room<sizeof(*s)+slim_enc_bytes()){
@@ -133,12 +162,12 @@ int k6_main(const k6_api_t*a){
      * 60 ms. Reject UART ownership or other keypad input immediately. */
     t0=a->ms();
     while(a->ms()-t0<30000u){
-        r=a->mic_stream(3,0,0);
+        r=PTT(a);
         if(r<0||a->key_down())return -4;
         if(r){
             for(pressed=0;pressed<12u;pressed++){
                 a->delay_us(5000);
-                if(a->mic_stream(3,0,0)!=1||a->key_down())break;
+                if(PTT(a)!=1||a->key_down())break;
             }
             if(pressed==12u)goto ptt_ready;
         }else a->delay_us(5000);
@@ -150,37 +179,44 @@ ptt_ready:
 #if SOTTO_GP0_PGA_CODE != 0
     /* Refuse older hosts rather than silently treating unchanged gain as a
      * successful experiment. Host will restore the exact REG18 on stop. */
-    if(a->mic_stream(11,0,0)!=0x4750){error="PGA HOST FAIL";goto fail;}
-    if(a->mic_stream(7,0,SOTTO_GP0_PGA_CODE)){error="PGA ROUTE FAIL";goto fail;}
+    if(a->mic_stream(11,0,0)!=0x4750)FAIL("PGA HOST FAIL",0);
+    r=a->mic_stream(7,0,SOTTO_GP0_PGA_CODE);
+    if(r)FAIL("PGA ROUTE FAIL",r);
 #else
-    if(a->mic_stream(7,0,0))goto fail;
+    if(a->mic_stream(7,0,0))FAIL("GP0 OTHER",0);
 #endif
     /* Physical GP0 tone tests needed 800ms after the RFIC MICIN ADC was
      * enabled to settle its bias. Do this BEFORE DMA starts, and ensure
      * PTT is still held: no RF is emitted while waiting. */
-    a->delay_us(800000u);
-    if(a->mic_stream(3,0,0)!=1 || a->key_down())goto fail;
-    if(a->mic_stream(8,(uint8_t*)&s->mic,87260u)){error="GP0 START FAIL";goto fail;}
+    a->delay_us(SOTTO_SETTLE_US);
+    if(PTT(a)!=1 || a->key_down())FAIL("GP0 OTHER",0);
+    r=a->mic_stream(8,(uint8_t*)&s->mic,SOTTO_MIC_ARG);
+    if(r)FAIL("GP0 START FAIL",r);
     t0=a->ms();last_progress=t0;last_produced=0;
     while((elapsed=a->ms()-t0)<SOTTO_GP0_DRAIN_LIMIT_MS){
-        r=a->mic_stream(3,0,0);
-        if(r<0||a->key_down())goto fail;
+        r=PTT(a);
+        if(r<0||a->key_down())FAIL("GP0 OTHER",0);
         /* A held PTT cannot extend capture past 20s; completed codec
          * and packet data may continue draining until the bounded TX tail. */
-        if(s->phase==SL_CAPTURE && (!r||elapsed>=SOTTO_GP0_CAPTURE_LIMIT_MS)){
-            if(sl_engine_release(s,&o,&c))goto fail;
+        if(s->phase==SL_CAPTURE && (!r||elapsed>=SOTTO_TALK_MS)){
+            if(sl_engine_release(s,&o,&c))FAIL("GP0 OTHER",0);
         }
         if(s->phase==SL_CAPTURE){
             if(s->mic.produced!=last_produced){
                 last_produced=s->mic.produced;last_progress=a->ms();
-            }else if(a->ms()-last_progress>100u){error="GP0 STALL";goto fail;}
+            }else if(a->ms()-last_progress>100u)FAIL("GP0 STALL",0);
         }
         r=sl_engine_tick(s,&o,&c);
-        if(r<0){error="GP0 ENGINE";goto fail;}
+        if(r<0)FAIL("GP0 ENGINE",r);
         if(r==1)return (int)s->tx.encoded;
         if(s->mic.produced==s->mic.consumed&&!s->pending)a->delay_us(300);
     }
-    error="GP0 DRAIN TIMEOUT";
+    FAIL("GP0 DRAIN TIMEOUT",0);
 fail:
-    stop(&c);end(&c);a->lcd_text(0,error);a->lcd_flush();a->delay_us(2500000u);return -12;
+    stop(&c);end(&c);
+#ifdef SOTTO_BENCH_MS
+    return -bench_fail;
+#else
+    a->lcd_text(0,error);a->lcd_flush();a->delay_us(2500000u);return -12;
+#endif
 }

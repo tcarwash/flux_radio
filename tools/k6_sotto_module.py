@@ -175,8 +175,12 @@ static int32_t cb_hn(const signed char *y, const int16_t *t, int n) {
              '    }')
     return text
 
-def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False,*,gp0_wiener_fir_tx=False,synthetic_tx=False,synth_profile=1,synth_hz=443500000,ram_micro=False,fast_div=False,fast_history_copy=False,fast_cb_pair=False,fast_lag_pair=False,gp0_pga_code=0,gp0_agc=False,host_arena_bytes=None):
-    if gp0_pga_code not in (0,8,9,10,11,12) or isinstance(gp0_pga_code,bool):
+def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False,*,gp0_wiener_fir_tx=False,synthetic_tx=False,synth_profile=1,synth_hz=443500000,ram_micro=False,fast_div=False,fast_history_copy=False,fast_cb_pair=False,fast_lag_pair=False,gp0_pga_code=0,gp0_agc=False,host_arena_bytes=None,gate_gain=0,bench_ms=0):
+    if gate_gain and not (gp0_irq_tx and gp0_pga_code==31 and 0<gate_gain<=8192):
+        raise ValueError("The gate mic goes with GP0 TX, PGA code 31 and a gain of 1..8192")
+    if bench_ms and not (gate_gain and 0<bench_ms<=20000):
+        raise ValueError("A bench over needs the gate mic and at most 20 s")
+    if gp0_pga_code not in ((31,) if gate_gain else (0,8,9,10,11,12)) or isinstance(gp0_pga_code,bool):
         raise ValueError("Sotto GP0 PGA code must be 0 or 8..12")
     if gp0_pga_code and (not gp0_irq_tx or gp0_wiener_fir_tx):
         raise ValueError("PGA A/B is permitted only in plain GP0 IRQ Sotto TX")
@@ -205,7 +209,9 @@ def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False,*,gp
             "-DSOTTO_V36","-DSOTTO_PITCH_THIRD","-DFX_NARROW_MUL",
             "-Wno-unused-function","-Wno-unused-const-variable","-Wno-unused-variable"] + (["-DSOTTO_HOST_RESOURCES"] if host_resources else []) + (["-DSOTTO_TONE_TX_ARMED=1"] if tone_tx else []) + (["-DSOTTO_GP0_WIENER_FIR=1"] if gp0_wiener_fir_tx else []) + (["-DSOTTO_SYNTH_TX_ARMED=1",f"-DSOTTO_SYNTH_PROFILE={synth_profile}",f"-DSYNTH_HZ={synth_hz}u"] if synthetic_tx else []) + (["-DSOTTO_FAST_DIV=1"] if fast_div else []) +
             ([f"-DSOTTO_GP0_PGA_CODE={gp0_pga_code}"] if gp0_pga_code else []) +
-            (["-DSOTTO_GP0_AGC=1"] if gp0_agc else []))
+            (["-DSOTTO_GP0_AGC=1"] if gp0_agc else []) +
+            (["-DSOTTO_GP0_GATE=1",f"-DSOTTO_GATE_GAIN={gate_gain}u"] if gate_gain else []) +
+            ([f"-DSOTTO_BENCH_MS={bench_ms}u"] if bench_ms else []))
     scratch_required=SOTTO_LIVE_SCRATCH_REQUIRED - (SOTTO_MICRO_SCRATCH_SAVED if ram_micro else 0)
     if host_arena_bytes is not None and type(host_arena_bytes) is not int:
         raise ValueError('Host arena must be an explicit integer')

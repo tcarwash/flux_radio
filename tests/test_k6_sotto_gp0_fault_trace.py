@@ -125,7 +125,7 @@ def test_trace_arms_on_executable_after_signed_k6m_envelope():
 
 def test_tracing_does_not_change_original_gp0_module_source():
     source=(ROOT/'c/k6/mod/sotto_gp0_irq_tx.c').read_text()
-    assert 'if(r<0){error="GP0 ENGINE";goto fail;}' in source
+    assert 'if(r<0)FAIL("GP0 ENGINE",r);' in source
     helper=(ROOT/'firmware/k6-aura/sotto-gp0-fault.rs.inc').read_text()
     assert 'fn mod_sotto_async_fsk_traced' in helper
     assert 'fn mod_sotto_resource_read_traced' in helper
