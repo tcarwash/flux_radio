@@ -38,6 +38,12 @@
 #ifndef SL_XTAL
 #define SL_XTAL 18u
 #endif
+#ifndef SL_FREQ_OK
+#define SL_FREQ_OK(hz) ((hz) == 446000000u)
+#endif
+#ifndef SL_XTAL_STEPS
+#define SL_XTAL_STEPS(hz) SL_XTAL
+#endif
 #define SLOTS (SL_SECONDS_X10 * SL_RATE / 10u)
 #define SLOT SL_SLOT                  /* TIM17 counts, 16 MHz */
 #define EARLY 1200u                  /* clocks from a slot's last mic sample to its end */
@@ -227,14 +233,14 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
 }
 
 int k6_main(const k6_api_t *a) {
-  uint16_t saved[REGS], xtal;
+  uint16_t saved[REGS], xtal, shift;
   uint32_t bytes = 0, stats[4] = {0, 0, 0, 0};
   live_t *v = (live_t *)(void *)a->scratch(&bytes);
   unsigned i;
   int r = -4, mod = 0, bad = 0;
   char line[61], *p = line;
   if (bytes < sizeof *v) return -2;
-  if (a->abi != 1 || a->rx_hz() != 446000000u || a->fd_read(0) != SL_CHIP || a->key_down() ||
+  if (a->abi != 1 || !SL_FREQ_OK(a->rx_hz()) || a->fd_read(0) != SL_CHIP || a->key_down() ||
       km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
     return -1;
   sl_init(&v->dsp);
@@ -243,8 +249,9 @@ int k6_main(const k6_api_t *a) {
   dn_init(&v->dn);
   v->dn.mic = &v->mic;
 #endif
+  shift = (uint16_t)SL_XTAL_STEPS(a->rx_hz());
   xtal = a->fd_read(0x3b);
-  if (SL_XTAL && a->fd_write(0x3b, (uint16_t)(xtal + SL_XTAL))) return -5;
+  if (shift && a->fd_write(0x3b, (uint16_t)(xtal + shift))) return -5;
   if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) { a->fd_write(0x3b, xtal); return -3; }
   /* The host keys up with a plain carrier: turn the PA off at once, or it is a loud tone before the voice. */
 #ifndef SL_KEY_US
@@ -275,7 +282,7 @@ int k6_main(const k6_api_t *a) {
   clocks_off(v);
 out:
   i = a->tx_pa(0) || !keyed(a);
-  if (SL_XTAL) a->fd_write(0x3b, xtal);  /* before the return to receive, which takes it */
+  if (shift) a->fd_write(0x3b, xtal);  /* before the return to receive, which takes it */
   if (i) { a->tx_off(); return -20; }
   if (mod) {
     static const uint16_t stop[][2] = {{0x59, 0x0008}, {0x59, 0x8008}, {0x59, 0x0008}, {0x3f, 0}, {0x02, 0}};

@@ -1,5 +1,5 @@
-/* SSB (USB) transmit on 446.000 with the radio's own mic: hold PTT, talk at the green light, up to
- * 30 s an over. Any other key leaves. Dummy load only. Lab host with K6_SSB_USER, library slot 29.
+/* SSB (USB) transmit with the radio's own mic, on the frequency on the screen (70 cm): hold PTT, talk at
+ * the green light, up to 30 s an over. Any other key leaves. Needs firmware built with K6_SSB_TX=1.
  * SPDX-License-Identifier: MIT */
 #define SL_PTT 1
 #ifndef SL_SECONDS_X10
@@ -10,6 +10,20 @@
 #ifdef UU_FAKE
 #define RELEASED() 0
 #endif
+/* On the frequency on the screen, 70 cm only: the tables were measured at 446 MHz. */
+#define SL_FREQ_OK(hz) ((hz) >= 420000000u && (hz) <= 450000000u)
+/* The voice sits 1200 Hz above the carrier, and the bench K6 reads about hz / 1300000 high: take both off with
+ * the crystal register, whose step is hz / 5200000 Hz (rounded to the nearest step). */
+#define SL_XTAL_STEPS(hz) udiv((1200u + udiv((hz), 1300000u)) * 10u + udiv((hz), 1040000u), udiv((hz), 520000u))
+/* a module has no divide routine */
+static unsigned udiv(unsigned n, unsigned d) {
+  unsigned q = 0, bit = 1;
+  while (d <= n >> 1) d <<= 1, bit <<= 1;
+  for (; bit; bit >>= 1, d >>= 1)
+    if (n >= d) n -= d, q |= bit;
+  return q;
+}
+#define SL_TABLES "ssb_usb_tables.h"
 #define k6_main ssb_live_take
 #include "ssb_live.c"
 #undef k6_main
@@ -23,8 +37,15 @@
 K6_MODULE_NAME("SSB USB");
 
 static void show(const k6_api_t *a, const char *s, const char *u) {
-  a->lcd_text(0, "SSB USB 446.000");
-  a->lcd_text(1, "Low power, test only");
+  char f[] = "USB 000.000 MHz";
+  unsigned khz = udiv(a->rx_hz(), 1000u), i, d = 100000u;
+  for (i = 4; i < 11; i++) {
+    if (i == 7) continue;
+    unsigned digit = udiv(khz, d);
+    f[i] = (char)('0' + digit), khz -= digit * d, d = udiv(d, 10u);
+  }
+  a->lcd_text(0, f);
+  a->lcd_text(1, "SSB, low power");
   a->lcd_text(3, s);
   a->lcd_text(4, u);
   a->lcd_flush();
