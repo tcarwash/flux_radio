@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from k6_feature_packs import DEFAULT, resolve, THEMES, DEFAULT_THEME, validate_theme, TX_PROFILES, DEFAULT_TX_PROFILE, validate_tx_profile
+from k6_feature_packs import DEFAULT, for_target, resolve, THEMES, DEFAULT_THEME, validate_theme, TX_PROFILES, DEFAULT_TX_PROFILE, validate_tx_profile
 import k6_install
 from k6_module_resources import check_fit, manifest_match
 from k6_flash_policy import assess, flash_bytes
@@ -20,6 +20,10 @@ from k6_pack_policy import POLICY, validate, gate_environment, storage_environme
 from k6_build_lock import exclusive_build
 from k6_capability_receipt import write as write_receipt
 from k6_build_identity import image_build_id
+
+
+# Modules whose tables belong to one radio chip: extra compiler flags for each target
+MODULE_CFLAGS = {('fd6818', 'ssb_usb'): ['-DSL_TABLES="ssb_usb_tables_4819.h"']}
 
 
 def digest(path):
@@ -81,7 +85,8 @@ def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=F
             module_builder(name, source, folder)
         else:
             k6_install.cmd_module_bundle(SimpleNamespace(source=str(source),
-                id=f'org.blowfang.k6.{name}', level=None, output=str(folder)), log=lambda *_: None)
+                id=f'org.blowfang.k6.{name}', level=None, output=str(folder),
+                cflags=MODULE_CFLAGS.get((plan['target'], name), [])), log=lambda *_: None)
         manifest = json.loads((folder / 'manifest.json').read_text())
         module_file = folder / manifest['library'][0]['file']
         if manifest['library'][0]['level'] > 24:
@@ -136,7 +141,7 @@ def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=F
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('packs', nargs='+')
-    p.add_argument('--output', type=Path, default=ROOT / 'firmware/k6-aura/out-fd6818b/packs')
+    p.add_argument('--output', type=Path, help='default: packs/ in the target\'s firmware output folder')
     p.add_argument('--spec', type=Path, default=DEFAULT)
     p.add_argument('--skip-firmware-build', action='store_true', help='use an existing firmware image')
     p.add_argument('--firmware', type=Path, help='required with --skip-firmware-build')
@@ -153,10 +158,15 @@ def main():
     try:
         from k6_targets import check_packs_for_target
         target_id, _ = check_packs_for_target(args.target, args.packs)
+        if target_id not in ('k6-fd6818b', 'k6-fd6818'):
+            raise ValueError(f'k6_pack_build builds K6 firmware only, not {target_id}')
+        chip = target_id.removeprefix('k6-')
+        out_base = ROOT / f'firmware/k6-aura/out-{chip}'
+        args.output = args.output or out_base / 'packs'
         spec = json.loads(args.spec.read_text())
         policy = json.loads(POLICY.read_text())
         validate(spec, policy)
-        plan = resolve(spec, args.packs, args.theme, args.tx_profile)
+        plan = for_target(resolve(spec, args.packs, args.theme, args.tx_profile), chip)
         native_inbox = inbox_enabled(plan, no_inbox=args.no_inbox, iq=args.iq)
         if args.skip_firmware_build:
             if args.iq:p.error('IQ requires a fresh build')
@@ -175,7 +185,7 @@ def main():
             env['K6_THEME'] = DEFAULT_THEME if 'designer' in plan['packs'] else plan['theme']
             env['K6_TX_PROFILE'] = plan['tx_profile']
             env.pop('K6_DESIGNER_TEST_SLOT', None)
-            env['K6_IMAGE_NAME'] = 'flux-fd6818b-pack'
+            env['K6_IMAGE_NAME'] = f'flux-{chip}-pack'
             env.update(gate_environment(plan, policy))
             env.update(storage_environment(plan,iq=args.iq))
             # SURF's full 1836-byte UI state cannot fit the old 11776-byte
@@ -206,8 +216,8 @@ def main():
             with exclusive_build():
                 subprocess.run(['sh', str(ROOT / 'firmware/k6-aura/build-target.sh'), '--target', target_id],
                                cwd=ROOT, env=env, check=True)
-                image = ROOT / 'firmware/k6-aura/out-fd6818b/flux-fd6818b-pack.bin'
-                size_file = ROOT / 'firmware/k6-aura/out-fd6818b/size.txt'
+                image = out_base / f'flux-{chip}-pack.bin'
+                size_file = out_base / 'size.txt'
                 budget = assess(flash_bytes(size_file.read_text()), plan['packs'])
                 if not budget['pass']:
                     raise ValueError(f'firmware exceeds {budget["policy"]}: {budget["used"]} > {budget["limit"]}')

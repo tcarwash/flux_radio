@@ -1,6 +1,8 @@
-/* SSB (USB) transmit with the radio's own mic, on the frequency on the screen (70 cm): hold PTT, talk at
- * the green light, up to 30 s an over. Any other key leaves. Needs firmware built with K6_SSB_TX=1.
+/* SSB (USB) transmit with the radio's own mic, on the frequency on the screen (70 cm, and 2 m where the tables
+ * have it): hold PTT, talk at the green light, up to 30 s an over. Any other key leaves. The ssb feature pack
+ * installs it with its firmware (K6_SSB_TX=1), where PTT in USB mode runs it. User guide: docs/manual/ssb.md.
  * SPDX-License-Identifier: MIT */
+#define K6_MODULE_LEVEL 7 /* PTT in USB mode looks for this level and the name below */
 #define SL_PTT 1
 #ifndef SL_SECONDS_X10
 #define SL_SECONDS_X10 300u
@@ -10,10 +12,13 @@
 #ifdef UU_FAKE
 #define RELEASED() 0
 #endif
-/* On the frequency on the screen, 70 cm only: the tables were measured at 446 MHz. */
+/* The 70 cm tables were measured at 446 MHz. */
 #define SL_UHF(hz) ((hz) >= 420000000u && (hz) <= 450000000u)
 /* SL_2M is from the tables: 2 m needs a PA curve of its own. */
-#define SL_FREQ_OK(hz) (SL_2M(hz) || SL_UHF(hz))
+#define SL_BAND_OK(hz) (SL_2M(hz) || SL_UHF(hz))
+/* The voice reaches 2.8 kHz above the dial and what leaks of the other sideband as far below: stay in the band. */
+#define SL_EDGE 3000u
+#define SL_FREQ_OK(hz) (SL_BAND_OK((hz) - SL_EDGE) && SL_BAND_OK((hz) + SL_EDGE))
 /* The voice sits 1200 Hz above the carrier, and the bench K6 reads about hz / 1300000 high: take both off with
  * the crystal register, whose step is hz / 5200000 Hz (rounded to the nearest step). */
 #define SL_XTAL_STEPS(hz) udiv((1200u + udiv((hz), 1300000u)) * 10u + udiv((hz), 1040000u), udiv((hz), 520000u))
@@ -64,6 +69,15 @@ static void show(const k6_api_t *a, const char *s, const char *u) {
   a->lcd_flush();
 }
 
+/* what an over came to: -7 PTT let go, 96 the 30 s ran out, -1 refused before keying, -3 refused by the radio */
+static int sent(int r) { return r == -7 || r == 96; }
+static const char *verdict(const k6_api_t *a, int r) {
+  if (sent(r)) return "Hold PTT to talk";
+  if (!SL_FREQ_OK(a->rx_hz())) return "Not on this band";
+  if (a->fd_read(0) != SL_CHIP) return "Wrong radio chip"; /* the other K6's build of this module */
+  return r == -1 ? "Channel busy" : r == -3 ? "TX locked here" : "Did not send";
+}
+
 static int over(const k6_api_t *a, int quick) {
   char code[12];
   int r;
@@ -72,7 +86,6 @@ static int over(const k6_api_t *a, int quick) {
   r = ssb_live_take(a);
   a->led(0);
   *hex(code, (uint32_t)r, 8) = 0;
-  /* -7: PTT let go. 96: the 30 s ran out. */
   a->say(code);
   return r;
 }
@@ -85,8 +98,8 @@ int k6_main(const k6_api_t *a) {
   /* PTT already held: started by PTT in USB mode. One over, then back to the radio. */
   if (!RELEASED()) {
     r = over(a, 1);
-    if (r != -7 && r != 96) {
-      show(a, r == -1 ? "Refused or busy" : "Did not send", "");
+    if (!sent(r)) {
+      show(a, verdict(a, r), "");
       a->delay_us(1000000);
     }
     while (!UU_STUCK() && !km_power_switch_off()) a->delay_us(1000);
@@ -104,8 +117,7 @@ int k6_main(const k6_api_t *a) {
     down = 0, overs++;
     r = over(a, 0);
     *hex(code, (uint32_t)r, 8) = 0;
-    show(a, r == -7 || r == 96 ? "Hold PTT to talk" : r == -1 ? "Refused or busy" : "Did not send",
-         r == -7 || r == 96 ? "Other key: exit" : code);
+    show(a, verdict(a, r), sent(r) ? "Other key: exit" : code);
     while (!UU_STUCK() && !km_power_switch_off()) a->delay_us(1000);
     a->delay_us(100000);
   }

@@ -5,7 +5,9 @@
  * The carrier's phase comes from the held-FSK trick of ssb_polar_paon.h (REG_70) and its
  * amplitude from REG_36, both worked out here from the mic's samples, one slot at a time.
  * SPDX-License-Identifier: MIT */
+#ifndef K6_MODULE_LEVEL
 #define K6_MODULE_LEVEL 3
+#endif
 #include "../k6_mod.h"
 #include SL_TABLES
 #define GT_STEP (96000000u / SL_RATE / SL_K)

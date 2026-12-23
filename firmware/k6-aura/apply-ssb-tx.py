@@ -7,6 +7,10 @@ The PA target in REG_36 is clamped to the factory Low value the radio's calibrat
 this key-up, and the other fields stay within the codes factory Low uses. Writes are clocked
 fast: live SSB needs two of them in every 250 us.
 
+PTT in USB mode sends SSB or nothing: where the module can't run (another band, band lock, module
+not installed, PTT over the cable) the radio says TX PROHIBITED instead of sending FM. A module that
+keys with the PA off, as SSB USB does, also has to pass the radio's own band lock and TX setting.
+
   apply-ssb-tx.py AURA_PORT
 """
 import os
@@ -65,7 +69,7 @@ pub(super) fn ssb_ptt(app: &mut App) -> bool {
 const MOD_GPIO: u8 = 0x33;'''
 
 
-# The module has no 2 m PA curve for the FD6818 yet, so PTT there stays normal on 2 m.
+# The module has no 2 m PA curve for the FD6818 yet, so 2 m is refused there.
 RANGE_2M = ' || (144_000_000..=148_000_000).contains(&hz)'
 
 
@@ -94,6 +98,10 @@ def pager(s, b_chip):
     # own signal. Older firmware clamps such a value to its longest time and keys as usual.
     s = once(s, '    let ms = max_ms.clamp(1, MOD_TX_MAX_MS);\n',
              '    let quiet = max_ms & 0x8000_0000 != 0;\n    let ms = (max_ms & 0x7fff_ffff).clamp(1, MOD_TX_MAX_MS);\n')
+    lock = '    disarm(app, syst);\n'
+    k = s.index(lock, s.index('unsafe extern "C" fn mod_tx_on(max_ms: u32)'))
+    s = s[:k] + ('    if quiet && (app.settings.tx_forbid || !BandLock::from_u8(app.settings.band_lock).tx_ranges().allows(hz)) {\n'
+                 '        return -1;\n    }\n') + s[k:]
     key = '    let ok = app.radio.enter_tx(syst);\n'
     k = s.index(key, s.index('unsafe extern "C" fn mod_tx_on(max_ms: u32)'))
     s = s[:k] + '    app.radio.fd6818.ssb_quiet(quiet);\n' + key + '    app.radio.fd6818.ssb_quiet(false);\n' + s[k + len(key):]
@@ -108,8 +116,7 @@ def tx(s):
     anchor = '        if app.settings.busy_lock && app.radio.rssi_open() {\n            return;\n        }\n'
     return once(s, anchor, anchor +
                 '        if app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Usb\n'
-                '            && super::pager::ssb_ptt(app)\n'
-                '        {\n            return;\n        }\n')
+                '        {\n            app.tx_prohibited = !super::pager::ssb_ptt(app);\n            return;\n        }\n')
 
 
 def driver(s):

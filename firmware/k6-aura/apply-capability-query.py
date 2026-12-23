@@ -31,7 +31,9 @@ designer = os.environ.get("K6_DESIGNER_SERVICE", "0")
 if designer not in ("0", "1"): raise SystemExit("invalid Designer gate")
 sotto = os.environ.get("K6_SOTTO_SERVICE", "0")
 if sotto not in ("0", "1"): raise SystemExit("invalid Sotto gate")
-mask = (32 if designer == "1" else 0) | (8 if ota == "1" else 16) | 1 | (2 if scan == '1' else 0) | (4 if fsk == '1' else 0) | (64 if sotto == "1" else 0)
+ssb = os.environ.get("K6_SSB_TX", "0")
+if ssb not in ("0", "1"): raise SystemExit("invalid SSB gate")
+mask = (128 if ssb == "1" else 0) | (32 if designer == "1" else 0) | (8 if ota == "1" else 16) | 1 | (2 if scan == '1' else 0) | (4 if fsk == '1' else 0) | (64 if sotto == "1" else 0)
 # The Rust module table and the C KM_LEVEL ceiling are raised by the
 # Data API26/27/31 feature gates. Advertise the *same* ceiling over the
 # cable: otherwise legitimate level-30 microphone modules are refused.

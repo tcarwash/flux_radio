@@ -12,7 +12,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tools'))
-from k6_feature_packs import DEFAULT, resolve
+from k6_feature_packs import DEFAULT, for_target, resolve
 from k6_build_identity import image_build_id
 from k6_module_resources import manifest_match, validate as validate_memory
 
@@ -33,12 +33,16 @@ def checked_file(root, name, sha):
     return path
 
 
-def verify_pack(root, spec, *, require_attested=True):
+def verify_pack(root, spec, *, require_attested=True, target=None):
+    """target: the chip the pack must be for, by default the spec's; 'any' for a check without a radio."""
     root = Path(root).resolve()
     lock = json.loads((root / 'pack.lock.json').read_text())
-    if lock.get('format') != 1 or lock.get('target') != spec['target']:
+    if lock.get('format') != 1 or lock.get('target') not in (spec['target'], 'fd6818'):
         raise PackError('unsupported lockfile or radio target')
-    plan = resolve(spec, lock['packs'], lock.get('theme', 'flux'), lock.get('tx_profile', 'ce'))
+    if target != 'any' and lock['target'] != (target or spec['target']):
+        raise PackError(f"unsupported lockfile or radio target: this pack is for a K6 with the {lock['target'].upper()} chip; "
+                        f"if that is the connected radio, pass --target k6-{lock['target']}")
+    plan = for_target(resolve(spec, lock['packs'], lock.get('theme', 'flux'), lock.get('tx_profile', 'ce')), lock['target'])
     for key in ('packs', 'capabilities', 'modules', 'cargo_features', 'tx_profile'):
         if key == 'modules':
             actual = [m['name'] for m in lock['modules']]
@@ -131,6 +135,7 @@ CAPABILITY_FLAGS = {
     'authenticated-ota': 'ota',
     'theme-renderer': 'designer',
     'sotto-decoder': 'sotto',
+    'ssb-tx': 'ssb_tx',
 }
 
 
@@ -153,7 +158,7 @@ def compatibility_report(lock, capabilities, expected_build_id=None):
 
 def radio_preflight(root, spec, port, key_file=None):
     from k6_install import open_port, open_cable, InstallError
-    lock = verify_pack(root, spec, require_attested=False)
+    lock = verify_pack(root, spec, require_attested=False, target='any')
     firmware = Path(root) / lock['firmware']['path']
     try:
         expected_build_id = image_build_id(firmware.read_bytes())
@@ -207,14 +212,14 @@ def pack_port(port):
         yield
 
 
-def provision_artifacts(root, spec, key_file):
+def provision_artifacts(root, spec, key_file, target=None):
     from k6_install import find_key, k6mod
     from k6_capability_receipt import verify
     from k6_pack_policy import POLICY, gate_environment, storage_environment, validate
 
-    lock = verify_pack(root, spec, require_attested=False)
+    lock = verify_pack(root, spec, require_attested=False, target=target)
     firmware = Path(root) / lock['firmware']['path']
-    plan = resolve(spec, lock['packs'], lock.get('theme', 'flux'), lock.get('tx_profile', 'ce'))
+    plan = for_target(resolve(spec, lock['packs'], lock.get('theme', 'flux'), lock.get('tx_profile', 'ce')), lock['target'])
     policy = json.loads(POLICY.read_text())
     validate(spec, policy)
     receipt = json.loads((Path(root) / 'firmware.receipt.json').read_text())
@@ -236,14 +241,14 @@ def provision_artifacts(root, spec, key_file):
     return lock, data, identity, key
 
 
-def provision_pack(root, spec, port, key_file=None, *, action, mode='cable', log=print, recovery=None, first_install=None):
+def provision_pack(root, spec, port, key_file=None, *, action, mode='cable', log=print, recovery=None, first_install=None, target=None):
     import k6_install as radio
 
     if mode not in ('cable', 'update'):
         raise PackError(f'unknown pack flash mode: {mode}')
     if action not in ('flash', 'install', 'preview', 'flash-install'):
         raise PackError(f'unknown pack operation: {action}')
-    lock, firmware, identity, key = provision_artifacts(root, spec, key_file)
+    lock, firmware, identity, key = provision_artifacts(root, spec, key_file, target)
     packed=lock.get('storage',{}).get('format')==2
     is_flash=action in ('flash','flash-install')
     firmware_only=action=='flash'
@@ -471,7 +476,7 @@ def main():
             report = radio_preflight(args.pack, spec, args.port, args.key_file)
             print(json.dumps(report, indent=2))
             return 0 if report['capabilities_match'] and report['build_id_match'] else 1
-        lock = verify_pack(args.pack, spec, require_attested=not args.inspect_unverified)
+        lock = verify_pack(args.pack, spec, require_attested=not args.inspect_unverified, target='any')
         print(json.dumps({'status': 'verified artifacts' if args.inspect_unverified else 'verified lockfile',
                           'install_ready': not args.inspect_unverified,
                           'packs': lock['packs'], 'modules': [m['name'] for m in lock['modules']],
