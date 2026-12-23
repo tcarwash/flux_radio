@@ -45,6 +45,10 @@ If you put SSB USB on the radio by hand before, remove that copy. PTT uses the o
    but its timer and meter stand still during the over.
 4. Let go to listen.
 
+To tune in a voice, set STEP in the menu to 10, 50, 100 or 500 Hz and use UP and DOWN. The radio goes back to 10 kHz
+steps when you switch it off. In USB and CW it always listens through its narrow filter, whatever the WIDE or NAR sign
+says. It hears the lower sideband as well as the upper one.
+
 It works from the VFO as FM does: your transmit frequency (a repeater offset or reverse counts too), your POWER setting
 and your transmit time-out. With the time-out off or longer than that, an over ends by itself after 2 minutes.
 
@@ -77,7 +81,8 @@ Measured on the bench into a dummy load, on the FD6818B:
 - Splatter: 3 to 6 kHz above your signal it is about 14 to 17 dB down, and below it 19 dB or more. A normal SSB
   transmitter does much better.
 - Speech recognition software read played-in speech correctly on both bands.
-- Frequency was set against one receiver at 446 MHz. It may be some 100 Hz off, more on 2 m.
+- Frequency was set against one receiver at 446 MHz. It may be some 100 Hz off, more on 2 m. It follows the
+  frequency on the screen exactly, without rounding.
 - On the original FD6818 the transmitter stays on, faintly, between words. The FD6818B switches it off.
 
 Not measured: power in watts, and harmonics on either band. How it was made, with the numbers, is in
