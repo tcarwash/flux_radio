@@ -8,12 +8,13 @@ def test_20s_capture_has_separate_bounded_drain_and_hard_lease():
     assert '#define SOTTO_GP0_CAPTURE_LIMIT_MS 20000u' in s
     assert '#define SOTTO_GP0_DRAIN_LIMIT_MS 23500u' in s
     assert 'a->tx_on(25000u)' in s
-    assert 'a->delay_us(800000u)' in s  # MICIN bias stabilization retained
+    assert '#define SOTTO_SETTLE_US 800000u' in s  # MICIN bias stabilization retained for non-gate GP0
+    assert 'a->delay_us(SOTTO_SETTLE_US);' in s
     assert 'while((elapsed=a->ms()-t0)<SOTTO_GP0_DRAIN_LIMIT_MS)' in s
-    assert '(!r||elapsed>=SOTTO_GP0_CAPTURE_LIMIT_MS)' in s
-    assert 'if(sl_engine_release(s,&o,&c))goto fail;' in s
+    assert '(!r||elapsed>=SOTTO_TALK_MS)' in s
+    assert 'if(sl_engine_release(s,&o,&c))FAIL("GP0 OTHER",0);' in s
     assert 'if(r==1)return (int)s->tx.encoded;' in s
-    assert 'error="GP0 DRAIN TIMEOUT";' in s
+    assert 'FAIL("GP0 DRAIN TIMEOUT",0);' in s
     assert 'stop(&c);end(&c);' in s
     assert 'while(a->ms()-t0<20000u)' not in s
 

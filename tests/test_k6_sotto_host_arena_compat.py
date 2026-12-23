@@ -38,7 +38,7 @@ def test_cli_host_arena_guard_rejects_before_creating_install_artifacts(tmp_path
           '--gp0-pga-code','12','--ram-micro','--host-arena','12800']
     process=subprocess.run(args,cwd=root,text=True,capture_output=True,timeout=40)
     assert process.returncode!=0
-    assert 'short by 2068 bytes' in process.stderr
+    assert 'short by 2064 bytes' in process.stderr
     assert not out.exists()
 
 
@@ -56,7 +56,17 @@ def test_cli_qualified_host_arena_manifest_is_explicit(tmp_path):
     assert process.returncode==0,process.stderr
     meta=json.loads((out/'manifest.json').read_text())
     assert meta['host_arena_checked_bytes']==14976
-    assert meta['host_arena_scratch_upper']==4040
+    assert meta['host_arena_scratch_upper']==4044
     assert meta['scratch_required']==3884
-    assert meta['scratch_margin']==156
-    assert (out/'module.bin').stat().st_size==9872
+    assert meta['scratch_margin']==160
+    assert (out/'module.bin').stat().st_size==9868
+
+
+def test_gate_ptt_module_fits_research_arena_with_bass_state():
+    from tools.k6_sotto_module import build, SOTTO_LIVE_SCRATCH_REQUIRED, SOTTO_MICRO_SCRATCH_SAVED
+    req = SOTTO_LIVE_SCRATCH_REQUIRED - SOTTO_MICRO_SCRATCH_SAVED + 4  # voice_fix() bass state
+    for bench_ms in (0, 8000):
+        code, _ = build(True, gp0_irq_tx=True, ram_micro=True, gp0_pga_code=31,
+                        gate_gain=256, bench_ms=bench_ms, host_arena_bytes=14976)
+        margin = require_voice_arena(len(code), 14976, req)
+        assert margin >= 48, f'bench_ms={bench_ms} code={len(code)} margin={margin}'
