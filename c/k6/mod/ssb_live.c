@@ -212,7 +212,10 @@ int k6_main(const k6_api_t *a) {
 #endif
   if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) return -3;
   /* The host keys up with a plain carrier: turn the PA off at once, or it is a loud tone before the voice. */
-  if (a->tx_pa(0) || hold(a, 40000) || a->fd_read(0x36) != SL_OFF) goto out;
+#ifndef SL_KEY_US
+#define SL_KEY_US 0u
+#endif
+  if (hold(a, SL_KEY_US) || a->tx_pa(0) || hold(a, 40000) || a->fd_read(0x36) != SL_OFF) goto out;
   for (i = 0; i < REGS; i++) saved[i] = a->fd_read(regs[i]);
   mod = 1;
   /* The mic converter on, its gain up, and its bits on GP0. Leave REG_50 alone: its TX mute also

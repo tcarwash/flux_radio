@@ -30,15 +30,28 @@ from ssb_live_bench import build                                   # noqa: E402
 from ssb_paon_bench import FS, HZ, SLOT, capture                   # noqa: E402
 
 
+def narrow(x, step=16):
+    """the 64 kHz around where the radio is heard: the SDR reads about 31 kHz low"""
+    n = len(x) // (FS // 10) * (FS // 10)
+    t = np.arange(FS // 10)
+    h = np.hanning(4 * step + 1)[1:-1]
+    out = []
+    for i in range(0, n, FS // 10):                       # 280 kHz is a whole number of turns in 0.1 s
+        y = np.convolve(x[i:i + FS // 10] * np.exp(2j * np.pi * 280e3 * t / FS), h / h.sum(), 'same')
+        out.append(y[::step].astype(np.complex64))
+    return np.concatenate(out), FS // step
+
+
 def bursts(x, least=.3):
-    """(start, end) of each transmission in x, in samples: 10 ms blocks well over the usual power"""
-    n = FS // 100
-    p = (abs(x[:len(x) // n * n].reshape(-1, n) - x[:FS].mean()) ** 2).mean(1)
-    on = np.flatnonzero(p > 6 * np.median(p))
+    """(start, end) of each transmission in x, in samples. The recording has quiet before the first one."""
+    q, rate = narrow(x)
+    n = rate // 100
+    p = (abs(q[:len(q) // n * n].reshape(-1, n)) ** 2).mean(1)
+    on = np.flatnonzero(p > 3 * np.median(p[20:]))
     if not len(on):
         return []
     out = [g for g in np.split(on, np.flatnonzero(np.diff(on) > 80) + 1) if g[-1] - g[0] > least * 100]
-    return [(max(0, g[0] - 20) * n, (g[-1] + 20) * n) for g in out]
+    return [(max(0, g[0] - 20) * (FS // 100), (g[-1] + 20) * (FS // 100)) for g in out]
 
 
 def main():
@@ -87,6 +100,7 @@ def main():
                 stop.set()
                 th.join(5)
             x = np.concatenate(blocks)
+            narrow(x)[0].tofile(a.out / 'all-64k.cf32')              # in case a burst is missed
             cut = bursts(x)
             for i, (s, e) in enumerate(cut):
                 x[s:e].tofile(a.out / f'TAKE_{i}.cf32')
