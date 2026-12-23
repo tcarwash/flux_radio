@@ -3,6 +3,9 @@
 `c/k6/mod/ssb_live.c` turns the mic signal into USB on the radio itself, 446 MHz, PA on, dummy load only.
 Bench K6 (0x4829): works. Orange (0x4819): built, mic tap works, live transmit NOT tested (see below).
 
+**Next: `ssb-usb-module-20261223.md`, SSB in the normal firmware, on 2 m and on the Orange too. It replaces the Orange
+section here.**
+
 **The numbers below were improved twice the same day: see "Second mic gain stage", then "Where the noise was" and
 "4,000 slots a second" for the current state.**
 
