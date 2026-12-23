@@ -1,5 +1,5 @@
-/* SSB (USB) transmit on 446.000 with the radio's own mic: hold PTT, talk at the green light, up to
- * 30 s an over. Any other key leaves. Dummy load only. Lab host with K6_SSB_USER, library slot 29.
+/* SSB (USB) transmit with the radio's own mic, on the frequency on the screen (70 cm): hold PTT, talk at
+ * the green light, up to 30 s an over. Any other key leaves. Needs firmware built with K6_SSB_TX=1.
  * SPDX-License-Identifier: MIT */
 #define SL_PTT 1
 #ifndef SL_SECONDS_X10
@@ -9,6 +9,33 @@
 /* UU_FAKE=n: a bench test from the cable, n overs as if PTT were held, then exit. */
 #ifdef UU_FAKE
 #define RELEASED() 0
+#endif
+/* On the frequency on the screen, 70 cm only: the tables were measured at 446 MHz. */
+#define SL_UHF(hz) ((hz) >= 420000000u && (hz) <= 450000000u)
+/* SL_2M is from the tables: 2 m needs a PA curve of its own. */
+#define SL_FREQ_OK(hz) (SL_2M(hz) || SL_UHF(hz))
+/* The voice sits 1200 Hz above the carrier, and the bench K6 reads about hz / 1300000 high: take both off with
+ * the crystal register, whose step is hz / 5200000 Hz (rounded to the nearest step). */
+#define SL_XTAL_STEPS(hz) udiv((1200u + udiv((hz), 1300000u)) * 10u + udiv((hz), 1040000u), udiv((hz), 520000u))
+/* a module has no divide routine */
+static unsigned udiv(unsigned n, unsigned d) {
+  unsigned q = 0, bit = 1;
+  while (d <= n >> 1) d <<= 1, bit <<= 1;
+  for (; bit; bit >>= 1, d >>= 1)
+    if (n >= d) n -= d, q |= bit;
+  return q;
+}
+#ifndef SL_TABLES
+#define SL_TABLES "ssb_usb_tables.h"
+#endif
+#ifdef SL_SWEEP
+/* Show min, max and mean of the held mic level for 20 s: "lo hi mean". */
+#undef SL_KEEP
+#define SL_KEEP(a, st) do { char f[] = "000 000 000"; unsigned v[3], n, w; \
+    v[0] = (st)[0] >> 8, v[1] = (st)[1] >> 8, v[2] = (st)[2] >> 12; \
+    for (n = 0; n < 3; n++) { unsigned x = v[n]; for (w = 3; w--;) { unsigned q = udiv(x, 10u); f[n * 4 + w] = (char)('0' + x - q * 10u); x = q; } } \
+    (a)->lcd_text(3, f); (a)->lcd_text(4, "write these down"); (a)->lcd_flush(); \
+    for (n = 0; n < 20000u; n++) (a)->delay_us(1000); } while (0)
 #endif
 #define k6_main ssb_live_take
 #include "ssb_live.c"
@@ -23,11 +50,31 @@
 K6_MODULE_NAME("SSB USB");
 
 static void show(const k6_api_t *a, const char *s, const char *u) {
-  a->lcd_text(0, "SSB USB 446.000");
-  a->lcd_text(1, "Low power, test only");
+  char f[] = "USB 000.000 MHz";
+  unsigned khz = udiv(a->rx_hz(), 1000u), i, d = 100000u;
+  for (i = 4; i < 11; i++) {
+    if (i == 7) continue;
+    unsigned digit = udiv(khz, d);
+    f[i] = (char)('0' + digit), khz -= digit * d, d = udiv(d, 10u);
+  }
+  a->lcd_text(0, f);
+  a->lcd_text(1, "SSB, low power");
   a->lcd_text(3, s);
   a->lcd_text(4, u);
   a->lcd_flush();
+}
+
+static int over(const k6_api_t *a, int quick) {
+  char code[12];
+  int r;
+  if (quick) show(a, "TRANSMIT", "");
+  else show(a, "Wait for green", "");
+  r = ssb_live_take(a);
+  a->led(0);
+  *hex(code, (uint32_t)r, 8) = 0;
+  /* -7: PTT let go. 96: the 30 s ran out. */
+  a->say(code);
+  return r;
 }
 
 int k6_main(const k6_api_t *a) {
@@ -35,6 +82,16 @@ int k6_main(const k6_api_t *a) {
   int r;
   char code[12];
   if (a->level < 7) return -3;
+  /* PTT already held: started by PTT in USB mode. One over, then back to the radio. */
+  if (!RELEASED()) {
+    r = over(a, 1);
+    if (r != -7 && r != 96) {
+      show(a, r == -1 ? "Refused or busy" : "Did not send", "");
+      a->delay_us(1000000);
+    }
+    while (!UU_STUCK() && !km_power_switch_off()) a->delay_us(1000);
+    return 96;
+  }
   show(a, "Hold PTT to talk", "Other key: exit");
   while (a->key_down() && !km_power_switch_off()) a->delay_us(1000);
   while (!km_power_switch_off() && !a->key_down()) {
@@ -45,12 +102,8 @@ int k6_main(const k6_api_t *a) {
     down = RELEASED() ? 0 : down + 1;
     if (down < 50u) continue;
     down = 0, overs++;
-    show(a, "Wait for green", "");
-    r = ssb_live_take(a);
-    a->led(0);
+    r = over(a, 0);
     *hex(code, (uint32_t)r, 8) = 0;
-    /* -7: PTT let go. 96: the 30 s ran out. */
-    a->say(code);
     show(a, r == -7 || r == 96 ? "Hold PTT to talk" : r == -1 ? "Refused or busy" : "Did not send",
          r == -7 || r == 96 ? "Other key: exit" : code);
     while (!UU_STUCK() && !km_power_switch_off()) a->delay_us(1000);

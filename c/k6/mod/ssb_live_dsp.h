@@ -35,6 +35,9 @@ typedef struct {
   uint16_t ph[SL_RING];      /* voice phase at each slot's end */
   uint16_t word[SL_RING];
   void *mic;                 /* for SL_POLL */
+#ifdef SL_BANDS
+  int32_t vhf; /* 2 m instead of 70 cm */
+#endif
 } sl_t;
 
 /* atan(2^-i) in 1/2^24 turn */
@@ -77,24 +80,44 @@ static uint16_t sl_analytic(const int16_t *x, int32_t *level, void *mic) {
   return sl_polar(i >> 2, q >> 2, level);
 }
 
+#ifndef SL_MAP
+#define SL_MAP sl_map
+#endif
+
 /* PA current, as an APC target, at output level v */
-static int32_t sl_current(int32_t v) {
+static int32_t sl_current(const sl_t *s, int32_t v) {
+  (void)s;
   v -= SL_MAP_LO * 256;
   if (v < 0) v = 0;
   if (v > (SL_MAP_N - 1) * 256 - 1) v = (SL_MAP_N - 1) * 256 - 1;
-  return sl_map[v >> 8] + (((sl_map[(v >> 8) + 1] - sl_map[v >> 8]) * (v & 255)) >> 8);
+  return SL_MAP[v >> 8] + (((SL_MAP[(v >> 8) + 1] - SL_MAP[v >> 8]) * (v & 255)) >> 8);
 }
+
+/* A band whose driver codes hardly change the level sends one code and leaves it all to the APC. */
+#ifndef SL_DRV
+#define SL_DRV(c) sl_drv[c]
+#define SL_LV(c) sl_lv[c]
+#define SL_FLOOR (sl_lv[SL_CODES - 1] + SL_BIAS)
+#define SL_SMOOTH sl_smooth
+#define SL_PM(c) sl_pm[c]
+#endif
 
 static void sl_init(sl_t *s) {
   uint32_t i;
+#ifdef SL_BANDS
+  int32_t vhf = s->vhf; /* the caller sets it first: the tables below depend on it */
+#endif
   for (i = 0; i < sizeof *s / 4; i++) ((uint32_t *)(void *)s)[i] = 0;
+#ifdef SL_BANDS
+  s->vhf = vhf;
+#endif
   s->peak = SL_PEAK_MIN * 65536;
   s->f = SL_REST_APC * 256;
   s->b = SL_BIAS;
   for (i = 0; i < SL_RING; i++) {
     s->want[i] = -60 * 256;
     s->s[i] = SL_REST_APC * 256;
-    s->word[i] = (uint16_t)(SL_REST_APC << 8 | sl_drv[SL_CODES - 1]);
+    s->word[i] = (uint16_t)(SL_REST_APC << 8 | SL_DRV(SL_CODES - 1));
   }
 }
 
@@ -127,12 +150,12 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   if (s->near < SL_QUIET) w -= 2 * (SL_QUIET - s->near);
   if (w < -60 * 256) w = -60 * 256;
   s->want[SL_AT(n)] = (int16_t)(w += SL_TRIM + SL_BIAS);
-  v = sl_lv[SL_CODES - 1] + SL_BIAS;
-  s->s[SL_AT(n)] = (int16_t)(sl_current(w > v ? w : v) + ((SL_KB * SL_BIAS) >> 12));
+  v = SL_FLOOR;
+  s->s[SL_AT(n)] = (int16_t)(sl_current(s, w > v ? w : v) + ((SL_KB * SL_BIAS) >> 12));
 
   /* APC target for slot p: the smoothed need, with the target filter's lag undone. */
   p = n - SL_AHEAD;
-  for (v = 0, i = 0; i <= 2 * SL_AHEAD; i++) v += s->s[SL_AT(n - i)] * sl_smooth[i];
+  for (v = 0, i = 0; i <= 2 * SL_AHEAD; i++) v += s->s[SL_AT(n - i)] * SL_SMOOTH[i];
   v = (v >> 12) + s->carry;
   if (v < 0x36 * 256) v = 0x36 * 256;
   if (v > SL_APC_MAX * 256) v = SL_APC_MAX * 256;
@@ -143,11 +166,11 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   /* Driver code: what the wanted level needs at the gate bias the loop has now. */
   v = s->want[SL_AT(p)] - s->b;
   for (c = 0; c < SL_CODES - 1; c++)
-    if (v * 2 > sl_lv[c] + sl_lv[c + 1]) break;
-  s->word[SL_AT(p)] = (uint16_t)((uint32_t)w << 8 | sl_drv[c]);
+    if (v * 2 > SL_LV(c) + SL_LV(c + 1)) break;
+  s->word[SL_AT(p)] = (uint16_t)((uint32_t)w << 8 | SL_DRV(c));
   for (i = 0; i < 2; i++) {
     s->f += ((w * 256 - s->f) * SL_TS) >> 12;
-    d = s->f - sl_current(sl_lv[c] + s->b) - ((SL_KB * s->b) >> 12);
+    d = s->f - sl_current(s, SL_LV(c) + s->b) - ((SL_KB * s->b) >> 12);
     s->b += (d * (d > 0 ? SL_UP : SL_DOWN) + 2048) >> 12;
     if (s->b < -25 * 256) s->b = -25 * 256;
     if (s->b > 22 * 256) s->b = 22 * 256;
@@ -156,7 +179,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
 
   SL_POLL(s->mic);
   /* Phase: be where slot p should start by the end of the slot before it. */
-  v = (int32_t)(uint16_t)(s->ph[SL_AT(p - 1)] - sl_pm[c] - s->tx + SL_WINDOW) - SL_WINDOW;
+  v = (int32_t)(uint16_t)(s->ph[SL_AT(p - 1)] - SL_PM(c) - s->tx + SL_WINDOW) - SL_WINDOW;
   for (lo = 0, hi = SL_GAINS - 1; lo < hi;) {
     uint32_t mid = (lo + hi) >> 1;
     if (v > sl_adv[mid] + sl_adv[mid + 1]) lo = mid + 1;

@@ -38,6 +38,12 @@
 #ifndef SL_XTAL
 #define SL_XTAL 18u
 #endif
+#ifndef SL_FREQ_OK
+#define SL_FREQ_OK(hz) ((hz) == 446000000u)
+#endif
+#ifndef SL_XTAL_STEPS
+#define SL_XTAL_STEPS(hz) SL_XTAL
+#endif
 #define SLOTS (SL_SECONDS_X10 * SL_RATE / 10u)
 #define SLOT SL_SLOT                  /* TIM17 counts, 16 MHz */
 #define EARLY 1200u                  /* clocks from a slot's last mic sample to its end */
@@ -75,6 +81,11 @@ typedef struct {
 
 static const uint8_t regs[] = {0x3f, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x70, 0x72, 0x18, 0x7d, 0x50, 0x34, 0x33};
 static const uint16_t vals[] = {0x8000, 0x00e1, 0x0008, 0xffff, 0xffff, 0x5625, 0x4100, 0x0080, 0x3065};
+/* The phase trick rides on an FSK packet of ones: at this bit rate its 66 bytes outlast the 30 s
+ * over. When it ran out after about 5 s, the carrier jumped 5 kHz down. */
+#ifndef SL_FSK_BAUD
+#define SL_FSK_BAUD 0x0080u
+#endif
 #define FSK_REGS 9u
 #define REGS 14u
 
@@ -88,7 +99,9 @@ static int keyed(const k6_api_t *a) { return (a->fd_read(0x30) & 2u) != 0; }
 #else
 #define RELEASED() 0
 #define LAMP(on) (void)0
+#ifndef SL_KEEP
 #define SL_KEEP(a, stats) (void)0
+#endif
 #endif
 /* One stray reading of the line or the keypad (RF near the radio) is not a release. */
 static int let_go(const k6_api_t *a) {
@@ -146,11 +159,24 @@ static void clocks_off(live_t *v) {
   gate_stop(&v->was);
 }
 
+/* PA off with the smallest driver: the host's off value (SL_OFF) still leaks a carrier about 18 dB
+ * under the voice, this one does not. Used before the voice and between words. */
+/* The Orange's 0x4819 host allows only its own off value. */
+/* mic bias settling after the FSK set-up, which itself takes over 100 ms with the mic already on */
+#ifndef SL_SETTLE_US
+#define SL_SETTLE_US 40000u
+#endif
+#define SL_MUTE (SL_CHIP == 0x4829u ? 0x0002u : SL_OFF)
+/* slots of quiet before muting, so that word ends and short gaps stay on the air */
+#ifndef SL_HANG
+#define SL_HANG (SL_RATE * 2u / 5u)
+#endif
+
 /* Talk until the time is up or a key is pressed. Returns 96 when it ran to the end. */
 static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
   gate_mic_t *m = &v->mic;
-  uint16_t due = (uint16_t)(TICKS() + SLOT), last = REST, word = REST, next;
-  uint32_t i, k, busy = 0, late = 0;
+  uint16_t due = (uint16_t)(TICKS() + SLOT), last = SL_MUTE, word = SL_MUTE, next = SL_MUTE;
+  uint32_t i, k, busy = 0, late = 0, quiet = SL_HANG;
 #ifdef SL_SHORT
   uint32_t short_of = 0;               /* frames whose work wasn't done in time */
 #endif
@@ -186,6 +212,20 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
         v->log[i - SL_LOG_AT] = (uint16_t)((((next >> 8) - 0x36u) * 12u + c) * 97u + gain);
       }
 #endif
+      quiet = v->dsp.near < SL_QUIET ? quiet + 1u : 0;
+#ifdef SL_SWEEP
+      /* Measuring a radio's mic hiss, from the second second on: lowest and highest of the held
+       * level, and its mean over about a second. */
+      if (i >= 4096u) {
+        uint32_t x = (uint32_t)v->dsp.near;
+        if (i == 4096u) stats[0] = x, stats[1] = x, stats[2] = 0;
+        if (x < stats[0]) stats[0] = x;
+        if (x > stats[1]) stats[1] = x;
+        if (i >= 8192u && i < 12288u) stats[2] += x >> 8;
+      }
+#endif
+      /* Not on the Orange: its off value leaks more than the gated PA puts out. */
+      if (SL_CHIP == 0x4829u && quiet >= SL_HANG) next = SL_MUTE;
     }
 #ifndef SL_DENOISE
     over = (uint16_t)(TICKS() - due);
@@ -210,47 +250,57 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     open = RELEASED() ? open + 1 : 0;
     if ((i & 63u) == 1u) gate_poll(m), keys = fast_key_down() ? keys + 1 : 0;
     if (km_power_switch_off() || open > SL_RATE / 25u || keys > 2) {
+#ifndef SL_SWEEP
       stats[0] = open, stats[1] = i, stats[2] = keys, stats[3] = (uint32_t)v->dsp.peak >> 8;
+#endif
+
       return -7;
     }
 #else
     if (km_power_switch_off() || ((i & 63u) == 1u && (gate_poll(m), fast_key_down()))) return -7;
 #endif
   }
+#ifndef SL_SWEEP
   stats[0] = busy, stats[1] = late, stats[2] = m->worst;
 #if defined(SL_SHORT)                 /* no room for it as a rule */
   stats[3] = short_of;
 #elif !defined(SL_DENOISE)
   stats[3] = (uint32_t)v->dsp.peak >> 8;
 #endif
+#endif
   return 96;
 }
 
 int k6_main(const k6_api_t *a) {
-  uint16_t saved[REGS], xtal;
+  uint16_t saved[REGS], xtal, shift;
   uint32_t bytes = 0, stats[4] = {0, 0, 0, 0};
   live_t *v = (live_t *)(void *)a->scratch(&bytes);
   unsigned i;
   int r = -4, mod = 0, bad = 0;
   char line[61], *p = line;
   if (bytes < sizeof *v) return -2;
-  if (a->abi != 1 || a->rx_hz() != 446000000u || a->fd_read(0) != SL_CHIP || a->key_down() ||
+  if (a->abi != 1 || !SL_FREQ_OK(a->rx_hz()) || a->fd_read(0) != SL_CHIP || a->key_down() ||
       km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
     return -1;
+#ifdef SL_BANDS
+  v->dsp.vhf = a->rx_hz() < 300000000u;
+#endif
   sl_init(&v->dsp);
   v->dsp.mic = &v->mic;
 #ifdef SL_DENOISE
   dn_init(&v->dn);
   v->dn.mic = &v->mic;
 #endif
+  shift = (uint16_t)SL_XTAL_STEPS(a->rx_hz());
   xtal = a->fd_read(0x3b);
-  if (SL_XTAL && a->fd_write(0x3b, (uint16_t)(xtal + SL_XTAL))) return -5;
-  if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) { a->fd_write(0x3b, xtal); return -3; }
+  if (shift && a->fd_write(0x3b, (uint16_t)(xtal + shift))) return -5;
+  if (a->tx_on(0x80000000u | (SL_SECONDS_X10 * 100u + 600u))) { /* bit 31: key muted */ a->fd_write(0x3b, xtal); return -3; }
   /* The host keys up with a plain carrier: turn the PA off at once, or it is a loud tone before the voice. */
 #ifndef SL_KEY_US
 #define SL_KEY_US 0u
 #endif
-  if (hold(a, SL_KEY_US) || a->tx_pa(0) || hold(a, 40000) || a->fd_read(0x36) != SL_OFF) goto out;
+  if (hold(a, SL_KEY_US) || a->tx_pa(0) || a->fd_read(0x36) != SL_OFF || a->fd_write(0x36, SL_MUTE) ||
+      hold(a, 5000) || a->fd_read(0x36) != SL_MUTE) goto out;
   for (i = 0; i < REGS; i++) saved[i] = a->fd_read(regs[i]);
   mod = 1;
   /* The mic converter on, its gain up, and its bits on GP0. Leave REG_50 alone: its TX mute also
@@ -265,9 +315,8 @@ int k6_main(const k6_api_t *a) {
   for (i = 0; i < 33; i++)
     if (cmd(a, 0x5f, 0xffff)) goto out;
   /* Hold the FSK modulator on its "one" side: see ssb_polar_paon.h. */
-  if (cmd(a, 0x59, 0x0808) || hold(a, 100000) || wr(a, 0x72, 0x0400) || wr(a, 0x70, 0x0080)) goto out;
-  if (hold(a, 200000)) goto out;            /* the mic's bias settles */
-  if (a->fd_write(0x36, SL_AIR(REST)) || hold(a, 60000)) { r = -10; goto out; }
+  if (cmd(a, 0x59, 0x0808) || hold(a, 100000) || wr(a, 0x72, SL_FSK_BAUD) || wr(a, 0x70, 0x0080)) goto out;
+  if (hold(a, SL_SETTLE_US)) goto out;      /* the mic's bias settles */
   if (clocks_on(v)) { r = -6; goto out; }
   LAMP(1);
   r = talk(a, v, stats);
@@ -275,7 +324,8 @@ int k6_main(const k6_api_t *a) {
   clocks_off(v);
 out:
   i = a->tx_pa(0) || !keyed(a);
-  if (SL_XTAL) a->fd_write(0x3b, xtal);  /* before the return to receive, which takes it */
+  if (!i) a->fd_write(0x36, SL_MUTE);
+  if (shift) a->fd_write(0x3b, xtal);  /* before the return to receive, which takes it */
   if (i) { a->tx_off(); return -20; }
   if (mod) {
     static const uint16_t stop[][2] = {{0x59, 0x0008}, {0x59, 0x8008}, {0x59, 0x0008}, {0x3f, 0}, {0x02, 0}};

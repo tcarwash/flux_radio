@@ -1,0 +1,39 @@
+SSB USB settings sweep, bench K6 (0x4829), dummy load, 2026-12-23. One transmission a row: tools/ssb_bench/sweep.sh.
+dB: wanted tones over everything else in the voice band (multi, two, one); quiet, spill and opp are how far pauses,
+the 3-6 kHz neighbours and the opposite sideband lie under the voice. n: blocks scored, off: Hz off the dial.
+70 = 446.000 MHz, 2m = 144.250 MHz.
+
+70 SL_COMP=0:  multi 7.9  two 10.6  one 32.4  quiet 31.0  spill 13.4  opp 20.6  (n=75 off 51)
+70 SL_COMP=70:  multi 7.7  two 10.8  one 31.8  quiet 30.8  spill 13.5  opp 20.7  (n=80 off 47)
+70 SL_CLIP=768:  multi 7.9  two 10.5  one 32.3  quiet 31.0  spill 13.8  opp 21.1  (n=83 off 51)
+70 SL_CLIP=1536:  multi 7.5  two 9.6  one 33.0  quiet 31.1  spill 14.3  opp 21.8  (n=86 off 62)
+70 SL_LATE=7:  multi 3.7  two 8.4  one 32.7  quiet 31.0  spill 10.0  opp 13.5  (n=75 off 66)
+70 SL_LATE=9:  multi 5.5  two 5.7  one 33.4  quiet 30.8  spill 12.8  opp 14.3  (n=59 off 78)
+70 SL_BIAS=-1024:  multi 8.6  two 11.6  one 33.0  quiet 32.0  spill 13.4  opp 21.2  (n=74 off 78)
+70 SL_BIAS=-2048:  multi 7.5  two 10.3  one 33.4  quiet 29.8  spill 13.5  opp 21.0  (n=84 off 74)
+70 SL_TRIM=0:  multi 8.0  two 10.9  one 32.8  quiet 33.1  spill 13.7  opp 21.3  (n=75 off 74)
+70 SL_TRIM=-1024:  multi 7.8  two 10.4  one 32.1  quiet 28.1  spill 13.1  opp 20.2  (n=83 off 70)
+70 SL_UP*0.6 SL_DOWN*0.6:  multi 7.9  two 10.9  one 33.7  quiet 30.9  spill 13.4  opp 20.9  (n=76 off 70)
+70 SL_UP*1.6 SL_DOWN*1.6:  multi 7.8  two 11.0  one 33.0  quiet 30.9  spill 13.3  opp 20.9  (n=75 off 66)
+
+70 SL_AM_AT=600:  multi 7.1  two 10.6  one 32.2  quiet 30.2  spill 12.3  opp 18.2  (n=76 off 35)
+70 SL_AM_AT=1200:  multi 7.6  two 10.6  one 26.1  quiet 30.3  spill 12.9  opp 20.3  (n=78 off 43)
+70 SL_AM_AT=2400:  multi 8.2  two 10.5  one 26.8  quiet 30.4  spill 13.8  opp 19.6  (n=77 off 43)
+70 SL_AM_AT=3200:  multi 8.0  two 10.7  one 25.3  quiet 30.4  spill 14.4  opp 17.7  (n=76 off 43)
+70 SL_BIAS=-1024:  multi 8.5  two 11.2  one 26.7  quiet 31.6  spill 13.6  opp 20.9  (n=74 off 43)
+70 SL_BIAS=-1024 SL_TRIM=0:  multi 8.7  two 11.0  one 24.3  quiet 33.6  spill 13.8  opp 20.9  (n=72 off 39)
+70 SL_BIAS=-512:  multi 8.9  two 11.2  one 29.3  quiet 32.6  spill 13.6  opp 20.4  (n=72 off 35)
+70 SL_COMP=38:  multi 7.8  two 10.4  one 31.8  quiet 30.4  spill 13.3  opp 20.8  (n=77 off 39)
+
+2m SL_COMP=0:  multi 5.5  two 9.7  one 30.9  quiet 28.6  spill 15.9  opp 18.0  (n=71 off 12)
+2m SL_CLIP=768:  multi 5.4  two 9.6  one 31.1  quiet 28.5  spill 15.9  opp 18.1  (n=80 off 16)
+2m SL_LATE=4:  multi 5.8  two 9.6  one 31.2  quiet 28.5  spill 16.0  opp 18.2  (n=74 off 12)
+2m SL_LATE=12:  multi 5.7  two 9.8  one 31.1  quiet 28.4  spill 16.0  opp 18.1  (n=74 off 8)
+2m SL_LATE=16:  multi 5.6  two 9.7  one 30.2  quiet 28.6  spill 16.1  opp 18.0  (n=73 off 8)
+2m SL_UP*0.6 SL_DOWN*0.6:  multi 5.5  two 10.0  one 29.2  quiet 29.0  spill 16.0  opp 18.0  (n=73 off 8)
+2m SL_UP*1.6 SL_DOWN*1.6:  multi 5.5  two 9.6  one 31.5  quiet 28.2  spill 16.0  opp 18.0  (n=73 off 8)
+2m SL_UP*3 SL_DOWN*3:  multi 5.5  two 9.6  one 31.5  quiet 28.0  spill 15.9  opp 18.1  (n=74 off 8)
+2m SL_BIAS=0:  multi 5.5  two 9.1  one 30.7  quiet 25.5  spill 15.8  opp 18.0  (n=72 off 8)
+2m SL_BIAS=1536:  multi 5.4  two 9.7  one 30.5  quiet 30.1  spill 16.0  opp 18.1  (n=74 off 8)
+2m SL_TS*0.6:  multi 5.5  two 8.6  one 31.0  quiet 27.9  spill 15.8  opp 18.1  (n=73 off 8)
+2m SL_TS*1.7:  multi 5.6  two 9.6  one 31.2  quiet 27.8  spill 15.9  opp 18.0  (n=74 off 8)
