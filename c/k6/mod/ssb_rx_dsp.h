@@ -142,9 +142,11 @@ typedef struct {
 
 /* a (TIM3) and t (TIM15), read with the stream low. 1 when that makes a sample for sr_in(), in *x */
 static inline int sb_take(sb_t *b, uint16_t a, uint16_t t, int32_t *x) {
-  int32_t v = (int32_t)((uint32_t)(uint16_t)(a - b->a) << 8) - b->bias, dt = (uint16_t)(t - b->t);
+  int32_t v = (uint16_t)(a - b->a), dt = (uint16_t)(t - b->t), off = v > 7000 || dt > 7000;
+  v = v * 256 - b->bias;
   int32_t k = (int32_t)(((uint32_t)v * 1109u + (1u << 21)) >> 22), r = v - k * SB_BIT;
   b->a = a, b->t = t;
+  if (off) return 0;               /* the reader was held up: k would overflow and spoil the bias for good */
   b->bias += r >> 6;
   if (r > 1300 || r < -1300) b->doubt++;
   b->sum += (uint32_t)(((k * SB_BIT) >> 4) - 8 * dt);
