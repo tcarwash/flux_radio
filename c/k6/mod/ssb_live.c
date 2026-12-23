@@ -83,10 +83,10 @@ typedef struct {
 
 static const uint8_t regs[] = {0x3f, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x70, 0x72, 0x18, 0x7d, 0x50, 0x34, 0x33};
 static const uint16_t vals[] = {0x8000, 0x00e1, 0x0008, 0xffff, 0xffff, 0x5625, 0x4100, 0x0080, 0x3065};
-/* The phase trick rides on an FSK packet of ones: at this bit rate its 66 bytes outlast the 30 s
+/* The phase trick rides on an FSK packet of ones: at this bit rate its 66 bytes outlast the 2 min
  * over. When it ran out after about 5 s, the carrier jumped 5 kHz down. */
 #ifndef SL_FSK_BAUD
-#define SL_FSK_BAUD 0x0080u
+#define SL_FSK_BAUD 0x0020u
 #endif
 #define FSK_REGS 9u
 #define REGS 14u
@@ -273,6 +273,12 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
   return 96;
 }
 
+#ifndef SL_BUSY
+#define SL_BUSY(a) (KM_RSSI_DBM((a)->fd_read(0x67)) >= -90)
+#endif
+#ifndef SL_CAP
+#define SL_CAP 127
+#endif
 int k6_main(const k6_api_t *a) {
   uint16_t saved[REGS], xtal, shift;
   uint32_t bytes = 0, stats[4] = {0, 0, 0, 0};
@@ -282,10 +288,11 @@ int k6_main(const k6_api_t *a) {
   char line[61], *p = line;
   if (bytes < sizeof *v) return -2;
   if (a->abi != 1 || !SL_FREQ_OK(a->rx_hz()) || a->fd_read(0) != SL_CHIP || a->key_down() ||
-      km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
+      km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || SL_BUSY(a))
     return -1;
 #ifdef SL_BANDS
   v->dsp.vhf = a->rx_hz() < 300000000u;
+  v->dsp.cap = SL_CAP;
 #endif
   sl_init(&v->dsp);
   v->dsp.mic = &v->mic;

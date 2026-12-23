@@ -72,9 +72,9 @@ def test_module_is_built_with_its_chips_tables(tmp_path, chip):
     code = (tmp_path / 'module.bin').read_bytes()
     entry = json.loads((tmp_path / 'manifest.json').read_text())['library'][0]
     assert (entry['name'], entry['level']) == ('SSB USB', 7)          # what PTT in USB mode looks for
-    tables = {c: re.search(r'sl_drv\[\] = \{([^}]*)\}', (MOD / t).read_text())[1] for c, t in TABLES.items()}
+    tables = {c: re.search(r'sl_adv\[\] = \{([^}]*)\}', (MOD / t).read_text())[1] for c, t in TABLES.items()}
     for other, values in tables.items():
-        assert (bytes(int(v) for v in values.split(',')) in code) == (other == chip)
+        assert (b''.join(int(v).to_bytes(2, 'little', signed=True) for v in values.split(',')) in code) == (other == chip)
 
 
 @pytest.mark.parametrize('chip', TABLES)
@@ -92,8 +92,8 @@ def test_band_limits_keep_the_voice_inside_the_band(tmp_path, chip):
     assert allowed == vhf + [420003000, 432100000, 449997000]
 
 
-def test_an_over_ends_after_30_seconds():
-    assert '#define SL_SECONDS_X10 300u' in (MOD / 'ssb_usb.c').read_text()
+def test_an_over_ends_before_the_firmware_cuts_a_module_off():
+    assert '#define SL_SECONDS_X10 1190u' in (MOD / 'ssb_usb.c').read_text()
 
 
 def overlay():
@@ -114,12 +114,32 @@ unsafe extern "C" fn mod_tx_on(max_ms: u32) -> i32 {
     let ms = max_ms.clamp(1, MOD_TX_MAX_MS);
     let (app, syst) = unsafe { mod_ctx() };
     disarm(app, syst);
+    app.radio.set_power(fd6818::Power::Low);
+    app.radio.fd6818.load_power(&mut app.storage, hz, fd6818::Power::Low);
     let ok = app.radio.enter_tx(syst);
     app.radio.fd6818.reg_write(syst, 0x30, MOD_TX_STATE);
+        c.tx = true;
+}
+unsafe extern "C" fn mod_tx_pa(on: i32) -> i32 {
+    mod_tx_guard();
+    if !unsafe { (*addr_of!(MOD_CTX)).tx } {
+        return -1;
+    }
 }
 unsafe extern "C" fn mod_tx_off() {
     app.radio.enter_rx(syst); // not end_tx: no roger tone
     let power = app.sides[app.master].cfg.power;
+}
+fn run_module(app: &mut App) {
+    let gpio = app.radio.fd6818.reg_read(syst, MOD_GPIO);
+    let t0 = uptime::now();
+    unsafe {
+        MOD_EXIT = 0;
+            rx_hz: app.master_freq_hz(),
+    }
+}
+fn poll_library_queue(app: &mut App) {
+        lib_run(app, syst, slot);
 }
 '''
 
@@ -130,8 +150,29 @@ def test_firmware_checks_the_band_lock_before_keying(b_chip):
     key = s[s.index('fn mod_tx_on('):s.index('fn mod_tx_off(')]
     check = key.index('if app.settings.tx_forbid || !lock.allows(hz - 3000) || !lock.allows(hz + 3000)')
     assert check < key.index('disarm(app, syst)') < key.index('enter_tx(syst)')
-    assert 'if (v >> 8) as u8 > cap' in s                             # never above factory Low
+    assert 'if (v >> 8) as u8 > cap' in s                             # never above what FM uses
     assert ('144_000_000..=148_000_000' in s) == b_chip               # no 2 m PA curve for the 0x4819
+
+
+def test_ssb_follows_the_vfo():
+    s = overlay()['pager'](PAGER, True)
+    key = s[s.index('fn mod_tx_on('):s.index('fn mod_tx_pa(')]
+    # only a module that keys with the PA off gets more than Low
+    assert 'let power = if quiet { app.sides[app.master].cfg.power } else { fd6818::Power::Low };' in key
+    assert 'set_power(power)' in key and 'hz, power);' in key and 'app.settings.tot_seconds()' in key
+    run = s[s.index('fn run_module('):]
+    assert 'if app.ssb_tx { app.sides[app.master].cfg.tx_freq_hz } else { app.master_freq_hz() }' in run
+    assert 'rx_hz: hz,' in run
+    assert 'if !app.ssb_tx || app.radio.ptt_asserted()' in run          # PTT let go before the module began
+
+
+def test_the_vfo_screen_shows_the_over():
+    s = overlay()['state']('''    transmitting: bool,
+            transmitting: false,
+        self.transmitting || self.cw_tx_active
+    }
+''')
+    assert 'self.transmitting || self.cw_tx_active || self.ssb_tx' in s
 
 
 def test_ptt_in_usb_mode_never_falls_back_to_fm():

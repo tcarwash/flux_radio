@@ -92,18 +92,35 @@ def test_usb_ptt_over_the_cable_sends_nothing(radio):
     assert not port.board.fd_regs[0x30] & 2
 
 
-@pytest.mark.parametrize('hz', [450_000_000, 446_000_000])
-def test_usb_ptt_runs_the_module(radio, hz):
+def test_usb_ptt_shows_the_same_screen_as_fm(radio):
     port, link, install = radio
     install()
-    link.tune(hz)
+    port.board.fd_regs[0] = 0x4829                 # the module looks for its chip
+    link.tune(446_000_000)
+    link.set_mode('FM', False)
+    port.sleep(1)
+    port.board.set_gpio('A', 10, 0)
+    port.sleep(.2)
+    fm = port.board.screen.ppm()
+    port.board.set_gpio('A', 10, 1)
+    port.sleep(1)
     link.set_mode('USB', False)
-    before = port.board.screen.snapshot()
-    with Press(port) as p:
-        p.hold(.6)
-        shown = port.board.screen.snapshot()
-    assert shown != before
-    if hz == 450_000_000:                      # the voice would leave the band
-        assert not p.keyed
+    port.sleep(1)
+    port.board.set_gpio('A', 10, 0)                # the simulated chip has no mic stream, so this over never ends
+    port.sleep(.5)
+    usb, keyed = port.board.screen.ppm(), port.board.fd_regs[0x30] & 2
+    assert keyed
+    port.sleep(1)
+    assert port.board.screen.ppm() == usb          # no module screen comes up later
+    assert usb == fm
+
+
+def test_usb_ptt_too_close_to_the_band_edge_sends_nothing(radio):
+    port, link, install = radio
+    install()
+    port.board.fd_regs[0] = 0x4829
+    link.tune(450_000_000)                         # the voice would leave the band
+    link.set_mode('USB', False)
+    assert not press(port)
     port.sleep(2)
     assert link.status()['standby_idle'] and link.status()['vfos'][0]['mode'] == 'USB'
