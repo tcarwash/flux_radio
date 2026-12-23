@@ -3,7 +3,7 @@
 Flux can send upper sideband (USB) voice from the radio's own microphone. The K6's radio chip has no SSB
 transmitter, so the radio works the signal out itself and steers the chip's phase and power 4,000 times a second.
 
-It is experimental, and on the FD6818B it goes out at the power FM uses. **Harmonics have not been measured.** Use a dummy load, or put a filter you
+It is experimental, and on 2 m it goes out at the power FM uses. **Harmonics have not been measured.** Use a dummy load, or put a filter you
 trust on the antenna and check the signal first. You need an amateur licence for these bands.
 
 ## What works where
@@ -15,8 +15,9 @@ trust on the antenna and check the signal first. You need an amateur licence for
 
 It is upper sideband only. Power, as compared on the bench with the radio's own FM carrier:
 
-- **FD6818B:** the voice's peaks reach the FM carrier of your POWER setting, on both bands, and never pass it.
-- **Original FD6818:** still far below FM Low, whatever POWER says. Its full-power version has not been made yet.
+- **2 m:** the voice's peaks reach the FM carrier of your POWER setting and never pass it.
+- **70 cm:** about 25 dB below FM on the FD6818B, and far below FM Low on the original FD6818, whatever POWER says. The
+  transmitter cannot hold the levels in between, and full power heavily distorted a real voice.
 
 ## Install
 
@@ -73,12 +74,10 @@ Measured on the bench into a dummy load, on the FD6818B:
 - Readable speech from the built-in microphone, heard on a TH-D74 on 70 cm. On 2 m, only speech played in over
   the cable has been checked, also readable.
 - The other sideband is about 20 dB down.
-- Splatter: 3 to 6 kHz above your signal it is about 14 to 17 dB down, and below it 22 dB or more. A normal SSB
-  transmitter does much better. From 10 kHz away it was 40 dB down or more on 70 cm.
-- **70 cm sounds more processed than 2 m.** The transmitter there cannot hold the levels between a whisper and full power,
-  so its carrier is only on or off, and the voice is all in its phase. That carries much farther but reads less easily.
-- Speech recognition software read most played-in speech correctly on both bands at these levels, with more mistakes on
-  70 cm. The built-in microphone has not been tried at full power.
+- Splatter: 3 to 6 kHz above your signal it is about 14 to 17 dB down, and below it 19 dB or more. A normal SSB
+  transmitter does much better.
+- Speech recognition software read played-in speech correctly on both bands. The built-in microphone has not been tried at
+  2 m's full power.
 - Frequency was set against one receiver at 446 MHz. It may be some 100 Hz off, more on 2 m.
 - On the original FD6818 the transmitter stays on, faintly, between words. The FD6818B switches it off.
 
