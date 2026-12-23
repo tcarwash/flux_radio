@@ -21,8 +21,15 @@
 #define SL_EDGE 3000u
 #define SL_FREQ_OK(hz) (SL_BAND_OK((hz) - SL_EDGE) && SL_BAND_OK((hz) + SL_EDGE))
 /* The voice sits 1200 Hz above the carrier, and the bench K6 reads about hz / 1300000 high: take both off with
- * the crystal register, whose step is hz / 5200000 Hz (rounded to the nearest step). */
-#define SL_XTAL_STEPS(hz) udiv((1200u + udiv((hz), 1300000u)) * 10u + udiv((hz), 1040000u), udiv((hz), 520000u))
+ * the crystal register, whose step is hz / 5200000 Hz (rounded to the nearest step). What the rounding leaves, up to
+ * 43 Hz at 446 MHz, goes into the voice's phase instead (SL_RAMP). SL_LSB: lower sideband, see ssb_live_dsp.h. */
+#ifndef SL_LSB
+#define SL_LSB 0
+#endif
+#define SL_LOWER(hz) (1200u + udiv((hz), 1300000u) + (SL_LSB ? SL_LSB_HZ : 0u))
+#define SL_XTAL_STEPS(hz) udiv(SL_LOWER(hz) * 10u + udiv((hz), 1040000u), udiv((hz), 520000u))
+/* 1/1000 Hz too low, times 2^32 / SL_RATE / 1000 */
+#define SL_RAMP(hz, steps) (((steps) * udiv((hz), 5200u) - SL_LOWER(hz) * 1000u) * (0xffffffffu / SL_RATE / 1000u))
 /* a module has no divide routine */
 static unsigned udiv(unsigned n, unsigned d) {
   unsigned q = 0, bit = 1;
@@ -63,6 +70,10 @@ static int start(const k6_api_t *a) { int v = a->tx_pa(2); return v < 0 ? 127 <<
 
 K6_MODULE_NAME("SSB USB");
 
+#ifndef SL_MENU
+#define SL_MENU 1
+#endif
+#if SL_MENU
 static void show(const k6_api_t *a, const char *s, const char *u) {
   char f[] = "USB 000.000 MHz";
   unsigned khz = udiv(a->rx_hz(), 1000u), i, d = 100000u;
@@ -129,3 +140,21 @@ int k6_main(const k6_api_t *a) {
   while (!UU_STUCK() && !km_power_switch_off()) a->delay_us(1000);
   return 96;
 }
+#else
+/* SL_MENU 0: PTT in USB mode only, to save room. From the menu it just says so. */
+int k6_main(const k6_api_t *a) {
+  int r;
+  if (a->level < 7) return -3;
+#ifndef UU_FAKE
+  if (!(start(a) & 1)) {
+    a->lcd_text(3, "USB mode + PTT");
+    a->lcd_flush();
+    a->delay_us(2000000);
+    return 0;
+  }
+#endif
+  r = ssb_live_take(a);
+  a->led(0);
+  return r;
+}
+#endif
