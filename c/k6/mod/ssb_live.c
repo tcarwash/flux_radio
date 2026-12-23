@@ -28,6 +28,13 @@
 #ifndef SL_REG18
 #define SL_REG18 0xf807u
 #endif
+/* The voice's dial is 1200 Hz above the carrier, since the phase can only be moved from below, and the bench K6
+ * runs 240 Hz high against a TH-D74. Lower the carrier by both, so that the voice sits at the frequency on the
+ * radio's screen. The chip takes frequency registers only as it keys up, and the host writes REG_38 itself, so
+ * use the crystal register: 84.8 Hz a step at 446 MHz (docs/k6-own-fsk.md), a larger value is lower. */
+#ifndef SL_XTAL
+#define SL_XTAL 17u
+#endif
 #define SLOTS (SL_SECONDS_X10 * SL_RATE / 10u)
 #define SLOT SL_SLOT                  /* TIM17 counts, 16 MHz */
 #define EARLY 1200u                  /* clocks from a slot's last mic sample to its end */
@@ -194,7 +201,7 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
 }
 
 int k6_main(const k6_api_t *a) {
-  uint16_t saved[REGS];
+  uint16_t saved[REGS], xtal;
   uint32_t bytes = 0, stats[4] = {0, 0, 0, 0};
   live_t *v = (live_t *)(void *)a->scratch(&bytes);
   unsigned i;
@@ -210,7 +217,9 @@ int k6_main(const k6_api_t *a) {
   dn_init(&v->dn);
   v->dn.mic = &v->mic;
 #endif
-  if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) return -3;
+  xtal = a->fd_read(0x3b);
+  if (SL_XTAL && a->fd_write(0x3b, (uint16_t)(xtal + SL_XTAL))) return -5;
+  if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) { a->fd_write(0x3b, xtal); return -3; }
   /* The host keys up with a plain carrier: turn the PA off at once, or it is a loud tone before the voice. */
 #ifndef SL_KEY_US
 #define SL_KEY_US 0u
@@ -239,7 +248,9 @@ int k6_main(const k6_api_t *a) {
   LAMP(0);
   clocks_off(v);
 out:
-  if (a->tx_pa(0) || !keyed(a)) { a->tx_off(); return -20; }
+  i = a->tx_pa(0) || !keyed(a);
+  if (SL_XTAL) a->fd_write(0x3b, xtal);  /* before the return to receive, which takes it */
+  if (i) { a->tx_off(); return -20; }
   if (mod) {
     static const uint16_t stop[][2] = {{0x59, 0x0008}, {0x59, 0x8008}, {0x59, 0x0008}, {0x3f, 0}, {0x02, 0}};
     for (i = 0; i < 5; i++) bad |= a->fd_write((uint8_t)stop[i][0], stop[i][1]);
