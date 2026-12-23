@@ -5,7 +5,9 @@
  * The carrier's phase comes from the held-FSK trick of ssb_polar_paon.h (REG_70) and its
  * amplitude from REG_36, both worked out here from the mic's samples, one slot at a time.
  * SPDX-License-Identifier: MIT */
+#ifndef K6_MODULE_LEVEL
 #define K6_MODULE_LEVEL 3
+#endif
 #include "../k6_mod.h"
 #include SL_TABLES
 #define GT_STEP (96000000u / SL_RATE / SL_K)
@@ -79,15 +81,22 @@ typedef struct {
 #endif
 } live_t;
 
-static const uint8_t regs[] = {0x3f, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x70, 0x72, 0x18, 0x7d, 0x50, 0x34, 0x33};
+static const uint8_t regs[] = {0x3f, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x70, 0x72, 0x18, 0x7d, 0x50, 0x34, 0x33, 0x43};
 static const uint16_t vals[] = {0x8000, 0x00e1, 0x0008, 0xffff, 0xffff, 0x5625, 0x4100, 0x0080, 0x3065};
-/* The phase trick rides on an FSK packet of ones: at this bit rate its 66 bytes outlast the 30 s
+/* The phase trick rides on an FSK packet of ones: at this bit rate its 66 bytes outlast the 2 min
  * over. When it ran out after about 5 s, the carrier jumped 5 kHz down. */
 #ifndef SL_FSK_BAUD
-#define SL_FSK_BAUD 0x0080u
+#define SL_FSK_BAUD 0x0020u
 #endif
 #define FSK_REGS 9u
-#define REGS 14u
+#define REGS 15u
+/* The transmit filter (wide or narrow) shapes the phase commands too: on the bench K6 speech is clear through the
+ * wide one and plain noise through the narrow one. The radio keys with whichever was used last, not the VFO's: a
+ * module's tune(hz, 0) leaves it narrow until the radio restarts. So set it here. Not measured on the 0x4819,
+ * which keeps the radio's own. */
+#ifndef SL_FILTER
+#define SL_FILTER 0x3028u
+#endif
 
 static int keyed(const k6_api_t *a) { return (a->fd_read(0x30) & 2u) != 0; }
 /* SL_PTT (ssb_talk.c): stop when the PTT is let go. PA10, low when held; it is the cable's data line too. */
@@ -271,6 +280,12 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
   return 96;
 }
 
+#ifndef SL_BUSY
+#define SL_BUSY(a) (KM_RSSI_DBM((a)->fd_read(0x67)) >= -90)
+#endif
+#ifndef SL_CAP
+#define SL_CAP 127
+#endif
 int k6_main(const k6_api_t *a) {
   uint16_t saved[REGS], xtal, shift;
   uint32_t bytes = 0, stats[4] = {0, 0, 0, 0};
@@ -280,10 +295,11 @@ int k6_main(const k6_api_t *a) {
   char line[61], *p = line;
   if (bytes < sizeof *v) return -2;
   if (a->abi != 1 || !SL_FREQ_OK(a->rx_hz()) || a->fd_read(0) != SL_CHIP || a->key_down() ||
-      km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
+      km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || SL_BUSY(a))
     return -1;
 #ifdef SL_BANDS
   v->dsp.vhf = a->rx_hz() < 300000000u;
+  v->dsp.cap = SL_CAP;
 #endif
   sl_init(&v->dsp);
   v->dsp.mic = &v->mic;
@@ -305,7 +321,7 @@ int k6_main(const k6_api_t *a) {
   mod = 1;
   /* The mic converter on, its gain up, and its bits on GP0. Leave REG_50 alone: its TX mute also
    * silences the FSK path that carries the phase, and in FSK mode the voice path adds nothing seen. */
-  if (cmd(a, 0x30, 0xc1fe) || cmd(a, 0x18, saved[9] | SL_REG18) ||
+  if ((SL_CHIP == 0x4829u && cmd(a, 0x43, SL_FILTER)) || cmd(a, 0x30, 0xc1fe) || cmd(a, 0x18, saved[9] | SL_REG18) ||
       cmd(a, 0x7d, saved[10] | 0x1fu) || cmd(a, 0x34, (uint16_t)((saved[12] & ~15u) | 12u)) ||
       cmd(a, 0x33, saved[13] & ~0x0100u)) goto out;
   if (cmd(a, 0x02, 0)) goto out;

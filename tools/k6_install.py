@@ -326,7 +326,7 @@ class Cable(CpsLink):
         return {'format': data[4], 'build_id': data[8:].hex() if data[4] == 2 else None, 'module_loader': True, 'scanner': bool(mask & 2),
                 'fsk_rx': bool(mask & 4), 'module_api_max': data[6],
                 'ota': bool(mask & 8), 'cable_only': bool(mask & 16), 'designer': bool(mask & 32),
-                'sotto': bool(mask & 64),
+                'sotto': bool(mask & 64), 'ssb_tx': bool(mask & 128),
                 'authenticated': False, 'build_identity_verified': False}
 
     def authenticated_capabilities(self, key):
@@ -759,7 +759,7 @@ def cmd_module_bundle(a, log=print):
     if a.source.endswith(".c"):
         if getattr(a,"ram_scratch",None) is not None or getattr(a,"spi_workspace",None) is not None:
             raise InstallError("C source resource declarations come from K6_MODULE_* macros, not CLI overrides")
-        code, entry = k6mod.build(a.source)
+        code, entry = k6mod.build(a.source, cflags=[*k6mod.CFLAGS, *getattr(a, 'cflags', ())])
         level = k6mod.source_level(a.source) if a.level is None else a.level
         if entry != k6mod.bin_entry(code):
             raise InstallError("module entry cannot be recovered from its binary")
@@ -1558,7 +1558,7 @@ def main(argv=None, log=None, ask=input):
     ld.add_argument("--only", help="these slots only, e.g. 0,13,26")
     ld.add_argument("--verify", action="store_true")
     ld.add_argument("--force", action="store_true", help="pages even if the radio's build ID differs")
-    ld.add_argument("--require-capability", action="append", default=[], choices=("module_loader", "scanner", "fsk_rx", "designer", "sotto", "ota"), help="refuse before writing if firmware lacks a requested service")
+    ld.add_argument("--require-capability", action="append", default=[], choices=("module_loader", "scanner", "fsk_rx", "designer", "sotto", "ota", "ssb_tx"), help="refuse before writing if firmware lacks a requested service")
     ld.add_argument("--skip-key-check", action="store_true", help="skip the standalone probe and try the selected image")
     rm = sub.add_parser("remove-slot", help="erase one module slot from the radio")
     rm.add_argument("--legacy", action="store_true", help="explicitly enter rebooting legacy loader")

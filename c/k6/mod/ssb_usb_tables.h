@@ -12,11 +12,7 @@
 #define SL_GAINS 90
 #define SL_MAP_LO (-40)
 #define SL_MAP_N 50
-#define SL_CLIP 0
 #define SL_RELEASE 164
-#define SL_PEAK_MIN 141
-#define SL_QUIET 34304
-#define SL_COMP 38
 #define SL_BOOST 3840
 #define SL_FADE 6
 #define SL_WINDOW 7373
@@ -29,25 +25,36 @@ static const uint8_t sl_drv[] = {154, 152, 146, 145, 144, 138, 137, 136, 130, 12
 static const int16_t sl_lv[] = {-410, -896, -1562, -1843, -2150, -3072, -3277, -3840, -7040, -7757, -8448};
 static const uint16_t sl_pm[] = {65354, 64444, 63169, 62805, 62441, 59346, 59711, 57162, 44783, 44237, 43509};
 
-/* 2 m: the same voice path on its own model of the PA, fitted on the bench K6 at 144.25 MHz. The
- * driver codes hardly change the level there, so one code goes out and the APC target alone carries
- * the voice: the map is the whole target for a level (so no gate bias term). */
+/* 2 m: the same voice path on its own model of the PA, fitted on the bench K6 at 144.25 MHz up to FM's full
+ * power. The driver codes hardly change the level there, so one code goes out and the APC target alone carries the
+ * voice: the map (in Q7) is the whole target for a level, 0 dB being what a target of 180 gives. The voice's
+ * peaks go to SL_HEAD / 256 of the target that FM would use, which leaves the APC room to hurry. */
 #define SL_BANDS 1
 #define SL_2M(hz) ((hz) >= 144000000u && (hz) <= 148000000u)
-static const int16_t sl_map_2m[] = {15340, 15477, 15614, 15751, 15888, 16025, 16162, 16301, 16440, 16579, 16719, 16858, 16997, 17136, 17275, 17414, 17554, 17713, 17873, 18032, 18192, 18351, 18511, 18752, 18993, 19235, 19476, 19717, 20055, 20489, 20923, 21358, 21751, 22083, 22416, 22748, 23669, 24591, 25512, 26433, 27355, 28270, 29186, 30101, 31017, 31932, 32512, 32512, 32512, 32512};
-static const int16_t sl_smooth_2m[] = {0, 0, 0, 0, 427, 1608, 2574, 2332, 1024, -584, -1550, -1308, -427, 0, 0, 0, 0};
+#define SL_HEAD 230
+#define SL_MAP_SHIFT (s->vhf ? 1 : 0)
+static const int16_t sl_map_2m[] = {7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 8002, 8865, 9728, 9870, 10011, 10152, 10294, 10435, 10711, 10987, 11263, 11539, 11815, 12168, 12521, 12874, 13227, 13777, 14326, 14876, 15487, 16098, 16817, 17645, 18575, 19608, 21177, 23040, 24627, 26214, 26154, 26095, 26035, 25976, 25917, 25857, 25798};
+static const int16_t sl_smooth_2m[] = {0, 0, 0, 171, 696, 1283, 1537, 1359, 819, 123, -464, -717, -540, -171, 0, 0, 0};
 #define SL_MAP (s->vhf ? sl_map_2m : sl_map)
 #define SL_SMOOTH (s->vhf ? sl_smooth_2m : sl_smooth)
 #define SL_DRV(c) (s->vhf ? sl_drv[0] : sl_drv[c])
 #define SL_LV(c) (s->vhf ? 0 : sl_lv[c])
 #define SL_PM(c) (s->vhf ? sl_pm[0] : sl_pm[c]) /* the phase of the code that is sent */
-#define SL_FLOOR (s->vhf ? (-6400) : sl_lv[SL_CODES - 1] + SL_BIAS)
-#define SL_APC_MAX (s->vhf ? 127 : 88)
-#define SL_REST_APC (s->vhf ? 68 : 61)
+#define SL_FLOOR (s->vhf ? (-7936) : sl_lv[SL_CODES - 1] + SL_BIAS)
+#define SL_APC_MAX (s->vhf ? s->cap : (s->cap < 88 ? s->cap : 88))
+#define SL_REST_APC (s->vhf ? 62 : 61)
 #define SL_KB (s->vhf ? 0 : 1108)
-#define SL_UP (s->vhf ? 1395 : 100)
-#define SL_DOWN (s->vhf ? 904 : 98)
-#define SL_TS (s->vhf ? 344 : 223)
-#define SL_BIAS (s->vhf ? (768) : (-1536))
+#define SL_UP (s->vhf ? 694 : 100)
+#define SL_DOWN (s->vhf ? 644 : 98)
+#define SL_TS (s->vhf ? 443 : 223)
+#define SL_BIAS (s->vhf ? s->top : (-1536))
 #define SL_TRIM (s->vhf ? (0) : (-410))
-#define SL_LATE (s->vhf ? 8u : 8u)
+#define SL_LATE 8u
+#define SL_PEAK_MIN 141
+#define SL_QUIET 34304
+#define SL_COMP 38
+#define SL_CLIP (s->vhf ? 1536 : 0)
+#ifndef SL_FULL
+#define SL_FULL 0 /* 1 on 70 cm: FM power, but a real voice comes out heavily distorted */
+#endif
+#define SL_FULL_WORD (s->cap << 8 | 0xa2)

@@ -230,6 +230,7 @@ python3 "$HERE/apply-boot-app-stack.py"
 python3 "$HERE/apply-cable-stack.py"
 K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" \
   K6_OTA_SERVICE="${K6_OTA_SERVICE:-0}" K6_DESIGNER_SERVICE="${K6_DESIGNER_SERVICE:-0}" K6_SOTTO_SERVICE="${K6_SOTTO_SERVICE:-0}" \
+  K6_SSB_TX="${K6_SSB_TX:-0}" \
   K6_MODE_REGISTRY="${K6_MODE_REGISTRY:-0}" K6_PACKET_MAILBOX="${K6_PACKET_MAILBOX:-0}" K6_FSK4800_RX="${K6_FSK4800_RX:-0}" \
   K6_LIVE_SERIAL="${K6_LIVE_SERIAL:-0}" K6_SOTTO_RESOURCES="${K6_SOTTO_RESOURCES:-0}" \
   K6_SOTTO_ASYNC_FSK="${K6_SOTTO_ASYNC_FSK:-0}" K6_SOTTO_MIC="${K6_SOTTO_MIC:-0}" \
@@ -301,6 +302,7 @@ python3 "$HERE/apply-compact-channel-list.py"
 python3 "$HERE/apply-configurable-fsk.py"
 python3 "$HERE/apply-fm-budget-gate.py"
 python3 "$HERE/apply-native-fm-state-gate.py"
+python3 "$HERE/apply-fm-channels-main-sram.py"
 if [ "${K6_FONT_SUBSET:-0}" = 1 ]; then python3 "$HERE/apply-font-subset.py"; fi
 python3 "$HERE/apply-live-serial.py"
 python3 "$HERE/apply-pa-bias-down-guard.py"

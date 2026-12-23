@@ -180,6 +180,7 @@ replay SigMF/NumPy IQ, or connect a receive-only SoapySDR source. See the
 | Find out about | Documentation |
 | --- | --- |
 | Installation and recovery | [First radio](docs/manual/install.md) · [Recovery](docs/manual/recovery.md) |
+| Talking on SSB (experimental) | [User guide](docs/manual/ssb.md) |
 | Modules and the local store | [Catalog](docs/module-store.md) |
 | Firmware customization | [Feature packs](docs/k6-feature-packs.md) |
 | Native module development | [Module API](docs/k6-modules.md) |

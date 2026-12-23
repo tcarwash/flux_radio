@@ -27,7 +27,8 @@
         "txdog",
         "spilib",
         "hw_pwm_led",
-        "native_inbox"
+        "native_inbox",
+        "ssb_tx"
       ]
     },
     "k6-fd6818": {
@@ -52,7 +53,8 @@
       "capabilities": [
         "txdog",
         "spilib",
-        "native_inbox"
+        "native_inbox",
+        "ssb_tx"
       ]
     },
     "uv21-generic": {

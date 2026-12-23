@@ -9,7 +9,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from k6_feature_packs import DEFAULT, resolve, THEMES, DEFAULT_THEME, validate_theme, TX_PROFILES, DEFAULT_TX_PROFILE, validate_tx_profile
+from k6_feature_packs import DEFAULT, for_target, resolve, THEMES, DEFAULT_THEME, validate_theme, TX_PROFILES, DEFAULT_TX_PROFILE, validate_tx_profile
+
+
+def pack_chip(name):
+    """Target ID or alias -> the chip name a pack lockfile carries"""
+    from k6_targets import resolve_target
+    return resolve_target(name)[0].removeprefix('k6-')
 
 
 def command(argv):
@@ -56,6 +62,7 @@ def command(argv):
         pack.add_argument('pack', type=lambda value: Path(value).expanduser().resolve())
         pack.add_argument('--port', required=True)
         pack.add_argument('--key-file', type=Path)
+        pack.add_argument('--target', help='k6-fd6818 to use a pack for the original FD6818 (0x4819); checked against the pack, not the radio')
         confirm = pack.add_mutually_exclusive_group(required=True)
         confirm.add_argument('--yes', action='store_true', help='authorize this radio write')
         if verb != 'install-pack':
@@ -88,6 +95,8 @@ def command(argv):
         except (KeyError, ValueError) as exc:
             p.error(str(exc))
         resolved = resolve(json.loads(args.spec.read_text()), args.packs, args.theme, args.tx_profile)
+        if tid == 'k6-fd6818':
+            resolved = for_target(resolved, 'fd6818')
         resolved['hardware_target'] = tid
         print(json.dumps(resolved, indent=2))
         return 0
@@ -99,7 +108,7 @@ def command(argv):
                   'preview' if args.preview else 'install')
         try:
             provision_pack(args.pack, json.loads(DEFAULT.read_text()), args.port, args.key_file,
-                           action=action, mode='update' if getattr(args, 'already_update', False) else 'cable', **({'recovery':args.recover} if getattr(args,'recover',None) else {}))
+                           action=action, mode='update' if getattr(args, 'already_update', False) else 'cable', **({'recovery':args.recover} if getattr(args,'recover',None) else {}), **({'target': pack_chip(args.target)} if args.target else {}))
         except (InstallError, ValueError, OSError) as exc:
             p.error(str(exc))
         return 0
@@ -109,6 +118,7 @@ def command(argv):
         cmd = ['k6_pack_build.py', *args.packs, '--tx-profile', args.tx_profile, '--theme', args.theme]
         if args.iq is not None: cmd += ['--iq' if args.iq else '--no-iq']
         if args.no_inbox: cmd += ['--no-inbox']
+        if args.target: cmd += ['--target', args.target]
         if args.theme_name: cmd += ['--theme-name', args.theme_name]
         if args.output: cmd += ['--output', str(args.output.expanduser().resolve())]
         if args.spec: cmd += ['--spec', str(args.spec.expanduser().resolve())]

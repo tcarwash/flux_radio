@@ -29,14 +29,22 @@ for entry in "$HERE"/*; do
     *) ln -s "$entry" "$STAGE/firmware/k6-aura/$name" ;;
   esac
 done
-if [ ! -d "$WORK_REAL/.git" ]; then
-  rm -rf "$WORK_REAL"
-fi
-ln -s "$WORK_REAL" "$STAGE/firmware/k6-aura/build/aura-fd6818b-port"
 
 if [ -d "$HERE/build/aura-fd6818b-port/.git" ] && [ -z "${AURA_REPO:-}" ]; then
   export AURA_REPO="$HERE/build/aura-fd6818b-port"
 fi
+
+# Make WORK_REAL a real checkout before linking it into STAGE: git does not clone through a
+# symlink whose target does not exist yet.
+if [ ! -d "$WORK_REAL/.git" ]; then
+  rm -rf "$WORK_REAL"
+  mkdir -p "$(dirname "$WORK_REAL")"
+  REPO=${AURA_REPO:-https://github.com/sophiel-meow/bf-k61-firmware-aura}
+  REV=${AURA_FD6818B_REV:-c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac}
+  git clone -q "$REPO" "$WORK_REAL"
+  git -C "$WORK_REAL" checkout -q --detach "$REV"
+fi
+ln -s "$WORK_REAL" "$STAGE/firmware/k6-aura/build/aura-fd6818b-port"
 
 export K6_AURA_FEATURES="${K6_AURA_FEATURES:-blowfang-host,lean,spilib,txdog-quiet}"
 export K6_AURA_WORK="$STAGE/firmware/k6-aura/build/aura-fd6818b-port"

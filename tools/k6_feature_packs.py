@@ -228,6 +228,15 @@ def resolve(spec, selected, theme=DEFAULT_THEME, tx_profile=DEFAULT_TX_PROFILE):
             'module_install': 'explicit post-flash action; no automatic radio writes'}
 
 
+def for_target(plan, target):
+    """The plan for the other K6 chip: 'fd6818' (0x4819) has its own radio driver and target name."""
+    if target == plan['target']:
+        return plan
+    if target != 'fd6818':
+        raise ValueError(f'no K6 firmware build for {target}')
+    return {**plan, 'target': target, 'cargo_features': [f for f in plan['cargo_features'] if f != 'fd6818b']}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('packs', nargs='+', help='e.g. scan data')
