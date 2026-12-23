@@ -71,6 +71,11 @@ typedef struct {
 
 static const uint8_t regs[] = {0x3f, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x70, 0x72, 0x18, 0x7d, 0x50, 0x34, 0x33};
 static const uint16_t vals[] = {0x8000, 0x00e1, 0x0008, 0xffff, 0xffff, 0x5625, 0x4100, 0x0080, 0x3065};
+/* The phase trick rides on an FSK packet of ones: at this bit rate its 66 bytes outlast the 30 s
+ * over. When it ran out after about 5 s, the carrier jumped 5 kHz down. */
+#ifndef SL_FSK_BAUD
+#define SL_FSK_BAUD 0x0080u
+#endif
 #define FSK_REGS 9u
 #define REGS 14u
 
@@ -246,7 +251,7 @@ int k6_main(const k6_api_t *a) {
   for (i = 0; i < 33; i++)
     if (cmd(a, 0x5f, 0xffff)) goto out;
   /* Hold the FSK modulator on its "one" side: see ssb_polar_paon.h. */
-  if (cmd(a, 0x59, 0x0808) || hold(a, 100000) || wr(a, 0x72, 0x0400) || wr(a, 0x70, 0x0080)) goto out;
+  if (cmd(a, 0x59, 0x0808) || hold(a, 100000) || wr(a, 0x72, SL_FSK_BAUD) || wr(a, 0x70, 0x0080)) goto out;
   if (hold(a, 200000)) goto out;            /* the mic's bias settles */
   if (a->fd_write(0x36, REST) || hold(a, 60000)) { r = -10; goto out; }
   if (clocks_on(v)) { r = -6; goto out; }
