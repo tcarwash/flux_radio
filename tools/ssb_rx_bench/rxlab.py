@@ -2,10 +2,12 @@
 
   rxlab.py AIOC CAL OUT tap [--hz HZ] [--define D ...]     the IF tap, two readers (ssb_rx_tap.c)
   rxlab.py AIOC CAL OUT audio STEPS.json                   the radio's own audio, step by step
+  rxlab.py AIOC CAL OUT live STEPS.json [--define D ...]   the software receiver, recorded (ssb_rx_live.c)
 
 AIOC is the cable's USB serial number, CAL the start of the calibration sector's SHA-256 (the right
 radio), OUT a new folder. STEPS.json: {"mode": "USB", "wide": false, "regs": ["2b", ...],
 "steps": [{"name": .., "ms": 2000, "hz": 446000000, "set": {"2b": "0100"}}, ...]}
+For live: {"steps": [{"name": .., "ms": 2000, "hz": 446000000, "lsb": 0}, ...]}
 --lo HZ parks an RTL-SDR so that its local oscillator, which leaks a weak carrier, sits near HZ.
 SPDX-License-Identifier: MIT"""
 import argparse
@@ -84,13 +86,23 @@ def audio(link, serials, a, out, port):
     st = ",".join("{%d,%du,%d,{%s}}" % (s["ms"], s.get("hz", 0), len(s.get("set", {})),
                   ",".join(f"0x{r},0x{v}" for r, v in s.get("set", {}).items()) or "0") for s in p["steps"])
     total = sum(s["ms"] for s in p["steps"]) / 1000
+    record(link, serials, p, out, port, "ssb_rx_regs.c",
+           ["RR_REGS=" + ",".join("0x" + r for r in p["regs"]), "RR_STEPS=" + st], total)
+
+
+def live(link, serials, a, out, port):
+    p = json.loads(Path(a.steps).read_text())
+    st = ",".join("{%du,%d,%d}" % (s["hz"], s.get("lsb", 0), s["ms"]) for s in p["steps"])
+    record(link, serials, p, out, port, "ssb_rx_live.c", ["SRX_STEPS=" + st] + a.define, sum(s["ms"] for s in p["steps"]) / 1000)
+
+
+def record(link, serials, p, out, port, src, defines, total):
     says, t0 = [], time.time()
     rec = subprocess.Popen(["arecord", "-q", "-D", f"plughw:{card(port)},0", "-f", "S16_LE", "-c", "1", "-r", "48000",
                             "-d", str(int(total * 1.1 + 8)), str(out / "audio.wav")])
     time.sleep(.5)
     try:
-        res = run(link, serials, "ssb_rx_regs.c", ["RR_REGS=" + ",".join("0x" + r for r in p["regs"]), "RR_STEPS=" + st],
-                  total * 1.2 + 20, lambda t: says.append((time.time() - t0, str(t))))
+        res = run(link, serials, src, defines, total * 1.2 + 20, lambda t: says.append((time.time() - t0, str(t))))
     finally:
         time.sleep(.5)
         rec.terminate()
@@ -101,7 +113,7 @@ def audio(link, serials, a, out, port):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("aioc"), ap.add_argument("cal"), ap.add_argument("out"), ap.add_argument("what", choices=["tap", "audio"])
+    ap.add_argument("aioc"), ap.add_argument("cal"), ap.add_argument("out"), ap.add_argument("what", choices=["tap", "audio", "live"])
     ap.add_argument("steps", nargs="?")
     ap.add_argument("--hz", type=int, default=446000000)
     ap.add_argument("--lo", type=int)
@@ -123,6 +135,8 @@ def main():
         try:
             if a.what == "tap":
                 tap(link, serials, a, out)
+            elif a.what == "live":
+                live(link, serials, a, out, port)
             else:
                 audio(link, serials, a, out, port)
         finally:

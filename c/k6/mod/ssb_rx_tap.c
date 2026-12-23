@@ -1,6 +1,7 @@
 /* The receive IF (GP0 code 13, 4.25 kHz here, PB1) captured two ways on the same radio, at stepped gains:
  *   g  a comparator gates TIM3 (ssb_live_gate.h), read every RT_STEP clocks on the exact clock
  *   r  the same count stored raw every RT_RAW clocks or so (for trying filters on the PC)
+ *   (RT_SETS tries comparator thresholds and bits with "g" alone)
  *   d  DMA channel 1 reads the pin flat out, RT_N reads summed (as gp0cap does)
  * Prints "c <how> <gain> <clocks or kS/s> r=<rssi>" and base64 int16 samples. Receive only: it never
  * keys, and it puts back every register. RT_HZ is the frequency. SPDX-License-Identifier: MIT */
@@ -21,6 +22,11 @@
 #endif
 #ifndef RT_GAINS
 #define RT_GAINS {0, 0x03ff, 0x03be, 0x033e}   /* 0: the AGC; else fixed (REG_7E bit 15) with this REG_13 */
+#endif
+#ifdef RT_WHOLE
+#define RT_KIND 'w'          /* RT_SETS with whole() */
+#else
+#define RT_KIND 'g'
 #endif
 #define RT_N 64u
 #define RING 1024u
@@ -43,11 +49,12 @@ static __attribute__((noinline)) uint16_t at_clock(uint32_t at) {
   return (uint16_t)r;
 }
 
-static int gated(int16_t *out, uint32_t n) {
+static int gated(int16_t *out, uint32_t n, uint32_t dac, uint32_t bits) {
   gate_saved_t s;
   uint32_t i, at, m;
   uint16_t was, now;
   if (gate_start(&s)) return -7;
+  GT(GT_COMP + 8) = dac, GT(GT_COMP) |= bits;
   for (i = 0; i < 20000; i++) __asm volatile("nop");
   __asm volatile("mrs %0, primask\n cpsid i" : "=l"(m));
   at = GT(GT_TIME + 0x24) + 200u;
@@ -83,6 +90,30 @@ static int raw(uint16_t *out, uint32_t n, uint32_t *clocks) {
   __asm volatile("msr primask, %0" :: "l"(m));
   gate_stop(&s);
   *clocks = (uint16_t)(t1 - t0);               /* of n readings, modulo 65536 */
+  return 0;
+}
+
+/* Pairs {TIM3, TIM15}, each taken while the stream is low (two readings agree), so TIM3 then holds whole runs
+ * of ones only: a whole number of bits, 96 / 6.5 clocks each. At least RT_STEP clocks apart. */
+static int whole(uint16_t *out, uint32_t n, uint32_t dac) {
+  gate_saved_t s;
+  uint32_t m, i, a = GT_CNTR + 0x24, t = GT_TIME + 0x24;
+  uint16_t due;
+  if (gate_start(&s)) return -7;
+  GT(GT_COMP + 8) = dac;
+  for (i = 0; i < 20000; i++) __asm volatile("nop");
+  __asm volatile("mrs %0, primask\n cpsid i" : "=l"(m));
+  due = (uint16_t)(GT(t) + 200u);
+  for (i = 0; i + 1u < n; i += 2) {
+    uint32_t x, y, z;
+    while ((int16_t)(due - (uint16_t)GT(t)) > 0) {}
+    __asm volatile("1: ldr %0, [%3]\n ldr %1, [%3]\n cmp %0, %1\n bne 1b\n ldr %2, [%4]\n"
+                   : "=&l"(x), "=&l"(y), "=&l"(z) : "l"(a), "l"(t) : "cc");
+    out[i] = (uint16_t)y, out[i + 1] = (uint16_t)z;
+    due = (uint16_t)(due + RT_STEP);
+  }
+  __asm volatile("msr primask, %0" :: "l"(m));
+  gate_stop(&s);
   return 0;
 }
 
@@ -155,6 +186,26 @@ int k6_main(const k6_api_t *a) {
   a->tune(RT_HZ, 0);
   a->fd_write(0x34, (uint16_t)((s[3] & ~15u) | RT_GP0));
   if (a->fd_write(0x33, s[4] & ~0x0100u)) { r = -5; goto out; }
+#ifdef RT_SETS
+  static const uint16_t sets[][2] = {RT_SETS};      /* {threshold, extra comparator bits}: "g" only, tagged with both */
+  a->fd_write(0x7e, (uint16_t)((s[1] & 0x0fffu) | 0xb000u)), a->fd_write(0x13, gains[0]);
+  a->delay_us(60000);
+  for (g = 0; g < RT_CAPS * (sizeof sets / sizeof sets[0]); g++) {
+    const uint16_t *q = sets[g / RT_CAPS];
+    if (a->key_down()) { r = -3; goto out; }
+#ifdef RT_WHOLE
+    r = whole((uint16_t *)out, n, q[0]);
+#else
+    r = gated(out, n, q[0], q[1]);
+#endif
+    if (r) goto out;
+    p = line, *p++ = 'c', *p++ = ' ', *p++ = RT_KIND, *p++ = ' ', p = hex(p, q[1], 4), p = hex(p, q[0], 2), *p++ = ' ';
+    p = hex(p, RT_STEP, 8), *p++ = ' ', p = hex(p, n, 4), *p++ = ' ', p = hex(p, a->fd_read(0x67) & 0x1ffu, 3);
+    *p = 0, a->say(line);
+    dump(a, (const uint8_t *)out, 2 * n);
+  }
+  goto out;
+#endif
   for (g = 0; g < sizeof gains / sizeof gains[0]; g++) {
     if (gains[g]) {
       a->fd_write(0x7e, (uint16_t)((s[1] & 0x0fffu) | 0xb000u));
@@ -168,7 +219,7 @@ int k6_main(const k6_api_t *a) {
       if (a->key_down()) { r = -3; goto out; }
       clocks = RT_STEP;
       const uint32_t kind = how % 3u;
-      r = kind == 2u ? by_dma(mem, out, n, &clocks) : kind ? raw((uint16_t *)out, n, &clocks) : gated(out, n);
+      r = kind == 2u ? by_dma(mem, out, n, &clocks) : kind ? raw((uint16_t *)out, n, &clocks) : gated(out, n, GT_DAC, 0);
       if (r) goto out;
       p = line, *p++ = 'c', *p++ = ' ', *p++ = "grd"[kind], *p++ = ' ';
       p = hex(p, gains[g], 4), *p++ = ' ', p = hex(p, clocks, 8), *p++ = ' ', p = hex(p, n, 4), *p++ = ' ', p = hex(p, rssi, 3);
