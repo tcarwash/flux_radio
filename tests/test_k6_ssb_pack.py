@@ -128,7 +128,7 @@ unsafe extern "C" fn mod_tx_off() {
 def test_firmware_checks_the_band_lock_before_keying(b_chip):
     s = overlay()['pager'](PAGER, b_chip)
     key = s[s.index('fn mod_tx_on('):s.index('fn mod_tx_off(')]
-    check = key.index('if quiet && (app.settings.tx_forbid || !BandLock::from_u8(app.settings.band_lock)')
+    check = key.index('if app.settings.tx_forbid || !lock.allows(hz - 3000) || !lock.allows(hz + 3000)')
     assert check < key.index('disarm(app, syst)') < key.index('enter_tx(syst)')
     assert 'if (v >> 8) as u8 > cap' in s                             # never above factory Low
     assert ('144_000_000..=148_000_000' in s) == b_chip               # no 2 m PA curve for the 0x4819

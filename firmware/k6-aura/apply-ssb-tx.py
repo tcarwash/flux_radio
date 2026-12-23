@@ -69,6 +69,15 @@ pub(super) fn ssb_ptt(app: &mut App) -> bool {
 const MOD_GPIO: u8 = 0x33;'''
 
 
+# SSB is as wide as 3 kHz to a side of the dial (SL_EDGE in ssb_usb.c)
+LOCK = '''    if quiet {
+        let lock = BandLock::from_u8(app.settings.band_lock).tx_ranges();
+        if app.settings.tx_forbid || !lock.allows(hz - 3000) || !lock.allows(hz + 3000) {
+            return -1;
+        }
+    }
+'''
+
 # The module has no 2 m PA curve for the FD6818 yet, so 2 m is refused there.
 RANGE_2M = ' || (144_000_000..=148_000_000).contains(&hz)'
 
@@ -100,8 +109,7 @@ def pager(s, b_chip):
              '    let quiet = max_ms & 0x8000_0000 != 0;\n    let ms = (max_ms & 0x7fff_ffff).clamp(1, MOD_TX_MAX_MS);\n')
     lock = '    disarm(app, syst);\n'
     k = s.index(lock, s.index('unsafe extern "C" fn mod_tx_on(max_ms: u32)'))
-    s = s[:k] + ('    if quiet && (app.settings.tx_forbid || !BandLock::from_u8(app.settings.band_lock).tx_ranges().allows(hz)) {\n'
-                 '        return -1;\n    }\n') + s[k:]
+    s = s[:k] + LOCK + s[k:]
     key = '    let ok = app.radio.enter_tx(syst);\n'
     k = s.index(key, s.index('unsafe extern "C" fn mod_tx_on(max_ms: u32)'))
     s = s[:k] + '    app.radio.fd6818.ssb_quiet(quiet);\n' + key + '    app.radio.fd6818.ssb_quiet(false);\n' + s[k + len(key):]
