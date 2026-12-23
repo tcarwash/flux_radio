@@ -57,7 +57,7 @@ static void sr_init(sr_t *s, int32_t if_hz, int lsb) {
     int32_t b2 = (b >> 12) * 32758 / 8 + (((b & 4095) * 32758) >> 15) + ((a >> 12) * 804 / 8 + (((a & 4095) * 804) >> 15));
     a = a2, b = b2;
   }
-  s->gain = 256u << 4;
+  s->gain = 256u;
   sr_tune(s, if_hz, lsb);
 }
 
@@ -148,6 +148,9 @@ static inline int sb_take(sb_t *b, uint16_t a, uint16_t t, int32_t *x) {
   b->a = a, b->t = t;
   if (off) return 0;               /* the reader was held up: k would overflow and spoil the bias for good */
   b->bias += r >> 6;
+  /* The rounding only knows the bias to a whole one: a strong signal could walk it to the next, and so on for good. */
+  if (b->bias > SB_BIAS * 256 + SB_BIT / 2) b->bias = SB_BIAS * 256 + SB_BIT / 2;
+  if (b->bias < SB_BIAS * 256 - SB_BIT / 2) b->bias = SB_BIAS * 256 - SB_BIT / 2;
   if (r > 1300 || r < -1300) b->doubt++;
   b->sum += (uint32_t)(((k * SB_BIT) >> 4) - 8 * dt);
   b->acc += b->sum;

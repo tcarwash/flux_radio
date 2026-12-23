@@ -9,7 +9,7 @@
  * without the module screen any key leaves. The VFO itself does not move.
  *
  * SRX_STEPS is a list of {hz, lsb, ms}: hz 0 is the VFO's frequency, ms 0 is until a key. After each step it says
- *   s <step> <RF gain step> <sum of audio before the gain control> <samples> <gain> <doubtful readings> <late readings, worst in clocks>
+ *   s <reader's bias, step, RF gain step> <sum of audio before the gain control> <samples> <gain> <doubtful readings> <unfinished samples; the latest reading, in clocks>
  * Returns 0, -2 no memory, -4 not receiving or another chip, -5 refused, -7 a timer is in use.
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 2
@@ -37,7 +37,10 @@ K6_MODULE_NAME("SSB RX");
 #define SRX_IF 4250            /* the dial frequency in the IF, with REG_3D 0x2AAB and the narrow filter */
 #endif
 #define READ_EVERY 500u        /* clocks: four readings in a 48 kHz sample */
-#define WORK_LONGEST 330       /* a part of sr_work(), clocks, with room to spare */
+#ifndef WORK_LONGEST
+#define WORK_LONGEST 200       /* start a part of sr_work() with this many clocks left. One has to fit after every reading,
+                                * or the filters never finish; a reading that is a little late does no harm (its time is read too) */
+#endif
 #define SPK (1u << 2)
 #define TIM1 0x40012C00u
 #define PWM_TOP 2000u
@@ -83,11 +86,13 @@ static void pwm_stop(const pwm_saved_t *s) {
   GT(0x40021018u) = s->apb2;
 }
 
-/* TIM3 and TIM15 at a moment when the stream is low */
+/* TIM3 and TIM15 at a moment when the stream is low. A signal too strong for the converter holds it high for long,
+ * so give up after a dozen tries: waiting for ever here, with interrupts off, froze the radio. */
 static inline void read_low(uint32_t *a, uint32_t *t) {
-  uint32_t m, y;
-  __asm volatile("mrs %0, primask\n cpsid i\n1: ldr %1, [%4]\n ldr %2, [%4]\n cmp %1, %2\n bne 1b\n ldr %3, [%5]\n msr primask, %0"
-                 : "=&l"(m), "=&l"(y), "=&l"(*a), "=&l"(*t) : "l"(GT_CNTR + 0x24), "l"(GT_TIME + 0x24) : "cc", "memory");
+  uint32_t m, y, left = 12;
+  __asm volatile("mrs %0, primask\n cpsid i\n1: ldr %1, [%5]\n ldr %2, [%5]\n subs %4, #1\n beq 2f\n cmp %1, %2\n bne 1b\n"
+                 "2: ldr %3, [%6]\n msr primask, %0"
+                 : "=&l"(m), "=&l"(y), "=&l"(*a), "=&l"(*t), "+&l"(left) : "l"(GT_CNTR + 0x24), "l"(GT_TIME + 0x24) : "cc", "memory");
 }
 
 static int tune(const k6_api_t *k, live_t *v) {
@@ -156,6 +161,22 @@ static void front_end(const k6_api_t *k, live_t *v) {
   v->peak = 0;
 }
 
+static void report(const k6_api_t *k, live_t *v, uint32_t j) {
+  char line[61], *p = line;
+  uint32_t said[6], n;
+  said[0] = (uint32_t)v->sb.bias << 16 | j << 4 | v->gain, said[1] = v->sr.power, said[2] = v->sr.count, said[3] = v->sr.gain;
+  said[4] = v->sb.doubt, said[5] = v->late << 16 | v->worst;
+#ifdef SRX_TALK                   /* what makes the sound: port B out (PB2) */
+  said[2] = GT(0x48000414u), said[4] = v->late << 16 | v->worst;
+#endif
+  *p++ = 's';
+  for (n = 0; n < 48u; n++) {
+    if (!(n & 7u)) *p++ = ' ';
+    *p++ = "0123456789abcdef"[said[n >> 3] >> (28u - 4u * (n & 7u)) & 15u];
+  }
+  *p = 0, k->say(line);
+}
+
 /* Receive for ms (0: until a key). 0, or 1 for a key. */
 static int listen(const k6_api_t *k, live_t *v, uint32_t ms) {
   uint32_t a, t, n = 0, end = ms * 48u, six = 0, held = 0;
@@ -165,7 +186,7 @@ static int listen(const k6_api_t *k, live_t *v, uint32_t ms) {
   while (!end || n < end) {
     int32_t left = (int16_t)(due - (uint16_t)GT(GT_TIME + 0x24));
     if (left > WORK_LONGEST) { sr_work(&v->sr); continue; }
-    if (left < 0) { v->late++; if ((uint32_t)-left > v->worst) v->worst = (uint32_t)-left; }
+    if (left < 0) { if ((uint32_t)-left > v->worst) v->worst = (uint32_t)-left; }
     while ((int16_t)(due - (uint16_t)GT(GT_TIME + 0x24)) > 0) {}
     read_low(&a, &t);
     due = (uint16_t)(due + READ_EVERY);
@@ -177,6 +198,7 @@ static int listen(const k6_api_t *k, live_t *v, uint32_t ms) {
     if (++six == 6u) {
       six = 0;
       slope = ((v->sr.out * 230 - from) * 171) >> 10;   /* 32767 is 920 of the carrier's 1000; 171 / 1024 is a sixth */
+      if (v->sr.turn < SR_TURNS) v->late++;     /* the filters did not finish: broken sound */
       sr_round(&v->sr);
     }
     n++;
@@ -189,12 +211,18 @@ static int listen(const k6_api_t *k, live_t *v, uint32_t ms) {
 #endif
       front_end(k, v);
     }
+#ifdef SRX_TALK                   /* bench: a report every 1.4 s, which costs a click */
+    if ((n & 0xffffu) == 300u) report(k, v, (uint32_t)v->peak >> 4);
+#endif
     if ((n & 1023u) == 612u) {
       int moved = 0;
       if (held) {                               /* a key is or was down: read which, and see it let go */
         held--;
         if (key(k, v, &moved)) return 1;
-      } else if ((n & 0xffffu) == 612u) k->ms();   /* the firmware's clock needs it every 6 s; it can take 0.1 ms */
+      } else if ((n & 0xffffu) == 612u) {       /* every 1.4 s: the firmware's clock needs it, and a key from the cable leaves */
+        k->ms();
+        if (k->level >= 4 && k->key_poll() > 1) return 1;
+      }
       if (moved) {
         due = (uint16_t)(GT(GT_TIME + 0x24) + 600u), six = 0, from = slope = 0;
         sr_round(&v->sr);
@@ -214,8 +242,6 @@ int k6_main(const k6_api_t *k) {
   live_t *v = k->scratch(&bytes);
   gate_saved_t gate;
   pwm_saved_t pwm;
-  char line[61], *p;
-  uint32_t said[6], n;
   int r = 0;
   if (k->abi != 1 || bytes < sizeof *v) return -2;
   if (k->fd_read(0x30) != 0xbff1u || k->fd_read(0x00) != 0x4829u) return -4;
@@ -229,7 +255,9 @@ int k6_main(const k6_api_t *k) {
 #endif
   v->step = 100u;
   ui_begin(&v->ui, k, "SSB RECEIVE", "");
+#ifndef SRX_TALK                  /* (no room for both) */
   ui_text(&v->ui, 5, "UP DOWN * USB/LSB #ST");
+#endif
   for (j = 0; j < sizeof steps / sizeof steps[0]; j++) {
     v->hz = steps[j].hz ? steps[j].hz : home, v->lsb = steps[j].lsb;
     v->gain = 0;
@@ -242,14 +270,7 @@ int k6_main(const k6_api_t *k) {
     k->delay_us(30000);
     i = (uint32_t)listen(k, v, steps[j].ms);
     GT(TIM1 + 0x40) = PWM_TOP / 2u, GT(UI_GPIOB + 0x18) = UI_ROWS_B, v->asked = 0;
-    said[0] = j << 4 | v->gain, said[1] = v->sr.power, said[2] = v->sr.count, said[3] = v->sr.gain;
-    said[4] = v->sb.doubt, said[5] = v->late << 16 | v->worst;
-    p = line, *p++ = 's';
-    for (n = 0; n < 48u; n++) {
-      if (!(n & 7u)) *p++ = ' ';
-      *p++ = "0123456789abcdef"[said[n >> 3] >> (28u - 4u * (n & 7u)) & 15u];
-    }
-    *p = 0, k->say(line);
+    report(k, v, j);
     if (i) break;
   }
   if (!pwm.amp) GT(0x48000428u) = SPK;
