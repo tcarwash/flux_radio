@@ -133,6 +133,12 @@ unsafe extern "C" fn mod_mode_info(index: u32, out: *mut K6ModeInfo) -> i32 {
                     if k6mode_name_eq(&info.name, nm) {
                         id = 0x0100;
                     }
+                    #[cfg(k6_sotto_mode)]
+                    if id == 0 && k6mode_name_eq(&info.name, b"SOTTO\0\0\0\0\0\0\0") {
+                        id = 0x0102;
+                        nlen = 5;
+                        nm = b"SOTTO\0\0\0\0\0\0\0";
+                    }
                     #[cfg(k6_mode_rftest)]
                     if id == 0 && k6mode_name_eq(&info.name, b"SOTTO RFTEST") {
                         id = 0x0101;
@@ -168,6 +174,31 @@ unsafe extern "C" fn mod_mode_info(index: u32, out: *mut K6ModeInfo) -> i32 {
         }
         0
     }
+}
+
+/// Look up the highest installed, registry-validated library slot for a mode_id.
+/// Reuses the same flags/level/name validation as mod_mode_info (API 26).
+#[cfg(k6_mode_registry)]
+pub(super) fn registered_mode_slot(app: &mut App, want_id: u16) -> Option<u8> {
+    unsafe { CB_NOR = &mut app.storage.norflash as *mut _; }
+    let max_lvl: u32 = if cfg!(k6_packet_mailbox) { 27 } else { 26 };
+    let mut slot = KL_SLOTS as i32 - 1;
+    while slot >= 0 {
+        let mut info = ffi::KlInfo::default();
+        if unsafe { ffi::kl_info(slot, &LIB_FL, &mut info) } == 0
+            && info.flags == 1
+            && info.level > 0
+            && (info.level as u32) <= max_lvl
+        {
+            let matched = (want_id == 0x0100 && k6mode_name_eq(&info.name, b"SOTTO TEST\0\0"))
+                || (cfg!(k6_sotto_mode) && want_id == 0x0102 && k6mode_name_eq(&info.name, b"SOTTO\0\0\0\0\0\0\0"));
+            if matched {
+                return Some(slot as u8);
+            }
+        }
+        slot -= 1;
+    }
+    None
 }
 
 '''

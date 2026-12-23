@@ -79,13 +79,13 @@ def test_overlay_applies_cleanly_with_ssb_tx_and_is_idempotent(tmp_path, monkeyp
     assert 'Modulation::Sotto => "SOTTO",' in (src / 'ui/spectrum.rs').read_text()
 
     side = (src / 'app/side_ops.rs').read_text()
-    assert 'super::pager::sotto_slot(app).is_some()' in side
+    assert 'super::pager::registered_mode_slot(app, 0x0102).is_some()' in side
     assert 'Modulation::Sotto => Modulation::Fm,' in side
 
     pager = (src / 'app/pager.rs').read_text()
-    assert 'pub(super) fn sotto_slot(app: &mut App) -> Option<u8>' in pager
-    assert 'info.name == *b"SOTTO\\0\\0\\0\\0\\0\\0\\0"' in pager
+    assert 'registered_mode_slot(app, 0x0102) == Some(slot)' in pager
     assert 'crate::device::radio::Modulation::Sotto' in pager
+    assert 'fn sotto_slot(' not in pager
 
     tx = (src / 'app/tx.rs').read_text()
     assert 'crate::device::radio::Modulation::Usb' in tx

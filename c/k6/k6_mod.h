@@ -120,6 +120,7 @@ extern "C" {
 #define K6_MODE_VOICE 0x04u
 #define K6_MODE_SOTTO_TEST 0x0100u
 #define K6_MODE_SOTTO_RFTEST 0x0101u
+#define K6_MODE_SOTTO 0x0102u
 /* Non-APRS packet-capable providers (outside native APRS and Sotto voice). */
 #define K6_MODE_LOOPBACK_EMU 0x0200u
 #define K6_MODE_FSK_1200 0x0201u

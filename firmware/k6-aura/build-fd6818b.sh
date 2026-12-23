@@ -957,6 +957,7 @@ if [ -n "$PACK_CFG" ]; then
   python3 "$HERE/apply-ssb-tx.py" "$WORK"
   python3 "$HERE/apply-ssb-rx.py" "$WORK"
   python3 "$HERE/apply-sotto-mode.py" "$WORK"
+  if [ "${K6_SOTTO_MODE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_mode"; fi
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")

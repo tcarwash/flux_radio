@@ -5,8 +5,9 @@ Follows the same pattern as apply-ssb-tx.py / apply-ssb-rx.py:
   * Adds Modulation::Sotto at the end of enum Modulation (raw value 5, preserving 0..4 for FM/AM/USB/CW/CWF).
   * Uses the FM RF path for demodulation/AFC while in Sotto mode (4800-baud FSK over FM).
   * Shows "SOTTO" in the standby/VFO and spectrum headers.
-  * Steps Cwf -> Sotto -> Fm in MODE cycling ONLY when a module named "SOTTO" is installed in the
-    packed library; otherwise stays Cwf -> Fm.
+  * Steps Cwf -> Sotto -> Fm in MODE cycling ONLY when the API 26 mode registry validates an
+    installed SOTTO provider (mode_id 0x0102 via pager::registered_mode_slot); otherwise stays
+    Cwf -> Fm.
   * Routes PTT in Sotto mode through the same band-lock, TX-forbid, power, and watchdog/TOT checks
     as USB (returning TX PROHIBITED instead of falling back to FM when absent or disallowed).
 
@@ -80,7 +81,7 @@ def side_ops(s):
         s,
         '        Modulation::Cwf => Modulation::Fm,\n',
         '        Modulation::Cwf => {\n'
-        '            if super::pager::sotto_slot(app).is_some() {\n'
+        '            if super::pager::registered_mode_slot(app, 0x0102).is_some() {\n'
         '                Modulation::Sotto\n'
         '            } else {\n'
         '                Modulation::Fm\n'
@@ -91,24 +92,8 @@ def side_ops(s):
 
 
 def pager(s):
-    helper = (
-        '/// Find the highest-slot installed module named "SOTTO".\n'
-        'pub(super) fn sotto_slot(app: &mut App) -> Option<u8> {\n'
-        '    unsafe { CB_NOR = &mut app.storage.norflash as *mut _; }\n'
-        '    for slot in (0..KL_SLOTS as u8).rev() {\n'
-        '        let mut info = ffi::KlInfo::default();\n'
-        '        if unsafe { ffi::kl_info(slot as i32, &LIB_FL, &mut info) } == 0\n'
-        '            && info.name == *b"SOTTO\\0\\0\\0\\0\\0\\0\\0"\n'
-        '        {\n'
-        '            return Some(slot);\n'
-        '        }\n'
-        '    }\n'
-        '    None\n'
-        '}\n\n'
-    )
     if 'pub(super) fn ssb_ptt(' in s:
-        # When K6_SSB_TX=1 is also applied, reuse ssb_ptt() with mode-based module dispatch.
-        s = once(s, 'pub(super) fn ssb_ptt(', helper + 'pub(super) fn ssb_ptt(')
+        # When K6_SSB_TX=1 is also applied, reuse ssb_ptt() with registry-validated dispatch.
         s = once(
             s,
             '            && info.level == 7\n            && info.name == *b"SSB USB\\0\\0\\0\\0\\0"\n',
@@ -116,10 +101,8 @@ def pager(s):
             '                && info.level == 7\n'
             '                && info.name == *b"SSB USB\\0\\0\\0\\0\\0")\n'
             '                || (app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Sotto\n'
-            '                    && info.name == *b"SOTTO\\0\\0\\0\\0\\0\\0\\0"))\n',
+            '                    && registered_mode_slot(app, 0x0102) == Some(slot)))\n',
         )
-    else:
-        s = once(s, 'const MOD_GPIO: u8 = 0x33;', helper + 'const MOD_GPIO: u8 = 0x33;')
     return s
 
 
