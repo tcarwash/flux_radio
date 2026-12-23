@@ -137,7 +137,7 @@ typedef struct {
   uint32_t n, doubt;               /* readings; those near the middle of two whole bits */
 } sb_t;
 #ifndef SB_BIAS
-#define SB_BIAS 5                  /* bench K6: 4.5 clocks in 480, comparator threshold 112 */
+#define SB_BIAS 5
 #endif
 
 /* a (TIM3) and t (TIM15), read with the stream low. 1 when that makes a sample for sr_in(), in *x */

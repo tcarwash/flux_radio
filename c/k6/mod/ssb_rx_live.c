@@ -11,6 +11,10 @@
  * SPDX-License-Identifier: MIT */
 #define K6_MODULE_LEVEL 2
 #include "../k6_mod.h"
+#ifndef GT_DAC
+#define GT_DAC 92u             /* the comparator threshold with the fewest doubtful readings on the bench K6 (84 to 118 tried) */
+#endif
+#define SB_BIAS 6
 #include "ssb_live_gate.h"
 #include "ssb_rx_dsp.h"
 K6_MODULE_NAME("SSB RX");
