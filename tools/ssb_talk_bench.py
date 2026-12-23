@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Built-in microphone SSB test (c/k6/mod/ssb_talk.c): dummy load, 446 MHz, cable out while talking.
 
-  ssb_talk_bench.py --port PORT --build ID --tables TABLE.h --out DIR [--press N] [--dry]
+  ssb_talk_bench.py --port PORT --build ID --tables TABLE.h --out DIR [--rehearse N] [--dry]
 
 Loads and starts the module, records with the RTL-SDR, and saves each transmission as
 TAKE_n.cf32. Pull the cable once the radio's screen says so and plug it back in at the end:
-the module then sends its numbers. --press N holds the PTT line from here instead (a UART
-break), as a rehearsal with the cable in.
+the module then sends its numbers. --rehearse N sends N
+bursts by itself, with the cable in.
 """
 import argparse
 import fcntl
@@ -47,15 +47,15 @@ def main():
     p.add_argument('--build', required=True)
     p.add_argument('--tables', required=True)
     p.add_argument('--out', type=Path, required=True)
-    p.add_argument('--gain', type=float, default=22.9)
-    p.add_argument('--press', type=int, default=0)
+    p.add_argument('--gain', type=float, default=19.7)
+    p.add_argument('--rehearse', type=int, default=0)
     p.add_argument('--dry', action='store_true')
     p.add_argument('--define', default='')
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    wait = 20000 if a.press else 120000
-    code, entry = build(f'{ROOT}/c/k6/mod/ssb_talk.c,TABLES={a.tables},TK_WAIT={wait}u'
-                        + (',TK_DRY=1' if a.dry else '') + a.define)
+    wait = 20000 if a.rehearse else 240000
+    code, entry = build(f'{ROOT}/c/k6/mod/ssb_talk.c,TABLES={a.tables},TK_WAIT={wait}u,TK_REPORT={8000 if a.rehearse else 15000}u'
+                        + (',TK_DRY=1' if a.dry else '') + (f',TK_FAKE=1' if a.rehearse else '') + a.define)
     lease = receiver_lease_path('00000001')
     with bench_lock(), serial_lock(a.port, operation='SSB talk test'), lease.open('a+b') as lk:
         fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -74,21 +74,13 @@ def main():
             serials.advance_after(link.serial_watermark())
             link.mutate_library(k6mod.image(code, entry, serials.next(), None, level=7, lib=SLOT))
             blocks, errors, ready, stop, heard = [], [], threading.Event(), threading.Event(), []
-            th = threading.Thread(target=capture, args=(a.gain, blocks, errors, ready, stop, 230.))
+            th = threading.Thread(target=capture, args=(a.gain, blocks, errors, ready, stop, 345.))
             th.start()
             assert ready.wait(8) and not errors, errors
 
-            def press():
-                for _ in range(a.press):
-                    time.sleep(2.5)
-                    port.break_condition = True
-                    time.sleep(4.5)
-                    port.break_condition = False
-            if a.press:
-                threading.Thread(target=press, daemon=True).start()
             print('STARTED: pull the cable, hold PTT, talk at the green light', flush=True)
             try:
-                res = link.run_module(SLOT, timeout=200, allow_higher_api=True, on_report=heard.append)
+                res = link.run_module(SLOT, timeout=330, allow_higher_api=True, on_report=heard.append)
             except Exception as e:                                   # the cable was out: keep the recording
                 res = dict(result=None, error=repr(e))
             finally:

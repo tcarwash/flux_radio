@@ -1,7 +1,7 @@
 /* Built-in microphone test of ssb_live.c, with the cable out. Dummy load only, lab host only.
  *
  * Start it over the cable, then pull the cable from the radio. Hold PTT, talk when the green
- * light comes on: each press is one transmission of SL_SECONDS_X10 at most, and letting go ends it.
+ * light comes on: the press is one transmission of SL_SECONDS_X10 at most, and letting go ends it.
  * After TK_TAKES presses, TK_WAIT ms or any key it repeats its numbers for a minute (or until a key). SPDX-License-Identifier: MIT */
 #define SL_PTT 1
 /* The cable is out while it talks, so the numbers wait at the end of the scratch RAM. */
@@ -18,20 +18,31 @@ static void keep(const k6_api_t *a, const uint32_t *stats) {
   unsigned i;
   for (i = 0; i < 4; i++) k->take[k->n][i] = stats[i];
 }
+/* TK_FAKE: a rehearsal from the cable, as if PTT were pressed. */
+#ifdef TK_FAKE
+#define RELEASED() 0
+#endif
 #define k6_main ssb_live_take
 #include "ssb_live.c"
 #undef k6_main
 #ifndef TK_TAKES
-#define TK_TAKES 3u    /* at most 3: kept_t */
+#define TK_TAKES 1u    /* the lab host allows one transmission per start */
 #endif
 #ifndef TK_WAIT
 #define TK_WAIT 120000u
+#endif
+#ifndef TK_REPORT
+#define TK_REPORT 60000u
 #endif
 /* TK_DRY: everything but the transmission. */
 
 /* PTT held (want 1) or let go (want 0) for ms without a break: 0, or -1 on a key or the time limit. */
 static int ptt_for(const k6_api_t *a, int want, unsigned ms, uint32_t t0) {
   unsigned n = 0;
+#ifdef TK_FAKE
+  a->delay_us(ms * 1000u);
+  return 0;
+#endif
   while (n < ms) {
     if (km_power_switch_off() || a->key_down() || a->ms() - t0 > TK_WAIT) return -1;
     a->delay_us(1000);
@@ -78,7 +89,7 @@ int k6_main(const k6_api_t *a) {
   }
   show(a, "Finished", "Plug the cable in");
   a->delay_us(1000000);
-  for (t0 = a->ms(); a->ms() - t0 < 60000u && !a->key_down() && !km_power_switch_off();) {
+  for (t0 = a->ms(); a->ms() - t0 < TK_REPORT && !a->key_down() && !km_power_switch_off();) {
     unsigned i, j;
     char line[61], *p;
     for (i = 0; i < k->n; i++) {
@@ -89,7 +100,9 @@ int k6_main(const k6_api_t *a) {
     a->delay_us(1000000);
   }
   /* The radio's own PTT would transmit plain FM: never return with it held. */
+#ifndef TK_FAKE
   while (!RELEASED() && !km_power_switch_off()) a->delay_us(1000);
+#endif
   a->delay_us(300000);
   return k->n ? 96 : -7;
 }
