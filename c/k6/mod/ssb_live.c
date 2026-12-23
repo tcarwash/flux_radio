@@ -226,7 +226,7 @@ static __attribute__((noinline)) int talk(const k6_api_t *a, live_t *v, uint32_t
         v->log[i - SL_LOG_AT] = (uint16_t)((((next >> 8) - 0x36u) * 12u + c) * 97u + gain);
       }
 #endif
-      quiet = v->dsp.near < SL_QUIET ? quiet + 1u : 0;
+      quiet = v->dsp.near < SL_HUSH ? quiet + 1u : 0;
 #ifdef SL_SWEEP
       /* Measuring a radio's mic hiss, from the second second on: lowest and highest of the held
        * level, and its mean over about a second. */

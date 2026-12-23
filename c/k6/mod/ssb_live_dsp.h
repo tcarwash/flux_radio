@@ -19,6 +19,10 @@
 #ifndef SL_POLL
 #define SL_POLL(mic) (void)(mic) /* called every few microseconds, to keep the mic's samples on time */
 #endif
+#ifndef SL_DEEPER
+#define SL_DEEPER 0          /* dB: how much quieter a voice still gets full output, for a mic with its hiss suppressed */
+#endif
+#define SL_HUSH (SL_QUIET - 256 * SL_DEEPER)
 #define SL_AT(i) ((i) & (SL_RING - 1))
 
 typedef struct {
@@ -149,7 +153,7 @@ static __attribute__((noinline)) void sl_init(sl_t *s) {
   s->top = (SL_MAP_LO + SL_MAP_N - 1) * 256;
   while (s->top > SL_MAP_LO * 256 && sl_current(s, s->top) > cap * SL_HEAD) s->top -= 64;
 #endif
-  s->peak = SL_PEAK_MIN * 65536;
+  s->peak = (SL_PEAK_MIN - SL_DEEPER) * 65536;
   s->f = SL_REST_APC * 256;
   s->b = SL_BIAS;
   for (i = 0; i < SL_RING; i++) {
@@ -177,7 +181,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   SL_POLL(s->mic);
   /* Gain control: full output follows the voice's peaks up at once and down slowly. */
   s->peak -= SL_RELEASE;
-  if (s->peak < SL_PEAK_MIN * 65536) s->peak = SL_PEAK_MIN * 65536;
+  if (s->peak < (SL_PEAK_MIN - SL_DEEPER) * 65536) s->peak = (SL_PEAK_MIN - SL_DEEPER) * 65536;
   if (level * 256 > s->peak) s->peak = level * 256;
   w = level - (s->peak >> 8) + SL_CLIP;
   if (w > 0) w = 0;
@@ -187,7 +191,7 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
   /* Weak syllables and consonants come up, by SL_COMP / 256 of what they are under the loudest. */
   d = (((s->peak >> 8) - s->near) * SL_COMP) >> 8;
   w += d < SL_BOOST ? d : SL_BOOST;
-  if (s->near < SL_QUIET) w -= 2 * (SL_QUIET - s->near);
+  if (s->near < SL_HUSH) w -= 2 * (SL_HUSH - s->near);
   if (w < -60 * 256) w = -60 * 256;
   s->want[SL_AT(n)] = (int16_t)(w += SL_TRIM + SL_BIAS);
   v = SL_FLOOR;
