@@ -53,11 +53,33 @@ static void show(const k6_api_t *a, const char *s, const char *u) {
   a->lcd_flush();
 }
 
+static int over(const k6_api_t *a) {
+  char code[12];
+  int r;
+  show(a, "Wait for green", "");
+  r = ssb_live_take(a);
+  a->led(0);
+  *hex(code, (uint32_t)r, 8) = 0;
+  /* -7: PTT let go. 96: the 30 s ran out. */
+  a->say(code);
+  return r;
+}
+
 int k6_main(const k6_api_t *a) {
   unsigned down = 0, overs = 0;
   int r;
   char code[12];
   if (a->level < 7) return -3;
+  /* PTT already held: started by PTT in USB mode. One over, then back to the radio. */
+  if (!RELEASED()) {
+    r = over(a);
+    if (r != -7 && r != 96) {
+      show(a, r == -1 ? "Refused or busy" : "Did not send", "");
+      a->delay_us(1000000);
+    }
+    while (!UU_STUCK() && !km_power_switch_off()) a->delay_us(1000);
+    return 96;
+  }
   show(a, "Hold PTT to talk", "Other key: exit");
   while (a->key_down() && !km_power_switch_off()) a->delay_us(1000);
   while (!km_power_switch_off() && !a->key_down()) {
@@ -68,12 +90,8 @@ int k6_main(const k6_api_t *a) {
     down = RELEASED() ? 0 : down + 1;
     if (down < 50u) continue;
     down = 0, overs++;
-    show(a, "Wait for green", "");
-    r = ssb_live_take(a);
-    a->led(0);
+    r = over(a);
     *hex(code, (uint32_t)r, 8) = 0;
-    /* -7: PTT let go. 96: the 30 s ran out. */
-    a->say(code);
     show(a, r == -7 || r == 96 ? "Hold PTT to talk" : r == -1 ? "Refused or busy" : "Did not send",
          r == -7 || r == 96 ? "Other key: exit" : code);
     while (!UU_STUCK() && !km_power_switch_off()) a->delay_us(1000);

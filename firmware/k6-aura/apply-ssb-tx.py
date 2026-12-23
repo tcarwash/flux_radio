@@ -38,6 +38,30 @@ fn ssb_write(app: &mut App, reg: u8, value: u16) -> Option<i32> {
     Some(0)
 }
 
+/// PTT in USB mode on 70 cm: run the SSB USB module from its library slot, as if from the menu.
+/// It sees PTT held, sends that one over and returns to the radio.
+pub(super) fn ssb_ptt(app: &mut App) -> bool {
+    let hz = app.master_freq_hz();
+    if !app.radio.ptt_asserted()
+        || !(420_000_000..=450_000_000).contains(&hz)
+        || !BandLock::from_u8(app.settings.band_lock).tx_ranges().allows(hz)
+    {
+        return false;
+    }
+    unsafe { CB_NOR = &mut app.storage.norflash as *mut _; }
+    for slot in (0..KL_SLOTS as u8).rev() {
+        let mut info = ffi::KlInfo::default();
+        if unsafe { ffi::kl_info(slot as i32, &LIB_FL, &mut info) } == 0
+            && info.level == 7
+            && info.name == *b"SSB USB\\0\\0\\0\\0\\0"
+        {
+            queue_lib_run(slot);
+            return true;
+        }
+    }
+    false
+}
+
 const MOD_GPIO: u8 = 0x33;'''
 
 
@@ -69,6 +93,14 @@ def pager(s, b_chip):
     return s
 
 
+def tx(s):
+    anchor = '        if app.settings.busy_lock && app.radio.rssi_open() {\n            return;\n        }\n'
+    return once(s, anchor, anchor +
+                '        if app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Usb\n'
+                '            && super::pager::ssb_ptt(app)\n'
+                '        {\n            return;\n        }\n')
+
+
 def driver(s):
     paon = {}
     path = Path(__file__).resolve().parent / 'apply-ssb-paon-bench.py'
@@ -91,6 +123,8 @@ def main():
         return  # the build script passes its patch list twice
     p = src / 'app/pager.rs'
     p.write_text(pager(p.read_text(), b_chip))
+    p = src / 'app/tx.rs'
+    p.write_text(tx(p.read_text()))
     p = src / ('drivers/fd6818b.rs' if b_chip else 'drivers/fd6818.rs')
     p.write_text(driver(p.read_text()))
 
