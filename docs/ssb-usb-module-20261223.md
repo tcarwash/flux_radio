@@ -64,6 +64,13 @@ dummy load, so they compare signals but say nothing about watts.
 all give the same FM carrier. A new fit up to 250 (`fit_144.json`, 1.7 dB rms) lets the voice's peaks reach 90 % of FM's
 target. They match the FM carrier within 1 dB, and seven tones, spill and the other sideband are as before.
 
+**2 m between words.** With that table a voice at the built-in mic came out as "basically just static" (Tyler, 23 December). In
+short pauses the PA target rested at 76, which still sends a carrier only about 22 dB under full output, moved by the mic's
+hiss. It now rests at 62, below the bench receiver's noise, the map reaches down to it, and the peaks are clipped a
+little (`SL_CLIP` 1536). Played-in speech with added hiss, old against new: pauses 10 and 26 dB under the loud parts, other
+sideband 14.6 and 17.2 dB down, spill 14.0 and 16.5 dB down. One over with the real voice and the built-in mic was partly
+transcribed, with pauses at the receiver's noise, at least 20 dB under the voice. Quieter speech with this table is not checked.
+
 **70 cm.** The PA is steady for targets up to about 80, which is 15 dB below Low, and from about 150. In between it swings by
 itself at some 210 Hz, with every driver code, at 421, 432 and 446 MHz. There is no linear way up. So with `SL_FULL` the
 carrier is FM's own, on or off, and only the phase follows the voice.
@@ -107,7 +114,12 @@ voice, so the tables use 300-2800 Hz.
 
 - Power in watts, and harmonics or spurs on either band. **Measure both before using an antenna.**
 - Frequency is calibrated against one receiver at 446 MHz only.
-- PTT by hand on 2 m, and the built-in mic next to its own transmitter at full power on either band.
+- **70 cm background noise, open.** A listener heard "some kind of oscillation in the background" of a real voice at the built-in
+  mic. Played-in speech does not show it, and no recording of it exists yet, so the cause is unknown. Next step: record a real
+  voice on 446 MHz with the cable unplugged, and look at the pauses. Muting faster between words (`SL_HANG`, fade) made
+  pauses 32 instead of 20 dB down, but garbled quieter speech in one test, so it was left out.
+- How the new 2 m table sounds to a listener. Only a recording of one short over has been checked.
+- The Orange on the air since the VFO change, beyond one short over on 70 cm. It has no 2 m, and its filter setting is not checked.
 
 ## Ideas from other projects
 
@@ -151,5 +163,5 @@ Remove it afterwards. The rest of `tools/ssb_bench` transmits: dummy load only, 
     K6_PORT=... bash tools/ssb_bench/sweep.sh 70 "SL_LATE=7" "SL_UP*0.6 SL_DOWN*0.6"
     K6_PORT=... SRC=ssb_pa_dyn.c RG=49 python3 tools/ssb_bench/tx.py 144.25e6 any.wav dyn_144_1.cf32 \
         ONE=154 APCS=...16 targets...
-    python3 tools/ssb_bench/tables_2m.py tools/ssb_bench/fit_144.json     # rewrites the 2 m block of ssb_usb_tables.h
+    python3 tools/ssb_bench/tables_2m.py tools/ssb_bench/fit_144.json floor=62 span=31 clip=1536     # rewrites the 2 m block of ssb_usb_tables.h
     CLIPS=speech.wav python3 tools/ssb_bench/model_sweep.py base: narrow:hi=2100     # PC only

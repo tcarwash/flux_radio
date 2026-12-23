@@ -71,13 +71,12 @@ PTT in USB mode sends SSB or nothing. It never falls back to FM.
 
 Measured on the bench into a dummy load, on the FD6818B:
 
-- Readable speech from the built-in microphone, heard on a TH-D74 on 70 cm. On 2 m, only speech played in over
-  the cable has been checked, also readable.
+- Readable speech from the built-in microphone, heard on a TH-D74 on 70 cm. A listener has also reported a
+  background noise there, whose cause is not known yet. On 2 m, one short over has been recorded, mostly readable.
 - The other sideband is about 20 dB down.
 - Splatter: 3 to 6 kHz above your signal it is about 14 to 17 dB down, and below it 19 dB or more. A normal SSB
   transmitter does much better.
-- Speech recognition software read played-in speech correctly on both bands. The built-in microphone has not been tried at
-  2 m's full power.
+- Speech recognition software read played-in speech correctly on both bands.
 - Frequency was set against one receiver at 446 MHz. It may be some 100 Hz off, more on 2 m.
 - On the original FD6818 the transmitter stays on, faintly, between words. The FD6818B switches it off.
 
