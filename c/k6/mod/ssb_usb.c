@@ -21,8 +21,15 @@
 #define SL_EDGE 3000u
 #define SL_FREQ_OK(hz) (SL_BAND_OK((hz) - SL_EDGE) && SL_BAND_OK((hz) + SL_EDGE))
 /* The voice sits 1200 Hz above the carrier, and the bench K6 reads about hz / 1300000 high: take both off with
- * the crystal register, whose step is hz / 5200000 Hz (rounded to the nearest step). */
-#define SL_XTAL_STEPS(hz) udiv((1200u + udiv((hz), 1300000u)) * 10u + udiv((hz), 1040000u), udiv((hz), 520000u))
+ * the crystal register, whose step is hz / 5200000 Hz (rounded to the nearest step). What the rounding leaves, up to
+ * 43 Hz at 446 MHz, goes into the voice's phase instead (SL_RAMP). SL_LSB: lower sideband, see ssb_live_dsp.h. */
+#ifndef SL_LSB
+#define SL_LSB 0
+#endif
+#define SL_LOWER(hz) (1200u + udiv((hz), 1300000u) + (SL_LSB ? SL_LSB_HZ : 0u))
+#define SL_XTAL_STEPS(hz) udiv(SL_LOWER(hz) * 10u + udiv((hz), 1040000u), udiv((hz), 520000u))
+/* 1/1000 Hz too low, times 2^32 / SL_RATE / 1000 */
+#define SL_RAMP(hz, steps) (((steps) * udiv((hz), 5200u) - SL_LOWER(hz) * 1000u) * (0xffffffffu / SL_RATE / 1000u))
 /* a module has no divide routine */
 static unsigned udiv(unsigned n, unsigned d) {
   unsigned q = 0, bit = 1;

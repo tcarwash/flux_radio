@@ -289,3 +289,50 @@ def test_hiss_suppression_blue_cap(tmp_path):
     loss_db = 10 * np.log10(np.var(tone[-FS:]) / np.var(tone_out[-FS:]))
     print('steady 400 Hz tone loss %.2f dB' % loss_db)
     assert abs(loss_db) < 0.5
+
+
+@pytest.mark.parametrize('vhf,cap,full', [(0, 180, 1), (0, 250, 1), (1, 140, 0), (1, 250, 0)])
+def test_full_power(tmp_path, vhf, cap, full):
+    """the bench K6's tables, on 70 cm with the full power that is off by default: the voice reaches FM's PA target, never passes it, and pauses go quiet"""
+    (tmp_path / 'f.c').write_text(
+        '#include "ssb_usb_tables.h"\n#include "ssb_live_dsp.h"\n'
+        'void run(const int16_t *x, unsigned slots, uint16_t *w, int vhf, int cap) {\n  static sl_t s; uint8_t g;\n'
+        '  s.vhf = vhf, s.cap = cap, sl_init(&s);\n  for (unsigned i = 0; i < slots; i++) sl_step(&s, x + SL_K * i, &g, w + i);\n}\n')
+    subprocess.run(['cc', '-O2', '-Wall', '-Wextra', '-Wno-unused-const-variable', '-Werror', '-fsanitize=undefined',
+                    '-fno-sanitize-recover', '-shared', '-fPIC', f'-DSL_FULL={full}', '-I' + str(ROOT / 'c/k6/mod'), str(tmp_path / 'f.c'),
+                    '-o', str(tmp_path / 'f.so')], check=True)
+    lib = ctypes.CDLL(str(tmp_path / 'f.so'))
+    x = np.ascontiguousarray(np.r_[speech(), np.zeros(FS, np.int16), speech()], np.int16)
+    w = np.zeros(len(x) // tab.K, np.uint16)
+    lib.run(x.ctypes.data_as(ctypes.c_void_p), len(w), w.ctypes.data_as(ctypes.c_void_p), vhf, cap)
+    apc, voice = w >> 8, len(speech()) // tab.K
+    assert .85 * cap < apc.max() <= cap
+    assert apc[voice + 2400:voice + 3900].max() < 80
+    if not vhf:
+        # a carrier that is on or off, and doesn't chatter: the mic would hear that and keep it on
+        on = apc == cap
+        assert set(apc[~on]) == {61}
+        runs = np.diff(np.flatnonzero(np.diff(on.astype(int))))
+        assert runs.min() >= 40
+
+
+@pytest.mark.parametrize('vhf', [0, 1])
+@pytest.mark.parametrize('lsb', [0, 1])
+def test_sideband_and_fine_tuning(tmp_path, vhf, lsb):
+    """the voice lands on the asked-for side of the dial, moved by exactly the ramp"""
+    (tmp_path / 's.c').write_text(
+        '#define SL_FULL 0\n#include "ssb_usb_tables.h"\n#include "ssb_live_dsp.h"\n'
+        'void run(const int16_t *x, unsigned slots, uint8_t *g, int vhf, int lsb, uint32_t ramp) {\n  static sl_t s; uint16_t w;\n'
+        '  s.vhf = vhf, s.cap = 250, sl_init(&s), s.lsb = lsb, s.ramp = ramp + (lsb ? SL_LSB_RAMP : 0u);\n'
+        '  for (unsigned i = 0; i < slots; i++) sl_step(&s, x + SL_K * i, g + i, &w);\n}\n')
+    subprocess.run(['cc', '-O2', '-w', '-fsanitize=undefined', '-fno-sanitize-recover', '-shared', '-fPIC', '-I' + str(ROOT / 'c/k6/mod'),
+                    str(tmp_path / 's.c'), '-o', str(tmp_path / 's.so')], check=True)
+    lib = ctypes.CDLL(str(tmp_path / 's.so'))
+    text = (ROOT / 'c/k6/mod/ssb_usb_tables.h').read_text()
+    adv = np.array([int(v) for v in text.split('sl_adv[] = {')[1].split('}')[0].split(',')])
+    x = np.round(8000 * np.cos(2 * np.pi * 1000 * np.arange(FS * 2) / FS)).astype(np.int16)
+    g = np.zeros(len(x) // tab.K, np.uint8)
+    p = lambda v: v.ctypes.data_as(ctypes.c_void_p)                                   # noqa: E731
+    lib.run(p(x), len(g), p(g), vhf, lsb, ctypes.c_uint32(round(37 / tab.RATE * 2 ** 32)))
+    hz = np.mean(adv[g[2000:]] * 2 / 65536 * tab.RATE) - (3100 if lsb else 0)
+    assert abs(hz - ((-1000 if lsb else 1000) + 37)) < 1, hz

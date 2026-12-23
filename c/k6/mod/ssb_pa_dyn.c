@@ -4,7 +4,11 @@
 K6_MODULE_NAME("PA DYN");
 #define N 8000u
 static const uint8_t apc[] = {APCS};
+#ifdef ONE
+static const uint8_t drv[] = {ONE, ONE, ONE, ONE, ONE, ONE, ONE, ONE, ONE, ONE, ONE};
+#else
 static const uint8_t drv[] = {154, 152, 146, 145, 144, 138, 137, 136, 130, 129, 128};
+#endif
 static void mark(const k6_api_t *a) {
   unsigned i;
   a->fd_write(0x36, (uint16_t)(apc[15] << 8 | 154));
