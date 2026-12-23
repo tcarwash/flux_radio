@@ -62,10 +62,11 @@ static void show(const k6_api_t *a, const char *s, const char *u) {
   a->lcd_flush();
 }
 
-static int over(const k6_api_t *a) {
+static int over(const k6_api_t *a, int quick) {
   char code[12];
   int r;
-  show(a, "Wait for green", "");
+  if (quick) show(a, "TRANSMIT", "");
+  else show(a, "Wait for green", "");
   r = ssb_live_take(a);
   a->led(0);
   *hex(code, (uint32_t)r, 8) = 0;
@@ -81,7 +82,7 @@ int k6_main(const k6_api_t *a) {
   if (a->level < 7) return -3;
   /* PTT already held: started by PTT in USB mode. One over, then back to the radio. */
   if (!RELEASED()) {
-    r = over(a);
+    r = over(a, 1);
     if (r != -7 && r != 96) {
       show(a, r == -1 ? "Refused or busy" : "Did not send", "");
       a->delay_us(1000000);
@@ -99,7 +100,7 @@ int k6_main(const k6_api_t *a) {
     down = RELEASED() ? 0 : down + 1;
     if (down < 50u) continue;
     down = 0, overs++;
-    r = over(a);
+    r = over(a, 0);
     *hex(code, (uint32_t)r, 8) = 0;
     show(a, r == -7 || r == 96 ? "Hold PTT to talk" : r == -1 ? "Refused or busy" : "Did not send",
          r == -7 || r == 96 ? "Other key: exit" : code);

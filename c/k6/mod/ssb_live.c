@@ -152,6 +152,10 @@ static void clocks_off(live_t *v) {
 /* PA off with the smallest driver: the host's off value (SL_OFF) still leaks a carrier about 18 dB
  * under the voice, this one does not. Used before the voice and between words. */
 /* The Orange's 0x4819 host allows only its own off value. */
+/* mic bias settling after the FSK set-up, which itself takes over 100 ms with the mic already on */
+#ifndef SL_SETTLE_US
+#define SL_SETTLE_US 40000u
+#endif
 #define SL_MUTE (SL_CHIP == 0x4829u ? 0x0002u : SL_OFF)
 /* slots of quiet before muting, so that word ends and short gaps stay on the air */
 #ifndef SL_HANG
@@ -270,7 +274,7 @@ int k6_main(const k6_api_t *a) {
 #define SL_KEY_US 0u
 #endif
   if (hold(a, SL_KEY_US) || a->tx_pa(0) || a->fd_read(0x36) != SL_OFF || a->fd_write(0x36, SL_MUTE) ||
-      hold(a, 40000) || a->fd_read(0x36) != SL_MUTE) goto out;
+      hold(a, 5000) || a->fd_read(0x36) != SL_MUTE) goto out;
   for (i = 0; i < REGS; i++) saved[i] = a->fd_read(regs[i]);
   mod = 1;
   /* The mic converter on, its gain up, and its bits on GP0. Leave REG_50 alone: its TX mute also
@@ -286,8 +290,7 @@ int k6_main(const k6_api_t *a) {
     if (cmd(a, 0x5f, 0xffff)) goto out;
   /* Hold the FSK modulator on its "one" side: see ssb_polar_paon.h. */
   if (cmd(a, 0x59, 0x0808) || hold(a, 100000) || wr(a, 0x72, SL_FSK_BAUD) || wr(a, 0x70, 0x0080)) goto out;
-  if (hold(a, 200000)) goto out;            /* the mic's bias settles */
-  if (hold(a, 60000)) { r = -10; goto out; }
+  if (hold(a, SL_SETTLE_US)) goto out;      /* the mic's bias settles */
   if (clocks_on(v)) { r = -6; goto out; }
   LAMP(1);
   r = talk(a, v, stats);
