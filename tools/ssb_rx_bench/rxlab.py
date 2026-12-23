@@ -59,7 +59,7 @@ def run(link, serials, src, defines, timeout, say):
 def tap(link, serials, a, out):
     lines = []
     res = run(link, serials, "ssb_rx_tap.c", [f"RT_HZ={a.hz}u"] + a.define, 240, lambda t: lines.append(str(t)))
-    (out / "tap.log").write_text("\n".join(lines) + f"\n# {res}\n")
+    (out / "tap.log").write_text("\n".join(lines) + f"\n# result {res.get('result')}\n")
     caps, buf = [], b""
     for ln in lines:
         w = ln.split()
