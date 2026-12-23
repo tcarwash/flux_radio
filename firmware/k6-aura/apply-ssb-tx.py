@@ -85,7 +85,14 @@ def pager(s, b_chip):
     head = 'unsafe extern "C" fn mod_fd_write(reg: u8, value: u16) -> i32 {\n    mod_tx_guard();\n    let (app, syst) = unsafe { mod_ctx() };\n'
     s = once(s, head, head + '    if let Some(r) = ssb_write(app, reg, value) {\n        return r;\n    }\n')
     on = '    app.radio.fd6818.reg_write(syst, 0x30, MOD_TX_STATE);\n'
-    s = once(s, on, on + '    unsafe { SSB_CAP = (app.radio.fd6818.reg_read(syst, 0x36) >> 8) as u8 };\n')
+    s = once(s, on, on + '    unsafe { SSB_CAP = if quiet { app.radio.fd6818.ssb_pa_target() } else { (app.radio.fd6818.reg_read(syst, 0x36) >> 8) as u8 } };\n')
+    # Bit 31 of tx_on's time: key with the PA off, so no plain carrier goes out before the module's
+    # own signal. Older firmware clamps such a value to its longest time and keys as usual.
+    s = once(s, '    let ms = max_ms.clamp(1, MOD_TX_MAX_MS);\n',
+             '    let quiet = max_ms & 0x8000_0000 != 0;\n    let ms = (max_ms & 0x7fff_ffff).clamp(1, MOD_TX_MAX_MS);\n')
+    key = '    let ok = app.radio.enter_tx(syst);\n'
+    k = s.index(key, s.index('unsafe extern "C" fn mod_tx_on(max_ms: u32)'))
+    s = s[:k] + '    app.radio.fd6818.ssb_quiet(quiet);\n' + key + '    app.radio.fd6818.ssb_quiet(false);\n' + s[k + len(key):]
     off = '    app.radio.enter_rx(syst); // not end_tx: no roger tone\n    let power = app.sides[app.master].cfg.power;'
     i = s.index('unsafe extern "C" fn mod_tx_off() {')
     k = s.index(off, i)
@@ -108,7 +115,13 @@ def driver(s):
     fast = paon['FAST']
     fast = fast[:fast.index('    /// Its read-back')]
     anchor = '    pub(crate) fn reg_write('
-    return once(s, anchor, fast.lstrip('\n') + anchor)
+    s = once(s, anchor, fast.lstrip('\n') +
+             '    pub(crate) fn ssb_quiet(&mut self, on: bool) {\n        SSB_QUIET.store(on as u8, core::sync::atomic::Ordering::Relaxed);\n    }\n\n' +
+             '    pub(crate) fn ssb_pa_target(&self) -> u8 {\n        self.pa_target\n    }\n\n' + anchor)
+    off = 'PA_OFF_VALUE' if 'const PA_OFF_VALUE: u16 = 0x007F;' in s else '0x0002'
+    s = once(s, 'const PA_OFF_VALUE', 'static SSB_QUIET: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);\nconst PA_OFF_VALUE')
+    write = '        let value = ((self.pa_target as u16) << 8) | gain;\n        self.write_reg(syst, REG_PA, value);\n'
+    return once(s, write, write.replace('REG_PA, value', 'REG_PA, if SSB_QUIET.load(core::sync::atomic::Ordering::Relaxed) != 0 { ' + off + ' } else { value }'))
 
 
 def main():
