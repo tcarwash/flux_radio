@@ -26,6 +26,15 @@ static unsigned udiv(unsigned n, unsigned d) {
 #ifndef SL_TABLES
 #define SL_TABLES "ssb_usb_tables.h"
 #endif
+#ifdef SL_SWEEP
+/* Show min, max and mean of the held mic level for 20 s: "lo hi mean". */
+#undef SL_KEEP
+#define SL_KEEP(a, st) do { char f[] = "000 000 000"; unsigned v[3], n, w; \
+    v[0] = (st)[0] >> 8, v[1] = (st)[1] >> 8, v[2] = (st)[2] >> 12; \
+    for (n = 0; n < 3; n++) { unsigned x = v[n]; for (w = 3; w--;) { unsigned q = udiv(x, 10u); f[n * 4 + w] = (char)('0' + x - q * 10u); x = q; } } \
+    (a)->lcd_text(3, f); (a)->lcd_text(4, "write these down"); (a)->lcd_flush(); \
+    for (n = 0; n < 20000u; n++) (a)->delay_us(1000); } while (0)
+#endif
 #define k6_main ssb_live_take
 #include "ssb_live.c"
 #undef k6_main
