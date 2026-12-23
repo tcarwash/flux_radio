@@ -21,9 +21,12 @@
 #define SL_TRIM (-1280)
 #define SL_CLIP 1536
 #define SL_RELEASE 164
-#define SL_PEAK_MIN 141
-#define SL_QUIET 34304
-#define SL_COMP 38
+#define SL_PEAK_MIN 126
+#define SL_QUIET 29696
+#define SL_COMP 77
+/* No muting between words on this radio yet: its mic levels are not measured, and the other
+ * radio's thresholds muted speech here. */
+#define SL_HANG 0x7fffffffu
 #define SL_BOOST 3840
 #define SL_FADE 6
 #define SL_APC_MAX 88
