@@ -55,6 +55,37 @@ def require_voice_arena(code_size:int,arena_size:int,required_scratch:int,*,mini
     return margin
 
 
+def voice_fix(text:str)->str:
+    """Encoder fixes for speech off the K6's gate mic; the wire format is unchanged.
+
+    The radio's mic path loses about 10 dB at 100 Hz and 5 dB at 300 Hz, and
+    upstream's pitch search then takes a deep voice's first formant for its
+    pitch (a choked, squeaky voice). Lift the bass back, start the search at
+    400 Hz, lean more on the talker's usual pitch, and mark down a short lag whose correlation is gone at its double:
+    a formant's ringing dies out, a voice's period repeats.
+    """
+    def once(old,new):
+        nonlocal text
+        if text.count(old)!=1:raise ValueError("Unexpected upstream context: "+old)
+        text=text.replace(old,new)
+    once("#define LMIN 8                     /* lags at 4 kHz: 500 Hz .. */",
+         "#define LMIN 10                    /* lags at 4 kHz: 400 Hz .. */")
+    taper="    n = n - ((n * LAGW >> 10) * L) / (LMAX + 1);            /* lag taper: prefer the shorter period */\n"
+    once(taper,"""    if (L <= 14) {
+      const int16_t *q2 = q + 2 * L - LMIN;                  /* lags 2 L - 1 .. 2 L + 1 */
+      int y2 = q2[0] > q2[1] ? q2[0] : q2[1];
+      if (q2[2] > y2) y2 = q2[2];
+      if (y2 < y0) n = (n + (int)isqrt32((uint32_t)y2 << 8)) >> 1;
+    }
+"""+taper)
+    once("#define PW T(12, 100)","#define PW T(12, 200)")          # hold the talker's usual pitch harder
+    once("struct slim_enc {","struct slim_enc {\n  int32_t bass;                      /* low-passed input, Q5 */")
+    once("    v >>= 8;\n    e->x8[","""    v >>= 8;
+    e->bass += ((v << 5) - e->bass) >> 3;                    /* 160 Hz */
+    v += (3 * e->bass) >> 5;
+    e->x8[""")
+    return text
+
 def adapt(text, *, ram_micro=False, fast_history_copy=False, fast_cb_pair=False, fast_lag_pair=False):
     def once(old,new):
         nonlocal text
@@ -200,7 +231,8 @@ def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False,*,gp
     if rev!=PIN:raise ValueError("Unexpected Sotto pin; requalify codec and SPI tables")
     with tempfile.TemporaryDirectory() as d:
         inc=Path(d)/"sotto_slim_context.inc"
-        inc.write_text(adapt((FIXED/"sotto_fx_slim.c").read_text(),ram_micro=ram_micro,fast_history_copy=fast_history_copy,fast_cb_pair=fast_cb_pair,fast_lag_pair=fast_lag_pair))
+        slim=(FIXED/"sotto_fx_slim.c").read_text()
+        inc.write_text(adapt(voice_fix(slim) if gate_gain else slim,ram_micro=ram_micro,fast_history_copy=fast_history_copy,fast_cb_pair=fast_cb_pair,fast_lag_pair=fast_lag_pair))
         source=(SRC.with_name("sotto_gp0_irq_tx.c") if (gp0_irq_tx or gp0_wiener_fir_tx) else
                 SRC.with_name("sotto_synth_tx.c") if synthetic_tx else
                 SRC.with_name("sotto_tone_tx.c" if tone_tx else "sotto_live_tx.c")) if selected else SRC
@@ -213,6 +245,7 @@ def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False,*,gp
             (["-DSOTTO_GP0_GATE=1",f"-DSOTTO_GATE_GAIN={gate_gain}u"] if gate_gain else []) +
             ([f"-DSOTTO_BENCH_MS={bench_ms}u"] if bench_ms else []))
     scratch_required=SOTTO_LIVE_SCRATCH_REQUIRED - (SOTTO_MICRO_SCRATCH_SAVED if ram_micro else 0)
+    if gate_gain:scratch_required+=4                          # voice_fix's bass state
     if host_arena_bytes is not None and type(host_arena_bytes) is not int:
         raise ValueError('Host arena must be an explicit integer')
     if selected and (fast_cb_pair or fast_lag_pair or ram_micro or gp0_pga_code or gp0_agc

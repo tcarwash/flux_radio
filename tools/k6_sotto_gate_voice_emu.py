@@ -52,7 +52,7 @@ def native(lib, pcm):
 def run(a):
     want = speech(a.wav, a.seconds, a.level_dbfs)
     with tempfile.TemporaryDirectory(prefix='sotto-gate-') as tmp:
-        art = prepare(Path('.'), Path(tmp), pcm=mixed_pcm())
+        art = prepare(Path('.'), Path(tmp), pcm=mixed_pcm(), gate=True)
         code, entry = build(True, gp0_irq_tx=True, ram_micro=True, gp0_pga_code=31, gate_gain=a.gain, host_arena_bytes=14976)
         deck = k6mod.image(art['deck'], 0, serial=77, key=None, level=31, lib=14, cards=True)
         packed, _ = compact({14: deck})
