@@ -314,3 +314,25 @@ def test_full_power(tmp_path, vhf, cap):
         assert set(apc[~full]) == {61}
         runs = np.diff(np.flatnonzero(np.diff(full.astype(int))))
         assert runs.min() >= 40
+
+
+@pytest.mark.parametrize('vhf', [0, 1])
+@pytest.mark.parametrize('lsb', [0, 1])
+def test_sideband_and_fine_tuning(tmp_path, vhf, lsb):
+    """the voice lands on the asked-for side of the dial, moved by exactly the ramp"""
+    (tmp_path / 's.c').write_text(
+        '#define SL_FULL 0\n#include "ssb_usb_tables.h"\n#include "ssb_live_dsp.h"\n'
+        'void run(const int16_t *x, unsigned slots, uint8_t *g, int vhf, int lsb, uint32_t ramp) {\n  static sl_t s; uint16_t w;\n'
+        '  s.vhf = vhf, s.cap = 250, sl_init(&s), s.lsb = lsb, s.ramp = ramp + (lsb ? SL_LSB_RAMP : 0u);\n'
+        '  for (unsigned i = 0; i < slots; i++) sl_step(&s, x + SL_K * i, g + i, &w);\n}\n')
+    subprocess.run(['cc', '-O2', '-w', '-fsanitize=undefined', '-fno-sanitize-recover', '-shared', '-fPIC', '-I' + str(ROOT / 'c/k6/mod'),
+                    str(tmp_path / 's.c'), '-o', str(tmp_path / 's.so')], check=True)
+    lib = ctypes.CDLL(str(tmp_path / 's.so'))
+    text = (ROOT / 'c/k6/mod/ssb_usb_tables.h').read_text()
+    adv = np.array([int(v) for v in text.split('sl_adv[] = {')[1].split('}')[0].split(',')])
+    x = np.round(8000 * np.cos(2 * np.pi * 1000 * np.arange(FS * 2) / FS)).astype(np.int16)
+    g = np.zeros(len(x) // tab.K, np.uint8)
+    p = lambda v: v.ctypes.data_as(ctypes.c_void_p)                                   # noqa: E731
+    lib.run(p(x), len(g), p(g), vhf, lsb, ctypes.c_uint32(round(37 / tab.RATE * 2 ** 32)))
+    hz = np.mean(adv[g[2000:]] * 2 / 65536 * tab.RATE) - (3100 if lsb else 0)
+    assert abs(hz - ((-1000 if lsb else 1000) + 37)) < 1, hz

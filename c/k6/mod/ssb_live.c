@@ -301,6 +301,10 @@ int k6_main(const k6_api_t *a) {
   v->dn.mic = &v->mic;
 #endif
   shift = (uint16_t)SL_XTAL_STEPS(a->rx_hz());
+#ifdef SL_RAMP
+  v->dsp.lsb = SL_LSB;
+  v->dsp.ramp = SL_RAMP(a->rx_hz(), shift) + (SL_LSB ? SL_LSB_RAMP : 0u);
+#endif
   xtal = a->fd_read(0x3b);
   if (shift && a->fd_write(0x3b, (uint16_t)(xtal + shift))) return -5;
   if (a->tx_on(0x80000000u | (SL_SECONDS_X10 * 100u + 600u))) { /* bit 31: key muted */ a->fd_write(0x3b, xtal); return -3; }
