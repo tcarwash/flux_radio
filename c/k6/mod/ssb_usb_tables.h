@@ -33,16 +33,16 @@ static const uint16_t sl_pm[] = {65354, 64444, 63169, 62805, 62441, 59346, 59711
 #define SL_2M(hz) ((hz) >= 144000000u && (hz) <= 148000000u)
 #define SL_HEAD 230
 #define SL_MAP_SHIFT (s->vhf ? 1 : 0)
-static const int16_t sl_map_2m[] = {9216, 9216, 9216, 9216, 9216, 9216, 9216, 9216, 9216, 9216, 9216, 9216, 9216, 9216, 9216, 9728, 9870, 10011, 10152, 10294, 10435, 10711, 10987, 11263, 11539, 11815, 12168, 12521, 12874, 13227, 13777, 14326, 14876, 15487, 16098, 16817, 17645, 18575, 19608, 21177, 23040, 24627, 26214, 26154, 26095, 26035, 25976, 25917, 25857, 25798};
+static const int16_t sl_map_2m[] = {7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 7936, 8002, 8865, 9728, 9870, 10011, 10152, 10294, 10435, 10711, 10987, 11263, 11539, 11815, 12168, 12521, 12874, 13227, 13777, 14326, 14876, 15487, 16098, 16817, 17645, 18575, 19608, 21177, 23040, 24627, 26214, 26154, 26095, 26035, 25976, 25917, 25857, 25798};
 static const int16_t sl_smooth_2m[] = {0, 0, 0, 171, 696, 1283, 1537, 1359, 819, 123, -464, -717, -540, -171, 0, 0, 0};
 #define SL_MAP (s->vhf ? sl_map_2m : sl_map)
 #define SL_SMOOTH (s->vhf ? sl_smooth_2m : sl_smooth)
 #define SL_DRV(c) (s->vhf ? sl_drv[0] : sl_drv[c])
 #define SL_LV(c) (s->vhf ? 0 : sl_lv[c])
 #define SL_PM(c) (s->vhf ? sl_pm[0] : sl_pm[c]) /* the phase of the code that is sent */
-#define SL_FLOOR (s->vhf ? (-6400) : sl_lv[SL_CODES - 1] + SL_BIAS)
+#define SL_FLOOR (s->vhf ? (-7936) : sl_lv[SL_CODES - 1] + SL_BIAS)
 #define SL_APC_MAX (s->vhf ? s->cap : (s->cap < 88 ? s->cap : 88))
-#define SL_REST_APC (s->vhf ? 76 : 61)
+#define SL_REST_APC (s->vhf ? 62 : 61)
 #define SL_KB (s->vhf ? 0 : 1108)
 #define SL_UP (s->vhf ? 694 : 100)
 #define SL_DOWN (s->vhf ? 644 : 98)
@@ -53,7 +53,7 @@ static const int16_t sl_smooth_2m[] = {0, 0, 0, 171, 696, 1283, 1537, 1359, 819,
 #define SL_PEAK_MIN 141
 #define SL_QUIET 34304
 #define SL_COMP 38
-#define SL_CLIP 0
+#define SL_CLIP (s->vhf ? 1536 : 0)
 #ifndef SL_FULL
 #define SL_FULL 0 /* 1 on 70 cm: FM power, but a real voice comes out heavily distorted */
 #endif
