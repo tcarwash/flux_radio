@@ -70,6 +70,10 @@ static int start(const k6_api_t *a) { int v = a->tx_pa(2); return v < 0 ? 127 <<
 
 K6_MODULE_NAME("SSB USB");
 
+#ifndef SL_MENU
+#define SL_MENU 1
+#endif
+#if SL_MENU
 static void show(const k6_api_t *a, const char *s, const char *u) {
   char f[] = "USB 000.000 MHz";
   unsigned khz = udiv(a->rx_hz(), 1000u), i, d = 100000u;
@@ -136,3 +140,21 @@ int k6_main(const k6_api_t *a) {
   while (!UU_STUCK() && !km_power_switch_off()) a->delay_us(1000);
   return 96;
 }
+#else
+/* SL_MENU 0: PTT in USB mode only, to save room. From the menu it just says so. */
+int k6_main(const k6_api_t *a) {
+  int r;
+  if (a->level < 7) return -3;
+#ifndef UU_FAKE
+  if (!(start(a) & 1)) {
+    a->lcd_text(3, "USB mode + PTT");
+    a->lcd_flush();
+    a->delay_us(2000000);
+    return 0;
+  }
+#endif
+  r = ssb_live_take(a);
+  a->led(0);
+  return r;
+}
+#endif

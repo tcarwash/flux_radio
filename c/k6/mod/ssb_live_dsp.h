@@ -22,7 +22,7 @@
 #define SL_AT(i) ((i) & (SL_RING - 1))
 
 typedef struct {
-  int16_t x[2 * SL_TAPS];    /* the last SL_TAPS samples, twice, so they are always in a row */
+  /* single values first: the chip reaches those near the start with one instruction */
   uint32_t n;                /* slots so far */
   uint32_t xi;
   int32_t peak;              /* Q16 dB, the level that gets full output */
@@ -30,10 +30,6 @@ typedef struct {
   int32_t near;              /* Q8 dB, the last syllable's level */
   int32_t f, b, carry;       /* Q8: filtered APC target, gate bias gain, APC rounding error */
   uint32_t tx;               /* phase on the air */
-  int16_t s[SL_RING];        /* Q7: APC target the loop needs for each slot's level */
-  int16_t want[SL_RING];
-  uint16_t ph[SL_RING];      /* voice phase at each slot's end */
-  uint16_t word[SL_RING];
   void *mic;                 /* for SL_POLL */
   uint32_t ramp, turn;       /* 1/2^32 turn: moves the voice by ramp * SL_RATE a second, set after sl_init */
   int32_t lsb;               /* the voice upside down: then ramp has to move it back up, see SL_LSB_RAMP */
@@ -43,6 +39,11 @@ typedef struct {
   int32_t top; /* Q8 dB, the level of the voice's peaks on the map */
   int32_t on;  /* SL_FULL: slots the carrier stays on, or, negative, off */
 #endif
+  int16_t s[SL_RING];        /* Q7: APC target the loop needs for each slot's level */
+  int16_t want[SL_RING];
+  uint16_t ph[SL_RING];      /* voice phase at each slot's end */
+  uint16_t word[SL_RING];
+  int16_t x[2 * SL_TAPS];    /* the last SL_TAPS samples, twice, so they are always in a row */
 } sl_t;
 
 /* atan(2^-i) in 1/2^24 turn */
@@ -53,21 +54,27 @@ static const uint16_t sl_db[33] = {0, 68, 135, 199, 262, 323, 382, 440, 496, 551
                                    807, 855, 902, 947, 992, 1036, 1079, 1121, 1163, 1203, 1243, 1282, 1321,
                                    1359, 1396, 1433, 1469, 1505, 1541};
 
+/* 20 log10(m), Q8 dB */
+static __attribute__((noinline)) int32_t sl_level(uint32_t m) {
+  int32_t e = 24 * 1541;
+  uint32_t u, k;
+  if (!m) m = 1;
+  while (m < (1u << 24)) m <<= 1, e -= 1541;
+  while (m >= (1u << 25)) m >>= 1, e += 1541;
+  u = m & 0xFFFFFFu, k = u >> 19;
+  return e + sl_db[k] + (int32_t)(((sl_db[k + 1] - sl_db[k]) * ((u >> 11) & 255u)) >> 8);
+}
+
 /* -> angle, and the magnitude's level (Q8 dB, with CORDIC's fixed gain) */
 static uint16_t sl_polar(int32_t i, int32_t q, int32_t *level) {
-  uint32_t a = 0, k, m, u;
-  int32_t e = 24 * 1541;
+  uint32_t a = 0, k;
   if (i < 0) i = -i, q = -q, a = 1u << 23;
   for (k = 0; k < 14; k++) {
     int32_t t = i;
     if (q > 0) i += q >> k, q -= t >> k, a += sl_atan[k];
     else i -= q >> k, q += t >> k, a -= sl_atan[k];
   }
-  m = (uint32_t)(i > 0 ? i : 1);
-  while (m < (1u << 24)) m <<= 1, e -= 1541;
-  while (m >= (1u << 25)) m >>= 1, e += 1541;
-  u = m & 0xFFFFFFu, k = u >> 19;
-  *level = e + sl_db[k] + (int32_t)(((sl_db[k + 1] - sl_db[k]) * ((u >> 11) & 255u)) >> 8);
+  *level = sl_level((uint32_t)(i > 0 ? i : 1));
   return (uint16_t)((a + 128u) >> 8);
 }
 
@@ -131,7 +138,7 @@ static int32_t sl_current(const sl_t *s, int32_t v) {
 #define SL_REST 40
 #endif
 
-static void sl_init(sl_t *s) {
+static __attribute__((noinline)) void sl_init(sl_t *s) {
   uint32_t i;
 #ifdef SL_BANDS
   int32_t vhf = s->vhf, cap = s->cap; /* the caller sets these first: the rest depends on them */

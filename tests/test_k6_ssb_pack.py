@@ -12,10 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT)]
 import k6_install                                                              # noqa: E402
 from k6_feature_packs import DEFAULT, for_target, resolve                      # noqa: E402
+from k6_live_v2 import LIB_MAX                                                 # noqa: E402
 from k6_pack_build import MODULE_CFLAGS, assemble                              # noqa: E402
 from k6_pack_install import PackError, compatibility_report, verify_pack       # noqa: E402
 from k6_pack_policy import POLICY, gate_environment, validate                  # noqa: E402
 from k6_targets import check_packs_for_target                                  # noqa: E402
+from modem import k6mod                                                        # noqa: E402
 
 SPEC = json.loads(DEFAULT.read_text())
 GATES = json.loads(POLICY.read_text())
@@ -184,3 +186,8 @@ def test_ptt_in_usb_mode_never_falls_back_to_fm():
     s = overlay()['tx'](source)
     usb = s[s.index('Modulation::Usb'):s.index('app.watching')]
     assert 'app.tx_prohibited = !super::pager::ssb_ptt(app);\n            return;' in usb
+
+
+def test_the_module_with_hiss_suppression_fits_a_slot():
+    code, _ = k6mod.build(str(MOD / 'ssb_usb_quiet.c'))
+    assert len(code) + 24 <= LIB_MAX

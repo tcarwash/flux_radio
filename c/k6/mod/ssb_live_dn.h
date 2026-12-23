@@ -2,7 +2,7 @@
  * only the mic input's steady noise. Works at 8 kHz inside, on 128-point frames every 64 samples (8 ms), noise
  * found as each band's lowest level over the last 1 to 2 s, a decision-directed Wiener gain. Fixed
  * point, no divides. The work of a frame is spread over DN_JOBS calls, one a slot of 4 samples, so
- * the voice comes out 24 ms late. Include after ssb_live_dsp.h (sl_db). SPDX-License-Identifier: MIT */
+ * the voice comes out 24 ms late. Include after ssb_live_dsp.h (sl_level). SPDX-License-Identifier: MIT */
 #ifndef SSB_LIVE_DN_H
 #define SSB_LIVE_DN_H
 #include <stdint.h>
@@ -29,180 +29,122 @@
 #define DN_HI 48u
 #define DN_BANDS (DN_HI - DN_LO + 1u)
 #define DN_KEEP 125u             /* frames a minimum is gathered over, twice */
-#define DN_JOBS 24u
+#define DN_JOBS 27u
 #define DN_TOP (40 * 256)
 
 typedef struct {
-  int32_t re[64], im[64];
+  uint32_t n, start, job, frames, kept, peak, old;
+  int32_t shift;
+  void *mic;                     /* for SL_POLL */
+  int32_t z[128];                /* 64 complex values, real first */
   int16_t in[16];                /* 16 kHz, newest last */
   int16_t x[256], out[2][64], tail[64];
   uint32_t mag[DN_BANDS];        /* smoothed magnitude, Q6 */
   uint32_t snr[DN_BANDS];        /* last frame's cleaned level over the noise, Q8 power ratio */
   int16_t low[DN_BANDS], was[DN_BANDS]; /* lowest level of this and the last DN_KEEP frames, Q8 dB */
-  uint32_t n, start, job, frames, kept, peak, old;
-  int32_t shift;
-  void *mic;                     /* for SL_POLL */
+  int16_t sin[256];              /* a whole turn, Q14 */
 } dn_t;
 
-/* sin(pi / 2 * i / 64), Q14 */
-static const uint16_t dn_quarter[65] = {
-  0, 402, 804, 1205, 1606, 2006, 2404, 2801, 3196, 3590, 3981, 4370, 4756, 5139, 5520, 5897,
-  6270, 6639, 7005, 7366, 7723, 8076, 8423, 8765, 9102, 9434, 9760, 10080, 10394, 10702, 11003, 11297,
-  11585, 11866, 12140, 12406, 12665, 12916, 13160, 13395, 13623, 13842, 14053, 14256, 14449, 14635, 14811, 14978,
-  15137, 15286, 15426, 15557, 15679, 15791, 15893, 15986, 16069, 16143, 16207, 16261, 16305, 16340, 16364, 16379,
-  16384};
-/* 2^(i / 32), Q14 */
-static const uint16_t dn_two[33] = {
-  16384, 16743, 17109, 17484, 17867, 18258, 18658, 19066, 19484, 19911, 20347, 20792, 21247, 21713, 22188, 22674,
-  23170, 23678, 24196, 24726, 25268, 25821, 26386, 26964, 27554, 28158, 28774, 29405, 30048, 30706, 31379, 32066,
-  32768};
-
-DN_CALL int32_t dn_sin(uint32_t i) {       /* i / 256 turn */
-  uint32_t k = i & 63u;
-  int32_t v = dn_quarter[i & 64u ? 64u - k : k];
-  return i & 128u ? -v : v;
-}
-static const uint8_t dn_nibble[16] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
-static uint32_t dn_rev(uint32_t i) {       /* 6 bits */
-  return (uint32_t)dn_nibble[i & 15u] << 2 | dn_nibble[i >> 4] >> 2;
-}
-/* 20 log10(m), Q8 dB */
-DN_CALL int32_t dn_level(uint32_t m) {
-  int32_t e = 10 * 1541;
-  uint32_t k;
-  if (!m) m = 1;
-  while (m >= 2048u) m >>= 1, e += 1541;
-  while (m < 1024u) m <<= 1, e -= 1541;
-  k = (m & 1023u) >> 5;
-  return e + sl_db[k] + (int32_t)(((sl_db[k + 1] - sl_db[k]) * (m & 31u)) >> 5);
-}
-/* 10^(v / 20), Q14, for v up to 40 dB in Q8 */
+/* 10^(v / 20), Q14, for v up to 40 dB in Q8; 0.2 % at worst */
 DN_CALL uint32_t dn_ratio(int32_t v) {
-  uint32_t e, r, k;
+  uint32_t e, r;
   v += 14 * 1541;                          /* counted from -84 dB, to stay positive */
   if (v < 0) return 0;
   e = ((uint32_t)v * 2721u) >> 22;         /* whole 6 dB steps, never one too many */
   r = (((uint32_t)v - e * 1541u) * 43536u) >> 16;
-  if (r > 1023u) r = 1023u;
-  k = r >> 5;
-  return ((dn_two[k] + (((dn_two[k + 1] - dn_two[k]) * (r & 31u)) >> 5)) << (e > 14u ? e - 14u : 0)) >> (e < 14u ? 14u - e : 0);
+  r = 16384u + ((r * (10757u + ((r * 5627u) >> 10))) >> 10);
+  return e > 14u ? r << (e - 14u) : r >> (14u - e);
 }
 
-/* The 32 butterflies of a stage whose pairs are 1 << log apart. */
-DN_CALL void dn_stage(dn_t *d, uint32_t log, int back) {
-  uint32_t b, half = 1u << log;
-  for (b = 0; b < 32; b++) {
-    uint32_t k = b & (half - 1u), i = 2u * (b - k) + k, j = i + half, a = (k << 7) >> log;
-    int32_t c = dn_sin(a + 64u), s = dn_sin(a), p, q, r = d->re[i], t = d->im[i];
-    if (!(b & 7u)) SL_POLL(d->mic);
-    if (!back) {                           /* time in bit-reversed order; halved each stage */
-      p = (d->re[j] * c + d->im[j] * s + 8192) >> 14, q = (d->im[j] * c - d->re[j] * s + 8192) >> 14;
-      d->re[i] = (r + p + 1) >> 1, d->im[i] = (t + q + 1) >> 1;
-      d->re[j] = (r - p + 1) >> 1, d->im[j] = (t - q + 1) >> 1;
-    } else {                               /* back to bit-reversed order */
-      p = r - d->re[j], q = t - d->im[j];
-      d->re[i] = r + d->re[j], d->im[i] = t + d->im[j];
-      d->re[j] = (p * c - q * s + 8192) >> 14, d->im[j] = (q * c + p * s + 8192) >> 14;
+/* The 32 butterflies of a stage whose pairs are 1 << log apart. The first one also puts the values in bit-reversed
+ * order. On the way there each stage is halved. */
+DN_CALL void dn_stage(dn_t *d, uint32_t log, uint32_t back) {
+  uint32_t b, i, m, r = 0, half = 1u << log, sh = 1u - back; /* r: b with its bits reversed */
+  if (!log)
+    for (b = 0; b < 64; b++) {
+      if (!(b & 7u)) SL_POLL(d->mic);
+      if (r > b)
+        for (i = 0; i < 2; i++) {
+          int32_t t = d->z[2u * b + i];
+          d->z[2u * b + i] = d->z[2u * r + i], d->z[2u * r + i] = t;
+        }
+      for (m = 32; r & m; m >>= 1) r ^= m;
+      r |= m;
     }
+  for (b = 0; b < 32; b++) {
+    uint32_t k = b & (half - 1u), a = (k << 7) >> log;
+    int32_t *u = d->z + 2u * (2u * (b - k) + k), *w = u + 2u * half;
+    int32_t c = d->sin[a + 64u], s = d->sin[a], p, q, x = u[0] + (int32_t)sh, y = u[1] + (int32_t)sh;
+    if (!(b & 7u)) SL_POLL(d->mic);
+    if (back) s = -s;
+    p = (w[0] * c + w[1] * s + 8192) >> 14, q = (w[1] * c - w[0] * s + 8192) >> 14;
+    u[0] = (x + p) >> sh, u[1] = (y + q) >> sh;
+    w[0] = (x - p) >> sh, w[1] = (y - q) >> sh;
   }
 }
 
-/* The two stages without real twiddles: the first two there, the last two back. */
-DN_CALL void dn_corner(dn_t *d, uint32_t back) {
-  static const uint8_t to[2][3] = {{1, 2, 3}, {3, 1, 2}};
-  const uint8_t *o = to[back];
-  uint32_t i, x = 1u + back, y = 2u - back;
-  int32_t half = back ? 0 : 2;
-  for (i = 0; i < 64; i += 4) {
-    int32_t *r = d->re + i, *m = d->im + i;
-    int32_t a = r[0] + half, b = r[x], c = r[y], e = r[3], f = m[0] + half, g = m[x], h = m[y], k = m[3], t;
-    if (!(i & 28u)) SL_POLL(d->mic);
-    t = a + b, a -= b, b = c + e, c -= e;
-    r[0] = (t + b) >> half, r[o[1]] = (t - b) >> half;
-    t = f + g, f -= g, g = h + k, h -= k;
-    m[0] = (t + g) >> half, m[o[1]] = (t - g) >> half;
-    r[o[0]] = (a + h) >> half, r[o[2]] = (a - h) >> half;
-    m[o[0]] = (f - c) >> half, m[o[2]] = (f + c) >> half;
-  }
-}
-
-/* A band's gain, Q14, from its spectrum; 0 for one that isn't kept. */
-DN_CALL int32_t dn_gain(dn_t *d, uint32_t k, int32_t re, int32_t im) {
+/* Turn band k down by what its level says; off, if it isn't kept. */
+DN_CALL void dn_band(dn_t *d, uint32_t k) {
+  int32_t *z = d->z + 2u * k, re = z[0], im = z[1];
   uint32_t b = k - DN_LO, u = (uint32_t)(re < 0 ? -re : re), v = (uint32_t)(im < 0 ? -im : im);
   int32_t post, g, noise, cap = (int32_t)(DN_MOST + b * DN_TILT);
-  if (b >= DN_BANDS) return 0;
+  if (b >= DN_BANDS) { z[0] = z[1] = 0; return; }
   SL_POLL(d->mic);
   if (u < v) { uint32_t t = u; u = v, v = t; }
   u = (u + ((v * 3u) >> 3)) << 7 >> (d->shift + 1);
   if (!d->frames) d->mag[b] = u, d->low[b] = d->was[b] = 32767, d->snr[b] = 256;
   d->mag[b] = d->mag[b] - (d->mag[b] >> 2) + (u >> 2);
   if (d->kept == DN_KEEP) d->was[b] = d->low[b], d->low[b] = 32767;
-  g = dn_level(d->mag[b]);
+  g = sl_level(d->mag[b]);
   if (g < d->low[b]) d->low[b] = (int16_t)g;
   noise = (d->low[b] < d->was[b] ? d->low[b] : d->was[b]) + DN_BIAS;
   if (noise > cap) noise = cap;
-  post = dn_level(u) - noise;
+  post = sl_level(u) - noise;
   if (post > DN_TOP) post = DN_TOP;
   /* power ratios, Q8: 10^(dB / 10) */
   v = post > 0 ? dn_ratio(2 * post) >> 6 : 256u;
   v = (245u * d->snr[b] + 11u * (v - 256u)) >> 8;
-  g = dn_level(v) - dn_level(v + 256u);
+  g = sl_level(v) - sl_level(v + 256u);
   if (g < DN_FLOOR) g = DN_FLOOR;
   d->snr[b] = dn_ratio(2 * (post + g)) >> 6;
-  return (int32_t)dn_ratio(g + (int32_t)((k * k * 43u) >> 8));   /* and what repeating each sample takes off the top */
+  g = (int32_t)dn_ratio(g + (int32_t)((k * k * 43u) >> 8));   /* and what repeating each sample takes off the top */
+  z[0] = (re * g + 8192) >> 14, z[1] = (im * g + 8192) >> 14;
 }
 
-/* Bands k and 64 - k: out of the packed transform, their gains, and back in. */
-DN_CALL void dn_pair(dn_t *d, uint32_t k) {
-  uint32_t m = 64u - k;
-  int32_t c = dn_sin(2u * k + 64u), s = dn_sin(2u * k), g, h;
-  int32_t er = (d->re[k] + d->re[m]) >> 1, ei = (d->im[k] - d->im[m]) >> 1;
-  int32_t dr = d->re[k] - d->re[m], di = d->im[k] + d->im[m];
-  /* times -j W*, W = c + js */
-  int32_t tr = (di * c - dr * s + 16384) >> 15, ti = (-dr * c - di * s + 16384) >> 15;
-  int32_t ar = er + tr, ai = ei + ti, br = er - tr, bi = ei - ti;     /* band k, band 64 - k conjugated */
-  g = dn_gain(d, k, ar, ai), h = k == m ? g : dn_gain(d, m, br, bi);
-  SL_POLL(d->mic);
-  ar = (ar * g + 8192) >> 14, ai = (ai * g + 8192) >> 14, br = (br * h + 8192) >> 14, bi = (bi * h + 8192) >> 14;
-  er = (ar + br) >> 1, ei = (ai + bi) >> 1, dr = ar - br, di = ai - bi;
-  /* times jW */
-  tr = (-di * c - dr * s + 16384) >> 15, ti = (dr * c - di * s + 16384) >> 15;
-  d->re[k] = er + tr, d->im[k] = ei + ti, d->re[m] = er - tr, d->im[m] = ti - ei;
-}
-
-DN_CALL void dn_load(dn_t *d, uint32_t from) {
-  uint32_t i, at = d->start;
-  for (i = from; i < from + 32u; i++) {
-    uint32_t r = dn_rev(i);
-    if (!(i & 7u)) SL_POLL(d->mic);
-    d->re[r] = (d->x[(at + 2u * i) & 255u] * dn_sin(2u * i)) >> (14 - d->shift);
-    d->im[r] = (d->x[(at + 2u * i + 1u) & 255u] * dn_sin(2u * i + 1u)) >> (14 - d->shift);
-  }
+/* Bands k and 64 - k out of the packed transform, or with back back into it. */
+DN_CALL void dn_split(dn_t *d, uint32_t k, uint32_t back) {
+  int32_t *u = d->z + 2u * k, *w = d->z + 128u - 2u * k;
+  int32_t c = d->sin[2u * k + 64u], s = d->sin[2u * k];
+  int32_t er = (u[0] + w[0]) >> 1, ei = (u[1] - w[1]) >> 1, dr = u[0] - w[0], di = u[1] + w[1], tr, ti;
+  if (back) c = -c;
+  tr = (di * c - dr * s + 16384) >> 15, ti = (-dr * c - di * s + 16384) >> 15;
+  u[0] = er + tr, u[1] = ei + ti, w[0] = er - tr, w[1] = ti - ei;
 }
 
 static int16_t dn_clip(int32_t v) { return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
-DN_CALL void dn_save(dn_t *d, uint32_t from) {
-  uint32_t i, k;
+DN_CALL void dn_save(dn_t *d, uint32_t i) {     /* 64 values from i on */
+  uint32_t end = i + 64u, sh = 12u + (uint32_t)d->shift;
   int16_t *out = d->out[((d->start >> 6) + 1u) & 1u];   /* the half that isn't playing */
-  for (i = from; i < from + 32u; i++) {
-    uint32_t r = dn_rev(i);
-    if (!(i & 3u)) SL_POLL(d->mic);
-    for (k = 0; k < 2; k++) {
-      int32_t v = ((k ? d->im[r] : d->re[r]) >> 2) * dn_sin(2u * i + k);
-      v = (v + (1 << (11 + d->shift))) >> (12 + d->shift);
-      if (i < 32) out[2u * i + k] = dn_clip(v + d->tail[2u * i + k]);
-      else d->tail[2u * i + k - 64u] = dn_clip(v);
-    }
+  for (; i < end; i++) {
+    int32_t v = ((d->z[i] >> 2) * d->sin[i] + (1 << (sh - 1u))) >> sh;
+    if (!(i & 7u)) SL_POLL(d->mic);
+    if (i < 64) out[i] = dn_clip(v + d->tail[i]);
+    else d->tail[i - 64u] = dn_clip(v);
   }
 }
 
 static void dn_init(dn_t *d) {
   uint32_t i;
+  int32_t s = 0, c = 65531;                /* c runs half a step ahead: then this goes round without drifting */
   for (i = 0; i < sizeof *d / 4; i++) ((uint32_t *)(void *)d)[i] = 0;
+  for (i = 0; i < 256u; i++) {
+    d->sin[i] = (int16_t)((s + 2) >> 2);
+    s += (c * 25733 + (1 << 19)) >> 20, c -= (s * 25733 + (1 << 19)) >> 20;
+  }
 }
 
-/* DN_K samples in and out, in place. */
-static void dn_io(dn_t *d, int16_t *io) {
+/* DN_K samples in and out; the two may be the same. */
+DN_CALL void dn_io(dn_t *d, const int16_t *in, int16_t *out) {
   uint32_t t = d->n & 31u, i, p, at = 2u * d->n;
   if (t == 0) {                            /* a hop is complete: the last 128 samples are the next frame */
     p = d->peak > d->old ? d->peak : d->old;
@@ -211,7 +153,7 @@ static void dn_io(dn_t *d, int16_t *io) {
     for (d->shift = -1, p >>= 1; p < 6000u && d->shift < 9; d->shift++) p <<= 1;
   }
   for (i = 0; i < 12; i++) d->in[i] = d->in[i + 4];
-  for (i = 0; i < 4; i++) d->in[12 + i] = io[i];
+  for (i = 0; i < 4; i++) d->in[12 + i] = in[i];
   for (i = 0; i < 2; i++) {                /* to 8 kHz: a half-band filter */
     const int16_t *q = d->in + 3 + 2u * i;
     int32_t v = (8192 * q[5] + 5056 * (q[4] + q[6]) - 1301 * (q[2] + q[8]) + 464 * (q[0] + q[10])) >> 14;
@@ -219,28 +161,36 @@ static void dn_io(dn_t *d, int16_t *io) {
     if (v < 0) v = -v;
     if ((uint32_t)v > d->peak) d->peak = (uint32_t)v;
     /* Each sample twice: ssb_live_dsp.h's filter takes off what that adds above 5 kHz. */
-    io[2u * i] = io[2u * i + 1u] = d->out[(d->n >> 5) & 1u][2u * t + i];
+    out[2u * i] = out[2u * i + 1u] = d->out[(d->n >> 5) & 1u][2u * t + i];
   }
   d->n++;
 }
 
 /* The next part of the frame's work. Needs DN_JOBS calls in every 32 of dn_io(), so a busy slot can go without. */
 static void dn_work(dn_t *d) {
-  static const uint8_t pairs[11] = {1, 8, 13, 16, 18, 20, 23, 25, 28, 30, 33};
+  static const uint8_t pairs[13] = {1, 6, 10, 14, 17, 19, 21, 23, 25, 27, 29, 31, 33};
   uint32_t t = d->job, i;
   if (t >= DN_JOBS) return;
   d->job++;
-  if (t < 2) dn_load(d, 32u * t);
-  else if (t == 2) dn_corner(d, 0);
-  else if (t < 7) dn_stage(d, t - 1u, 0);
-  else if (t < 17) {
-    d->re[0] = d->im[0] = 0;
-    for (i = pairs[t - 7u]; i < pairs[t - 6u]; i++) dn_pair(d, i);
-  } else if (t < 21) dn_stage(d, 22u - t, 1);
-  else if (t == 21) dn_corner(d, 1);
+  if (t == 0) {
+    uint32_t at = d->start;
+    for (; t < 128u; t++) {
+      if (!(t & 15u)) SL_POLL(d->mic);
+      d->z[t] = (d->x[(at + t) & 255u] * d->sin[t]) >> (14 - d->shift);
+    }
+  } else if (t < 7) dn_stage(d, t - 1u, 0);
+  else if (t < 19) {
+    d->z[0] = d->z[1] = 0;
+    for (i = pairs[t - 7u]; i < pairs[t - 6u]; i++) {
+      dn_split(d, i, 0);
+      dn_band(d, i);
+      if (i < 32u) dn_band(d, 64u - i);
+      dn_split(d, i, 1);
+    }
+  } else if (t < 25) dn_stage(d, t - 19u, 1);
   else {
-    dn_save(d, 32u * (t - 22u));
-    if (t == 23) {
+    dn_save(d, 64u * (t - 25u));
+    if (d->job == DN_JOBS) {
       d->frames++;
       if (d->kept++ == DN_KEEP) d->kept = 0;
     }
@@ -248,7 +198,7 @@ static void dn_work(dn_t *d) {
 }
 
 static __attribute__((unused)) void dn_step(dn_t *d, int16_t *io) {
-  dn_io(d, io);
+  dn_io(d, io, io);
   dn_work(d);
 }
 #endif

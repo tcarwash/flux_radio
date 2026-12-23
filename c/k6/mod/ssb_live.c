@@ -68,13 +68,15 @@
 #endif
 
 typedef struct {
-  sl_t dsp;
-  gate_mic_t mic;
+  gate_mic_t mic;            /* small things first, as in sl_t */
   gate_saved_t was;
   int16_t in[SL_K];
 #ifdef SL_DENOISE
-  dn_t dn;
   int16_t clean[SL_K];
+#endif
+  sl_t dsp;
+#ifdef SL_DENOISE
+  dn_t dn;
 #endif
 #if SL_LOG
   uint16_t log[SL_LOG];      /* ((APC target - 0x36) * 12 + driver code number) * 97 + gain */
@@ -134,7 +136,10 @@ static int hold(const k6_api_t *a, unsigned us) {
 static int cmd(const k6_api_t *a, uint8_t r, uint16_t v) { return !safe(a) || a->fd_write(r, v) || !keyed(a); }
 static int wr(const k6_api_t *a, uint8_t r, uint16_t v) { return cmd(a, r, v) || a->fd_read(r) != v; }
 
-static char *hex(char *p, uint32_t v, unsigned digits) {
+#ifndef SL_REPORT
+#define SL_REPORT 1        /* 0: don't send talk()'s numbers to the cable, which saves room */
+#endif
+static __attribute__((unused)) char *hex(char *p, uint32_t v, unsigned digits) {
   while (digits--) *p++ = "0123456789abcdef"[v >> (4 * digits) & 15];
   *p++ = ' ';
   return p;
@@ -182,7 +187,7 @@ static void clocks_off(live_t *v) {
 #endif
 
 /* Talk until the time is up or a key is pressed. Returns 96 when it ran to the end. */
-static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
+static __attribute__((noinline)) int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
   gate_mic_t *m = &v->mic;
   uint16_t due = (uint16_t)(TICKS() + SLOT), last = SL_MUTE, word = SL_MUTE, next = SL_MUTE;
   uint32_t i, k, busy = 0, late = 0, quiet = SL_HANG;
@@ -244,8 +249,7 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     if (i >= 2) word = next;
 #ifdef SL_DENOISE
     /* Once the slot's amplitude is out; the result is the next slot's voice. */
-    for (k = 0; k < SL_K; k++) v->clean[k] = v->in[k];
-    dn_io(&v->dn, v->clean);
+    dn_io(&v->dn, v->in, v->clean);
     /* The host reads every 16th REG_36 back, which takes 80 us more: leave the work to other slots then. */
     if ((uint16_t)(TICKS() - due) < SL_AM_AT + 1000u) dn_work(&v->dn);
 #ifdef SL_SHORT
@@ -288,17 +292,19 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
 #endif
 int k6_main(const k6_api_t *a) {
   uint16_t saved[REGS], xtal, shift;
-  uint32_t bytes = 0, stats[4] = {0, 0, 0, 0};
+  uint32_t bytes = 0, hz = a->rx_hz(), stats[4] = {0, 0, 0, 0};
   live_t *v = (live_t *)(void *)a->scratch(&bytes);
   unsigned i;
   int r = -4, mod = 0, bad = 0;
+#if SL_REPORT
   char line[61], *p = line;
+#endif
   if (bytes < sizeof *v) return -2;
-  if (a->abi != 1 || !SL_FREQ_OK(a->rx_hz()) || a->fd_read(0) != SL_CHIP || a->key_down() ||
+  if (a->abi != 1 || !SL_FREQ_OK(hz) || a->fd_read(0) != SL_CHIP || a->key_down() ||
       km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || SL_BUSY(a))
     return -1;
 #ifdef SL_BANDS
-  v->dsp.vhf = a->rx_hz() < 300000000u;
+  v->dsp.vhf = hz < 300000000u;
   v->dsp.cap = SL_CAP;
 #endif
   sl_init(&v->dsp);
@@ -307,10 +313,10 @@ int k6_main(const k6_api_t *a) {
   dn_init(&v->dn);
   v->dn.mic = &v->mic;
 #endif
-  shift = (uint16_t)SL_XTAL_STEPS(a->rx_hz());
+  shift = (uint16_t)SL_XTAL_STEPS(hz);
 #ifdef SL_RAMP
   v->dsp.lsb = SL_LSB;
-  v->dsp.ramp = SL_RAMP(a->rx_hz(), shift) + (SL_LSB ? SL_LSB_RAMP : 0u);
+  v->dsp.ramp = SL_RAMP(hz, shift) + (SL_LSB ? SL_LSB_RAMP : 0u);
 #endif
   xtal = a->fd_read(0x3b);
   if (shift && a->fd_write(0x3b, (uint16_t)(xtal + shift))) return -5;
@@ -359,9 +365,11 @@ out:
   }
   a->tx_off();
   SL_KEEP(a, stats);
+#if SL_REPORT
   for (i = 0; i < 4; i++) p = hex(p, stats[i], 6);
   *p = 0;
   a->say(line);
+#endif
 #if SL_LOG
   if (r == 96)
     for (i = 0; i < SL_LOG; i += 15) {
