@@ -63,21 +63,35 @@ pub(super) fn ssb_ptt(app: &mut App) -> bool {
     {
         return false;
     }
-    unsafe { CB_NOR = &mut app.storage.norflash as *mut _; }
-    for slot in (0..KL_SLOTS as u8).rev() {
-        let mut info = ffi::KlInfo::default();
-        if unsafe { ffi::kl_info(slot as i32, &LIB_FL, &mut info) } == 0
-            && info.level == 7
-            && info.name == *b"SSB USB\\0\\0\\0\\0\\0"
-        {
+    #[cfg(k6_mode_registry)]
+    {
+        if let Some(slot) = registered_mode_slot(app, 0x0103) {
             unsafe { SSB_KEYED = false };
             app.watching = app.master;
             app.ssb_tx = true;
             queue_lib_run(slot);
             return true;
         }
+        return false;
     }
-    false
+    #[cfg(not(k6_mode_registry))]
+    {
+        unsafe { CB_NOR = &mut app.storage.norflash as *mut _; }
+        for slot in (0..KL_SLOTS as u8).rev() {
+            let mut info = ffi::KlInfo::default();
+            if unsafe { ffi::kl_info(slot as i32, &LIB_FL, &mut info) } == 0
+                && info.level == 7
+                && info.name == *b"SSB USB\\0\\0\\0\\0\\0"
+            {
+                unsafe { SSB_KEYED = false };
+                app.watching = app.master;
+                app.ssb_tx = true;
+                queue_lib_run(slot);
+                return true;
+            }
+        }
+        false
+    }
 }
 
 const MOD_GPIO: u8 = 0x33;'''

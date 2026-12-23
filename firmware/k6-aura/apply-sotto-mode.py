@@ -108,15 +108,12 @@ def side_ops(s):
 
 def pager(s):
     if 'pub(super) fn ssb_ptt(' in s:
-        # When K6_SSB_TX=1 is also applied, reuse ssb_ptt() with registry-validated dispatch.
+        # When K6_SSB_TX=1 is also applied, reuse ssb_ptt() with a single registry lookup.
         s = once(
             s,
-            '            && info.level == 7\n            && info.name == *b"SSB USB\\0\\0\\0\\0\\0"\n',
-            '            && ((app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Usb\n'
-            '                && info.level == 7\n'
-            '                && info.name == *b"SSB USB\\0\\0\\0\\0\\0")\n'
-            '                || (app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Sotto\n'
-            '                    && registered_mode_slot(app, 0x0102) == Some(slot)))\n',
+            '        if let Some(slot) = registered_mode_slot(app, 0x0103) {',
+            '        let want_id = if app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Sotto { 0x0102 } else { 0x0103 };\n'
+            '        if let Some(slot) = registered_mode_slot(app, want_id) {',
         )
     return s
 

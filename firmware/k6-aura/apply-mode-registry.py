@@ -139,6 +139,12 @@ unsafe extern "C" fn mod_mode_info(index: u32, out: *mut K6ModeInfo) -> i32 {
                         nlen = 5;
                         nm = b"SOTTO\0\0\0\0\0\0\0";
                     }
+                    #[cfg(k6_ssb_tx)]
+                    if id == 0 && info.level == 7 && k6mode_name_eq(&info.name, b"SSB USB\0\0\0\0\0") {
+                        id = 0x0103;
+                        nlen = 7;
+                        nm = b"SSB USB\0\0\0\0\0";
+                    }
                     #[cfg(k6_mode_rftest)]
                     if id == 0 && k6mode_name_eq(&info.name, b"SOTTO RFTEST") {
                         id = 0x0101;
@@ -191,7 +197,8 @@ pub(super) fn registered_mode_slot(app: &mut App, want_id: u16) -> Option<u8> {
             && (info.level as u32) <= max_lvl
         {
             let matched = (want_id == 0x0100 && k6mode_name_eq(&info.name, b"SOTTO TEST\0\0"))
-                || (cfg!(k6_sotto_mode) && want_id == 0x0102 && k6mode_name_eq(&info.name, b"SOTTO\0\0\0\0\0\0\0"));
+                || (cfg!(k6_sotto_mode) && want_id == 0x0102 && k6mode_name_eq(&info.name, b"SOTTO\0\0\0\0\0\0\0"))
+                || (cfg!(k6_ssb_tx) && want_id == 0x0103 && info.level == 7 && k6mode_name_eq(&info.name, b"SSB USB\0\0\0\0\0"));
             if matched {
                 return Some(slot as u8);
             }

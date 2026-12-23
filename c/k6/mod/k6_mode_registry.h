@@ -35,12 +35,15 @@ K6MODE_FN uint16_t k6mode_match(uint8_t flags, uint8_t level, uint8_t api_level,
   static const char sotto_test[12] = "SOTTO TEST";
   static const char sotto_rftest[12] = "SOTTO RFTEST";
   static const char sotto[12] = "SOTTO";
+  static const char ssb_usb[12] = "SSB USB";
   if (flags != KM_F_LIB || level == 0 || level > api_level)
     return 0;
   if (k6mode_name_is(name, sotto_test))
     return (uint16_t)K6_MODE_SOTTO_TEST;
   if (k6mode_name_is(name, sotto))
     return (uint16_t)K6_MODE_SOTTO;
+  if (level == 7 && k6mode_name_is(name, ssb_usb))
+    return (uint16_t)K6_MODE_SSB_USB;
   if (rftest_opt_in && k6mode_name_is(name, sotto_rftest))
     return (uint16_t)K6_MODE_SOTTO_RFTEST;
   return 0;
@@ -113,7 +116,8 @@ K6MODE_FN int k6mode_provider_caps(uint16_t id, uint8_t *flags_out,
   }
   if (id == (uint16_t)K6_MODE_SOTTO_TEST ||
       id == (uint16_t)K6_MODE_SOTTO_RFTEST ||
-      id == (uint16_t)K6_MODE_SOTTO) {
+      id == (uint16_t)K6_MODE_SOTTO ||
+      id == (uint16_t)K6_MODE_SSB_USB) {
     *flags_out = (uint8_t)K6_MODE_VOICE;
     *max_out = 0;
     return 1;

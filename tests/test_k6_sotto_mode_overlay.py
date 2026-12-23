@@ -83,7 +83,7 @@ def test_overlay_applies_cleanly_with_ssb_tx_and_is_idempotent(tmp_path, monkeyp
     assert 'Modulation::Sotto => Modulation::Fm,' in side
 
     pager = (src / 'app/pager.rs').read_text()
-    assert 'registered_mode_slot(app, 0x0102) == Some(slot)' in pager
+    assert 'registered_mode_slot(app, want_id)' in pager
     assert 'crate::device::radio::Modulation::Sotto' in pager
     assert 'fn sotto_slot(' not in pager
 
