@@ -144,3 +144,26 @@ def test_usb_receives_through_the_narrow_filter_and_fm_does_not(radio):
     assert filters() == {'USB': {0x4048}, 'FM': {0x3028}}
     link.set_mode('FM', False)
     assert filters() == {'FM': {0x3028}}
+
+
+def test_tuning_by_100_hz(radio):
+    port, link, _ = radio
+    link.tune(446_000_000)
+    link.set_mode('USB', False)
+
+    def keys(*names):
+        for name in names:
+            link.virtual_key(name)
+            port.sleep(.3)
+
+    def dial():
+        return link.status()['vfos'][0]['hz']
+    keys('UP')
+    assert dial() == 446_010_000                   # 10 kHz after a restart
+    keys('DOWN', 'MENU', 'MENU', 'MENU', 'DOWN', 'MENU')                      # MENU > SETTINGS > RADIO > STEP
+    keys(*['DOWN'] * 5, 'MENU', 'EXIT', 'EXIT', 'EXIT')
+    port.sleep(.5)
+    keys('UP')
+    assert dial() == 446_000_100
+    keys('DOWN', 'DOWN')
+    assert dial() == 445_999_900

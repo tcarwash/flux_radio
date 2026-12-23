@@ -9,7 +9,7 @@ transmit ideas (PR 50) that have been shown to work on a radio. The rest stays i
 |---|---|---|
 | Receive filter | Narrow (REG_43 0x4048) in USB and CW, whatever the VFO's W/N setting | Bench K6, FD6818B: audio ends near 3 kHz instead of 5; on a weak carrier 5 dB less hiss above 3.2 kHz |
 | Squelch-tail detector | Does not mute USB and CW. It looks for a 55 Hz tone that SSB never carries | From the code; runs on the radio |
-| STEP | 10, 50, 100 and 500 Hz added, below 2.5 kHz. 10 kHz after a restart, as before | Simulated radio |
+| STEP | 10, 50, 100 and 500 Hz added, below 2.5 kHz. 10 kHz after a restart, as before | Simulated radio, set in the menu and tuned with UP and DOWN |
 | Transmit | PTT in USB mode sends SSB or nothing, never FM. Needs the `ssb` pack | PR 48: dummy load, and by ear |
 | Transmit frequency | Exact, instead of the nearest crystal step (up to 43 Hz off at 446 MHz) | PR 50, dummy load: 432.100 moved 32 Hz, 36 expected |
 
