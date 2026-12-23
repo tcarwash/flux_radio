@@ -29,11 +29,11 @@
 #define SL_REG18 0xf807u
 #endif
 /* The voice's dial is 1200 Hz above the carrier, since the phase can only be moved from below, and the bench K6
- * runs 240 Hz high against a TH-D74. Lower the carrier by both, so that the voice sits at the frequency on the
+ * runs about 300 Hz high against a TH-D74. Lower the carrier by both, so that the voice sits at the frequency on the
  * radio's screen. The chip takes frequency registers only as it keys up, and the host writes REG_38 itself, so
  * use the crystal register: 84.8 Hz a step at 446 MHz (docs/k6-own-fsk.md), a larger value is lower. */
 #ifndef SL_XTAL
-#define SL_XTAL 17u
+#define SL_XTAL 18u
 #endif
 #define SLOTS (SL_SECONDS_X10 * SL_RATE / 10u)
 #define SLOT SL_SLOT                  /* TIM17 counts, 16 MHz */
