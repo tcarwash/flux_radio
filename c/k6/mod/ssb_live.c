@@ -62,7 +62,16 @@ static const uint16_t vals[] = {0x8000, 0x00e1, 0x0008, 0xffff, 0xffff, 0x5625, 
 #define REGS 14u
 
 static int keyed(const k6_api_t *a) { return (a->fd_read(0x30) & 2u) != 0; }
-static int safe(const k6_api_t *a) { return keyed(a) && !a->key_down() && !km_power_switch_off(); }
+/* SL_PTT (ssb_talk.c): stop when the PTT is let go. PA10, low when held; it is the cable's data line too. */
+#ifdef SL_PTT
+#define RELEASED() ((GT(0x48000010u) >> 10 & 1u) != 0)
+#define LAMP(on) a->led(on)
+#else
+#define RELEASED() 0
+#define LAMP(on) (void)0
+#define SL_KEEP(a, stats) (void)0
+#endif
+static int safe(const k6_api_t *a) { return keyed(a) && !a->key_down() && !km_power_switch_off() && !RELEASED(); }
 static int hold(const k6_api_t *a, unsigned us) {
   while (us) {
     unsigned n = us > 2000u ? 2000u : us;
@@ -155,7 +164,7 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     if (over > busy) busy = over;
 #endif
     /* Fast all-rows-low key check (~3.5 us); poll the mic first so a due sample is never delayed. */
-    if (km_power_switch_off() || ((i & 63u) == 1u && (gate_poll(m), fast_key_down()))) return -7;
+    if (km_power_switch_off() || RELEASED() || ((i & 63u) == 1u && (gate_poll(m), fast_key_down()))) return -7;
   }
   stats[0] = busy, stats[1] = late, stats[2] = m->worst, stats[3] = (uint32_t)v->dsp.peak >> 8;
   return 96;
@@ -198,7 +207,9 @@ int k6_main(const k6_api_t *a) {
   if (hold(a, 200000)) goto out;            /* the mic's bias settles */
   if (a->fd_write(0x36, REST) || hold(a, 60000)) { r = -10; goto out; }
   if (clocks_on(v)) { r = -6; goto out; }
+  LAMP(1);
   r = talk(a, v, stats);
+  LAMP(0);
   clocks_off(v);
 out:
   if (a->tx_pa(0) || !keyed(a)) { a->tx_off(); return -20; }
@@ -213,6 +224,7 @@ out:
     a->fd_write(0x30, 0xc1fa);
   }
   a->tx_off();
+  SL_KEEP(a, stats);
   p = hex(p, stats[0], 4), p = hex(p, stats[1], 4), p = hex(p, stats[2], 4), p = hex(p, stats[3], 6);
   *p = 0;
   a->say(line);
