@@ -291,15 +291,15 @@ def test_hiss_suppression_blue_cap(tmp_path):
     assert abs(loss_db) < 0.5
 
 
-@pytest.mark.parametrize('vhf,cap', [(0, 180), (0, 250), (1, 140), (1, 250)])
-def test_full_power(tmp_path, vhf, cap):
-    """the bench K6's shipped tables: the voice reaches FM's PA target, never passes it, and pauses go quiet"""
+@pytest.mark.parametrize('vhf,cap,full', [(0, 180, 1), (0, 250, 1), (1, 140, 0), (1, 250, 0)])
+def test_full_power(tmp_path, vhf, cap, full):
+    """the bench K6's tables, on 70 cm with the full power that is off by default: the voice reaches FM's PA target, never passes it, and pauses go quiet"""
     (tmp_path / 'f.c').write_text(
         '#include "ssb_usb_tables.h"\n#include "ssb_live_dsp.h"\n'
         'void run(const int16_t *x, unsigned slots, uint16_t *w, int vhf, int cap) {\n  static sl_t s; uint8_t g;\n'
         '  s.vhf = vhf, s.cap = cap, sl_init(&s);\n  for (unsigned i = 0; i < slots; i++) sl_step(&s, x + SL_K * i, &g, w + i);\n}\n')
     subprocess.run(['cc', '-O2', '-Wall', '-Wextra', '-Wno-unused-const-variable', '-Werror', '-fsanitize=undefined',
-                    '-fno-sanitize-recover', '-shared', '-fPIC', '-I' + str(ROOT / 'c/k6/mod'), str(tmp_path / 'f.c'),
+                    '-fno-sanitize-recover', '-shared', '-fPIC', f'-DSL_FULL={full}', '-I' + str(ROOT / 'c/k6/mod'), str(tmp_path / 'f.c'),
                     '-o', str(tmp_path / 'f.so')], check=True)
     lib = ctypes.CDLL(str(tmp_path / 'f.so'))
     x = np.ascontiguousarray(np.r_[speech(), np.zeros(FS, np.int16), speech()], np.int16)
@@ -310,7 +310,7 @@ def test_full_power(tmp_path, vhf, cap):
     assert apc[voice + 2400:voice + 3900].max() < 80
     if not vhf:
         # a carrier that is on or off, and doesn't chatter: the mic would hear that and keep it on
-        full = apc == cap
-        assert set(apc[~full]) == {61}
-        runs = np.diff(np.flatnonzero(np.diff(full.astype(int))))
+        on = apc == cap
+        assert set(apc[~on]) == {61}
+        runs = np.diff(np.flatnonzero(np.diff(on.astype(int))))
         assert runs.min() >= 40

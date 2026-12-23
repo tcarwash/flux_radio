@@ -55,6 +55,6 @@ static const int16_t sl_smooth_2m[] = {0, 0, 0, 171, 696, 1283, 1537, 1359, 819,
 #define SL_COMP 38
 #define SL_CLIP 0
 #ifndef SL_FULL
-#define SL_FULL (!s->vhf) /* 70 cm: this PA jumps about for APC targets between 80 and 150 */
+#define SL_FULL 0 /* 1 on 70 cm: FM power, but a real voice comes out heavily distorted */
 #endif
 #define SL_FULL_WORD (s->cap << 8 | 0xa2)

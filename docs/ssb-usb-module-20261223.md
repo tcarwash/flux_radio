@@ -78,6 +78,8 @@ carrier is FM's own, on or off, and only the phase follows the voice.
 - **It kept itself on in silence.** The mic hears the carrier switch. That passed for voice, switched it again, and so on,
   in some runs and not in others. The carrier now stays on for 40 ms after the voice (`SL_STAY`) and then off for at least
   10 ms (`SL_REST`). Mic level in silence: 142 with the bug, 114-117 without, voice peaks about 154.
+- **A real voice came out heavily distorted** with the built-in mic, so `SL_FULL` is off and 70 cm keeps the old low power.
+  The cause is not measured. Likely ones are the lost loudness and the transmitter reaching the built-in mic.
 - **Readability drops.** Speech recognition on the received audio, three speech files each: all right with the old way. With
   phase only, `SL_STAY` of 15, 40 and 100 ms gave 0, 2 and 2 of 3, with a wrong word here and there. 40 ms is used. One run
   each, so this is a rough guide.
