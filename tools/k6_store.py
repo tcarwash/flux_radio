@@ -234,7 +234,7 @@ def bundle_info(path: Path | None) -> dict | None:
 
 
 STATUS_LABELS = {"tested": "Hardware tested", "targeted": "Flux targeted", "experimental": "Experimental", "wip": "WIP / port required", "blocked": "Blocked", "unreviewed": "Unreviewed"}
-PACK_CAPS = {"scan": "scanner", "data": "fsk_rx", "designer": "designer", "sotto": "sotto", "ota": "ota"}
+PACK_CAPS = {"scan": "scanner", "data": "fsk_rx", "designer": "designer", "sotto": "sotto", "ota": "ota", "ssb": "ssb_tx"}
 
 
 def local_compatibility(info, bundle):

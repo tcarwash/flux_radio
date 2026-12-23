@@ -1,0 +1,129 @@
+{
+  "scope": "PA-off B-chip K6 dummy load RF complex gain and dynamic envelope study",
+  "date": "2026-12-17",
+  "nominal_frequency_hz": 446000000,
+  "original_firmware_restored": true,
+  "production_build_id": "b7e5cd5b7811c8cf",
+  "experimental_host_build_id": "f1b8d1dee2ce8164",
+  "experimental_host_image_sha256": "3989b8b37ee25bcc94657a0c54479c769a8acd8773853b2221047d84ef77fe0a",
+  "module_sha256": "06e924e128ed29da0a526ec7eba83716d6a02012007a8178496791541f77dd60",
+  "module_result": 88,
+  "capture_errors": [],
+  "original_rx_census_verified": true,
+  "original_vfos": [
+    {
+      "hz": 146520000,
+      "mode": "FM",
+      "wide": true,
+      "memory": false
+    },
+    {
+      "hz": 144490000,
+      "mode": "FM",
+      "wide": true,
+      "memory": false
+    }
+  ],
+  "capture_sha256": "cad85f25e344a024a9200b2df3ab3498d519a699a69d4f802199bcad458856ce",
+  "capture_bytes": 11665408,
+  "raw_archive": "/storage5/dev/flux-ssb-evidence/complex-gain-v2-20261217-1797519524",
+  "first_capture_archive": "/storage5/dev/flux-ssb-evidence/complex-gain-v1-20261217-1797519167",
+  "first_capture_quality": "unreliable: first PA-off gain plateaus contaminated by delayed SDR tuner gain change",
+  "steady_fit": {
+    "rms_error_db": 0.1089002548606365,
+    "plateau_interval_ms": 11.949999999999992,
+    "relative_gain_and_phase": {
+      "0x1a": {
+        "relative_db": {
+          "mean": -0.8250425102632187,
+          "std": 0.16100733743838988,
+          "count": 3
+        },
+        "relative_phase_deg": {
+          "mean": 3.5927512103151904,
+          "std": 0.9488176012037802,
+          "count": 3
+        }
+      },
+      "0x12": {
+        "relative_db": {
+          "mean": -3.434692481038501,
+          "std": 0.1952131863045958,
+          "count": 3
+        },
+        "relative_phase_deg": {
+          "mean": -0.20888506868046472,
+          "std": 3.44254621818162,
+          "count": 3
+        }
+      },
+      "0x0a": {
+        "relative_db": {
+          "mean": -11.397044613800372,
+          "std": 0.37507946070694587,
+          "count": 2
+        },
+        "relative_phase_deg": {
+          "mean": 1.2566434955818195,
+          "std": 0.18760879090800608,
+          "count": 2
+        }
+      }
+    }
+  },
+  "short_step_fit": {
+    "rms_error_db": 0.20348565569936042,
+    "step_interval_ms": 2.7500000000000018,
+    "relative_gain_and_phase": {
+      "0x1a": {
+        "relative_db": {
+          "mean": -0.416492315811044,
+          "std": 0.19727035058231948,
+          "count": 5
+        },
+        "relative_phase_deg": {
+          "mean": 0.581114347756209,
+          "std": 2.078658003785838,
+          "count": 5
+        }
+      },
+      "0x12": {
+        "relative_db": {
+          "mean": -3.2865014270907658,
+          "std": 0.2837529189757356,
+          "count": 6
+        },
+        "relative_phase_deg": {
+          "mean": -2.0862678555245466,
+          "std": 2.6060692823348655,
+          "count": 6
+        }
+      },
+      "0x0a": {
+        "relative_db": {
+          "mean": -9.563431065915475,
+          "std": 0.38644341497348944,
+          "count": 6
+        },
+        "relative_phase_deg": {
+          "mean": -0.08418692685215705,
+          "std": 3.2659887324963615,
+          "count": 6
+        }
+      }
+    }
+  },
+  "phase_unwrapping": "corrected by using local carrier slopes from each high reference to disambiguate >180 degree phase rotations between reference plateaus",
+  "limitations": [
+    "All RF levels relative SDR voltage, not calibrated conducted output power",
+    "Small 3-plateau samples (2 usable at lowest gain), repeat scatter not a broad uncertainty model",
+    "Phase offsets referenced to neighboring high-code plateaus; LO drift and timing inferred from IQ",
+    "Gain writes occurred through guarded REG36, no independent timestamp of bus edges",
+    "Short-step depth weaker than settled depth; cannot infer causal analog time constant from this test alone",
+    "No on-air transmission, no voice SSB, no regulatory spectral qualification"
+  ],
+  "review_jobs": [
+    "9e81e78d766e",
+    "64f696669d15"
+  ]
+}

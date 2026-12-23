@@ -16,6 +16,7 @@ PACK_REQUIRED_CAPABILITIES = {
     "data": ("fsk_raw", "spilib"),
     "sotto": ("fsk_raw", "spilib"),
     "ota": ("spilib",),
+    "ssb": ("txdog", "spilib", "ssb_tx"),
 }
 
 

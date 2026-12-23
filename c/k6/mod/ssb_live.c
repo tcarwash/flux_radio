@@ -5,11 +5,16 @@
  * The carrier's phase comes from the held-FSK trick of ssb_polar_paon.h (REG_70) and its
  * amplitude from REG_36, both worked out here from the mic's samples, one slot at a time.
  * SPDX-License-Identifier: MIT */
+#ifndef K6_MODULE_LEVEL
 #define K6_MODULE_LEVEL 3
+#endif
 #include "../k6_mod.h"
 #include SL_TABLES
 #define GT_STEP (96000000u / SL_RATE / SL_K)
 #define GT_GAIN ((int32_t)(46000u / GT_STEP))
+#ifdef SL_DENOISE
+#define GT_SMALL
+#endif
 #include "ssb_live_gate.h"
 #define SL_POLL(mic) gate_poll((gate_mic_t *)(mic))
 #include "ssb_live_dsp.h"
@@ -46,6 +51,13 @@
 #define EARLY 1200u                  /* clocks from a slot's last mic sample to its end */
 #define TICKS() ((uint16_t)GT(0x40014824u))
 #define REST ((uint16_t)(SL_REST_APC << 8 | sl_drv[SL_CODES - 1]))
+
+/* SL_PA_OFF: everything but the PA, for timing. */
+#ifdef SL_PA_OFF
+#define SL_AIR(w) ((void)(w), SL_OFF)
+#else
+#define SL_AIR(w) (w)
+#endif
 
 /* SL_LOG: keep the commands of up to SL_LOG slots from SL_LOG_AT on and print them afterwards. */
 #ifndef SL_LOG
@@ -167,6 +179,9 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
   gate_mic_t *m = &v->mic;
   uint16_t due = (uint16_t)(TICKS() + SLOT), last = SL_MUTE, word = SL_MUTE, next = SL_MUTE;
   uint32_t i, k, busy = 0, late = 0, quiet = SL_HANG;
+#ifdef SL_SHORT
+  uint32_t short_of = 0;               /* frames whose work wasn't done in time */
+#endif
   uint8_t gain = 0;
 #ifdef SL_PTT
   uint32_t open = 0, keys = 0;
@@ -176,7 +191,8 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
   m->next = (uint16_t)(m->last.t + GT_STEP - EARLY);
   for (i = 0; i < SLOTS; i++, due = (uint16_t)(due + SLOT)) {
     uint16_t over;
-    if ((int16_t)(TICKS() - due) > 0) late++;
+    over = (uint16_t)(TICKS() - due);
+    if ((int16_t)over > (int32_t)late) late = over;   /* the latest a slot began, 1/16 us */
     while ((int16_t)(TICKS() - due) < 0) gate_poll(m);
     over = (uint16_t)(TICKS() - due);
     if (over > 3u * SLOT) { stats[0] = over, stats[1] = i, stats[2] = busy, stats[3] = late; return -8; }
@@ -185,7 +201,7 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     for (k = 0; k < SL_K; k++) v->in[k] = m->out[(i * SL_K + k) & (GT_RING - 1)];
 #define AMPLITUDE() do { \
       while ((int16_t)(TICKS() - due) < (int16_t)SL_AM_AT) gate_poll(m); \
-      if (word != last && a->fd_write(0x36, word)) return -11; \
+      if (word != last && a->fd_write(0x36, SL_AIR(word))) return -11; \
       last = word; \
     } while (0)
     if (SL_AM_AT < SLOT * 2u / 5u) AMPLITUDE();      /* before the work, or once it is done */
@@ -213,14 +229,21 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
       /* Not on the Orange: its off value leaks more than the gated PA puts out. */
       if (SL_CHIP == 0x4829u && quiet >= SL_HANG) next = SL_MUTE;
     }
+#ifndef SL_DENOISE
     over = (uint16_t)(TICKS() - due);
     if (over > busy) busy = over;
+#endif
     if (SL_AM_AT >= SLOT * 2u / 5u) AMPLITUDE();
     if (i >= 2) word = next;
 #ifdef SL_DENOISE
     /* Once the slot's amplitude is out; the result is the next slot's voice. */
     for (k = 0; k < SL_K; k++) v->clean[k] = v->in[k];
-    dn_step(&v->dn, v->clean);
+    dn_io(&v->dn, v->clean);
+    /* The host reads every 16th REG_36 back, which takes 80 us more: leave the work to other slots then. */
+    if ((uint16_t)(TICKS() - due) < SL_AM_AT + 1000u) dn_work(&v->dn);
+#ifdef SL_SHORT
+    if ((v->dn.n & 31u) == 0 && v->dn.job < DN_JOBS) short_of++;
+#endif
     over = (uint16_t)(TICKS() - due);
     if (over > busy) busy = over;
 #endif
@@ -229,7 +252,6 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     open = RELEASED() ? open + 1 : 0;
     if ((i & 63u) == 1u) gate_poll(m), keys = fast_key_down() ? keys + 1 : 0;
     if (km_power_switch_off() || open > SL_RATE / 25u || keys > 2) {
-      
 #ifndef SL_SWEEP
       stats[0] = open, stats[1] = i, stats[2] = keys, stats[3] = (uint32_t)v->dsp.peak >> 8;
 #endif
@@ -240,11 +262,14 @@ static int talk(const k6_api_t *a, live_t *v, uint32_t stats[4]) {
     if (km_power_switch_off() || ((i & 63u) == 1u && (gate_poll(m), fast_key_down()))) return -7;
 #endif
   }
-  
 #ifndef SL_SWEEP
-      stats[0] = busy, stats[1] = late, stats[2] = m->worst, stats[3] = (uint32_t)v->dsp.peak >> 8;
+  stats[0] = busy, stats[1] = late, stats[2] = m->worst;
+#if defined(SL_SHORT)                 /* no room for it as a rule */
+  stats[3] = short_of;
+#elif !defined(SL_DENOISE)
+  stats[3] = (uint32_t)v->dsp.peak >> 8;
 #endif
-
+#endif
   return 96;
 }
 
@@ -316,7 +341,7 @@ out:
   }
   a->tx_off();
   SL_KEEP(a, stats);
-  p = hex(p, stats[0], 4), p = hex(p, stats[1], 4), p = hex(p, stats[2], 4), p = hex(p, stats[3], 6);
+  for (i = 0; i < 4; i++) p = hex(p, stats[i], 6);
   *p = 0;
   a->say(line);
 #if SL_LOG

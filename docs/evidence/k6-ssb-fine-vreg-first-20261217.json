@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-17",
+  "scope": "single physical secondary gain field test only",
+  "radio": "Quansheng K6 B-chip 0x4829 on dummy load, 446MHz",
+  "register": "FD6818 REG36; padrv_gain bits5:3 fixed4, pa_gain_vreg bits2:0 changed2->1",
+  "codes": [
+    "0x22",
+    "0x21",
+    "0x22"
+  ],
+  "unknown_pulse_count": 1,
+  "test_result": 89,
+  "pa_off_before_any_gain_write": true,
+  "tx_lease_ms": 650,
+  "full_original_firmware_restored": true,
+  "original_build_id": "b7e5cd5b7811c8cf",
+  "lab_build_id": "ebfb9509c12efceb",
+  "lab_sha256": "c554ee400f2972b9c0054dde68a1bd41aadff3f9ac96454904185652f42bcd03",
+  "module_sha256": "4f172516c3b2e67e6a77d820193d025651bdd5fc3f441e7fc4225881e5d1d363",
+  "sdr_sha256": "8817c1dca678ccedb03f0a87bb2f288e0048c7c4abcb961f297eb4d3b866a580",
+  "sdr_bytes": 9568256,
+  "archive": "/storage5/dev/flux-ssb-evidence/fine-vreg-first-20261217-1797520948",
+  "measurements": {
+    "gain_code_reference": "0x22",
+    "gain_code_candidate": "0x21",
+    "fit_first_edge_s": 0.727,
+    "fit_second_edge_s": 0.756,
+    "measured_middle_plateau_s": 0.029000000000000026,
+    "relative_amplitude_db": -0.4504919618201231,
+    "amplitude_fit_standard_error_db": 0.026259661056705505,
+    "phase_shift_deg": -1.536269520976635,
+    "phase_within_pulse_scatter_deg": 0.8184552125509145,
+    "amplitude_fit_rms_db": 0.11014397857670549,
+    "fixed_guarded_windows": {
+      "before_0x22_dbfs": -36.30846315244285,
+      "during_0x21_dbfs": -36.86361272472294,
+      "after_0x22_dbfs": -36.4818387185251,
+      "relative_db": -0.4684617892389724
+    },
+    "calibrated_absolute_rf_power": false,
+    "note": "One pulse only; edge times posthoc fitted from SDR amplitude, not physical REG36 writes. Uncertainty is regression scatter conditional on searched edges, not full system accuracy."
+  },
+  "whole_radio_rx_register_census_restored": true,
+  "calibration_library_vfo_exact_restoration_verified": true,
+  "safety_review": "1a4b4c75aafe: conditional GO for one pulse with mandatory restoration",
+  "limitations": [
+    "Single 0x21 pulse is evidence of slight attenuation only at PA-off on this K6B",
+    "No replicate variance or guaranteed gain monotonicity across this second field",
+    "Pulse boundaries inferred from IQ, not observed RFIC bus transitions",
+    "Regression standard error conditional on edge search, not full uncertainty",
+    "No calibrated RF power, harmonics, two-tone IMD or regulatory compliance",
+    "All other secondary field codes remain unqualified for physical use",
+    "Existing deep polar SSB 0x12/0x0A quantizer does not use 0x21 and is not automatically improved"
+  ]
+}

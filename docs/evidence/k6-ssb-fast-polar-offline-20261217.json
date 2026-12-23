@@ -1,0 +1,52 @@
+{
+  "kind": "offline-only experimental K6B PA-off 2ksps polar two-tone firmware and modulator",
+  "ready_for_flash": false,
+  "flashed": false,
+  "physical_spectral_result": null,
+  "lab_only": true,
+  "base_slow_lab_intact_sha256": "0023dcffe07cdc307936147415372bbc9ac4397ef25ed76fa2140c44d5814c05",
+  "fast_build_id": "f1b8d1dee2ce8164",
+  "fast_image": "/home/tyler/flux-bench/ssb-exciter-fast-20261217/out/flux-fd6818b.bin",
+  "fast_image_bytes": 107480,
+  "fast_image_sha256": "3989b8b37ee25bcc94657a0c54479c769a8acd8773853b2221047d84ef77fe0a",
+  "flash_free": 15400,
+  "polar_module": "c/k6/mod/ssb_fsk_polar_twotone.c",
+  "polar_module_bytes": 1997,
+  "polar_module_sha256": "df761f687bcce9ac78be3b9267ff00fb5b637105e7e512e30d1f3fb9469f4d72",
+  "phase_updates": 200,
+  "phase_slot_us": 500,
+  "amplitude_transitions": 100,
+  "gain_codes": [
+    "0x1A",
+    "0x12"
+  ],
+  "gain_source": "tools/upstream_ssb/data/k6b_paoff_amp_coarse.json",
+  "independent_review": {
+    "job": "24fb214fe929",
+    "model": "gemini-4-hydrogen-medium",
+    "status": "SUCCESS",
+    "verdict": "GO for compilation/tests ONLY",
+    "flash_approval": false
+  },
+  "stock_default_denylist_retained": true,
+  "cached_guard_strategy": "first write full hardware preflight, shadowed fast values allowed only live slot30 TX 446MHz with txdog ready and power switch ON, readback each16th, disarm on RF reconfiguration and PA off, combined module dekeys and restores FSK",
+  "validation": {
+    "combined_polar_simulated_dequeue": true,
+    "scheduler_200_phase_100_amplitude": true,
+    "lateness_aborts": true,
+    "production_denial": true,
+    "suite": {
+      "python_tests": 35,
+      "overlay_static_tests": 2
+    },
+    "slow_lab_sha_unchanged": true
+  },
+  "remaining_hard_hardware_steps": [
+    "independent full generated fast-path safety and deadline review before flash (narrow reviewer approved compile only)",
+    "measure fast REG36 actual write latency with 100us resolution while PA is off; physical RF not yet measured",
+    "test 16th-readback jitter with synchronous 2k phase scheduler; if misses do not transmit dual polar sequence",
+    "verify radio restoration following any lab flash"
+  ],
+  "known_watchdog_limitation": "TIM14 independent fallback wrap is not 650ms hard cutoff; cooperative module deadline remains 650ms",
+  "known_gain_limitation": "Only two coarse amplitude codes are measured, no reliable 0x02 calibration, no measured live amplitude+phase coupling during combined polar"
+}

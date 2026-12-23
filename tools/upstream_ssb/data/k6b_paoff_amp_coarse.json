@@ -1,0 +1,61 @@
+{
+  "type": "K6B PA-off internal driver RF amplitude characterization",
+  "frequency_hz": 446000000,
+  "pa_control_off": true,
+  "rf_gain_profile": "RTL TUNER 28 dB after PA-on reference",
+  "capture_source": "/home/tyler/flux-bench/ssb-exciter-lab-20261216/physical-ref-1797515068/exciter-ref.cf32",
+  "gain_transition_sample": 524288,
+  "reference_code": "0x22",
+  "reference_dbfs_mean": -37.42643236360879,
+  "reference_dbfs_std": 0.20845633651929965,
+  "noise_p95_dbfs": -79.23657319478681,
+  "reliable_threshold_dbfs": -73.21597328150719,
+  "amplitude_db_vs_reference": {
+    "0x22": [
+      0.0,
+      0.0
+    ],
+    "0x1A": [
+      -0.3341573666218949,
+      -0.9408423738686764
+    ],
+    "0x12": [
+      -3.0902753866300188,
+      -3.718897798545612
+    ],
+    "0x0A": [
+      -10.5607729436731,
+      -11.711846620777294
+    ],
+    "0x02": null
+  },
+  "amp_code_mean_db": {
+    "0x22": 0.0,
+    "0x1A": -0.6374998702452856,
+    "0x12": -3.4045865925878154,
+    "0x0A": -11.136309782225197
+  },
+  "phase_deg_vs_neighbor_reference": {
+    "0x1A": [
+      -18.130283206693242,
+      3.6161722306974866
+    ],
+    "0x12": [
+      4.7974638455631275,
+      -2.405378451204837
+    ],
+    "0x0A": [
+      7.472592397556312,
+      -19.75704143348611
+    ]
+  },
+  "code_0x02_below_detection": true,
+  "limitations": [
+    "phase only relative to interpolated adjacent references; LO drift inferred",
+    "only two observations per lower code, amplitude hysteresis may affect precision",
+    "source timing aligned to IQ amplitude sequence rather than hardware register edges",
+    "high-gain RF data not an absolute output power calibration",
+    "0x02 not characterized for amplitude or phase; do not interpolate below 0x0A"
+  ],
+  "capture_sha256": "0a6eafb82f69ba310939a4e3900c658351a72f3a6863f7baa5f654c484203b32"
+}

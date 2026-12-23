@@ -1,0 +1,99 @@
+{
+  "scope": "physical PA-off interleaved gain ladder; independent amplitude measurement, not linear polar SSB",
+  "original_restored_verified": true,
+  "module_result": {
+    "slot": 30,
+    "load": 571,
+    "returned": true,
+    "result": 79,
+    "reports": [
+      "ssb exciter interleaved 17x18ms done"
+    ]
+  },
+  "initial_gain_db": 16.6,
+  "high_gain_db": 28.0,
+  "gain_switch_sample": 524288,
+  "capture_path": "/storage5/dev/flux-ssb-evidence/paoff-ref-20261217-1797515068/exciter-ref.cf32",
+  "capture_sha256": "0a6eafb82f69ba310939a4e3900c658351a72f3a6863f7baa5f654c484203b32",
+  "original_build_id": "b7e5cd5b7811c8cf",
+  "lab_build_id": "911d523bf1f53858",
+  "reference_variability_db_sd": 0.20845633651929965,
+  "calibration_by_code": {
+    "0x1A": {
+      "relative_db": [
+        -0.3341573666218949,
+        -0.9408423738686764
+      ],
+      "phase_deg": [
+        -18.130283206693242,
+        3.6161722306974866
+      ],
+      "reliable": [
+        true,
+        true
+      ]
+    },
+    "0x12": {
+      "relative_db": [
+        -3.0902753866300188,
+        -3.718897798545612
+      ],
+      "phase_deg": [
+        4.7974638455631275,
+        -2.405378451204837
+      ],
+      "reliable": [
+        true,
+        true
+      ]
+    },
+    "0x0A": {
+      "relative_db": [
+        -10.5607729436731,
+        -11.711846620777294
+      ],
+      "phase_deg": [
+        7.472592397556312,
+        -19.75704143348611
+      ],
+      "reliable": [
+        true,
+        true
+      ]
+    },
+    "0x02": {
+      "relative_db": [
+        null,
+        null
+      ],
+      "phase_deg": [
+        null,
+        null
+      ],
+      "reliable": [
+        false,
+        false
+      ]
+    }
+  },
+  "upper_measurement_limit_dbfs": -73.21597328150719,
+  "rf_original_check": true,
+  "offline_two_tone_model": {
+    "phase_only": {
+      "spur_300_dbc": -17.06177047543222,
+      "wanted_1300_dbc": -17.079112359405322,
+      "usb_lsb_db": 35.529478250576744
+    },
+    "coarse_nearest_code": {
+      "spur_300_dbc": -28.06720615592347,
+      "wanted_1300_dbc": -12.348761325700224,
+      "usb_lsb_db": 31.999310298369256
+    },
+    "ideal_envelope_with_phase_tracker": {
+      "spur_300_dbc": -31.437649920091193,
+      "wanted_1300_dbc": -10.132175354364056,
+      "usb_lsb_db": 33.29600694826459
+    }
+  },
+  "important_caveat": "Amplitude and phase observations are two passes per code with posthoc stage timing; 0x02 below detection. Polar synthesis spectra are simulation only."
+}

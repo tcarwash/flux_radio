@@ -105,3 +105,7 @@ c/common/fsk_rx_host
 *.sigmf-data
 *.sigmf-meta
 plan.md
+
+# Host modulation research executables
+/c/common/ssb_polar_host
+/c/common/tone_fsk_host

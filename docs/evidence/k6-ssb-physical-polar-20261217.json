@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-17",
+  "scope": "Physical K6B dummy-load independent PA-off phase+amplitude two-tone modulation, NOT clean or certified SSB",
+  "original_firmware_restored": true,
+  "original_build_id": "b7e5cd5b7811c8cf",
+  "new_lab_build_id": "f1b8d1dee2ce8164",
+  "new_lab_sha256": "3989b8b37ee25bcc94657a0c54479c769a8acd8773853b2221047d84ef77fe0a",
+  "physical_test_results": {
+    "first_fast_16": "G36 T=0018 M=0007 m=0001",
+    "32_fast_with_periodic_readback": "G36 A=0008 T=0028 M=0002 m=0001 R=0002 Q=0002",
+    "polar_transmission": 82
+  },
+  "polar_spectrum": {
+    "primary_800hz_db": 0.0,
+    "wanted_1300hz_dbc": -15.129202366384366,
+    "imd_300hz_dbc": -18.814060712463558,
+    "usb_lsb_db": 28.373362937759907,
+    "envelope_500hz_amplitude_over_mean": 0.10268711608524457,
+    "envelope_vs_beat_equiv_lag_ms": 0.21632720124753482
+  },
+  "phaseonly_comparison": {
+    "wanted_1300hz_dbc": -17.439394386354444,
+    "imd_300hz_dbc": -17.477660669141798,
+    "usb_lsb_db": 31.98050517590896,
+    "envelope_500hz_amplitude_over_mean": 0.0021968146989693833
+  },
+  "capture_paths": {
+    "fast-latency-20261217-1797516623": "/storage5/dev/flux-ssb-evidence/fast-latency-20261217-1797516623",
+    "fast-periodic-20261217-1797516832": "/storage5/dev/flux-ssb-evidence/fast-periodic-20261217-1797516832",
+    "fast-polar-20261217-1797516975": "/storage5/dev/flux-ssb-evidence/fast-polar-20261217-1797516975"
+  },
+  "polar_iq_sha256": "21cd5918c8baf0632368ffe59e4c7968e326d16b170feb5077fbc532671ce6d4",
+  "review_jobs": [
+    "6f5ce0a05b14",
+    "a4ae300d62ec",
+    "1da76e5b80e4"
+  ],
+  "limitations": [
+    "Actual polar RF 300 Hz spur is much worse than ideal instant-envelope model",
+    "Use narrowband relative SDR results only; no calibrated RF power",
+    "Envelope/beat phase-equivalent lag is not independent register-to-RF transition latency",
+    "Both phase and amplitude updated within 500us grid and hardware has finite settle",
+    "G36 100us tick granularity may obscure fine timing"
+  ],
+  "next_tests": [
+    "compensate envelope lead by 200-300us using prephase gain updates",
+    "try deeper measured low-level 0x0A amplitude with safe relative scaling",
+    "compare same RF spectrum and distortion"
+  ]
+}

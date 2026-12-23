@@ -1,0 +1,334 @@
+{
+  "physical_tx_attempted": true,
+  "original_restored": true,
+  "fs": 1024000,
+  "lo_hz": 446250000,
+  "nominal_hz": 446000000,
+  "module_code_sha256": "c8ead1ec9b9131136ab4fceae441a3c3a3ee49e05980972540939c468821fd89",
+  "lab_sha256": "0023dcffe07cdc307936147415372bbc9ac4397ef25ed76fa2140c44d5814c05",
+  "original_sha256": "e1f6dcd5da62699d1951d017a852984b6cf855f860a0dae6435c82069a6abe40",
+  "original_census": {
+    "R00": "4829",
+    "R30": "BFF1",
+    "R36": "0022",
+    "R3F": "0800",
+    "R58": "0000",
+    "R59": "0000",
+    "R5A": "85CF",
+    "R5B": "AB45",
+    "R5C": "5665",
+    "R5D": "0F00",
+    "R5E": "3044",
+    "R70": "0000",
+    "R71": "0000",
+    "R72": "3065"
+  },
+  "flash_attempted": true,
+  "lab_boot_verified": true,
+  "lab_rx_before": {
+    "R00": "4829",
+    "R30": "BFF1",
+    "R36": "0022",
+    "R3F": "0800",
+    "R58": "0000",
+    "R59": "0000",
+    "R5A": "85CF",
+    "R5B": "AB45",
+    "R5C": "5665",
+    "R5D": "0F00",
+    "R5E": "3044",
+    "R70": "0000",
+    "R71": "0000",
+    "R72": "3065"
+  },
+  "install": {
+    "slot": 30,
+    "serial": 1797513983,
+    "removed": false,
+    "bytes": 584,
+    "verified": true
+  },
+  "before_run_samples": 344064,
+  "module_result": {
+    "slot": 30,
+    "load": 560,
+    "returned": true,
+    "result": 78,
+    "reports": [
+      "exciter ladder: 22,1a,12,0a,02,0a,12,1a,22"
+    ]
+  },
+  "capture_errors": [],
+  "remove": {
+    "slot": 30,
+    "serial": 1797513984,
+    "removed": true,
+    "bytes": 0,
+    "verified": true
+  },
+  "lab_rx_after": {
+    "R00": "4829",
+    "R30": "BFF1",
+    "R36": "0022",
+    "R3F": "0800",
+    "R58": "0000",
+    "R59": "0000",
+    "R5A": "85CF",
+    "R5B": "AB45",
+    "R5C": "5665",
+    "R5D": "0F00",
+    "R5E": "3044",
+    "R70": "0000",
+    "R71": "0000",
+    "R72": "3065"
+  },
+  "lab_cleanup_verified": true,
+  "restore_attempted": true,
+  "original_rx_after": {
+    "R00": "4829",
+    "R30": "BFF1",
+    "R36": "0022",
+    "R3F": "0800",
+    "R58": "0000",
+    "R59": "0000",
+    "R5A": "85CF",
+    "R5B": "AB45",
+    "R5C": "5665",
+    "R5D": "0F00",
+    "R5E": "3044",
+    "R70": "0000",
+    "R71": "0000",
+    "R72": "3065"
+  },
+  "final_status": {
+    "version": 1,
+    "master": 0,
+    "watching": 0,
+    "transmitting": false,
+    "squelch_open": false,
+    "standby_idle": true,
+    "sleeping": false,
+    "battery_volts": 8.48,
+    "rssi_dbm": -122,
+    "vfos": [
+      {
+        "hz": 146520000,
+        "mode": "FM",
+        "wide": true,
+        "memory": false
+      },
+      {
+        "hz": 144490000,
+        "mode": "FM",
+        "wide": true,
+        "memory": false
+      }
+    ]
+  },
+  "analysis": {
+    "native_reference_baseband_hz": -281201.23862966185,
+    "reference_window_s": [
+      0.464,
+      0.485
+    ],
+    "pa_on_dbfs": -25.10674421420799,
+    "baseline_22_dbfs": -69.60264729969579,
+    "pa_off_relative_db": -44.4959030854878,
+    "noise_p95_dbfs": -84.80473762127978,
+    "noise_windows": 34,
+    "conservative_detection_limit_dbfs": -78.78413770800015,
+    "rows": [
+      {
+        "code": "22",
+        "window_s": [
+          0.521,
+          0.541
+        ],
+        "amplitude_dbfs": -69.10192651039937,
+        "detected": true,
+        "margin_over_noise_p95_db": 15.702811110880408,
+        "phase_rad": 0.2279859246775546,
+        "relative_to_22_db": 0.5007207892964232
+      },
+      {
+        "code": "1a",
+        "window_s": [
+          0.556,
+          0.576
+        ],
+        "amplitude_dbfs": -69.9836362835076,
+        "detected": true,
+        "margin_over_noise_p95_db": 14.821101337772188,
+        "phase_rad": 2.167778824154562,
+        "relative_to_22_db": -0.3809889838118039
+      },
+      {
+        "code": "12",
+        "window_s": [
+          0.591,
+          0.611
+        ],
+        "amplitude_dbfs": -72.52374778624657,
+        "detected": true,
+        "margin_over_noise_p95_db": 12.280989835033207,
+        "phase_rad": -2.9819938818798253,
+        "relative_to_22_db": -2.9211004865507846
+      },
+      {
+        "code": "0a",
+        "window_s": [
+          0.626,
+          0.646
+        ],
+        "amplitude_dbfs": -80.20172592441092,
+        "detected": false,
+        "margin_over_noise_p95_db": 4.603011696868856,
+        "phase_rad": null,
+        "relative_to_22_db": null
+      },
+      {
+        "code": "02",
+        "window_s": [
+          0.661,
+          0.681
+        ],
+        "amplitude_dbfs": -109.44934879831808,
+        "detected": false,
+        "margin_over_noise_p95_db": -24.64461117703831,
+        "phase_rad": null,
+        "relative_to_22_db": null
+      },
+      {
+        "code": "0a",
+        "window_s": [
+          0.696,
+          0.716
+        ],
+        "amplitude_dbfs": -91.6071690305077,
+        "detected": false,
+        "margin_over_noise_p95_db": -6.802431409227929,
+        "phase_rad": null,
+        "relative_to_22_db": null
+      },
+      {
+        "code": "12",
+        "window_s": [
+          0.731,
+          0.751
+        ],
+        "amplitude_dbfs": -75.10771338193182,
+        "detected": true,
+        "margin_over_noise_p95_db": 9.697024239347956,
+        "phase_rad": -1.9476019396967268,
+        "relative_to_22_db": -5.505066082236027
+      },
+      {
+        "code": "1a",
+        "window_s": [
+          0.766,
+          0.786
+        ],
+        "amplitude_dbfs": -72.12146203922067,
+        "detected": true,
+        "margin_over_noise_p95_db": 12.683275582059103,
+        "phase_rad": -3.0085033690653793,
+        "relative_to_22_db": -2.5188147395248848
+      },
+      {
+        "code": "22",
+        "window_s": [
+          0.801,
+          0.821
+        ],
+        "amplitude_dbfs": -70.13400881424904,
+        "detected": true,
+        "margin_over_noise_p95_db": 14.670728807030734,
+        "phase_rad": 1.8973743160179184,
+        "relative_to_22_db": -0.5313615145532538
+      }
+    ],
+    "detection_limit_relative_db": -9.181490408304363,
+    "method": "fixed native-reference coherent averages, manual settled stage windows inferred from IQ; signal below 6 dB above off-air p95 is not quantified; phase refers to global native carrier and includes drift; no calibrated absolute RF power"
+  },
+  "drift_check": {
+    "method": "20ms peak coherent amplitude over +/-250 Hz, identical search on off-air controls, not phase continuity proof",
+    "rows": [
+      {
+        "code": "22",
+        "amplitude_dbfs": -68.65681118323826,
+        "offset_hz": 10,
+        "detected": true,
+        "relative_to_22_db": 0.6038620384430828
+      },
+      {
+        "code": "1a",
+        "amplitude_dbfs": -69.76891689868664,
+        "offset_hz": 5,
+        "detected": true,
+        "relative_to_22_db": -0.5082436770052965
+      },
+      {
+        "code": "12",
+        "amplitude_dbfs": -72.27943259477412,
+        "offset_hz": 5,
+        "detected": true,
+        "relative_to_22_db": -3.0187593730927773
+      },
+      {
+        "code": "0a",
+        "amplitude_dbfs": -80.20218366791309,
+        "offset_hz": 0,
+        "detected": false,
+        "relative_to_22_db": null
+      },
+      {
+        "code": "02",
+        "amplitude_dbfs": -83.46299559702439,
+        "offset_hz": 220,
+        "detected": false,
+        "relative_to_22_db": null
+      },
+      {
+        "code": "0a",
+        "amplitude_dbfs": -82.45357709394027,
+        "offset_hz": 130,
+        "detected": false,
+        "relative_to_22_db": null
+      },
+      {
+        "code": "12",
+        "amplitude_dbfs": -75.08780653648374,
+        "offset_hz": 5,
+        "detected": false,
+        "relative_to_22_db": null
+      },
+      {
+        "code": "1a",
+        "amplitude_dbfs": -71.89941932696021,
+        "offset_hz": -5,
+        "detected": true,
+        "relative_to_22_db": -2.6387461052788694
+      },
+      {
+        "code": "22",
+        "amplitude_dbfs": -69.9096748043224,
+        "offset_hz": -5,
+        "detected": true,
+        "relative_to_22_db": -0.6490015826410627
+      }
+    ],
+    "noise_p95_dbfs": -80.57336954599884,
+    "detection_limit_dbfs": -74.55276963271923,
+    "detection_limit_relative_db": -5.29209641103789
+  },
+  "capture_path": "/home/tyler/flux-bench/ssb-exciter-lab-20261216/physical-1797513937/exciter.cf32",
+  "capture_sha256": "796ff82ba97a4300a6c2c376843d4b26a78baebb9c380152c854a0da06ef5a57",
+  "review_job": "e8cafe082cd2",
+  "limitations": [
+    "one capture; stage windows inferred from IQ, not synchronized to register edges",
+    "SDR PLL warning; same-capture reference only",
+    "deep gain settings below conservative detection threshold; no precise amplitude, phase, or usable dynamic range at those settings",
+    "frequency-search detection limit is only -5.29 dB relative to PA-off baseline; cannot certify required 6.35 dB range",
+    "no absolute output power or spectral compliance measurement"
+  ]
+}

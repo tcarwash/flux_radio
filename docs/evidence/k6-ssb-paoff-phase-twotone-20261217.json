@@ -1,0 +1,90 @@
+{
+  "kind": "Physical low-level K6B FSK phase-only dual-tone, external PA off; original production firmware",
+  "run_result": {
+    "slot": 30,
+    "load": 1744,
+    "returned": true,
+    "result": 80,
+    "reports": [
+      "PA-off two-tone: 200 slots 2000/s"
+    ]
+  },
+  "rx_gain_before_db": 16.6,
+  "rx_gain_after_db": 28.0,
+  "gain_change_sample": 622592,
+  "capture_sha256": "d20d9259ed0d4dcc640ffae4da55583a80024db47c09e5ff382a60398a85e610",
+  "capture_path": "/storage5/dev/flux-ssb-evidence/paoff-fsk-twotone-20261217-1797515582/paoff-fsk.cf32",
+  "sdr_no_read_errors": true,
+  "original_restored": true,
+  "rf_regs_restored": true,
+  "native_reference_baseband_hz": -281192.7493500595,
+  "signal_window_s": [
+    0.726,
+    0.812
+  ],
+  "spectrum": {
+    "tones": {
+      "800": {
+        "peak_hz": 796.875,
+        "dbc": 0.0
+      },
+      "1300": {
+        "peak_hz": 1295.8984375,
+        "dbc": -17.435601472197632
+      },
+      "300": {
+        "peak_hz": 297.36328125,
+        "dbc": -17.48700152038571
+      },
+      "1800": {
+        "peak_hz": 1793.45703125,
+        "dbc": -40.43681172089031
+      },
+      "-200": {
+        "peak_hz": -201.66015625,
+        "dbc": -40.15661820280572
+      },
+      "2300": {
+        "peak_hz": 2293.45703125,
+        "dbc": -36.90881557415017
+      }
+    },
+    "usb_lsb_db": 31.94606796761031
+  },
+  "model_phase_only": {
+    "tones": {
+      "800": {
+        "peak_hz": 799.8046875,
+        "dbc": 0.0
+      },
+      "1300": {
+        "peak_hz": 1299.8046875,
+        "dbc": -17.07911235940532
+      },
+      "300": {
+        "peak_hz": 300.29296875,
+        "dbc": -17.06177047543222
+      },
+      "1800": {
+        "peak_hz": 1799.8046875,
+        "dbc": -38.325013339289825
+      },
+      "-200": {
+        "peak_hz": -200.1953125,
+        "dbc": -38.364798370767645
+      },
+      "2300": {
+        "peak_hz": 2300.29296875,
+        "dbc": -36.41703932653695
+      }
+    },
+    "usb_lsb_db": 35.52947825057677
+  },
+  "limitations": [
+    "sample window chosen manually after FSK start; not independent physical register timing",
+    "no amplitude envelope command during FSK phase updates",
+    "fixed frequency correction inferred from native carrier in same capture",
+    "RTL PLL not locked warning at open, no absolute carrier calibration",
+    "low-power PA-off leakage is not practical radiated output power"
+  ]
+}

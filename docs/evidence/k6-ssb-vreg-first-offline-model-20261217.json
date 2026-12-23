@@ -1,0 +1,96 @@
+{
+  "calibration_sources": {
+    "fine": "/storage5/dev/flux-upstream-ssb-20261216/docs/evidence/k6-ssb-fine-vreg-first-20261217.json",
+    "existing_codes": "/storage5/dev/flux-upstream-ssb-20261216/docs/evidence/k6-ssb-complex-gain-v2-20261217.json",
+    "fsk": "/storage5/dev/flux-upstream-ssb-20261216/tools/upstream_ssb/data/k6b_fskhold_coarse.json"
+  },
+  "model": "ideal instantaneous static RF envelope plus previously measured FSK phase; no time constant or AM-PM",
+  "comparisons": {
+    "original_deep": {
+      "gain_rate_hz": 2000,
+      "scale": 0.65,
+      "codes": [
+        "0x12",
+        "0xa"
+      ],
+      "gain_writes": 100,
+      "duty_by_code": {
+        "0x12": 100,
+        "0xa": 100
+      },
+      "wanted_1300_dbc": -7.6365813868093575,
+      "unwanted_300_dbc": -17.34608477252695,
+      "usb_lsb_db": 21.23742342070471
+    },
+    "fine_added_deep": {
+      "gain_rate_hz": 2000,
+      "scale": 0.65,
+      "codes": [
+        "0x22",
+        "0x21",
+        "0x1a",
+        "0x12",
+        "0xa"
+      ],
+      "gain_writes": 100,
+      "duty_by_code": {
+        "0x22": 0,
+        "0x21": 0,
+        "0x1a": 0,
+        "0x12": 100,
+        "0xa": 100
+      },
+      "wanted_1300_dbc": -7.6365813868093575,
+      "unwanted_300_dbc": -17.34608477252695,
+      "usb_lsb_db": 21.23742342070471
+    },
+    "original_fullscale": {
+      "gain_rate_hz": 2000,
+      "scale": 1.0,
+      "codes": [
+        "0x22",
+        "0x1a",
+        "0x12",
+        "0xa"
+      ],
+      "gain_writes": 100,
+      "duty_by_code": {
+        "0x22": 0,
+        "0x1a": 100,
+        "0x12": 100,
+        "0xa": 0
+      },
+      "wanted_1300_dbc": -12.555621703561588,
+      "unwanted_300_dbc": -26.922916527373083,
+      "usb_lsb_db": 32.755388789412535
+    },
+    "fine_added_fullscale": {
+      "gain_rate_hz": 2000,
+      "scale": 1.0,
+      "codes": [
+        "0x22",
+        "0x21",
+        "0x1a",
+        "0x12",
+        "0xa"
+      ],
+      "gain_writes": 100,
+      "duty_by_code": {
+        "0x22": 0,
+        "0x21": 100,
+        "0x1a": 0,
+        "0x12": 100,
+        "0xa": 0
+      },
+      "wanted_1300_dbc": -12.072264821255734,
+      "unwanted_300_dbc": -29.916522176089305,
+      "usb_lsb_db": 31.05404103419541
+    }
+  },
+  "limitations": [
+    "Unmeasured code combinations intentionally not synthesized",
+    "No dynamic amplitude timing/settling or pulse quantization at 2000 updates/s",
+    "Merging captures at different tuner gains/frequency drift only valid for relative dB estimates",
+    "Cannot predict physical IMD or sideband floor from these simplified transfer functions"
+  ]
+}

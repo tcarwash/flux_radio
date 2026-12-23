@@ -68,6 +68,14 @@
       "disabled": "0",
       "implementation": "experimental SPI theme reader and renderer; production installation pending"
     },
+    "ssb-tx": {
+      "pack": "ssb",
+      "capability": "ssb-tx",
+      "environment": "K6_SSB_TX",
+      "enabled": "1",
+      "disabled": "0",
+      "implementation": "apply-ssb-tx.py: PTT in USB mode runs the SSB USB module, which may write the PA word (capped at factory Low), the phase register and the mic converter bit while keyed."
+    },
     "ota": {
       "pack": "ota",
       "capability": "authenticated-ota",

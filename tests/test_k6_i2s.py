@@ -38,7 +38,7 @@ PERIOD = 400            # samples between modelled DFS edges
 def run(regs, moder=0, i2s_en=(0x31, 1), gp0_gate=True, src=SRC, model=None, spare=1024,
         mmio=(), level=2, tx=None, rx_hz=440_850_000, keys=(), cal=None, tune=None, count=200_000_000, code=None, gpiob=None,
         flash=None, lcd=None, pb_idr=None, led=None, keypad=None, fsk=None, paint=False, clock=None,
-        write_us=0, power_off_us=None, vfo=None):
+        write_us=0, power_off_us=None, vfo=None, ticks_us=4000, read_us=20):
     """regs: the chip's registers at the start. GP0 drives PB1 only while REG_33 bit 8 is clear
     (else PB1's pull-up reads 1), following REG_34[3:0]: 13 (DFS) toggles every PERIOD reads of
     PB1 once i2s_en's bit is set, 15 (XTAL/2) on every read, others hold 0. gp0_gate: the image
@@ -183,10 +183,10 @@ def run(regs, moder=0, i2s_en=(0x31, 1), gp0_gate=True, src=SRC, model=None, spa
             assert len(st["said"][-1]) <= 60, st["said"][-1]
             st["us"] += 5000
         elif name == "ticks":
-            st["us"] += 4000                       # 25 calls (6400 samples) per 100 ms window
+            st["us"] += ticks_us                    # legacy default: 25 calls per 100 ms
             ret = (st["us"] // 100) & 0xFFFF
         elif name == "fd_read":
-            st["us"] += 20
+            st["us"] += read_us
             v = fsk.read(r0, st["us"]) if fsk is not None else None
             if v is None:
                 assert r0 != 0x5F, "read the FSK FIFO"

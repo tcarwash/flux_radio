@@ -1,0 +1,79 @@
+/* One-shot FD6818 (0x4819) FSK held-symbol experiment. Dummy load only.
+ * No production registration; host must verify original library and VFO.
+ * Uses normal low-power guarded TX, not a raw PA control. Never writes REG08.
+ * SPDX-License-Identifier: MIT */
+#define K6_MODULE_LEVEL 3
+#include "../k6_mod.h"
+#define HZ 446000000u
+#define LEASE 650u
+static const uint8_t regs[]={0x3f,0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x70,0x72};
+static const uint16_t vals[]={0x8000,0x00e1,0x00f8,0xffff,0xffff,0x5625,0x4100,0x0080,0x3065};
+static int keyed(const k6_api_t *a){return (a->fd_read(0x30)&2u)!=0;}
+static int safe(const k6_api_t *a){return keyed(a)&&!a->key_down()&&!km_power_switch_off();}
+static int hold(const k6_api_t *a,unsigned us,int fsk){
+ while(us){if(!safe(a)||(fsk&&(a->fd_read(0x0c)&1u)))return -1;
+  unsigned n=us>2000u?2000u:us;a->delay_us(n);us-=n;}
+ return safe(a)?0:-1;
+}
+static int wr(const k6_api_t *a,uint8_t r,uint16_t v){
+ return !safe(a)||a->fd_write(r,v)||!keyed(a)||a->fd_read(r)!=v;
+}
+static int cmd(const k6_api_t *a,uint8_t r,uint16_t v){
+ return !safe(a)||a->fd_write(r,v)||!keyed(a);
+}
+int k6_main(const k6_api_t *a){
+ uint16_t saved[9]; unsigned i; int result=-4,modified=0,bad=0,st=0;uint16_t p0=0,p1=0,rb=0;
+ if(!a||a->abi!=1||a->level<3||a->rx_hz()!=HZ||a->fd_read(0)!=0x4819||
+   a->key_down()||km_power_switch_off()||keyed(a)||(a->fd_read(0x3f)&0xa000u))return -1;
+ if(KM_RSSI_DBM(a->fd_read(0x67))>=-90)return -2;
+ a->delay_us(50000);
+ if(a->key_down()||km_power_switch_off()||keyed(a)||KM_RSSI_DBM(a->fd_read(0x67))>=-90)return -2;
+ if(a->tx_on(LEASE)!=0)return -3;
+ /* Native unmodulated reference before changing any FSK settings. */
+ if(hold(a,40000,0))goto cleanup;
+ p1=a->fd_read(0x36);
+ if(a->tx_pa(0)!=0)goto cleanup;
+ p0=a->fd_read(0x36);
+ if(!safe(a)||(a->fd_read(0x36)&0x80u))goto cleanup;
+ for(i=0;i<9;i++)saved[i]=a->fd_read(regs[i]);
+ if(saved[0]&0xa000u)goto cleanup;
+ st=1;
+ modified=1;
+ if(cmd(a,0x02,0))goto cleanup;
+ for(i=0;i<9;i++)if(wr(a,regs[i],vals[i])){st=16+(int)i;rb=a->fd_read(regs[i]);goto cleanup;}
+ st=2;
+ if(cmd(a,0x59,0x80f8)||wr(a,0x59,0x00f8))goto cleanup;
+ for(i=0;i<33;i++)if(cmd(a,0x5f,0xffff))goto cleanup;
+ if(a->fd_read(0x0c)&1u)goto cleanup;
+ st=3;
+ if(!safe(a)||a->tx_pa(1)!=0||cmd(a,0x59,0x08f8))goto cleanup;
+ /* Bounded coarse gain ladder, not a production mode. Long preamble
+    settling, then 24 ms per code; do not exceed the preloaded frame. */
+ static const uint8_t gains[]={0,8,16,21,32,48,64,96,16,0};
+ if(hold(a,100000,1))goto cleanup;
+ for(i=0;i<sizeof gains;i++){
+  if(wr(a,0x70,(uint16_t)(0x80u|gains[i]))||hold(a,24000,1))goto cleanup;
+ }
+ result=74;
+cleanup:
+ /* PA OFF first. Never apply TX-era snapshots if the lease is gone. */
+ if(a->tx_pa(0)!=0||!keyed(a)){a->tx_off();return -6;}
+ if(modified){
+  /* Unconditional best effort while keyed, even after operator cancellation. */
+  if(a->fd_write(0x59,0x00f8))bad=1;
+  if(keyed(a)&&a->fd_write(0x59,0x80f8))bad=1;
+  if(keyed(a)&&a->fd_write(0x59,0x00f8))bad=1;
+  if(keyed(a)&&a->fd_write(0x3f,0))bad=1;
+  if(keyed(a)&&a->fd_write(0x02,0))bad=1;
+  for(i=9;i>0;i--){
+   if(!keyed(a)){bad=1;break;}
+   if(a->fd_write(regs[i-1],i==3?0x00f8:saved[i-1]))bad=1;
+  }
+ }
+ a->tx_off();
+ {static const char h[]="0123456789abcdef";char t[20];uint16_t v[4]={p1,p0,rb,(uint16_t)st};
+  for(i=0;i<16;i++)t[i]=h[(v[i/4]>>(12-4*(i%4)))&15];t[16]=0;a->say(t);}
+ if(bad)return -5;
+ a->say(result==74?"ladder: 0,8,16,21,32,48,64,96,16,0":"held FSK: aborted");
+ return result;
+}

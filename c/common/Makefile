@@ -4,7 +4,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Wconversion -Wno-sign-conversion -Werror
 
-all: pager_tx_host cw_tx_host range_tx_host range_rx_host pager_rx_host fsk_rx_host
+all: pager_tx_host cw_tx_host range_tx_host range_rx_host pager_rx_host fsk_rx_host ssb_polar_host tone_fsk_host
 
 pager_tx_host: pager_tx_host.c pager_tx.c ffsk_tx.c pager_tx.h ffsk_tx.h
 	$(CC) $(CFLAGS) -o $@ pager_tx_host.c pager_tx.c ffsk_tx.c
@@ -24,7 +24,13 @@ fsk_rx_host: fsk_rx_host.c fsk_rx.c pager_tx.c fsk_rx.h pager_tx.h
 cw_tx_host: cw_tx_host.c cw_tx.c cw_tx.h
 	$(CC) $(CFLAGS) -o $@ cw_tx_host.c cw_tx.c
 
+ssb_polar_host: ssb_polar_host.c ssb_polar.c ssb_polar.h host_fft.h
+	$(CC) $(CFLAGS) -o $@ ssb_polar_host.c ssb_polar.c -lm
+
+tone_fsk_host: tone_fsk_host.c tone_fsk.c tone_fsk.h host_fft.h
+	$(CC) $(CFLAGS) -o $@ tone_fsk_host.c tone_fsk.c -lm
+
 clean:
-	rm -f pager_tx_host cw_tx_host range_tx_host range_rx_host pager_rx_host fsk_rx_host
+	rm -f pager_tx_host cw_tx_host range_tx_host range_rx_host pager_rx_host fsk_rx_host ssb_polar_host tone_fsk_host
 
 .PHONY: all clean

@@ -1,0 +1,36 @@
+{
+  "artifact": "/home/tyler/flux-bench/ssb-exciter-lab-20261216/out/flux-fd6818b.bin",
+  "sha256": "0023dcffe07cdc307936147415372bbc9ac4397ef25ed76fa2140c44d5814c05",
+  "bytes": 107208,
+  "build_id": "911d523bf1f53858",
+  "flashed": false,
+  "recovery": {
+    "original_build_id": "b7e5cd5b7811c8cf",
+    "firmware_sha256": "e1f6dcd5da62699d1951d017a852984b6cf855f860a0dae6435c82069a6abe40",
+    "spi_sha256": "614efebd2cd1ce4dd031ead15f31b88d2bb8813abd1905fbf92cf58a6c8d398d",
+    "calibration_sha256": "bf770e495c9ef3ad3fd7ef7244dbff16e7180b814b2c4fa948153336326785a4",
+    "original_modules": 18
+  },
+  "checks": {
+    "thumb_tests": 21,
+    "rust_tests": 2,
+    "direct_review_changes": [
+      "single live slot-30 key-up per invocation",
+      "446 MHz restriction",
+      "no keyed retune",
+      "lease checks before and after gain write",
+      "power switch check before gain write"
+    ]
+  },
+  "independent_review": {
+    "job": "132612edac7d",
+    "model": "gemini-4-hydrogen-high",
+    "status": "timed_out",
+    "verdict": null
+  },
+  "remaining": [
+    "independent review of revised host guard",
+    "watchdog wrap fallback is not a precise 650ms cutoff",
+    "hardware qualification"
+  ]
+}
