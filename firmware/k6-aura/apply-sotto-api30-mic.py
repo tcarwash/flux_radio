@@ -32,7 +32,11 @@ s=sub_once(s,'    unsafe{sotto_tx29_cleanup();}\n',
 s=sub_once(s,'fn run_module(app: &mut App, syst: &mut SYST) {\n',
            'fn run_module(app: &mut App, syst: &mut SYST) {\n'
            '    #[cfg(k6_sotto_mic)]\n'
-           '    unsafe{SOTTO_MIC_ROUTE=false;SOTTO_GP0_ROUTE=false;}\n')
+           '    unsafe{SOTTO_MIC_ROUTE=false;SOTTO_GP0_ROUTE=false;}\n'
+           '    // Everyday firmware only installs modules up to its own API level, so the voice module\n'
+           '    // is installed as level 23 and gets the services of level 30 here.\n'
+           '    #[cfg(k6_sotto_gp0_gate)]\n'
+           '    unsafe{if *arena::base().add(12)==23{*arena::base().add(12)=30;}}\n')
 body=(here/'sotto-api30-mic.rs.inc').read_text()
 if '// SOTTO_API30_MIC_BEGIN' not in s:s+='\n'+body+'\n'
 # ACTION_IDS stays in ordinary .bss; preserve scarce protected SRAM0 for IRQ state.
@@ -57,7 +61,8 @@ hal.write_text(mods)
 capture=src/'hal/pcm_capture.rs'
 capture.write_text((here/'sotto-api30-pcm-capture.rs').read_text())
 gp0=src/'hal/gp0_capture.rs'
-gp0.write_text((here/'sotto-api30-gp0-capture.rs').read_text())
+gate=os.environ.get('K6_SOTTO_GP0_GATE','0')=='1'
+gp0.write_text((here/('sotto-api30-gate-capture.rs' if gate else 'sotto-api30-gp0-capture.rs')).read_text())
 t=txdog.read_text()
 if '    super::pcm_capture::stop();\n    KEYED_AT.store' in t:
     if '    super::gp0_capture::stop();' not in t:

@@ -75,18 +75,59 @@ def linked_symbols(elf:Path, *, require_rx:bool=True):
 
 
 class Dispatcher:
-    def __init__(self,elf:Path,image:Path,api_names:list[str],*,require_rx:bool=True):
+    def __init__(self,elf:Path,image:Path,api_names:list[str],*,require_rx:bool=True,
+                 flash_overrides:dict[int,bytes]|None=None,
+                 boot_instructions:int=6_000_000):
         from unicorn import UC_HOOK_CODE
         from unicorn.arm_const import UC_ARM_REG_R0
         self.syms=symbols(elf,require_rx=require_rx)
         self.linked=linked_symbols(elf,require_rx=require_rx)
+        # Derive cable ingress capacity from the *linked* SRAM arena. The
+        # expanded 14,976 B GP0 voice host is not the legacy 11,776 B host.
+        # Refuse anything outside the two reviewed layouts rather than
+        # silently staging a module into an unverified memory range.
+        arenas=[]
+        for row in subprocess.check_output(
+                ["llvm-nm","-S","--demangle",str(elf)],text=True,timeout=20).splitlines():
+            f=row.split(maxsplit=3)
+            if len(f)==4 and f[3]=="aura::hal::arena::ARENA":
+                arenas.append((int(f[0],16),int(f[1],16)))
+        if len(arenas)!=1 or arenas[0][0]!=self.syms["arena"] or arenas[0][1] not in (11776,14976):
+            raise RuntimeError(f"Unqualified linked cable/module arena: {arenas}")
+        self.arena_bytes=arenas[0][1]
+        if self.syms["arena"]+self.arena_bytes>0x20005ff0:
+            raise RuntimeError("Linked module arena crosses protected main-stack boundary")
         self.require_rx=require_rx
         self.board=K6Board(image,collect_mmio=False,capture_tx_events=True)
         self.board.flash_data[0xB000:0xB004]=b"AURA"  # virtual flash-map sentinel
-        self.board.run(6_000_000,1024)
+        # Seed a *virtual* external NOR image before firmware boot so the
+        # boot-time library scan sees exactly the resources used by modules.
+        # This affects only the in-process K6Board, never attached hardware.
+        for start,payload in (flash_overrides or {}).items():
+            if not isinstance(start,int) or not isinstance(payload,bytes) or start<0x100000 or start+len(payload)>0x200000:
+                raise ValueError("Virtual resource flash override outside read-only NOR data area")
+            self.board.flash_data[start:start+len(payload)]=payload
+        if not 6_000_000<=boot_instructions<=24_000_000:
+            raise ValueError("Unqualified K6 ARM boot instruction limit")
+        self.board.run(boot_instructions,1024)
         if self.board.fault:
             raise RuntimeError(f"Firmware boot fault: {self.board.fault}")
-        app=bytes(self.board.uc.mem_read(self.syms["app"],512))
+        # The linked App's first 512B are mostly blank even when the real
+        # boot constructor completed. Qualify the WHOLE actual linked object
+        # by its ELF symbol size. Never use an arbitrary first-page byte
+        # count to reject valid bare-metal boot.
+        app_bounds=[]
+        for line in subprocess.check_output(
+                ["llvm-nm","-S","--demangle",str(elf)],text=True,timeout=20).splitlines():
+            cols=line.split(maxsplit=3)
+            if len(cols)==4 and cols[3]=="aura::APP_SLOT":
+                app_bounds.append((int(cols[0],16),int(cols[1],16)))
+        if len(app_bounds)!=1 or not(512<=app_bounds[0][1]<=4096):
+            raise RuntimeError("Missing or implausible compiled full App slot")
+        if app_bounds[0][0]!=self.syms["app"] or not(0x20000000<=app_bounds[0][0] and
+                app_bounds[0][0]+app_bounds[0][1]<=0x20006000):
+            raise RuntimeError("App slot not in physical K6 SRAM")
+        app=bytes(self.board.uc.mem_read(*app_bounds[0]))
         if sum(bool(x) for x in app)<10:
             raise RuntimeError("Booted firmware App not initialized")
         self.board.fd_regs[0]=0x4829  # explicit virtual B-chip
@@ -129,15 +170,33 @@ class Dispatcher:
         expected_level=31 if require_rx else 30
         if (api&0xffff,api>>16)!=(1,expected_level):
             raise RuntimeError(f"Compiled Rust host API must be 1/{expected_level}; got {api:#x}")
-        if not api_names or api_names[-1]!="fsk4800_rx" or api_names.count("mb_version")!=1:
-            raise RuntimeError("Wrong level-31 C API layout")
+        # The C header has later API32 workspace members which are NOT
+        # compiled into this level30/31 TX host. Verify exact linked
+        # table length and the named receiver slot in its prefix, rather
+        # than assuming the last C header entry is the receiver.
+        tables=[]
+        for line in subprocess.check_output(
+                ["llvm-nm","-S","--demangle",str(elf)],text=True,timeout=20).splitlines():
+            cols=line.split(maxsplit=3)
+            if len(cols)==4 and cols[3]=="aura::app::pager::MOD_API":
+                tables.append((int(cols[0],16),int(cols[1],16)))
+        if len(tables)!=1 or tables[0][0]!=self.syms["api"] or (tables[0][1]-4)%4:
+            raise RuntimeError("Compiled Rust host API symbol layout changed")
+        ncallbacks=(tables[0][1]-4)//4
+        if (not api_names or len(api_names)<ncallbacks or
+            api_names.count("mb_version")!=1 or
+            api_names[:ncallbacks][-1]!="fsk4800_rx"):
+            raise RuntimeError("Wrong compiled level-30/31 C API prefix")
+        slot=api_names.index("fsk4800_rx")
+        if slot>=ncallbacks:
+            raise RuntimeError("Receiver callback index exceeds compiled ABI")
         fn=int.from_bytes(self.board.uc.mem_read(
-            self.syms["api"]+4+4*(len(api_names)-1),4),"little")
+            self.syms["api"]+4+4*slot,4),"little")
         if require_rx:
-            if fn!=self.linked[CALLBACK]|1:
+            if fn!=(self.linked[CALLBACK]|1):
                 raise RuntimeError("Rust API31 table does not point at compiled callback")
         elif fn==0 or (fn&1)==0:
-            raise RuntimeError("Transmit-only API31 must still contain an aligned Thumb receiver stub")
+            raise RuntimeError("Transmit-only API30 receiver stub is not a Thumb callback")
         self.rf=None
 
     def call(self,address:int,*args:int,limit:int=500):
@@ -175,12 +234,14 @@ class Dispatcher:
         if not packets or len(packets)>255:
             raise RuntimeError("Invalid cable upload chunk count")
         arena=self.syms["arena"]
+        if len(envelope)>self.arena_bytes:
+            raise RuntimeError("Module exceeds ELF-qualified cable arena")
         pkt_addr=0x20005000
         self.board.uc.mem_write(pkt_addr,bytes(packets[0][:11])+bytes([packets[0][11]^0x40])+packets[0][12:])
-        assert self.call(self.linked[CABLE],pkt_addr,64,arena,11776,limit=max_call_quanta)==-1  # bad CRC
+        assert self.call(self.linked[CABLE],pkt_addr,64,arena,self.arena_bytes,limit=max_call_quanta)==-1  # bad CRC
         for index,pkt in enumerate(packets):
             self.board.uc.mem_write(pkt_addr,pkt)
-            actual=self.call(self.linked[CABLE],pkt_addr,64,arena,11776,limit=max_call_quanta)
+            actual=self.call(self.linked[CABLE],pkt_addr,64,arena,self.arena_bytes,limit=max_call_quanta)
             expected=3 if index==len(packets)-1 else 1
             if actual!=expected:
                 raise RuntimeError(

@@ -1,0 +1,124 @@
+{
+  "audio_source": {
+    "digital_level_dbfs": -12,
+    "generator": "AIOC USB DAC via mic input",
+    "millivolts_input_calibrated": false,
+    "sample_rate_hz": 48000,
+    "tone_hz": 500,
+    "wav_sha256": "a195c3674b9faf8fc64d8023d1d578be118159f2bb1dd6aa215effbbca76c146"
+  },
+  "bench_only": true,
+  "date": "2026-12-05",
+  "device": "Quansheng K6 B-chip",
+  "firmware": {
+    "arena_bytes": 12800,
+    "baseline_build": "d51e645b7196bbc0",
+    "experimental_build": "e966028bfd0b617e",
+    "experimental_image_sha256": "be6774aef918b9a8eeb911e685e33f5157f84b2a98af6a3dee363f1cb3bea942",
+    "module_api": 30,
+    "ram0_unused_bytes": 412,
+    "reserved_main_stack_bytes": 4604
+  },
+  "limitations": [
+    "Audio input only specified in digital dBFS, analog microphone pin voltage not calibrated.",
+    "Only about 44 milliseconds of microphone raw popcounts per 19-second FSK emission.",
+    "PGA0 and PGA9 have unrecovered CRC frame gaps; raw sample values not invented.",
+    "Clock inferred using the known 500Hz DAC tone; independent clock measurement still desirable.",
+    "AA3/FIR11 candidate filters were offline Rust host replays, not MCU-flashed or physically timed.",
+    "No successful current-waveform Sotto vocoder or receive-side AFSK test is claimed."
+  ],
+  "offline_decimator": {
+    "actual_firmware_rust_decimator_host_replay": true,
+    "modes": {
+      "aa3": {
+        "500hz_peak_fullscale": 0.069942,
+        "clipped_pcm_samples": 0,
+        "coherent_tone_snr_db": 5.835,
+        "pcm_samples": 352,
+        "residual_rms_fullscale": 0.025264,
+        "tone_snr_delta_vs_legacy_db": 3.799
+      },
+      "fir11": {
+        "500hz_peak_fullscale": 0.070776,
+        "clipped_pcm_samples": 0,
+        "coherent_tone_snr_db": 4.346,
+        "pcm_samples": 352,
+        "residual_rms_fullscale": 0.030343,
+        "tone_snr_delta_vs_legacy_db": 2.31
+      },
+      "fir11_late": {
+        "500hz_peak_fullscale": 0.070998,
+        "clipped_pcm_samples": 0,
+        "coherent_tone_snr_db": 4.351,
+        "pcm_samples": 352,
+        "residual_rms_fullscale": 0.030421,
+        "tone_snr_delta_vs_legacy_db": 2.315
+      },
+      "legacy": {
+        "500hz_peak_fullscale": 0.070581,
+        "clipped_pcm_samples": 0,
+        "coherent_tone_snr_db": 2.036,
+        "pcm_samples": 352,
+        "residual_rms_fullscale": 0.03948,
+        "tone_snr_delta_vs_legacy_db": 0.0
+      }
+    },
+    "pcm_rate_hz": 7996.974,
+    "raw_capture_sha256": "6940b627590c59a53890e1cbb086b6634419675bdc78233e0eeca0098ea81c4e"
+  },
+  "partial_packet_data_interpolated": false,
+  "per_pga": {
+    "0": {
+      "crc_valid_unique_packets": 84,
+      "estimated_group_rate_hz": 92799.98,
+      "genuine_raw_samples": 4000,
+      "missing_sequences": [
+        28,
+        45
+      ],
+      "residual_rms_counts": 1.250408,
+      "source_iq_sha256": "715b59206e1e56be30b95b1a5e770463d2fa886796364336819d45e3915d19c1",
+      "tone_peak_counts": 0.42357,
+      "tone_snr_db": -12.4128,
+      "tone_snr_delta_vs_0_db": 0.0
+    },
+    "12": {
+      "crc_valid_unique_packets": 86,
+      "estimated_group_rate_hz": 93042.13,
+      "genuine_raw_samples": 4096,
+      "missing_sequences": [],
+      "residual_rms_counts": 1.252831,
+      "source_iq_sha256": "3b1513e2c943072c9526631938ee11a0a13b7e39a23a22138594c5385dc3e6ef",
+      "tone_peak_counts": 0.58562,
+      "tone_snr_db": -9.6158,
+      "tone_snr_delta_vs_0_db": 2.797
+    },
+    "9": {
+      "crc_valid_unique_packets": 85,
+      "estimated_group_rate_hz": 92929.15,
+      "genuine_raw_samples": 4048,
+      "missing_sequences": [
+        35
+      ],
+      "residual_rms_counts": 1.233894,
+      "source_iq_sha256": "75a542f3431905d17e7d9e9722680874a5adc07202d027107a6dbd164decae88",
+      "tone_peak_counts": 0.47633,
+      "tone_snr_db": -11.2777,
+      "tone_snr_delta_vs_0_db": 1.1351
+    }
+  },
+  "radio_source": "GP0 grouped PDM-popcount",
+  "readback": {
+    "battery_volts_at_end": 8.15,
+    "current_kul2_objects": 28,
+    "factory_calibration_unchanged": true,
+    "fresh_spi_sha256": "e0d6640c81d9933309c0ca2c37a3120a04f1fd2f7d0d4df2d748ddd72d81071f",
+    "installed_gp0_pga_code": 12,
+    "original_kul2_objects_identical": 27,
+    "ptt_hardware_released": true
+  },
+  "schema": 1,
+  "shared_crc_source_indices": 3952,
+  "test_band_hz": 446000000,
+  "tx_mode": "native 4800bps FSK 86 packets on user-confirmed dummy load"
+}

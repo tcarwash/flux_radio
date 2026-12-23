@@ -19,6 +19,7 @@ sys.path.insert(0,str(ROOT))
 from tools.k6_sotto_module import (
     build, SOTTO_ARENA_BYTES, SOTTO_SCRATCH_RESERVE,
     SOTTO_MODULE_OVERHEAD, SOTTO_LIVE_SCRATCH_REQUIRED,
+    SOTTO_MICRO_SCRATCH_SAVED,
 )
 HEADER=ROOT/'c/k6/mod/sotto_m0rt.h'
 ORIGINAL_SHA='551bea3e8d72a47dcf7c97f6502b32614d7915fd4ab12d4f0b90d9f99d48fa6e'
@@ -92,41 +93,52 @@ def modules():
     fast,fast_entry=build(host_resources=True,gp0_irq_tx=True,fast_div=True)
     history,history_entry=build(host_resources=True,gp0_irq_tx=True,fast_history_copy=True)
     both,both_entry=build(host_resources=True,gp0_irq_tx=True,fast_div=True,fast_history_copy=True)
-    score_pair,score_pair_entry=build(host_resources=True,gp0_irq_tx=True,fast_div=True,fast_history_copy=True,fast_cb_pair=True)
+    # The 20s capture/drain correction increased code by 36 bytes. The old
+    # score-pair without RAM-micro misses the 48-byte safety floor by 8 bytes.
+    with pytest.raises(ValueError,match='short by 8 bytes'):
+        build(host_resources=True,gp0_irq_tx=True,fast_div=True,fast_history_copy=True,fast_cb_pair=True)
+    score_pair,score_pair_entry=build(host_resources=True,gp0_irq_tx=True,ram_micro=True,
+                                      fast_div=True,fast_history_copy=True,fast_cb_pair=True)
     return (base,base_entry,fast,fast_entry,history,history_entry,both,both_entry,score_pair,score_pair_entry)
 
 
-def _margin(code):
-    return SOTTO_ARENA_BYTES-SOTTO_SCRATCH_RESERVE-SOTTO_MODULE_OVERHEAD-len(code)-SOTTO_LIVE_SCRATCH_REQUIRED
+def _margin(code,*,micro=False):
+    return (SOTTO_ARENA_BYTES-SOTTO_SCRATCH_RESERVE-SOTTO_MODULE_OVERHEAD
+            -len(code)-SOTTO_LIVE_SCRATCH_REQUIRED
+            +(SOTTO_MICRO_SCRATCH_SAVED if micro else 0))
 
 
-def test_default_gp0_module_remains_byte_identical_to_fielded(modules):
+def test_default_gp0_module_records_new_20s_capture_drain_provenance(modules):
     code,entry=modules[:2]
-    assert len(code)==9784 and entry==16
-    assert hashlib.sha256(code).hexdigest()==ORIGINAL_SHA
+    # The old fielded 9784-byte image is intentionally *not* identical to
+    # the corrected and unflashed 9820-byte 20s auto-stop image.
+    assert len(code)==9820 and entry==16 and _margin(code)==12
+    assert hashlib.sha256(code).hexdigest()=='ecb13afa84c36c12ad8c7e6b7ea70b52a816ca2c305cbd49652a3e0edf70c721'
+    assert hashlib.sha256(code).hexdigest()!=ORIGINAL_SHA
 
 
 def test_fast_div_preserves_arena_and_gains_scratch(modules):
     base,base_entry,code,entry=modules[:4]
     assert entry==base_entry
-    # No optimization may consume the hard-won 48-byte physical stage-2
-    # margin or require SPI module format changes.
-    assert _margin(code)>=48
+    # A fast division optimization alone is smaller than baseline but now
+    # below the 48B physical gate. It is an offline comparison only.
+    assert _margin(code)==24
+    assert _margin(code)<48
     assert len(code)<len(base)
 
 
 def test_history_copy_and_combined_builds_shrink_and_preserve_margin(modules):
     base,base_entry,fast,fast_entry,history,history_entry,both,both_entry=modules[:8]
     assert history_entry==fast_entry==both_entry==base_entry==16
-    assert len(history)==9748 and _margin(history)==84
-    assert len(both)==9736 and _margin(both)==96
+    assert len(history)==9784 and _margin(history)==48
+    assert len(both)==9772 and _margin(both)==60
     assert len(history)<len(base) and len(both)<len(fast)
 
 
 def test_paired_codebook_score_variant_fits_only_with_prior_optimizations(modules):
     score_pair,entry=modules[8:]
-    assert entry==16 and len(score_pair)==9756 and _margin(score_pair)==76
-    with pytest.raises(ValueError,match="at least 48 are required"):
+    assert entry==16 and len(score_pair)==9768 and _margin(score_pair,micro=True)==260
+    with pytest.raises(ValueError,match='Refusing install candidate'):
         build(host_resources=True,gp0_irq_tx=True,fast_cb_pair=True)
 
 def test_fast_div_is_opt_in_and_no_upstream_codec_edits():

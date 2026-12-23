@@ -42,10 +42,18 @@ __attribute__((used)) static const uint8_t key_store[16] = {KM_PLACEHOLDER};
 
 #endif
 
-static km_status_t K;
-static uint8_t seen[32];        /* a bit per chunk: up to 255 */
-static uint8_t ready;
-static uint32_t crc_diag;        /* last packet: calculated CRC in high half, received in low */
+/* Opt-in voice bench only: these zero-initialized cable-loader variables
+ * live in protected SRAM0; the firmware RAM0 boot clear happens before
+ * km_init(). Normal linker placement is entirely unchanged. */
+#ifdef K6_SOTTO_VOICE_CATALOG_LAB
+#define K6_VOICE_R0 __attribute__((section(".ram0")))
+#else
+#define K6_VOICE_R0
+#endif
+static km_status_t K K6_VOICE_R0;
+static uint8_t seen[32] K6_VOICE_R0; /* a bit per chunk: up to 255 */
+static uint8_t ready K6_VOICE_R0;
+static uint32_t crc_diag K6_VOICE_R0; /* last-packet calculated / RX CRC */
 
 uint32_t km_crc_diag(void) { return crc_diag; }
 uint32_t km_serial_highwater(void) { return K.serial; }

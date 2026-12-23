@@ -192,11 +192,13 @@ def test_gp0_module_uses_dma_service_and_fits_expanded_arena():
     from tools.k6_sotto_module import SOTTO_LIVE_SCRATCH_REQUIRED
     source=(FIXED.parent/"k6/mod/sotto_gp0_irq_tx.c").read_text()
     assert "mic_stream(7,0,0)" in source
-    assert "mic_stream(8,(uint8_t*)&s->mic,87260u)" in source
+    start="mic_stream(8,(uint8_t*)&s->mic,SOTTO_MIC_ARG)"
+    assert start in source
+    assert "#else\n#define SOTTO_MIC_ARG 87260u\n#define SOTTO_SETTLE_US 800000u" in source
     assert "mic_stream(1,0,0)" in source
     assert "sotto_gp0_scratch_budget_check" in source
-    assert source.index("mic_stream(7,0,0)") < source.index("delay_us(800000u)") < source.index("mic_stream(8,(uint8_t*)&s->mic,87260u)")
-    assert "mic_stream(3,0,0)!=1" in source
+    assert source.index("mic_stream(7,0,0)") < source.index("delay_us(SOTTO_SETTLE_US)") < source.index(start)
+    assert "#define PTT(a) (a)->mic_stream(3,0,0)" in source and "PTT(a)!=1" in source
     code,entry=build(host_resources=True,gp0_irq_tx=True)
     assert entry==k6mod.bin_entry(code)
     available=14976-1040-len(code)-24

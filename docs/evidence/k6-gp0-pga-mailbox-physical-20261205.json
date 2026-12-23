@@ -1,0 +1,115 @@
+{
+  "firmware_build": "e966028bfd0b617e",
+  "original_library_objects_unchanged": 27,
+  "physical_image_flashes_this_iteration": 0,
+  "physical_measurements": {
+    "silence": {
+      "capture_100us_ticks": 440,
+      "fd6818_reg18_before": "0x4525",
+      "gp0_groups": 4096,
+      "hid_ptt_released": true,
+      "raw_max": 36,
+      "raw_mean_counts": 32.146973,
+      "raw_min": 28,
+      "raw_standard_deviation_counts": 1.225694,
+      "register_restore_verified_by_module": true,
+      "stimulus_sha256": "cfedbafd71a366f60796c2be4239be714831ee3d7b8a9b1864af21b7c12199e5",
+      "tones": {
+        "1000": {
+          "amplitude_raw_counts_peak": 0.023167,
+          "iq_im_scaled": 23,
+          "iq_re_scaled": 5
+        },
+        "2800": {
+          "amplitude_raw_counts_peak": 0.059186,
+          "iq_im_scaled": -4,
+          "iq_re_scaled": 60
+        },
+        "500": {
+          "amplitude_raw_counts_peak": 0.01528,
+          "iq_im_scaled": 15,
+          "iq_re_scaled": -4
+        }
+      }
+    },
+    "tone1000": {
+      "capture_100us_ticks": 447,
+      "fd6818_reg18_before": "0x4525",
+      "gp0_groups": 4096,
+      "hid_ptt_released": true,
+      "raw_max": 37,
+      "raw_mean_counts": 32.175781,
+      "raw_min": 27,
+      "raw_standard_deviation_counts": 1.581559,
+      "register_restore_verified_by_module": true,
+      "stimulus_sha256": "8d920fbb16f6dfa2b5e4e6f0d97747ffb8087d6c0335ce6b49df6530ca3deaea",
+      "tones": {
+        "1000": {
+          "amplitude_raw_counts_peak": 1.293699,
+          "iq_im_scaled": -721,
+          "iq_re_scaled": -1099
+        },
+        "2800": {
+          "amplitude_raw_counts_peak": 0.028202,
+          "iq_im_scaled": 14,
+          "iq_re_scaled": 25
+        },
+        "500": {
+          "amplitude_raw_counts_peak": 0.07088,
+          "iq_im_scaled": 31,
+          "iq_re_scaled": -65
+        }
+      }
+    },
+    "tone2800": {
+      "capture_100us_ticks": 440,
+      "fd6818_reg18_before": "0x4525",
+      "gp0_groups": 4096,
+      "hid_ptt_released": true,
+      "raw_max": 36,
+      "raw_mean_counts": 32.16626,
+      "raw_min": 28,
+      "raw_standard_deviation_counts": 1.368216,
+      "register_restore_verified_by_module": true,
+      "stimulus_sha256": "57b6e644ac6c03dee49edffc1f8a03c56cb1ab78c4cae5e076fc07768ef28076",
+      "tones": {
+        "1000": {
+          "amplitude_raw_counts_peak": 0.064044,
+          "iq_im_scaled": 45,
+          "iq_re_scaled": 47
+        },
+        "2800": {
+          "amplitude_raw_counts_peak": 0.654755,
+          "iq_im_scaled": 256,
+          "iq_re_scaled": -614
+        },
+        "500": {
+          "amplitude_raw_counts_peak": 0.003112,
+          "iq_im_scaled": -3,
+          "iq_re_scaled": 1
+        }
+      }
+    }
+  },
+  "real_sotto_speech_tx_tested": false,
+  "sotto_live_large_arena_firmware_gate": {
+    "failures": [
+      "Main stack reserve 2780B < 4096B",
+      "Protected RAM0 free 60B < 256B"
+    ],
+    "firmware_build_id": "0fd11c996541c6a2",
+    "firmware_image_sha256": "e637da240efcb49f65f8204beabfd1d8de6b54dacb3f91363f3223d2be4430ec",
+    "memory": {
+      "arena_base": "0x2000195c",
+      "arena_bytes": 14976,
+      "ram0_free": 60,
+      "ram0_used": 3780,
+      "stack_reservation": 2780
+    },
+    "module_bytes": 9968,
+    "sotto_pcm_scratch_headroom": 60,
+    "status": "BLOCKED"
+  },
+  "source": "real K6 GP0 4096 groups via local serial mailbox after dekey",
+  "source_module": "GP0 PGA MTR"
+}

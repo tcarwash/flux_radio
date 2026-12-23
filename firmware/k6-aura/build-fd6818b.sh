@@ -422,6 +422,35 @@ if [ "$K6_SOTTO_MIC" = 1 ]; then
   python3 "$HERE/apply-sotto-api30-mic.py"
   python3 "$HERE/apply-mic-result-serial.py"
 fi
+# Opt-in, intentionally restricted voice-lab-only RAM0 experiment: the
+# ordinary BlowFang host does not expose Spectrum or Satellite. Preserve
+# every API27 mailbox entry and the watchdog; never enable on the user image.
+case "${K6_SOTTO_VOICE_RAM_LAB:-0}" in
+  0) ;;
+  1)
+    [ "$K6_RAM0" = 1 ] && [ "$K6_SOTTO_MIC" = 1 ] &&
+    [ "$K6_SOTTO_RESOURCES" = 1 ] && [ "$K6_PACKET_MAILBOX" = 1 ] &&
+    [ "${K6_NATIVE_INBOX:-0}" = 0 ] &&
+    case ",$FEATURES," in *,blowfang-host,*) true;; *) false;; esac ||
+      { echo "Voice RAM lab requires BlowFang-host, RAM0=1, MIC/Packet API and no native Inbox" >&2; exit 1; }
+    python3 "$HERE/apply-sotto-voice-ram-lab.py"
+    ;;
+  *) echo "K6_SOTTO_VOICE_RAM_LAB must be 0 or 1" >&2; exit 1;;
+esac
+# Opt-in Catalog-only Sotto host: no SSTV/Satellite/Settings/Channels UI.
+# Save protected RAM0 for the full name cache; original radio firmware is
+# explicitly unaffected. Requires the ABI-preserving voice RAM layout.
+case "${K6_SOTTO_VOICE_CATALOG_LAB:-0}" in
+  0) ;;
+  1)
+    [ "${K6_SOTTO_VOICE_RAM_LAB:-0}" = 1 ] &&
+    [ "${K6_NATIVE_INBOX:-0}" = 0 ] &&
+    case ",$FEATURES," in *,blowfang-host,*) true;; *) false;; esac ||
+      { echo "Catalog-only voice lab requires prior RAM lab, Blowfang host and no native Inbox" >&2; exit 1; }
+    python3 "$HERE/apply-sotto-voice-catalog-lab.py"
+    ;;
+  *) echo "K6_SOTTO_VOICE_CATALOG_LAB must be 0 or 1" >&2; exit 1;;
+esac
 python3 "$HERE/apply-module-resources.py"
 if [ "${K6_SPI_WORKSPACE:-0}" = 1 ]; then
   python3 "$HERE/apply-spi-workspace.py"
@@ -498,6 +527,8 @@ fi
 PACK_CFG=""
 if [ "$K6_MODE_REGISTRY" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_mode_registry"; fi
 if [ "$K6_PACKET_MAILBOX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_packet_mailbox"; fi
+if [ "${K6_SOTTO_VOICE_RAM_LAB:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_voice_ram_lab"; fi
+if [ "${K6_SOTTO_VOICE_CATALOG_LAB:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_voice_catalog_lab"; fi
 if [ "${K6_SPI_WORKSPACE:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_spi_workspace"; fi
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then
   PACK_CFG="$PACK_CFG --cfg k6_shared_resident --cfg k6_shared_vfo_badge --cfg k6_native_inbox"
@@ -662,6 +693,52 @@ case "${K6_SOTTO_GP0_CLOCK_7500:-0}" in
     }
     PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_clock_7500" ;;
   *) echo "K6_SOTTO_GP0_CLOCK_7500 must be 0 or 1" >&2; exit 1 ;;
+esac
+# Experimental receive-less GP0 microphone PGA A/B probe. Runtime API30 op7
+# parameter n=0 leaves the old state byte-identical; n=8..12 selects a
+# bounded gain code for REG18[15:11], with exact restore on GP0 exit.
+# Do NOT flash without an isolated memory/ISR and physical-path safety gate.
+case "${K6_SOTTO_GP0_PGA_SWEEP:-0}" in
+  0) ;;
+  1)
+    [ "$K6_SOTTO_MIC" = 1 ] && [ "${K6_RAM0:-0}" = 1 ] &&
+    [ "${K6_SOTTO_GP0_FAST_ISR:-0}" = 1 ] &&
+    [ "${K6_SOTTO_GP0_AA3:-0}" = 0 ] &&
+    [ "${K6_SOTTO_GP0_FIR11:-0}" = 0 ] &&
+    [ "${K6_SOTTO_GP0_FIR11_LATE:-0}" = 0 ] &&
+    [ "${K6_SOTTO_GP0_CIC2:-0}" = 0 ] &&
+    [ "${K6_SOTTO_GP0_CIC3:-0}" = 0 ] || {
+      echo "K6_SOTTO_GP0_PGA_SWEEP requires mic + RAM0 + fast ISR and no input prefilters" >&2
+      exit 1
+    }
+    PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_pga_sweep" ;;
+  *) echo "K6_SOTTO_GP0_PGA_SWEEP must be 0 or 1" >&2; exit 1 ;;
+esac
+# Hardware-counted GP0 mic reader (comparator + gated TIM3) in place of the DMA popcount one.
+case "${K6_SOTTO_GP0_GATE:-0}" in
+  0) ;;
+  1)
+    [ "${K6_SOTTO_GP0_PGA_SWEEP:-0}" = 1 ] && [ "${K6_SOTTO_GP0_TRACE:-0}" = 0 ] || {
+      echo "K6_SOTTO_GP0_GATE requires the PGA host and no GP0 fault trace" >&2; exit 1;
+    }
+    PACK_CFG="$PACK_CFG --cfg k6_sotto_gp0_gate" ;;
+  *) echo "K6_SOTTO_GP0_GATE must be 0 or 1" >&2; exit 1 ;;
+esac
+# Bench-only compact PGA layout: move UART RX ring out of RAM0 and use
+# a 12,800B arena (the existing SURF-size contract). This restores a
+# >4KiB main stack while retaining enough room for the 2KiB raw GP0
+# measurement module. No code path changes in default firmware builds.
+case "${K6_GP0_PGA_COMPACT_ARENA:-0}" in
+  0) ;;
+  1)
+    [ "${K6_SOTTO_GP0_PGA_SWEEP:-0}" = 1 ] &&
+    [ "${K6_RAM0:-0}" = 1 ] &&
+    [ "${K6_SOTTO_MIC:-0}" = 1 ] ||
+      { echo "Compact GP0 PGA arena requires experimental PGA host, RAM0=1 and MIC" >&2; exit 1; }
+    python3 "$HERE/apply-gp0-pga-compact-arena.py"
+    PACK_CFG="$PACK_CFG --cfg k6_gp0_pga_compact_arena"
+    ;;
+  *) echo "K6_GP0_PGA_COMPACT_ARENA must be 0 or 1" >&2; exit 1 ;;
 esac
 # Only full expanded RAM0 builds borrow spare protected SRAM0 for API28-31
 # persistent registers/context. Standard and RAM0=stack images are unchanged.
@@ -942,7 +1019,16 @@ if [ "$FLASH" -gt 122880 ]; then
   exit 1
 fi
 if [ "${K6_RAM0:-0}" != 0 ]; then
-  python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$K6_RAM0" > "$OUT/ram0-layout.json"
+  RAM0_AUDIT_MODE="$K6_RAM0"
+  if [ "${K6_GP0_PGA_COMPACT_ARENA:-0}" = 1 ]; then RAM0_AUDIT_MODE=gp0-pga; fi
+  # Every GP0 Sotto mic build must preserve at least a 4KiB main stack.
+  # The generic legacy 2,780B floor is insufficient for live codec + ISR.
+  if [ "${K6_SOTTO_MIC:-0}" = 1 ]; then
+    python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$RAM0_AUDIT_MODE" \
+      --min-main-stack 4096 > "$OUT/ram0-layout.json"
+  else
+    python3 "$ROOT/tools/k6_ram0_audit.py" "$ELF" --mode "$RAM0_AUDIT_MODE" > "$OUT/ram0-layout.json"
+  fi
 fi
 llvm-objcopy -O binary "$ELF" "$OUT/$IMAGE.bin"
 if [ "${K6_NATIVE_INBOX:-0}" = 1 ]; then

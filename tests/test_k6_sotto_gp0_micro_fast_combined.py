@@ -24,24 +24,24 @@ def pair(tmp_path_factory):
     pcm=(7000*np.sin(2*np.pi*320*t/8000)+2000*np.sin(2*np.pi*870*t/8000)).astype('<i2')
     d=tmp_path_factory.mktemp('micro-fast4-rf')
     a=prepare(ROOT,d,pcm=pcm,gp0=True)
-    code,entry=build(host_resources=True,gp0_irq_tx=True,**OPTS)
+    # The corrected 20-second capture/drain state machine adds 36B to the
+    # non-micro 4-way fast module. It now misses the established 48B scratch
+    # safety floor by 36B; reject it rather than weakening the build gate.
+    with pytest.raises(ValueError,match='short by 36 bytes'):
+        build(host_resources=True,gp0_irq_tx=True,**OPTS)
     code_m,entry_m=build(host_resources=True,gp0_irq_tx=True,ram_micro=True,**OPTS)
-    return { 'fast4':{**a,'code':code,'entry':entry},
-             'fast4_micro':{**a,'code':code_m,'entry':entry_m}}
+    return {'fast4_micro':{**a,'code':code_m,'entry':entry_m}}
 
 def test_pinned_source_untouched_and_module_scratch_margin(pair):
     import subprocess
     assert subprocess.check_output(['git','-C',str(ROOT/'sotto'),'rev-parse','HEAD'],text=True).strip()==PIN
-    fast4=pair['fast4']['code']
     micro=pair['fast4_micro']['code']
-    assert (len(fast4),len(micro))==(9784,9760)
-    assert pair['fast4']['entry']==pair['fast4_micro']['entry']==16
-    assert hashlib.sha256(fast4).hexdigest()=='9834e44bb81595a69c354c39fdc14b2a945e2fdc653a46293dd618b14e4e5bc0'
-    assert hashlib.sha256(micro).hexdigest()=='7c91f220ad6d7577dfac86cd2eaf3d53a6a14b2ad671aa870596031025092121'
+    assert len(micro)==9796
+    assert pair['fast4_micro']['entry']==16
+    assert hashlib.sha256(micro).hexdigest()=='dc9871a3a3bf37167796f4012a69afe2fff932d2470dd15cad4ec2ea7b853a8e'
     margin=lambda code, micro=False: (SOTTO_ARENA_BYTES-SOTTO_SCRATCH_RESERVE-SOTTO_MODULE_OVERHEAD-
                     len(code)-SOTTO_LIVE_SCRATCH_REQUIRED+(SOTTO_MICRO_SCRATCH_SAVED if micro else 0))
-    assert margin(fast4)==48
-    assert margin(micro,True)==268
+    assert margin(micro,True)==232
 
 def test_micro_fast4_arm_rf_is_codec_exact_and_no_pcm_loss(pair):
     r=trial(pair['fast4_micro'],Channel(),cpi=2.5,adc_cycles=4000,

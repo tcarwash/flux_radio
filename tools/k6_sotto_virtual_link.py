@@ -39,7 +39,7 @@ root=Path.cwd();sys.path.insert(0,str(root))
 pkg=sys.modules.get('tools')
 if pkg is None or str(root/'tools') not in getattr(pkg,'__path__',[]):
  pkg=types.ModuleType('tools');pkg.__path__=[str(root/'tools')];sys.modules['tools']=pkg
-from tools.k6_sotto_module import build,FIXED
+from tools.k6_sotto_module import build,voice_fix,FIXED
 from tools.k6_sotto_ivf_deck import build_deck,SLIM_CELLS
 d=Path(sys.argv[1])
 is_tone='tone' in sys.argv[2:]
@@ -48,9 +48,11 @@ assert not(is_tone and is_gp0)
 code,entry=build(host_resources=True,live_tx=not (is_tone or is_gp0),tone_tx=is_tone,gp0_irq_tx=is_gp0)
 (d/'module.bin').write_bytes(code)
 (d/'entry').write_text(str(entry))
-so=d/'ref.so'
+so=d/'ref.so';slim=FIXED/'sotto_fx_slim.c'
+if 'gate' in sys.argv[2:]:
+ slim=d/'slim.c';slim.write_text(voice_fix((FIXED/'sotto_fx_slim.c').read_text()))
 subprocess.run(['cc','-O2','-shared','-fPIC','-DSOTTO_V36','-DSOTTO_PITCH_THIRD','-DFX_NARROW_MUL',
- str(FIXED/'sotto_fx_slim.c'),str(FIXED/'fx_tables.c'),'-o',str(so)],check=True)
+ '-I'+str(FIXED),str(slim),str(FIXED/'fx_tables.c'),'-o',str(so)],check=True)
 c=C.CDLL(str(so));c.slim_enc_bytes.restype=C.c_uint
 for name,n in [('slim_enc_init',1),('slim_encode10',3),('slim_flush',2)]:
  getattr(c,name).argtypes=[C.c_void_p]*n
@@ -79,7 +81,7 @@ struct.pack_into('<I',h,28,zlib.crc32(h[:28]))
 (d/'deck.bin').write_bytes(build_deck(SLIM_CELLS.read_text()))
 """
 
-def prepare(tree,d,pcm=None,*,tone=False,gp0=False):
+def prepare(tree,d,pcm=None,*,tone=False,gp0=False,gate=False):
     tree=Path(tree).resolve()
     if tone and pcm is None:
         raise ValueError("Tone module requires deterministic reference PCM")
@@ -97,6 +99,7 @@ def prepare(tree,d,pcm=None,*,tone=False,gp0=False):
         args.append(str(audio_path))
     if tone:args.append('tone')
     if gp0:args.append('gp0')
+    if gate:args.append('gate')
     subprocess.run(args,cwd=tree,check=True)
     h=(tree/"c/k6/k6_mod.h").read_text().split("typedef struct k6_api {")[1].split("} k6_api_t;")[0]
     names=re.findall(r"\(\*(\w+)\)\(",re.sub(r"/\*.*?\*/","",h,flags=re.S))
