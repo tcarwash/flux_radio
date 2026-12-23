@@ -149,7 +149,8 @@ static void clocks_off(live_t *v) {
 
 /* PA off with the smallest driver: the host's off value (SL_OFF) still leaks a carrier about 18 dB
  * under the voice, this one does not. Used before the voice and between words. */
-#define SL_MUTE 0x0002u
+/* The Orange's 0x4819 host allows only its own off value. */
+#define SL_MUTE (SL_CHIP == 0x4829u ? 0x0002u : SL_OFF)
 /* slots of quiet before muting, so that word ends and short gaps stay on the air */
 #ifndef SL_HANG
 #define SL_HANG (SL_RATE * 2u / 5u)
@@ -241,7 +242,7 @@ int k6_main(const k6_api_t *a) {
   shift = (uint16_t)SL_XTAL_STEPS(a->rx_hz());
   xtal = a->fd_read(0x3b);
   if (shift && a->fd_write(0x3b, (uint16_t)(xtal + shift))) return -5;
-  if (a->tx_on(SL_SECONDS_X10 * 100u + 600u)) { a->fd_write(0x3b, xtal); return -3; }
+  if (a->tx_on(0x80000000u | (SL_SECONDS_X10 * 100u + 600u))) { /* bit 31: key muted */ a->fd_write(0x3b, xtal); return -3; }
   /* The host keys up with a plain carrier: turn the PA off at once, or it is a loud tone before the voice. */
 #ifndef SL_KEY_US
 #define SL_KEY_US 0u
