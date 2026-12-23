@@ -35,6 +35,8 @@ typedef struct {
   uint16_t ph[SL_RING];      /* voice phase at each slot's end */
   uint16_t word[SL_RING];
   void *mic;                 /* for SL_POLL */
+  uint32_t ramp, turn;       /* 1/2^32 turn: moves the voice by ramp * SL_RATE a second, set after sl_init */
+  int32_t lsb;               /* the voice upside down: then ramp has to move it back up, see SL_LSB_RAMP */
 #ifdef SL_BANDS
   int32_t vhf; /* 2 m instead of 70 cm */
   int32_t cap; /* the highest APC target: FM's at the radio's power setting */
@@ -82,6 +84,11 @@ static uint16_t sl_analytic(const int16_t *x, int32_t *level, void *mic) {
   SL_POLL(mic);
   return sl_polar(i >> 2, q >> 2, level);
 }
+
+/* The phase can only be pushed well one way, so LSB goes out as USB does, 300-2800 Hz above where the carrier
+ * would be, with the carrier SL_LSB_HZ lower to make up for it. */
+#define SL_LSB_HZ 3100u
+#define SL_LSB_RAMP (SL_LSB_HZ * (0xffffffffu / SL_RATE))
 
 #ifndef SL_MAP
 #define SL_MAP sl_map
@@ -155,7 +162,9 @@ static void sl_step(sl_t *s, const int16_t *in, uint8_t *gain, uint16_t *word) {
     if (++s->xi == SL_TAPS) s->xi = 0;
     if (SL_TWICE && i == SL_K / 2 - 1) sl_analytic(s->x + s->xi, &level, s->mic);
   }
-  s->ph[SL_AT(n)] = sl_analytic(s->x + s->xi, &w, s->mic);
+  c = sl_analytic(s->x + s->xi, &w, s->mic);
+  s->turn += s->ramp;
+  s->ph[SL_AT(n)] = (uint16_t)((s->lsb ? 0u - c : c) + (s->turn >> 16));
   if (!SL_TWICE) level = (w + s->last) / 2, s->last = w;
 
   SL_POLL(s->mic);
