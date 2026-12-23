@@ -163,7 +163,8 @@ int k6_main(const k6_api_t*a){
     t0=a->ms();
     while(a->ms()-t0<30000u){
         r=PTT(a);
-        if(r<0||a->key_down())return -4;
+        /* MENU, which started this, is still down here: don't quit for a key. */
+        if(r<0)return -4;
         if(r){
             for(pressed=0;pressed<12u;pressed++){
                 a->delay_us(5000);
@@ -189,13 +190,15 @@ ptt_ready:
      * enabled to settle its bias. Do this BEFORE DMA starts, and ensure
      * PTT is still held: no RF is emitted while waiting. */
     a->delay_us(SOTTO_SETTLE_US);
-    if(PTT(a)!=1 || a->key_down())FAIL("GP0 OTHER",0);
+    if(PTT(a)<0)FAIL("GP0 OTHER",0);
     r=a->mic_stream(8,(uint8_t*)&s->mic,SOTTO_MIC_ARG);
     if(r)FAIL("GP0 START FAIL",r);
     t0=a->ms();last_progress=t0;last_produced=0;
     while((elapsed=a->ms()-t0)<SOTTO_GP0_DRAIN_LIMIT_MS){
         r=PTT(a);
-        if(r<0||a->key_down())FAIL("GP0 OTHER",0);
+        /* RF near the radio can fake one reading of the PTT line or the keypad. */
+        if(!r){a->delay_us(2000);r=PTT(a);}
+        if(r<0)FAIL("GP0 OTHER",0);
         /* A held PTT cannot extend capture past 20s; completed codec
          * and packet data may continue draining until the bounded TX tail. */
         if(s->phase==SL_CAPTURE && (!r||elapsed>=SOTTO_TALK_MS)){
