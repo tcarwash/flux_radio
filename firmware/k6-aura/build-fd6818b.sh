@@ -956,6 +956,7 @@ if [ -n "$PACK_CFG" ]; then
   if [ "${K6_SIZE_TRIM:-0}" = 1 ]; then python3 "$HERE/apply-size-trim.py"; fi
   python3 "$HERE/apply-ssb-tx.py" "$WORK"
   python3 "$HERE/apply-ssb-rx.py" "$WORK"
+  python3 "$HERE/apply-sotto-mode.py" "$WORK"
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
 else
   (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")
@@ -998,6 +999,7 @@ K6_FLUX_ART_DIR="$K6_FLUX_ART_DIR" python3 "$HERE/apply-raster-boot.py"
     if [ "${K6_SIZE_TRIM:-0}" = 1 ]; then python3 "$HERE/apply-size-trim.py"; fi
     python3 "$HERE/apply-ssb-tx.py" "$WORK"
     python3 "$HERE/apply-ssb-rx.py" "$WORK"
+    python3 "$HERE/apply-sotto-mode.py" "$WORK"
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Tlink.x$PACK_CFG$INBOX_RUSTFLAGS" "$K6_CARGO" build --release --features "$FEATURES")
   else
     (cd "$WORK" && K6_AURA_FEATURES="$FEATURES" K6_SCAN_SERVICE="${K6_SCAN_SERVICE:-1}" K6_FSK_RX_SERVICE="${K6_FSK_RX_SERVICE:-0}" "$K6_CARGO" build --release --features "$FEATURES")

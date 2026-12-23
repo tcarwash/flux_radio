@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""K6_SOTTO_MODE=1: add Sotto as a selectable VFO modulation when a SOTTO module is installed.
+
+Follows the same pattern as apply-ssb-tx.py / apply-ssb-rx.py:
+  * Adds Modulation::Sotto at the end of enum Modulation (raw value 5, preserving 0..4 for FM/AM/USB/CW/CWF).
+  * Uses the FM RF path for demodulation/AFC while in Sotto mode (4800-baud FSK over FM).
+  * Shows "SOTTO" in the standby/VFO and spectrum headers.
+  * Steps Cwf -> Sotto -> Fm in MODE cycling ONLY when a module named "SOTTO" is installed in the
+    packed library; otherwise stays Cwf -> Fm.
+  * Routes PTT in Sotto mode through the same band-lock, TX-forbid, power, and watchdog/TOT checks
+    as USB (returning TX PROHIBITED instead of falling back to FM when absent or disallowed).
+
+Default is K6_SOTTO_MODE=0 (no changes, 0 bytes added).
+
+  apply-sotto-mode.py AURA_PORT
+"""
+import os
+import sys
+from pathlib import Path
+
+
+def once(text, old, new):
+    count = text.count(old)
+    if count != 1:
+        raise ValueError(f'sotto mode anchor ({count}): {old[:70]!r}')
+    return text.replace(old, new)
+
+
+def driver(s):
+    s = once(
+        s,
+        '    Cwf,\n}\n',
+        '    Cwf,\n    /// Sotto digital voice: FM/FSK RF path, TX via installed SOTTO module.\n    Sotto,\n}\n',
+    )
+    s = once(
+        s,
+        'Modulation::Fm | Modulation::Cwf => {}',
+        'Modulation::Fm | Modulation::Cwf | Modulation::Sotto => {}',
+    )
+    s = once(
+        s,
+        'if !matches!(modulation, Modulation::Fm | Modulation::Cwf) {',
+        'if !matches!(modulation, Modulation::Fm | Modulation::Cwf | Modulation::Sotto) {',
+    )
+    return s
+
+
+def convert(s):
+    s = once(
+        s,
+        '        4 => Modulation::Cwf,\n',
+        '        4 => Modulation::Cwf,\n        5 => Modulation::Sotto,\n',
+    )
+    s = once(
+        s,
+        '        Modulation::Cwf => 4,\n',
+        '        Modulation::Cwf => 4,\n        Modulation::Sotto => 5,\n',
+    )
+    return s
+
+
+def standby_ui(s):
+    return once(
+        s,
+        '        Modulation::Cwf => "CWF",\n',
+        '        Modulation::Cwf => "CWF",\n        Modulation::Sotto => "SOTTO",\n',
+    )
+
+
+def spectrum_ui(s):
+    return once(
+        s,
+        '        Modulation::Usb => "USB",\n',
+        '        Modulation::Usb => "USB",\n        Modulation::Sotto => "SOTTO",\n',
+    )
+
+
+def side_ops(s):
+    return once(
+        s,
+        '        Modulation::Cwf => Modulation::Fm,\n',
+        '        Modulation::Cwf => {\n'
+        '            if super::pager::sotto_slot(app).is_some() {\n'
+        '                Modulation::Sotto\n'
+        '            } else {\n'
+        '                Modulation::Fm\n'
+        '            }\n'
+        '        }\n'
+        '        Modulation::Sotto => Modulation::Fm,\n',
+    )
+
+
+def pager(s):
+    helper = (
+        '/// Find the highest-slot installed module named "SOTTO".\n'
+        'pub(super) fn sotto_slot(app: &mut App) -> Option<u8> {\n'
+        '    unsafe { CB_NOR = &mut app.storage.norflash as *mut _; }\n'
+        '    for slot in (0..KL_SLOTS as u8).rev() {\n'
+        '        let mut info = ffi::KlInfo::default();\n'
+        '        if unsafe { ffi::kl_info(slot as i32, &LIB_FL, &mut info) } == 0\n'
+        '            && info.name == *b"SOTTO\\0\\0\\0\\0\\0\\0\\0"\n'
+        '        {\n'
+        '            return Some(slot);\n'
+        '        }\n'
+        '    }\n'
+        '    None\n'
+        '}\n\n'
+    )
+    if 'pub(super) fn ssb_ptt(' in s:
+        # When K6_SSB_TX=1 is also applied, reuse ssb_ptt() with mode-based module dispatch.
+        s = once(s, 'pub(super) fn ssb_ptt(', helper + 'pub(super) fn ssb_ptt(')
+        s = once(
+            s,
+            '            && info.level == 7\n            && info.name == *b"SSB USB\\0\\0\\0\\0\\0"\n',
+            '            && ((app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Usb\n'
+            '                && info.level == 7\n'
+            '                && info.name == *b"SSB USB\\0\\0\\0\\0\\0")\n'
+            '                || (app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Sotto\n'
+            '                    && info.name == *b"SOTTO\\0\\0\\0\\0\\0\\0\\0"))\n',
+        )
+    else:
+        s = once(s, 'const MOD_GPIO: u8 = 0x33;', helper + 'const MOD_GPIO: u8 = 0x33;')
+    return s
+
+
+def tx(s):
+    if 'app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Usb' in s:
+        return once(
+            s,
+            'if app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Usb',
+            'if matches!(\n'
+            '            app.sides[app.master].cfg.modulation,\n'
+            '            crate::device::radio::Modulation::Usb\n'
+            '                | crate::device::radio::Modulation::Sotto\n'
+            '        )',
+        )
+    return s
+
+
+def main():
+    mode = os.getenv('K6_SOTTO_MODE', '0')
+    if mode not in ('0', '1'):
+        raise SystemExit('K6_SOTTO_MODE must be 0 or 1')
+    if mode == '0':
+        return
+    src = Path(sys.argv[1]) / 'src'
+    b_chip = 'fd6818b' in os.getenv('K6_AURA_FEATURES', '').split(',')
+    drv = src / ('drivers/fd6818b.rs' if b_chip else 'drivers/fd6818.rs')
+    if '    Sotto,\n' in drv.read_text():
+        return  # idempotent: build script runs patch list twice
+    drv.write_text(driver(drv.read_text()))
+    for rel, fn in (
+        ('app/convert.rs', convert),
+        ('ui/standby.rs', standby_ui),
+        ('ui/spectrum.rs', spectrum_ui),
+        ('app/side_ops.rs', side_ops),
+        ('app/pager.rs', pager),
+        ('app/tx.rs', tx),
+    ):
+        p = src / rel
+        p.write_text(fn(p.read_text()))
+
+
+if __name__ == '__main__':
+    main()
