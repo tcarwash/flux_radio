@@ -23,7 +23,9 @@ static unsigned udiv(unsigned n, unsigned d) {
     if (n >= d) n -= d, q |= bit;
   return q;
 }
+#ifndef SL_TABLES
 #define SL_TABLES "ssb_usb_tables.h"
+#endif
 #define k6_main ssb_live_take
 #include "ssb_live.c"
 #undef k6_main
