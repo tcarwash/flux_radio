@@ -259,6 +259,9 @@ int k6_main(const k6_api_t *a) {
   if (a->abi != 1 || !SL_FREQ_OK(a->rx_hz()) || a->fd_read(0) != SL_CHIP || a->key_down() ||
       km_power_switch_off() || keyed(a) || (a->fd_read(0x3f) & 0xa000u) || KM_RSSI_DBM(a->fd_read(0x67)) >= -90)
     return -1;
+#ifdef SL_BANDS
+  v->dsp.vhf = a->rx_hz() < 300000000u;
+#endif
   sl_init(&v->dsp);
   v->dsp.mic = &v->mic;
 #ifdef SL_DENOISE

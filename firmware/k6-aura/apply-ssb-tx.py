@@ -38,12 +38,12 @@ fn ssb_write(app: &mut App, reg: u8, value: u16) -> Option<i32> {
     Some(0)
 }
 
-/// PTT in USB mode on 70 cm: run the SSB USB module from its library slot, as if from the menu.
+/// PTT in USB mode on 70 cm (and 2 m on the BK4829): run the SSB USB module from its library slot, as if from the menu.
 /// It sees PTT held, sends that one over and returns to the radio.
 pub(super) fn ssb_ptt(app: &mut App) -> bool {
     let hz = app.master_freq_hz();
     if !app.radio.ptt_asserted()
-        || !(420_000_000..=450_000_000).contains(&hz)
+        || !((420_000_000..=450_000_000).contains(&hz) || (144_000_000..=148_000_000).contains(&hz))
         || !BandLock::from_u8(app.settings.band_lock).tx_ranges().allows(hz)
     {
         return false;
@@ -65,6 +65,10 @@ pub(super) fn ssb_ptt(app: &mut App) -> bool {
 const MOD_GPIO: u8 = 0x33;'''
 
 
+# The module has no 2 m PA curve for the FD6818 yet, so PTT there stays normal on 2 m.
+RANGE_2M = ' || (144_000_000..=148_000_000).contains(&hz)'
+
+
 def once(text, old, new):
     if text.count(old) != 1:
         raise ValueError(f'ssb tx anchor ({text.count(old)}): {old[:70]}')
@@ -81,7 +85,7 @@ PA_4819 = '''        let off = v == 0x7f;
 
 
 def pager(s, b_chip):
-    s = once(s, 'const MOD_GPIO: u8 = 0x33;', POLICY if b_chip else once(POLICY, PA_4829, PA_4819))
+    s = once(s, 'const MOD_GPIO: u8 = 0x33;', POLICY if b_chip else once(once(POLICY, PA_4829, PA_4819), RANGE_2M, ''))
     head = 'unsafe extern "C" fn mod_fd_write(reg: u8, value: u16) -> i32 {\n    mod_tx_guard();\n    let (app, syst) = unsafe { mod_ctx() };\n'
     s = once(s, head, head + '    if let Some(r) = ssb_write(app, reg, value) {\n        return r;\n    }\n')
     on = '    app.radio.fd6818.reg_write(syst, 0x30, MOD_TX_STATE);\n'
