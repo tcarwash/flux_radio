@@ -1,7 +1,8 @@
 # SSB transmit ideas, checked, 2026-12-23
 
 A list of ways to improve SSB transmit on the K6, each checked against the code, a PC model of the transmitter and
-bench recordings that already existed. **Nothing here has been transmitted yet.** Follows
+bench recordings that already existed. The new code was then sent into a dummy load from the bench K6. Nobody has listened to
+it yet, and nothing has gone out on an antenna. Follows
 [ssb-usb-module-20261223.md](ssb-usb-module-20261223.md).
 
 "Model" runs the module's own C code on recorded speech and tones, then the fitted PA loop of the bench K6 (0x4829). S/D is the
@@ -12,10 +13,10 @@ differences count.
 
 | Idea | Verdict | Evidence |
 |---|---|---|
-| Exact frequency instead of crystal steps | Built, not yet on a radio | Up to 43 Hz of rounding at 446 MHz, 14 Hz at 144 MHz, now under 0.1 Hz |
-| LSB | Built as `SL_LSB=1`, no menu or mode | Model: as clean as USB on both bands |
+| Exact frequency instead of crystal steps | Works on the radio | Up to 43 Hz of rounding at 446 MHz, 14 Hz at 144 MHz, now under 0.1 Hz by calculation. On the air at 432.100 the voice moved 32 Hz, 36 expected |
+| LSB | Works on the radio as `SL_LSB=1`, no menu or mode | Dummy load: 2 m about as clean as USB, 70 cm a little worse (below) |
 | Half the filter tables are unused | Done | 192 bytes less |
-| Hiss suppression (`SL_DENOISE`) | First to try with a real voice | Model, voice 20 dB down: words right 0 to 42 % on 70 cm, 31 to 36 % on 2 m; normal level unchanged |
+| Hiss suppression (`SL_DENOISE`) | Most promising, but too big to install | 9332 bytes, and a module slot holds 7168 with its header. Model, voice 20 dB down: words right 0 to 42 % on 70 cm, 31 to 36 % on 2 m; normal level unchanged |
 | Voice band 300-2100 Hz | Cleaner, but only for a loud voice and a strong signal | Model: 3-6 kHz spill 4 dB lower on 2 m, 1.7 dB on 70 cm. 2 m words right 31 to 17 % with a quiet voice, 19 to 0 % with a weak signal |
 | 2 m: peaks at 200/256 of FM's target, 5-slot smoothing | Skip | Model: seven tones 7.8 to 10.1 dB, but quiet speech 31 to 0 % and a weak signal 19 to 1 % |
 | Fill the driver-code gap, 0x88 to 0x82 | Skip | Model: +0.3 dB |
@@ -82,9 +83,31 @@ differences under about 10 points mean nothing.
   stronger towards 3 kHz than the white noise used here.
 - Tones alone pick the wrong winner: the 2 m change that scores best on them ruins quiet speech.
 
+## On the dummy load
+
+Bench K6, nine overs of 7 to 11 s, one per row plus two of quiet speech, recorded with an RTL-SDR next to the radio. In dB: S/D on
+seven tones, two tones and one tone, then power 3-6 kHz out and on the wrong side of the carrier, both under the wanted voice.
+Single runs, so differences of 1 or 2 dB mean nothing.
+
+| | 1 kHz tone lands at | Seven / two / one tone | 3-6 kHz out | Wrong side |
+|---|---|---|---|---|
+| 446.000 USB, before | +970 Hz | 7.7 / 9.5 / 29.6 | 13.7 | 20.4 |
+| 446.000 USB, now | +980 Hz | 7.8 / 10.2 / 32.4 | 13.8 | 20.6 |
+| 446.000 LSB | -1026 Hz | 8.1 / 6.9 / 28.3 | 17.6 | 14.8 |
+| 432.100 USB, before | +956 Hz | | | |
+| 432.100 USB, now | +924 Hz | | | |
+| 144.250 USB, now | +994 Hz | 5.2 / 7.8 / 33.7 | 16.8 | 17.9 |
+| 144.250 LSB | -1008 Hz | 5.3 / 8.5 / 30.4 | 16.4 | 18.1 |
+
+- The receiver's own clock is only roughly known, so the change at 432.100 is the result there, not the absolute frequency.
+- On 70 cm, LSB is 3 dB worse on two tones and 6 dB worse on the wrong side.
+- The code used 96 to 101 us of each 250 us slot, and no slot was late.
+- `SL_DENOISE=1` was refused by the loader for its size, so its timing with the current module is unknown. The lab build of
+  Dec 22 took up to 223 of 250 us. `-Oz` saves only 184 bytes.
+
 ## Next
 
-1. Dummy load: LSB on both bands, and frequency at 432.100.
-2. Hiss suppression on and off with a real voice at the built-in mic. The current module builds with it (9.3 kB
-   instead of 6.5), but its timing has to be checked on the dummy load first: the slot has little time left.
-3. A clock correction per radio.
+1. Make hiss suppression fit: about 2.2 kB has to go, or the slot has to grow. Then check its timing, and try it on and off with
+   a real voice at the built-in mic.
+2. A clock correction per radio.
+3. A way to choose LSB on the radio.
