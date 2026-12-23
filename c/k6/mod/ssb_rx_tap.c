@@ -1,4 +1,4 @@
-/* The receive IF (GP0 code 13, 16.927 kHz, PB1) captured two ways on the same radio, at stepped gains:
+/* The receive IF (GP0 code 13, 4.25 kHz here, PB1) captured two ways on the same radio, at stepped gains:
  *   g  a comparator gates TIM3 (ssb_live_gate.h), read every RT_STEP clocks on the exact clock
  *   r  the same count stored raw every RT_RAW clocks or so (for trying filters on the PC)
  *   d  DMA channel 1 reads the pin flat out, RT_N reads summed (as gp0cap does)
@@ -140,7 +140,7 @@ int k6_main(const k6_api_t *a) {
   static const uint16_t gains[] = RT_GAINS;
   static const uint8_t regs[] = {0x73, 0x7e, 0x13, 0x34, 0x33, 0x3d};
   uint16_t s[6];
-  uint32_t bytes = 0, n, i, g, how, clocks, home = a->rx_hz();
+  uint32_t bytes = 0, n, i, g, how, clocks, home = a->rx_hz(), wide = a->fd_read(0x43) == 0x3028u;
   uint8_t *mem = a->scratch(&bytes);
   int16_t *out = (int16_t *)(void *)(mem + RING);
   char line[61], *p;
@@ -178,6 +178,6 @@ int k6_main(const k6_api_t *a) {
   }
 out:
   for (i = 6; i--;) a->fd_write(regs[i], s[i]);
-  a->tune(home, a->fd_read(0x43) == 0x3028u);
+  a->tune(home, wide);
   return r;
 }

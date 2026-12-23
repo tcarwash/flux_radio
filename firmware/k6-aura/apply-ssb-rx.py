@@ -2,9 +2,8 @@
 """K6_SSB_RX=1: receive settings that suit SSB and CW, instead of FM's.
 
 In USB and CW mode only:
-  * FD6818B: the 3 kHz audio low-pass stays on (REG_2B 0x0100; FM keeps 0x0300). rx_on() used to write
-    FM's value on every tune. The FD6818 driver never turns that filter off.
-  * the narrow channel filter below, whatever the VFO's W/N setting (REG_43)
+  * the narrow channel filter below, whatever the VFO's W/N setting (REG_43). In USB it is also the
+    audio filter: on the FD6818B audio stops near 3 kHz instead of 5 (docs/k6-ssb-rx-20261223.md)
   * the 55 Hz squelch-tail detector no longer mutes the audio
 And in every mode, the STEP setting gains 10, 50, 100 and 500 Hz, after the old steps so that saved
 step numbers keep their meaning.
@@ -25,7 +24,7 @@ def once(s, old, new):
     return s.replace(old, new)
 
 
-def driver(s, b_chip):
+def driver(s):
     s = once(s, 'const REG_AF_OUT: u8', f'''/// REG_43 in USB and CW mode
 const BANDWIDTH_SSB: u16 = 0x{SSB_BANDWIDTH:04X};
 /// The receiver is in USB or CW mode
@@ -41,9 +40,6 @@ const REG_AF_OUT: u8''')
     # in rx_on(), after set_wide_bandwidth(): transmit keeps the VFO's own setting
     old = '        self.write_reg(syst, REG_STATE, prefix);\n        self.write_reg(syst, REG_STATE, STATE_RX_ON);\n'
     s = once(s, old, '        if rx_ssb() { self.write_reg(syst, REG_BANDWIDTH, BANDWIDTH_SSB); }\n' + old)
-    if b_chip:
-        s = once(s, '        self.write_reg(syst, REG_AF_FILTER, AF_FILTER_RX_VALUE);\n',
-                 '        self.write_reg(syst, REG_AF_FILTER, if rx_ssb() { 0x0100 } else { AF_FILTER_RX_VALUE });\n')
     return s
 
 
@@ -72,7 +68,7 @@ def main():
     p = src / ('drivers/fd6818b.rs' if b_chip else 'drivers/fd6818.rs')
     if 'static RX_SSB' in p.read_text():
         return  # the build script passes its patch list twice
-    p.write_text(driver(p.read_text(), b_chip))
+    p.write_text(driver(p.read_text()))
     for name, f in (('device/radio.rs', radio), ('app/mod.rs', steps)):
         p = src / name
         p.write_text(f(p.read_text()))

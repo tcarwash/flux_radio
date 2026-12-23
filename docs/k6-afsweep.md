@@ -94,4 +94,7 @@ from the first 1 kHz tone of each pass.
 
 ## Results
 
-Not run yet.
+`afsweep` itself has not been run. A shorter version ran on the FD6818B (ID 0x4829) on
+2026-12-23, with a steady carrier 1 kHz from the dial and the audio taken from the cable: see
+[k6-ssb-rx-20261223.md](k6-ssb-rx-20261223.md). AF 4, 5, 13 and 15 give the carrier as a clean
+tone, and none of the four rejects the other sideband. The FD6818 (ID 0x4819) is still untested.

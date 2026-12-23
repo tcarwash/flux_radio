@@ -17,7 +17,7 @@ static char *hex(char *p, uint32_t v, int n) {
 }
 int k6_main(const k6_api_t *a) {
   uint16_t s[NR];
-  uint32_t i, k, amp, home = a->rx_hz();
+  uint32_t i, k, amp, home = a->rx_hz(), wide = a->fd_read(0x43) == 0x3028u;
   int r = 0;
   char line[61], *p;
   if (a->abi != 1 || a->fd_read(0x30) != 0xbff1u) return -4;
@@ -46,6 +46,6 @@ int k6_main(const k6_api_t *a) {
   }
   for (i = NR; i--;) a->fd_write(regs[i], s[i]);
   if (!amp) IO(0x48000428u) = 4u;
-  a->tune(home, a->fd_read(0x43) == 0x3028u);
+  a->tune(home, wide);
   return r;
 }

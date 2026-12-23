@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-FIF, BW = 8031.0, 2400.0        # FD6818B with REG_3D 0x2AAB: 162.550 and 129.996 MHz carriers sit here; the older K6 uses 16.9 kHz
+FIF, BW = 4250.0, 2400.0        # FD6818B, REG_3D 0x2AAB and a narrow REG_43; a wide one (bit 5) doubles it
 
 
 def spectrum(x, fs):
@@ -44,7 +44,7 @@ if __name__ == "__main__":
             db = lambda a, b: 10 * np.log10(np.mean(P[(f > a) & (f < b)]) * BW / .5)
             pk = f[np.argmax(np.where((f > 3000) & (f < 40000), P, 0))]
             rows.setdefault((c["gain"], c["how"]), []).append(
-                (c["rssi"] / 2 - 160, db(FIF - 1500, FIF + 1500), db(FIF - 4000, FIF + 4000), db(3e3, 7e3), db(28e3, 40e3), pk, x.std()))
+                (c["rssi"] / 2 - 160, db(FIF - 1500, FIF + 1500), db(FIF - 3500, FIF + 3500), db(9e3, 16e3), db(28e3, 40e3), pk, x.std()))
         for (g, h), v in rows.items():
             m = np.mean(v, 0)
-            print(f"  gain {g} {dict(g='gated   ', r='gated tri', d='DMA     ')[h]} rssi {m[0]:6.1f}  IF+-1.5k {m[1]:6.1f}  IF+-4k {m[2]:6.1f}  3-7k {m[3]:6.1f}  28-40k {m[4]:6.1f} dB  peak {m[5]:.0f} Hz  rms {m[6]:.4f}")
+            print(f"  gain {g} {dict(g='gated   ', r='gated tri', d='DMA     ')[h]} rssi {m[0]:6.1f}  IF+-1.5k {m[1]:6.1f}  IF+-3.5k {m[2]:6.1f}  9-16k {m[3]:6.1f}  28-40k {m[4]:6.1f} dB  peak {m[5]:.0f} Hz  rms {m[6]:.4f}")
