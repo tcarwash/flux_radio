@@ -196,8 +196,7 @@ static int let_go(const k6_api_t *a) {
 }
 
 static int talk(const k6_api_t *a, live_t *c, sl_engine_t *s) {
-  static const sl_ops_t ops_src = {0};
-  sl_ops_t o = ops_src;
+  sl_ops_t o;
   uint32_t t0 = a->ms();
   int r;
   o.encode = encode, o.flush = flush, o.start = start, o.poll = poll, o.stop_capture = stop, o.abort = end, o.end = end;
@@ -217,7 +216,7 @@ static int talk(const k6_api_t *a, live_t *c, sl_engine_t *s) {
 
 static int over(const k6_api_t *a, live_t *c, sl_engine_t *s) {
   uint16_t was[REGS];
-  unsigned i;
+  unsigned i, n;
   int r;
   if (sl_engine_begin(s, a->ticks() | 1u, a->ms())) return -11;
   if (a->tx_on(0x80000000u | SV_LEASE_MS)) return -3;        /* bit 31: key with the PA off, at the VFO's power */
@@ -229,12 +228,12 @@ static int over(const k6_api_t *a, live_t *c, sl_engine_t *s) {
   if (!r) r = talk(a, c, s);
   mic_stop(&c->mic);
   a->led(0);
-  if (keyed(a)) {
-    a->tx_pa(0);
-    a->fd_write(0x59, 0x00f8), a->fd_write(0x3f, 0), a->fd_write(0x02, 0);
-    for (i = REGS; i-- > 0;) a->fd_write(regs[i], was[i]);
-    a->fd_write(0x30, 0xc1fa);
-  }
+  /* If the radio's time-out ended the over, it is receiving by now: PA and transmitter stay as they are. */
+  i = (unsigned)keyed(a);
+  if (i) a->tx_pa(0);
+  a->fd_write(0x59, 0x00f8), a->fd_write(0x3f, 0), a->fd_write(0x02, 0);
+  for (n = REGS; n-- > 0;) a->fd_write(regs[n], was[n]);
+  if (i) a->fd_write(0x30, 0xc1fa);
   a->tx_off();
   return r;
 }
