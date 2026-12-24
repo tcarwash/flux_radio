@@ -13,6 +13,7 @@ The radio has two different storage budgets: MCU flash for common code/API and e
 | data | raw FD6818 FSK and PXK6 cable record store | cardlink | linked behind Data gate |
 | designer | SPI theme renderer | none | linked behind Designer gate |
 | ssb | USB voice transmit: PTT in USB mode ([guide](manual/ssb.md)) | ssb_usb | linked behind SSB gate; power and harmonics unmeasured |
+| sotto-tx | Sotto voice transmit: MODE offers SOTTO, PTT sends one over ([notes](k6-sotto-everyday-20261224.md)) | sotto_voice, plus voice tables in slots 13-15 | needs ssb; simulated only |
 | sotto | pager decoder and playback | none | linked behind Sotto gate |
 | ota | authenticated module upload | none | linked behind OTA gate |
 
