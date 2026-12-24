@@ -45,6 +45,7 @@ def test_overlay_applies_cleanly_with_ssb_tx_and_is_idempotent(tmp_path, monkeyp
         'app/tx.rs',
         'app/mod.rs',
         'main.rs',
+        'hal/txdog.rs',
     ):
         dst = src / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -86,6 +87,8 @@ def test_overlay_applies_cleanly_with_ssb_tx_and_is_idempotent(tmp_path, monkeyp
     assert 'registered_mode_slot(app, want_id)' in pager
     assert 'crate::device::radio::Modulation::Sotto' in pager
     assert 'fn sotto_slot(' not in pager
+    assert 'addr < 0x110000 || addr >= 0x200000' in pager         # the module's tables are in the library
+    assert 'wr(NVIC_ICER, 1 << 19 | 1 << 22);' in (src / 'hal/txdog.rs').read_text()
 
     tx = (src / 'app/tx.rs').read_text()
     assert 'crate::device::radio::Modulation::Usb' in tx
