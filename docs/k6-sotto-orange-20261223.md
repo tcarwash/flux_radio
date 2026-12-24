@@ -1,6 +1,13 @@
 # Sotto voice on the Orange K6 (FD6818, chip 0x4819), Dec 23, 2026
 
-State: builds, passes in the emulator. NOT flashed, NOT keyed: nothing here is measured on the radio.
+State: WORKS on the Orange K6 (dummy load, 446.000 MHz, RTL-SDR receiving), 6:00 to 6:23 PM PT.
+
+- 3 recorded-speech overs over the cable (`m8.bin`): 27/27 packets each, words right.
+- 2 overs by hand, real PTT, the radio's own mic, cable unplugged (`mptt.bin`, gain 256): 30/30 and 28/28 packets,
+  words right, decoded -28 dBFS (the encoder expects about -26).
+- FSK tone separation 1790 to 1840 Hz; the bench K6 gives 1960 to 2000. Gain 0x98 could go up about 9 %. Not changed.
+- Lab firmware only. Not received on another radio from the Orange yet.
+- `session.py` missed the first two hand-keyed overs: it watched 446.000 as the RTL reads it, 31.6 kHz off. Fixed.
 
     K6_SOTTO_TARGET=fd6818 K6_SOTTO_EMBED=1 K6_AURA_RESET_GENERATED=1 K6_SOTTO_GP0_GATE=1 sh tools/k6_sotto_voice_repro_build.sh orangeemb
 

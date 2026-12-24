@@ -75,13 +75,16 @@ def over(i, spec):
 def session():
     from PIL import Image
     d = sdr; d.setSampleRate(RX, 0, 1024000); d.setFrequency(RX, 0, HZ + 250000); d.setGainMode(RX, 0, False); d.setGain(RX, 0, gain)
-    st = d.setupStream(RX, CF); d.activateStream(st); buf = np.empty(65536, np.complex64); rot = np.exp(2j * np.pi * np.arange(65536) * 250000 / 1024000)
-    cmd = out / 'cmd'; cmd.write_text(''); done = 0; pre = []; cur = None; n = 0; quiet = 0; floor = None; t0 = time.time(); log('SESSION READY')
+    st = d.setupStream(RX, CF); d.activateStream(st); buf = np.empty(65536, np.complex64); rot = np.exp(2j * np.pi * np.arange(65536) * 281640 / 1024000)   # where the carrier really lands: this RTL tunes 31.6 kHz off here
+    keep = open(out / 'all_128k.ci16', 'wb')   # everything, in case the trigger misses an over; +31.64 kHz from dec.py's view
+    cmd = out / 'cmd'; cmd.write_text(''); done = 0; pre = []; cur = None; n = 0; quiet = 0; floor = None; t0 = time.time(); told = 0; log('SESSION READY')
     while time.time() - t0 < MAXS:
         r = d.readStream(st, [buf], len(buf), timeoutUs=1000000).ret
         if r > 0:
-            x = buf[:r].copy(); y = (x * rot[:r])[:r // 32 * 32].reshape(-1, 32).mean(1); p = float(np.mean(np.abs(y) ** 2))   # 32 kHz around 446.000
-            floor = p if floor is None else min(p, floor * 1.02); on = p > floor * 100
+            x = buf[:r].copy(); z = (x * rot[:r])[:r // 8 * 8].reshape(-1, 8).mean(1); np.clip(np.stack([z.real, z.imag], 1) * 16000, -32767, 32767).astype('<i2').tofile(keep)
+            y = z[:len(z) // 4 * 4].reshape(-1, 4).mean(1); p = float(np.mean(np.abs(y) ** 2))   # 32 kHz around the carrier
+            floor = p if floor is None else min(p, floor * 1.02); on = p > floor * 10
+            if time.time() - told > 60: told = time.time(); log(f'level {10 * np.log10(p):.0f} dB, quiet {10 * np.log10(floor):.0f} dB')
             if cur is None:
                 pre = (pre + [x])[-6:]
                 if on: cur = list(pre); quiet = 0; log('on the air')
