@@ -23,7 +23,6 @@ from k6_user_store_migrate import BASE, END, compact
 PACK = os.environ.get('K6_SIM_SOTTO_PACK')
 SLOT = 7
 PERIOD = 12000                                                                 # clocks a sample
-STACK = 1152                                                                   # a module's own
 
 
 @pytest.fixture
@@ -73,14 +72,11 @@ def word(board, at):
 class Mic:
     """Runs the radio for a while with speech at its mic."""
 
-    def __init__(self, port, pcm):
+    def __init__(self, port):
         from unicorn import UC_HOOK_CODE
         from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_PRIMASK, UC_ARM_REG_SP
         self.reg = SimpleNamespace(lr=UC_ARM_REG_LR, pc=UC_ARM_REG_PC, primask=UC_ARM_REG_PRIMASK, sp=UC_ARM_REG_SP)
-        self.board, self.want, self.i = port.board, pcm, 0
-        self.pcm, self.partial, self.depth, self.low = bytearray(), b'', 0, None
-        self.due = None
-        self.cnt, self.last, self.frac = 0, 0, 0.
+        self.board = port.board
         uc = self.board.uc
         self.back = 0x20010000
         uc.mem_map(self.back, 4096)
@@ -91,6 +87,11 @@ class Mic:
             self.returned = True
             uc.emu_stop()
         uc.hook_add(UC_HOOK_CODE, back, begin=self.back, end=self.back)
+
+    def say(self, pcm):
+        self.want, self.i, self.due = pcm, 0, None
+        self.pcm, self.partial, self.depth = bytearray(), b'', 0
+        self.cnt, self.last, self.frac = 0, 0, 0.
 
     def listening(self):
         r = self.board.regs
@@ -131,14 +132,8 @@ class Mic:
             if not self.listening():
                 self.due = None
                 continue
-            sp = b.uc.reg_read(self.reg.sp)
             if self.due is None:
                 self.due = b.cycles + PERIOD
-                self.floor = sp - 700
-                for a in range(self.floor, sp - 200, 4):
-                    if self.low is None:
-                        b.uc.mem_write(a, b'\x5c' * 4)
-                self.low = sp
             while b.cycles >= self.due and self.i < len(self.want) and not b.uc.reg_read(self.reg.primask) & 1:
                 self.interrupt(word(b, word(b, 0x200000BC)))
                 self.due += PERIOD
@@ -261,13 +256,10 @@ def test_ptt_in_sotto_mode_sends_the_mics_speech(radio, tmp_path):
     assert to_sotto(port, link) == 'SOTTO'
     air = VirtualAir(Channel())
     board.rf_backend = VirtualTxBackend(air, 240_000, HZ)
-    before = dict(board.fd_regs)
-    for over in (1.2, .5):                                                     # and again, with what the first one left
+    mic = Mic(port)
+    for seconds in (1.2, .5):                                                  # and again, with what the first one left
         air.bursts.clear()
-        mic = Mic(port, speech(over)) if over == 1.2 else mic
-        if over != 1.2:
-            mic.want, mic.i, mic.pcm, mic.partial, mic.due = speech(over), 0, bytearray(), b'', None
-            mic.cnt, mic.last, mic.frac = 0, 0, 0.
+        mic.say(speech(seconds))
         board.set_gpio('A', 10, 0)
         mic.run(3, until=lambda: mic.i >= len(mic.want))
         assert mic.i == len(mic.want) and board.fd_regs[0x30] & 2
@@ -282,7 +274,3 @@ def test_ptt_in_sotto_mode_sends_the_mics_speech(radio, tmp_path):
         assert mic.depth <= 3
         port.sleep(1)
         assert link.status()['standby_idle'] and mode(link) == 'SOTTO'          # it didn't restart
-    stack = bytes(board.uc.mem_read(mic.floor, 700))
-    print('module stack never used down to', next(i for i, v in enumerate(stack) if v != 0x5c) + mic.floor - (mic.low + 0), 'from its idle depth')
-    left = {hex(k): (hex(v), hex(board.fd_regs.get(k, 0))) for k, v in before.items() if board.fd_regs.get(k) != v}
-    print('registers changed', left)
