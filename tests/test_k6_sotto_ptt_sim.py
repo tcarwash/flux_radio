@@ -57,12 +57,13 @@ def mode(link):
 def to_sotto(port, link):
     link.tune(446_000_000)
     link.set_mode('CWF', False)
-    link.virtual_key(*MODE_KEY[:1], long=MODE_KEY[1])
-    port.sleep(.5)
+    next_mode(port, link)
     return mode(link)
 
 
-MODE_KEY = ('0', True)
+def next_mode(port, link):
+    link.virtual_key('SIDE2', long=True)                                       # MODE, unless the owner changed it
+    port.sleep(.5)
 
 
 def word(board, at):
@@ -186,6 +187,69 @@ def on_air(air):
     finally:
         rx.close()
     return decode_session(frames)
+
+
+def test_mode_offers_sotto_only_while_its_module_is_installed(radio):
+    port, link, install = radio
+
+    def round_trip():
+        link.set_mode('FM', False)
+        seen = [mode(link)]
+        while seen.count('FM') < 2:
+            next_mode(port, link)
+            seen.append(mode(link))
+        return seen
+    link.tune(446_000_000)
+    install(only=('ssb_usb',))
+    assert round_trip() == ['FM', 'AM', 'USB', 'CW', 'CWF', 'FM']
+    install()
+    assert round_trip() == ['FM', 'AM', 'USB', 'CW', 'CWF', 'SOTTO', 'FM']
+
+
+def press(port, seconds):
+    """Was the transmitter keyed while PTT was held?"""
+    keyed = False
+    port.board.set_gpio('A', 10, 0)
+    for _ in range(round(seconds / .02)):
+        port.sleep(.02)
+        keyed |= bool(port.board.fd_regs[0x30] & 2)
+    port.board.set_gpio('A', 10, 1)
+    port.sleep(.5)
+    return keyed
+
+
+@pytest.mark.parametrize('missing', ['module', 'tables', 'band'])
+def test_ptt_that_cannot_send_sotto_sends_nothing(radio, missing):
+    port, link, install = radio
+    install()
+    assert to_sotto(port, link) == 'SOTTO'
+    if missing == 'module':
+        install(only=('ssb_usb',))
+    elif missing == 'tables':
+        install(tables=False)
+    else:
+        link.tune(462_562_500)
+    assert not press(port, 1)
+    port.sleep(3)
+    assert link.status()['standby_idle'] and mode(link) == 'SOTTO'
+
+
+def test_same_screen_as_fm(radio):
+    port, link, install = radio
+    install()
+    shots = []
+    for name in ('FM', 'SOTTO'):
+        to_sotto(port, link) if name == 'SOTTO' else (link.tune(446_000_000), link.set_mode('FM', False))
+        port.sleep(1)
+        port.board.set_gpio('A', 10, 0)
+        port.sleep(.45)
+        assert port.board.fd_regs[0x30] & 2
+        shots.append(port.board.screen.ppm())
+        port.board.set_gpio('A', 10, 1)
+        port.sleep(2)
+        assert not port.board.fd_regs[0x30] & 2
+    (Path(PACK) / 'fm.ppm').write_bytes(shots[0])
+    (Path(PACK) / 'sotto.ppm').write_bytes(shots[1])
 
 
 def test_ptt_in_sotto_mode_sends_the_mics_speech(radio, tmp_path):
