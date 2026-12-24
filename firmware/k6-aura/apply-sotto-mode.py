@@ -10,6 +10,9 @@ Follows the same pattern as apply-ssb-tx.py / apply-ssb-rx.py:
     Cwf -> Fm.
   * Routes PTT in Sotto mode through the same band-lock, TX-forbid, power, and watchdog/TOT checks
     as USB (returning TX PROHIBITED instead of falling back to FM when absent or disallowed).
+  * Lets a module read the library, where the SOTTO module's tables are (c/k6/mod/sotto_voice.c).
+  * Turns the module's TIM17 interrupt off with the transmit watchdog's own, before the vector table in RAM
+    goes away: the watchdog may end an over at any time.
 
 Default is K6_SOTTO_MODE=0 (no changes, 0 bytes added).
 
@@ -137,6 +140,18 @@ def pager(s):
     return s
 
 
+def library_read(s):
+    return once(
+        s,
+        '    if buf.is_null() || !live || addr < 0x190000 || addr >= 0x200000 || n > 0x200000 - addr {\n',
+        '    if buf.is_null() || !live || addr < 0x110000 || addr >= 0x200000 || n > 0x200000 - addr {\n',
+    )
+
+
+def txdog(s):
+    return once(s, '        wr(NVIC_ICER, 1 << 19);\n', '        wr(NVIC_ICER, 1 << 19 | 1 << 22);\n')
+
+
 def tx(s):
     if 'app.sides[app.master].cfg.modulation == crate::device::radio::Modulation::Usb' in s:
         return once(
@@ -169,6 +184,8 @@ def main():
         ('ui/spectrum.rs', spectrum_ui),
         ('app/side_ops.rs', side_ops),
         ('app/pager.rs', pager),
+        ('app/pager.rs', library_read),
+        ('hal/txdog.rs', txdog),
         ('app/tx.rs', tx),
     ):
         p = src / rel

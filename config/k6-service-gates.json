@@ -76,6 +76,14 @@
       "disabled": "0",
       "implementation": "apply-ssb-tx.py: PTT in USB mode runs the SSB USB module, which may write the PA word (capped at what FM uses at the VFO's power setting), the phase register and the mic converter bit while keyed."
     },
+    "sotto-tx": {
+      "pack": "sotto-tx",
+      "capability": "sotto-tx",
+      "environment": "K6_SOTTO_MODE",
+      "enabled": "1",
+      "disabled": "0",
+      "implementation": "apply-sotto-mode.py: the SOTTO mode, offered while a SOTTO module is installed, and its PTT."
+    },
     "ota": {
       "pack": "ota",
       "capability": "authenticated-ota",
