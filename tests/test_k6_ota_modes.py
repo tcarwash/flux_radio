@@ -444,13 +444,15 @@ def test_pack_gates_select_exact_build_modes():
     validate(spec(), policy())
     assert gate_environment(resolve(spec(), ["base"]), policy()) == {
         "K6_SCAN_SERVICE": "0", "K6_FSK_RX_SERVICE": "0", "K6_SOTTO_SERVICE": "0",
-        "K6_DESIGNER_SERVICE": "0", "K6_OTA_SERVICE": "0", "K6_SSB_TX": "0"}
+        "K6_DESIGNER_SERVICE": "0", "K6_OTA_SERVICE": "0", "K6_SSB_TX": "0",
+        "K6_SOTTO_MODE": "0"}
     assert gate_environment(resolve(spec(), ["ota"]), policy())["K6_OTA_SERVICE"] == "1"
     assert gate_environment(resolve(spec(), ["designer"]), policy())["K6_DESIGNER_SERVICE"] == "1"
     scan_data = gate_environment(resolve(spec(), ["scan", "data"]), policy())
     assert scan_data["K6_SCAN_SERVICE"] == "1" and scan_data["K6_FSK_RX_SERVICE"] == "1"
     assert scan_data["K6_OTA_SERVICE"] == "0"  # OTA never leaks into unrelated packs
     assert scan_data["K6_SSB_TX"] == "0"  # nor does SSB transmit
+    assert gate_environment(resolve(spec(), ["sotto-tx"]), policy())["K6_SOTTO_MODE"] == "1"
     assert gate_environment(resolve(spec(), ["ssb"]), policy())["K6_SSB_TX"] == "1"
     sotto = resolve(spec(), ["sotto"])
     assert sotto["packs"] == ["base", "sotto"]
@@ -582,7 +584,7 @@ def test_capability_gates_match_linked_builds():
     designer_install = (ROOT / "firmware" / "k6-aura" / "apply-theme-install.py").read_text()
     assert "d[4] = if cfg!(k6_designer) {3} else {2};" in designer_install
     gates = policy()["services"]
-    build_envs = set(re.findall(r"K6_[A-Z_]+_SERVICE|K6_SSB_TX", build))
+    build_envs = set(re.findall(r"K6_[A-Z_]+_SERVICE|K6_SSB_TX|K6_SOTTO_MODE", build))
     for name, gate in gates.items():
         assert gate["environment"] in build_envs, name
     assert "--cfg k6_no_sotto" in build
