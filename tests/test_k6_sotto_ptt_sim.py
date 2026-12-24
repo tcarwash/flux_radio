@@ -94,7 +94,7 @@ class Mic:
 
     def listening(self):
         r = self.board.regs
-        return r.get(0x40010000, 2) & 3 == 3 and r.get(0x40014800, 0) & 1 and r.get(0x4001480C, 0) & 1
+        return r.get(0x40010000, 2) & 3 == 3 and r.get(0x40014800, 0) & 1 and self.board.nvic_enabled >> 22 & 1
 
     def interrupt(self, ring):
         b, uc, reg = self.board, self.board.uc, self.reg
