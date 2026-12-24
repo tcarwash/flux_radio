@@ -57,7 +57,7 @@ def run(a):
         deck = k6mod.image(art['deck'], 0, serial=77, key=None, level=31, lib=14, cards=True)
         packed, _ = compact({14: deck})
         fw = Dispatcher(a.elf, a.image, art['names'], require_rx=False,
-                        flash_overrides={0x100000: art['cb'], BASE: packed}, boot_instructions=24_000_000)
+                        flash_overrides={} if a.embedded else {0x100000: art['cb'], BASE: packed}, boot_instructions=24_000_000, chip=a.chip)
         b = fw.board; uc = b.uc
         try:
             def mirror(uc, access, addr, size, value, user):
@@ -137,5 +137,7 @@ p.add_argument('--elf', type=Path, required=True); p.add_argument('--image', typ
 p.add_argument('--wav', type=Path, required=True); p.add_argument('--seconds', type=float, default=3)
 p.add_argument('--level-dbfs', type=float, default=-26); p.add_argument('--gain', type=int, default=256)
 p.add_argument('--jitter', type=int, default=0, help='interrupts late by up to this many clocks')
+p.add_argument('--chip', type=lambda v: int(v, 0), default=0x4829, choices=(0x4829, 0x4819), help='0x4819 for the Orange image')
+p.add_argument('--embedded', action='store_true', help='K6_SOTTO_EMBED image: leave the codebook and deck out of the SPI flash')
 p.add_argument('--quanta', type=int, default=2_000_000); p.add_argument('--out', type=Path)
 if __name__ == '__main__': print(json.dumps(run(p.parse_args()), indent=1, default=str))

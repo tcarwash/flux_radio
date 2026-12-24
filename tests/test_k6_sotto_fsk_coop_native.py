@@ -23,7 +23,7 @@ def test_cooperative_preload_exact_sequence_and_fail_closed_in_host(tmp_path):
     assert 'include!("../../../firmware/k6-aura/sotto-api29-async-fsk.rs.inc");' in HARNESS.read_text()
     assert '#[cfg(k6_sotto_fsk_coop_preload)]' in HOST.read_text()
     exe=tmp_path/'coop-fsk29'
-    build=subprocess.run(['rustc','--edition=2021','--test','--cfg','k6_sotto_async_fsk',
+    build=subprocess.run(['rustc','--edition=2021','--test','--cfg','k6_sotto_async_fsk','--cfg','feature="fd6818b"',
                           '--cfg','k6_sotto_fsk_coop_preload','-A','warnings',
                           str(HARNESS),'-o',str(exe)],capture_output=True,text=True,timeout=60)
     assert build.returncode==0,build.stderr

@@ -11,9 +11,18 @@ const SOTTO_K6SC_LEN: u32 = 4182;
 #[cfg_attr(k6_sotto_ram0_state, link_section=".ram0")]
 static mut SOTTO_RESOURCE_DECK: (u32,u32) = (0,0);
 
+// K6_SOTTO_EMBED=1: the codebook and deck are in this image, for a radio whose SPI flash doesn't
+// hold them (the Orange has its stock voice prompts there). Nothing in SPI is read or needed.
+#[cfg(k6_sotto_embed)]
+static SOTTO_CB_ROM:[u8;SOTTO_CB_LEN as usize]=*include_bytes!("sotto-codebook.bin");
+#[cfg(k6_sotto_embed)]
+static SOTTO_DECK_ROM:[u8;SOTTO_K6SC_LEN as usize]=*include_bytes!("sotto-deck.bin");
+
 #[cfg(k6_sotto_resources)]
 unsafe extern "C" fn mod_sotto_resource_open(slot:u32)->i32 {
     mod_tx_guard();
+    #[cfg(k6_sotto_embed)]
+    if slot<32 {return SOTTO_K6SC_LEN as i32;}
     SOTTO_RESOURCE_DECK=(0,0); // failed or cross-module opens never reuse a deck
     let ctx=&*addr_of!(MOD_CTX);
     if ctx.app.is_null() || ctx.tx || slot>=32 {return -1;}
@@ -47,6 +56,14 @@ unsafe extern "C" fn mod_sotto_resource_read(kind:u32,off:u32,buf:*mut u8,n:u32)
     let start=buf as usize;
     let Some(end)=start.checked_add(n as usize) else {return -1;};
     if start<0x20000000 || end>0x20006000 {return -1;}
+    #[cfg(k6_sotto_embed)]
+    {
+        let rom:&[u8]=match kind {0=>&SOTTO_CB_ROM,1=>&SOTTO_DECK_ROM,_=>return -1};
+        let Some(last)=off.checked_add(n) else {return -1;};
+        let Some(src)=rom.get(off as usize..last as usize) else {return -1;};
+        core::ptr::copy_nonoverlapping(src.as_ptr(),buf,n as usize);
+        return 0;
+    }
     let (base,len)=match kind {
         0=>(SOTTO_CB_BASE,SOTTO_CB_LEN),
         1=>SOTTO_RESOURCE_DECK,

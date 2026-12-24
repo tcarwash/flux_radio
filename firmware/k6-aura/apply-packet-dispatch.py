@@ -283,7 +283,7 @@ pub(super) fn mb_pick_mode(app: &mut App, cur: u16, advance: bool) -> u16 {
     cur
 }
 
-#[cfg(all(k6_packet_mailbox, feature = "spilib"))]
+#[cfg(all(k6_packet_mailbox, k6_native_inbox, feature = "spilib"))]
 #[inline(never)]
 pub(super) fn mb_reply_send(app: &mut App, syst: &mut SYST) {
     let (mb_mode, target, sub): (u16, &[u8; 12], u8) = if app.inbox_reply_mode == 0x0200 {

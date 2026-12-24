@@ -77,7 +77,8 @@ def test_host_build_opt_in_requires_resource_and_api31():
     assert "SOTTO_TX29_UNTIL=now.wrapping_add(7000)" in body
     assert 'mod_tx_off(); -2' in body
     assert 'sotto_tx29_cleanup()' in body
-    assert 'mod_fd_read(0)!=0x4829' in body
+    assert 'mod_fd_read(0)!=SOTTO_CHIP' in body
+    assert '{0x4829} else {0x4819}' in body
 
 
 def test_api31_cable_capabilities_match_rust_and_c_module_ceiling():

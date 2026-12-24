@@ -13,13 +13,16 @@ from k6_build_identity import image_build_id
 from modem import k6mod
 import SoapySDR
 from SoapySDR import SOAPY_SDR_RX as RX, SOAPY_SDR_CF32 as CF
-H = Path('/home/tyler/flux-bench/sotto-gate'); GATE = (H / 'fw.bin').read_bytes()
-P = '/dev/serial/by-id/usb-AIOC_All-In-One-Cable_e6af84bd-if04'; CAL = 'bf770e495c9e'; HZ = 446000000; SLOT = 29
+ORANGE = os.getenv('K6_BENCH') == 'orange'   # K6_BENCH=orange: the Orange K6 (0x4819) instead of the bench one
+H = Path('/home/tyler/flux-bench/' + ('sotto-orange' if ORANGE else 'sotto-gate')); GATE = (H / 'fw.bin').read_bytes()
+P = '/dev/serial/by-id/usb-AIOC_All-In-One-Cable_e6af84bd-if04'; CAL = 'bf770e495c9e'
+if ORANGE: P, CAL = P.replace('e6af84bd', '2bbaa2ec'), 'f1279d31e3b4'
+HZ = 446000000; SLOT = 29
 code = Path(sys.argv[1]).read_bytes(); out = Path(sys.argv[2]); gain = float(sys.argv[3]); MAXS = float(sys.argv[4])
 out.mkdir(parents=True)
 def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
 images = {}
-for f in glob.glob('/storage5/dev/*/.local/*/firmware.bin'):
+for f in glob.glob(str(H / 'rollback-*.bin')) + glob.glob('/storage5/dev/*/.local/*/firmware.bin'):
     d = Path(f).read_bytes()
     try: images.setdefault(image_build_id(d), (f, d))
     except ValueError: pass
@@ -128,14 +131,14 @@ try:
             assert not st['transmitting'] and st['standby_idle'] and SLOT not in l.library_directory() and 28 not in l.library_directory()
             assert was_id in images, 'no file for the running firmware'
             back_file, back = images[was_id]; assert back.count(k6mod.PLACEHOLDER) == 0; log('goes back to', back_file)
-            bk = Path(f'/home/tyler/flux-backups/bench-pre-sotto-{time.strftime("%Y%m%d-%H%M")}.bin')
+            bk = Path(f'/home/tyler/flux-backups/{"orange" if ORANGE else "bench"}-pre-sotto-{time.strftime("%Y%m%d-%H%M")}.bin')
             before = None if os.getenv('FAST') else backup(l, str(bk), log=lambda *a, **k: None); log('backup', bk if before else 'skipped')
             c = open_cable(port, log, wait=5.0); assert c
             installed = flashed = False
             try:
                 s.advance_after(c.serial_watermark()); installed = True
                 write_entries(c, [dict(kind='module', slot=SLOT, name='SOTTO', id='sotto-gate', level=23, code=code),
-                                  dict(kind='module', slot=28, name='SOTTO TEST', id='sotto-test', level=23, code=(H / 'v2/m8.bin').read_bytes())], None, s, log, True)
+                                  dict(kind='module', slot=28, name='SOTTO TEST', id='sotto-test', level=23, code=(H / ('m8.bin' if ORANGE else 'v2/m8.bin')).read_bytes())], None, s, log, True)
             finally: c.call(CMD_END)
         try:
             wait_up(was_id); flashed = True; reflash(GATE, GATE_ID)

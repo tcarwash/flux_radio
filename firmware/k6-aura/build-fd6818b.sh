@@ -539,6 +539,13 @@ if [ "${K6_INBOX_TIM3_PWM:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_ti
 if [ "${K6_INBOX_TIM17_PWM:-0}" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_inbox_tim17_pwm"; fi
 if [ "$K6_FSK4800_RX" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_fsk4800_rx"; fi
 if [ "$K6_SOTTO_RESOURCES" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_resources"; fi
+# Sotto's codebook and deck in the image instead of SPI flash (35 KB; the voice lab image has room).
+case "${K6_SOTTO_EMBED:-0}" in
+  0) ;;
+  1) [ "$K6_SOTTO_RESOURCES" = 1 ] || { echo "K6_SOTTO_EMBED requires the Sotto resource service" >&2; exit 1; }
+     PACK_CFG="$PACK_CFG --cfg k6_sotto_embed" ;;
+  *) echo "K6_SOTTO_EMBED must be 0 or 1" >&2; exit 1 ;;
+esac
 if [ "$K6_SOTTO_ASYNC_FSK" = 1 ]; then PACK_CFG="$PACK_CFG --cfg k6_sotto_async_fsk"; fi
 # Experimental bounded FSK preload. Default keeps the bench-qualified
 # single-call path. GP0 or explicitly gated synthetic-RF hosts may stage writes.
