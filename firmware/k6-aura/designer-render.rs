@@ -141,9 +141,9 @@ pub fn draw<D: DrawTarget<Color = BinaryColor>>(lcd: &mut D, app: &mut App) -> b
         CACHED
     };
     let Some(theme) = theme else { return false; };
-    if app.freq_input_len()!=0 || app.channel_input_len()!=0 || app.dtmf_dial_active() {
-        return false;
-    }
+    // Digit entry is drawn inside the theme's own widgets. The DTMF dial string
+    // is wider than any widget, so it still uses the factory screen.
+    if app.dtmf_dial_active() { return false; }
     let bars = app.battery_bars().min(4);
     let mut glyph = [0u8;24];
     if theme.has_battery &&
