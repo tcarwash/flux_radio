@@ -57,6 +57,45 @@ when an appropriate installed module can be verified; it is VOICE
 only until an FDV1 arbitrary datagram TX/RX adapter is implemented.
 A voice-only mode must refuse KISS data and never key RF for it.
 
+## Mode 2: ROBOT-36 pictures
+
+Color SSTV, Robot 36 only (VIS 8, 320x240), the mode of the OpenD74 SSTV module. Flags
+0x03: it sends and receives.
+
+    python3 tools/k6_kiss_tnc.py sstv-receive --out pictures                      # no TX
+    python3 tools/k6_kiss_tnc.py sstv photo.jpg --call N0CALL --preview out.png   # no TX
+    python3 tools/k6_kiss_tnc.py sstv photo.jpg --call N0CALL                     # TRANSMITS
+    python3 tools/k6_kiss_tnc.py sstv --card --call N0CALL                        # TRANSMITS
+
+A picture (115,200 bytes) is ten times the module arena, so it never sits on the radio: it
+crosses KISS as 240 DATA frames of 481 bytes, one a row, the same both ways. Any KISS client
+gets received rows after SET 2, and can send those frames to another TNC unchanged. The row
+format, flow control and progress replies (command 7) are in `c/k6/mod/flux_sstv_kiss.h`.
+
+Sending: the computer scales the picture, draws the callsign and converts it to rows; the
+radio transmits while the rest arrives, about 38 s at low power on the current frequency,
+after the same band and carrier checks as APRS. Any key, any control frame, four missing rows
+or the module TX time limit keys down.
+
+Receiving: SET 2 starts it on the current frequency, and it runs whenever nothing is being
+sent. The audio is demodulated from the GP0 low IF as in the APRS receiver
+(`robot36_gp0.h`, `robot36_rx.h`), with AFC off and the wide filter; both are put back on
+STOP, on another mode and before sending. No VIS is needed, so a picture joined late still
+shows, from the top. CAPS max_rx is 0 when the radio can't listen (PB1 or DMA channel 1 in
+use). A picture sent by the host while one is coming in is refused, busy. Half a picture from
+the host is dropped after 2 s without more.
+
+The mode needs 3.8 KB of scratch and is not listed without it. The module is 6.8 KB, which
+leaves about 0.1 KB of an 11,776-byte arena.
+
+Without a computer, the SSTV ID module (`c/k6/mod/sstvid.c`, API 15, no Data pack) sends color
+bars and the callsign, drawn on the radio from the APRS callsign setting.
+
+Tests, all offline: `PYTHONPATH=tools python3 -m pytest -q tests/test_k6_sstv.py
+tests/test_k6_sstv_rx.py` (the second needs scipy). The emulator's register-write and UART
+costs are assumptions, and its receive signal is the model in `sim/k6if`. Not measured on a
+radio yet: deviation and pixel timing sent, sensitivity, and DMA overruns while receiving.
+
 ## Installed modems and the next ABI
 
 The existing foreground modules share ONE code/stack arena and cannot

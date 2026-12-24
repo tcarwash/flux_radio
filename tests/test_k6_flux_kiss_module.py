@@ -359,11 +359,11 @@ def test_kiss_type_only_frame_is_no_frame(lib):
 def test_flux_tnc_builds_position_independent():
     code, entry = k6mod.build(TNC)
     assert entry % 2 == 0
-    assert 200 < len(code) < 3072  # room to spare in the module arena
+    assert 200 < len(code) <= 7168  # the most a live install takes
     assert k6mod.source_level(TNC) == 14
     assert k6mod.module_name(code) == "FLUX TNC"
     img = k6mod.image(code, entry, 4242, bytes(range(16)), level=14)
-    assert len(k6mod.packets(img, 7, 128)) <= 26
+    assert len(k6mod.packets(img, 7, 128)) <= 60
 
 
 def test_shared_kiss_boundary_between_frames(lib):
