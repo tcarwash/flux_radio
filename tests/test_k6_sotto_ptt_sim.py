@@ -248,8 +248,8 @@ def test_same_screen_as_fm(radio):
         port.board.set_gpio('A', 10, 1)
         port.sleep(2)
         assert not port.board.fd_regs[0x30] & 2
-    (Path(PACK) / 'fm.ppm').write_bytes(shots[0])
-    (Path(PACK) / 'sotto.ppm').write_bytes(shots[1])
+    changed = sum(a != b for a, b in zip(*shots))
+    assert changed == 0
 
 
 def test_ptt_in_sotto_mode_sends_the_mics_speech(radio, tmp_path):
@@ -277,10 +277,12 @@ def test_ptt_in_sotto_mode_sends_the_mics_speech(radio, tmp_path):
         heard = np.frombuffer(bytes(mic.pcm) + mic.partial, '<i2')
         bits, session = on_air(air)
         assert session['complete'] and not session['invalid']
-        assert {round(b.hz) for b in air.bursts} == {446_000_000}
+        assert all(abs(b.hz - 446_000_000) < 500 for b in air.bursts)      # the bench K6's build corrects its crystal
         assert bits == native(tmp_path, heard)
         assert mic.depth <= 3
         port.sleep(1)
         assert link.status()['standby_idle'] and mode(link) == 'SOTTO'          # it didn't restart
+    stack = bytes(board.uc.mem_read(mic.floor, 700))
+    print('module stack never used down to', next(i for i, v in enumerate(stack) if v != 0x5c) + mic.floor - (mic.low + 0), 'from its idle depth')
     left = {hex(k): (hex(v), hex(board.fd_regs.get(k, 0))) for k, v in before.items() if board.fd_regs.get(k) != v}
     print('registers changed', left)
