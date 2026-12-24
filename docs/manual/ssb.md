@@ -81,8 +81,8 @@ Measured on the bench into a dummy load, on the FD6818B:
 - Splatter: 3 to 6 kHz above your signal it is about 14 to 17 dB down, and below it 19 dB or more. A normal SSB
   transmitter does much better.
 - Speech recognition software read played-in speech correctly on both bands.
-- Frequency was set against one receiver at 446 MHz. It may be some 100 Hz off, more on 2 m. It follows the
-  frequency on the screen exactly, without rounding.
+- Frequency: within about 40 Hz at 446 MHz on the two K6s measured. Another radio can be a few hundred Hz off, its
+  crystal's error; `K6_XTAL_TRIM` corrects that when building. It follows the frequency on the screen exactly.
 - On the original FD6818 the transmitter stays on, faintly, between words. The FD6818B switches it off.
 
 Not measured: power in watts, and harmonics on either band. How it was made, with the numbers, is in
