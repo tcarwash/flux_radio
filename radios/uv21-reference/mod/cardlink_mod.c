@@ -107,11 +107,13 @@ static void uv_set_lines(const um3_api_t *api, const char *l0, const char *l1,
   api->lcd_flush();
 }
 
-static void uv_show_freq(const um3_api_t *api, const char *prefix, const char *footer) {
+static void uv_show_freq(const um3_api_t *api, const char *prefix, uint32_t baud, const char *footer) {
   char line[24];
   char *p = um_put(line, prefix);
   *p++ = ' ';
-  fmt_mhz(p, api->rx_hz());
+  p = fmt_mhz(p, api->rx_hz());
+  *p++ = ' ';
+  um_int(p, (int32_t)baud);
   uv_set_lines(api, "CARD LINK", line, "", footer);
 }
 
@@ -155,26 +157,26 @@ static int uv_io_stop(void *c) {
 }
 static int uv_io_rx_start(void *c, uint32_t cfg) {
   const um3_api_t *api = ((uv_cl_ctx_t *)c)->api;
-  return (api->level >= 3u && api->fsk_configured) ? api->fsk_configured(0u, 0, 8u, cfg) : -1;
+  return (api->level >= 3u && api->fsk_configured) ? api->fsk_configured(0u, 0, FLUX_CL64_WORDS, cfg) : -1;
 }
-static int uv_io_rx_poll(void *c, uint16_t words[8], uint32_t cfg) {
-  return ((uv_cl_ctx_t *)c)->api->fsk_configured(1u, words, 8u, cfg);
+static int uv_io_rx_poll(void *c, uint16_t words[FLUX_CL64_WORDS], uint32_t cfg) {
+  return ((uv_cl_ctx_t *)c)->api->fsk_configured(1u, words, FLUX_CL64_WORDS, cfg);
 }
 static void uv_io_rx_stop(void *c) {
   const um3_api_t *api = ((uv_cl_ctx_t *)c)->api;
   if (api->level >= 3u && api->fsk_configured) (void)api->fsk_configured(3u, 0, 0u, 0u);
 }
-static int uv_io_tx_words(void *c, const uint16_t words[8], uint32_t cfg) {
+static int uv_io_tx_words(void *c, const uint16_t words[FLUX_CL64_WORDS], uint32_t cfg) {
   const um3_api_t *api = ((uv_cl_ctx_t *)c)->api;
   int r;
   if (api->level < 3u || !api->tx_on || !api->tx_off || !api->fsk_configured) return -1;
-  um_wait_us((const um_api_t *)api, 100000u); /* half-duplex peer TX->RX turnaround */
+  um_wait_us((const um_api_t *)api, 20000u); /* half-duplex peer TX->RX turnaround */
   r = api->tx_on(1800u);
   if (r < 0) {
     api->say("tx_on err");
     return r;
   }
-  r = api->fsk_configured(2u, (uint16_t *)(uintptr_t)words, 8u, cfg);
+  r = api->fsk_configured(2u, (uint16_t *)(uintptr_t)words, FLUX_CL64_WORDS, cfg);
   api->tx_off();
   api->say(r == 0 ? "tx ok" : "tx err");
   return r;
@@ -218,7 +220,7 @@ static void uv_io_complete(void *c, const pxk6_card_t *card, const uint8_t *rec,
 
 #if CARDLINK_AUTO_MODE != 2
 static int uv_browse_and_send(flux_cardlink_io_t *io, uv_cl_ctx_t *u,
-                              uint8_t *buf, uint32_t cap) {
+                              uint32_t baud, uint8_t *buf, uint32_t cap) {
   const um3_api_t *api = u->api;
   pxk6_card_t card;
   uint32_t bytes = 0;
@@ -265,8 +267,8 @@ confirm_send:
   }
 #endif
 
-  uv_show_freq(api, "SEND", "X:CANCEL");
-  int r = flux_cardlink_send_record(io, buf, bytes, &card);
+  uv_show_freq(api, "SEND", baud, "X:CANCEL");
+  int r = flux_cl64_send_record(io, FLUX_CARDLINK_CFG(baud), buf, bytes, &card);
   if (r == 0) {
     api->say("TRANSFER COMPLETE");
     uv_set_lines(api, "CARD LINK", "TRANSFER COMPLETE", "Full color sent", "X:EXIT");
@@ -315,23 +317,29 @@ int um_main(const um_api_t *api1, uint8_t *ram, uint32_t ram_len) {
     return -1;
   }
 
+  uint32_t baud = FLUX_CARDLINK_BAUD;
 #if CARDLINK_AUTO_MODE == 1
-  res = uv_browse_and_send(&io, &uctx, ram, ram_len);
+  res = uv_browse_and_send(&io, &uctx, baud, ram, ram_len);
 #elif CARDLINK_AUTO_MODE == 2
-  uv_show_freq(api, "RECEIVE", "Waiting; X stops");
-  res = flux_cardlink_receive_loop(&io, ram, PXK6_MAX_RECORD_BYTES, CARDLINK_PASSIVE || io.tx_words == 0);
+  uv_show_freq(api, "RX", baud, "Waiting; X stops");
+  res = flux_cl64_receive_loop(&io, FLUX_CARDLINK_CFG(baud), ram, PXK6_MAX_RECORD_BYTES, CARDLINK_PASSIVE || io.tx_words == 0);
 #else
-  uv_show_freq(api, "VHF", "1:BROWSE 2:RX X:EXIT");
+  uv_show_freq(api, "VHF", baud, "1:TX 2:RX 3:SPD X:EX");
   for (;;) {
     int k = uv_read_key(&uctx);
     if (k == FLUX_KEY_EXIT) { res = 0; break; }
+    if (k == FLUX_KEY_3) {
+      baud = (baud == 1200u) ? 2400u : 1200u;
+      uv_show_freq(api, "VHF", baud, "1:TX 2:RX 3:SPD X:EX");
+      continue;
+    }
     if (k == FLUX_KEY_1) {
-      res = uv_browse_and_send(&io, &uctx, ram, ram_len);
+      res = uv_browse_and_send(&io, &uctx, baud, ram, ram_len);
       break;
     }
     if (k == FLUX_KEY_2) {
-      uv_show_freq(api, "RECEIVE", "Waiting; X stops");
-      res = flux_cardlink_receive_loop(&io, ram, PXK6_MAX_RECORD_BYTES, io.tx_words == 0);
+      uv_show_freq(api, "RX", baud, "Waiting; X stops");
+      res = flux_cl64_receive_loop(&io, FLUX_CARDLINK_CFG(baud), ram, PXK6_MAX_RECORD_BYTES, io.tx_words == 0);
       break;
     }
     um_wait_us(api1, 10000u);
