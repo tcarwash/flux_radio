@@ -136,7 +136,8 @@ int k6_main(const k6_api_t*a){
         a->say("SOTTO no RAM");return -8;
     }
     s=(sl_engine_t*)scratch;e=(slim_enc_t*)(scratch+sizeof(*s));
-    if(a->fd_read(0)!=0x4829||sio_init(&io,a)){
+    /* 0x4829 (FD6818B) or 0x4819 (Orange), in few bytes; the host checks for its exact chip. */
+    if((a->fd_read(0)|0x30)!=0x4839||sio_init(&io,a)){
         a->say("SOTTO MIC codec");
         return -10;
     }

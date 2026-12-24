@@ -64,6 +64,30 @@ def validate_surf_pack_arena(layout, modules, output):
         raise ValueError(f'SURF cannot launch: {scratch} B scratch < 1836 B sf_t')
 
 
+def build_sotto(folder):
+    """The Sotto module's code is generated from the pinned Sotto sources, so its bundle is made here."""
+    import k6_sotto_module
+    from modem import k6mod
+    code, _ = k6_sotto_module.build_voice()
+    built = folder / 'built.bin'
+    built.write_bytes(code)
+    k6_install.cmd_module_bundle(SimpleNamespace(source=str(built), id='org.blowfang.k6.sotto_voice', output=str(folder),
+        level=k6mod.source_level(str(ROOT / 'c/k6/mod/sotto_voice.c'))), log=lambda *_: None)
+    built.unlink()
+
+
+def library_data(output):
+    """The Sotto module's tables: data objects with library slots of their own."""
+    import k6_sotto_module
+    rows = []
+    for slot, blob in k6_sotto_module.tables():
+        path = output / 'modules/sotto_voice' / f'tables-{slot}.bin'
+        path.write_bytes(blob)
+        rows.append({'name': f'SOTTO TABLES {len(rows) + 1}', 'slot': slot, 'path': path.relative_to(output).as_posix(),
+                     'sha256': digest(path), 'bytes': len(blob)})
+    return rows
+
+
 def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=False, theme_name='', system_page=None, packed=False, system_pages=(), native_inbox=None):
     """Stage a deterministic lockfile and module bundles from a prebuilt firmware image."""
     output = Path(output)
@@ -83,6 +107,8 @@ def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=F
         folder.mkdir(parents=True, exist_ok=True)
         if module_builder:
             module_builder(name, source, folder)
+        elif name == 'sotto_voice':
+            build_sotto(folder)
         else:
             k6_install.cmd_module_bundle(SimpleNamespace(source=str(source),
                 id=f'org.blowfang.k6.{name}', level=None, output=str(folder),
@@ -104,6 +130,8 @@ def assemble(plan, output, firmware, *, module_builder=None, verified_firmware=F
                          'capabilities_verified': verified_firmware},
             'modules': modules, 'install': {'automatic': False,
                 'note': 'The guided flash-and-install action installs bundled modules, the named theme, and startup artwork after reboot when included. OTA packs require a key; cable-only packs use CRC32 integrity.'}}
+    if 'sotto_voice' in plan['modules'] and not module_builder:
+        lock['library_data'] = library_data(output)
     if native_inbox is not None:
         if not isinstance(native_inbox, bool):
             raise ValueError('native Inbox build profile must be a boolean')
@@ -210,6 +238,10 @@ def main():
                 )
                 if full_combo:
                     env["K6_INBOX_TIM17_PWM"] = "0"
+            if chip == 'fd6818':
+                env['K6_ORANGE_FSK'] = '1' if 'data' in plan['packs'] else '0'
+                if 'data' in plan['packs']:
+                    env.setdefault('K6_ORANGE_FSK_TX', '1')
             # Overlays are not all idempotent on a reused generated Aura tree;
             # rebuild it from the pinned revision unless explicitly disabled.
             env.setdefault('K6_AURA_RESET_GENERATED', '1')

@@ -77,7 +77,7 @@ def linked_symbols(elf:Path, *, require_rx:bool=True):
 class Dispatcher:
     def __init__(self,elf:Path,image:Path,api_names:list[str],*,require_rx:bool=True,
                  flash_overrides:dict[int,bytes]|None=None,
-                 boot_instructions:int=6_000_000):
+                 boot_instructions:int=6_000_000,chip:int=0x4829):
         from unicorn import UC_HOOK_CODE
         from unicorn.arm_const import UC_ARM_REG_R0
         self.syms=symbols(elf,require_rx=require_rx)
@@ -109,6 +109,7 @@ class Dispatcher:
             self.board.flash_data[start:start+len(payload)]=payload
         if not 6_000_000<=boot_instructions<=24_000_000:
             raise ValueError("Unqualified K6 ARM boot instruction limit")
+        if chip!=0x4829:self.board.fd_regs[0]=chip  # the Orange's driver sees its own chip from the start
         self.board.run(boot_instructions,1024)
         if self.board.fault:
             raise RuntimeError(f"Firmware boot fault: {self.board.fault}")
@@ -130,7 +131,7 @@ class Dispatcher:
         app=bytes(self.board.uc.mem_read(*app_bounds[0]))
         if sum(bool(x) for x in app)<10:
             raise RuntimeError("Booted firmware App not initialized")
-        self.board.fd_regs[0]=0x4829  # explicit virtual B-chip
+        self.board.fd_regs[0]=chip  # explicit virtual chip
         self.returned=False
         self.trace={name:0 for name in ("run_module","km_run","km_run_on_stack",
                                         "consumer","api31","radio_enter_tx")}

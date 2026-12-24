@@ -31,7 +31,7 @@ RAM_STATUS = 0x75
 BAUDS = (115200, 192000, 500000)
 CHIP_BYTES = 0x200000
 FEATURES = ("status", "read", "tune", "run", "mode", "vfo", "health", "bulk_read", "info", "v2", "ram_run", "ram_status", "fast_upload", "lib_mutate", "module_caps", "lib_large", "bulk_stream", "coop_cancel", "ptt", "screenshot", "virtual_keys")
-MODES = ("FM", "AM", "USB", "CW", "CWF")
+MODES = ("FM", "AM", "USB", "CW", "CWF", "SOTTO")
 ERRORS = {1: "Radio busy; return to standby, release PTT or disable the conflicting mode.",
           2: "Unsupported command, address or frequency.", 3: "SPI read failed.",
           4: "A module is running; only status, screenshots and keys work until it exits.",

@@ -856,10 +856,12 @@ fn dispatch_battery_input(app: &mut App, syst: &mut SYST, ev: KeyEvent) {
 
 #[inline(never)]
 fn dispatch_num_setting(app: &mut App, syst: &mut SYST, ev: KeyEvent, which: u8) {
+    // one borrow: the Sotto lab build wraps settings_ui, so its fields can't be borrowed apart through app
+    let ui: &mut settings::SettingsUi = &mut app.settings_ui;
     let act = match which {
-        0 => digit_input_ev(&mut app.settings_ui.offset_input.digits, &mut app.settings_ui.offset_input.len, ev, true),
-        1 => digit_input_ev(&mut app.settings_ui.battery_input.digits, &mut app.settings_ui.battery_input.len, ev, true),
-        _ => digit_input_ev(&mut app.settings_ui.aprs_freq_input.digits, &mut app.settings_ui.aprs_freq_input.len, ev, true),
+        0 => digit_input_ev(&mut ui.offset_input.digits, &mut ui.offset_input.len, ev, true),
+        1 => digit_input_ev(&mut ui.battery_input.digits, &mut ui.battery_input.len, ev, true),
+        _ => digit_input_ev(&mut ui.aprs_freq_input.digits, &mut ui.aprs_freq_input.len, ev, true),
     };
     if act == 1 {
         match which {

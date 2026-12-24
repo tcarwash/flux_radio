@@ -34,7 +34,7 @@ def test_unmodified_api29_callback_in_register_and_fifo_fault_mock(tmp_path):
 
     exe = tmp_path / "api29-native-test"
     build = subprocess.run(
-        ["rustc", "--edition=2021", "--test", "--cfg", "k6_sotto_async_fsk",
+        ["rustc", "--edition=2021", "--test", "--cfg", "k6_sotto_async_fsk", "--cfg", "feature=\"fd6818b\"",
          "-A", "warnings", str(HARNESS), "-o", str(exe)],
         capture_output=True, text=True, timeout=60
     )

@@ -120,8 +120,33 @@ def verify_pack(root, spec, *, require_attested=True, target=None):
             raise PackError(f'module bundle unexpectedly bound to firmware build: {mod["name"]}')
         if not 1 <= mod['api_level'] <= 24:
             raise PackError(f'unsupported module API level: {mod["name"]}')
+    for data in library_data(lock):
+        if checked_file(root, data['path'], data['sha256']).stat().st_size != data['bytes']:
+            raise PackError(f"library data size mismatch: {data['name']}")
     return lock
 
+
+def library_data(lock):
+    """The pack's data objects: they go in slots 13 to 15, which modules never use."""
+    rows = lock.get('library_data', [])
+    slots = [r.get('slot') for r in rows]
+    if len(set(slots)) != len(slots) or not set(slots) <= {13, 14, 15}:
+        raise PackError('invalid library data slots')
+    return rows
+
+
+def data_entries(cable, root, lock, library_read):
+    """Library entries for the pack's data that isn't on the radio yet. Refuses to replace anything but older Sotto tables."""
+    entries = []
+    for data in library_data(lock):
+        code = checked_file(Path(root), data['path'], data['sha256']).read_bytes()
+        held = library_read(cable, data['slot'], 16 + len(code))
+        if held[16:] == code:
+            continue
+        if held[:4] != b'\xff' * 4 and held[16:19] != b'KSV' and held[16:20] != b'K6SC':
+            raise PackError(f"library slot {data['slot']} is in use; remove what is in it to install the {data['name']}")
+        entries.append({'code': code, 'name': data['name'], 'kind': 'cards', 'slot': data['slot']})
+    return entries
 
 
 CAPABILITY_FLAGS = {
@@ -136,6 +161,7 @@ CAPABILITY_FLAGS = {
     'theme-renderer': 'designer',
     'sotto-decoder': 'sotto',
     'ssb-tx': 'ssb_tx',
+    'sotto-tx': 'ssb_tx',        # the report has no bit left; Sotto needs SSB, and the build ID has to match too
 }
 
 
@@ -389,9 +415,11 @@ def provision_pack(root, spec, port, key_file=None, *, action, mode='cable', log
             if key is None:
                 radio.check_key(cable, None, serials, log)
             allocated = radio.allocate_slots(cable, entries, cable.info(), key)
+            if entries:
+                allocated += data_entries(cable, root, lock, radio.library_read)
             for entry in allocated:
                 operation = 'existing' if entry.get('_update') else 'available'
-                log(f"  {entry['id']} → slot {entry['slot']} ({operation})")
+                log(f"  {entry.get('id', entry['name'])} → slot {entry['slot']} ({operation})")
             if action in ('install', 'flash-install'):
                 if cable.info()['protocol'] < 2 and any(e.get('_update') for e in allocated):
                     raise PackError('radio cannot safely remove existing modules; update its cable protocol first')

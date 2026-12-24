@@ -82,6 +82,19 @@
       ],
       "description": "Upper sideband (USB) voice transmit from the radio's own mic: hold PTT in USB mode. 70 cm at low power, and 2 m on the FD6818B at the VFO's power setting; overs up to 2 minutes. Experimental: output power and harmonics are unmeasured."
     },
+    "sotto-tx": {
+      "requires": [
+        "ssb"
+      ],
+      "cargo_features": [],
+      "capabilities": [
+        "sotto-tx"
+      ],
+      "modules": [
+        "sotto_voice"
+      ],
+      "description": "Sotto digital voice transmit from the radio's own mic: MODE offers SOTTO while its module is installed, and PTT there sends one over of up to 2 minutes at the VFO's frequency and power. Transmit only: the K6 can't play received Sotto. Installs 34,914 bytes of voice tables in library slots 13 to 15. Experimental."
+    },
     "ota": {
       "requires": [
         "base"
@@ -95,6 +108,10 @@
     }
   },
   "module_requirements": {
+    "sotto_voice": [
+      "module-loader",
+      "sotto-tx"
+    ],
     "ssb_usb": [
       "module-loader",
       "ssb-tx"

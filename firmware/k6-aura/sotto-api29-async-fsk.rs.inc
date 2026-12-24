@@ -35,8 +35,15 @@ static mut SOTTO_TX29_PRELOAD_PTR:*const u16 = core::ptr::null();
 static mut SOTTO_TX29_PRELOAD_STEP:u8 = 0;
 #[cfg(k6_sotto_async_fsk)]
 const SOTTO_TX29_REGS:[u8;9] = [0x3f,0x59,0x58,0x70,0x72,0x5a,0x5b,0x5c,0x5d];
+/// The radio chip this build is for: FD6818B (0x4829) or the original FD6818 (0x4819, the Orange K6).
 #[cfg(k6_sotto_async_fsk)]
-const SOTTO_TX29_VALUES:[u16;9] = [0x8000,0x00f8,0x00e1,0x0095,0xc194,0x076b,0x3e36,0x5625,0x4100];
+const SOTTO_CHIP:u16 = if cfg!(feature="fd6818b") {0x4829} else {0x4819};
+/// REG_70, the FSK deviation. The 0x4819 swings 0.863 times as far for the same code
+/// (docs/ssb-paon-bench-20261222.md), so 24 there for the 0x4829's 21. Not yet measured on the air.
+#[cfg(k6_sotto_async_fsk)]
+const SOTTO_TX29_GAIN:u16 = if cfg!(feature="fd6818b") {0x0095} else {0x0098};
+#[cfg(k6_sotto_async_fsk)]
+const SOTTO_TX29_VALUES:[u16;9] = [0x8000,0x00f8,0x00e1,SOTTO_TX29_GAIN,0xc194,0x076b,0x3e36,0x5625,0x4100];
 
 // Must NOT call mod_tx_guard from the cleanup path: tx_guard may call
 // mod_tx_off, which itself invokes this cleanup on any timeout/return.
@@ -92,7 +99,7 @@ unsafe extern "C" fn mod_sotto_async_fsk(op:u32,words:*const u16,n:u32)->i32 {
            || words.is_null() || (words as usize)&1!=0
            || (words as usize)<(*addr_of!(MOD_CTX)).scratch
            || (words as usize).saturating_add(66)>scratch_end()
-           || mod_fd_read(0)!=0x4829 {
+           || mod_fd_read(0)!=SOTTO_CHIP {
             return sotto_tx29_abort();
         }
         if words.add(32).read()!=0xa55a {return sotto_tx29_abort();}

@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import struct
 import sys
 import tempfile
 
@@ -255,6 +256,41 @@ def build(host_resources=False,live_tx=False,tone_tx=False,gp0_irq_tx=False,*,gp
                             scratch_required)
     if entry!=k6mod.bin_entry(code):raise ValueError("Unexpected module entry")
     return code,entry
+
+TABLE_SLOT,TABLE_PART=13,12480  # c/k6/mod/sotto_voice_io.h
+
+def ring_apart(text):
+    """The encoder's pitch history outside its state, which then fits the memory sotto_voice.c can borrow."""
+    member="  half_t ring[RING];"
+    if text.count(member)!=1:raise ValueError("Unexpected encoder state")
+    return text.replace(member,"  half_t *ring;")
+
+def build_voice(*,gain=None,bench_ms=0):
+    """c/k6/mod/sotto_voice.c, the module for the everyday firmware: (code, entry)."""
+    if bench_ms and not 0<bench_ms<=60000:raise ValueError("A bench over is at most 60 s")
+    with tempfile.TemporaryDirectory() as d:
+        slim=(FIXED/"sotto_fx_slim.c").read_text()
+        (Path(d)/"sotto_slim_context.inc").write_text(ring_apart(adapt(voice_fix(slim),ram_micro=True)))
+        return k6mod.build(str(SRC.with_name("sotto_voice.c")),cflags=[*k6mod.CFLAGS,"-I"+d,
+            "-I"+str(FIXED),"-isystem",str(FIXED/"cm4/inc"),
+            "-DSOTTO_V36","-DSOTTO_PITCH_THIRD","-DFX_NARROW_MUL",
+            "-Wno-unused-function","-Wno-unused-const-variable","-Wno-unused-variable"]+
+            ([f"-DSV_GAIN={gain}"] if gain else [])+([f"-DSV_BENCH_MS={bench_ms}u"] if bench_ms else []))
+
+def codebook()->bytes:
+    """The encoder's shape codebook, from the pinned upstream's C source."""
+    text=(FIXED/"fx_tables.c").read_text();out=b""
+    for i,n in enumerate((5120,5120,2560,2560)):  # two values to a word
+        m=re.search(rf"\bfx_cb{i}\[{n}\]\s*=\s*\{{(.*?)\}};",text,re.S)
+        v=[int(x) for x in re.findall(r"-?\d+",re.sub(r"/\*.*?\*/","",m[1],flags=re.S))]
+        if len(v)!=n:raise ValueError("Unexpected Sotto codebook")
+        out+=struct.pack(f"<{n}h",*v)
+    return out
+
+def tables()->list:
+    """The codebook and search deck as library data: [(slot, code)] for k6mod.image(..., cards=True)."""
+    blob=codebook()+build_deck(SLIM_CELLS.read_text())
+    return [(TABLE_SLOT+i,b"KSV%d"%(i+1)+blob[i*TABLE_PART:(i+1)*TABLE_PART]) for i in range(3)]
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

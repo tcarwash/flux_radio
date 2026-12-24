@@ -38,5 +38,13 @@ swap_once("    let exit_to_aura = unsafe { core::ptr::read_volatile(core::ptr::a
 body=(root/"sotto-api28-resources.rs.inc").read_text()
 if "// SOTTO_API28_RESOURCES_BEGIN" not in source:
     source+="\n"+body+"\n"
+if os.environ.get("K6_SOTTO_EMBED","0")=="1":
+    import sys,tempfile
+    sys.path.insert(0,str(root.parents[1]))
+    from tools.k6_sotto_gp0_release import codebook_bytes
+    from tools.k6_sotto_ivf_deck import build_deck,SLIM_CELLS
+    with tempfile.TemporaryDirectory() as tmp:
+        (pager.parent/"sotto-codebook.bin").write_bytes(codebook_bytes(Path(tmp)))
+    (pager.parent/"sotto-deck.bin").write_bytes(build_deck(SLIM_CELLS.read_text()))
 pager.write_text(source)
 print("Applied opt-in API28 read-only Sotto resources")

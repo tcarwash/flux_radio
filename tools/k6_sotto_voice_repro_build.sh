@@ -20,7 +20,14 @@ PIN=598f1bce87c22ebada2b9d0d1fcfd89107b33a09
 }
 LABEL=${1:-20261206}
 case "$LABEL" in ''|*[!a-zA-Z0-9_-]*) echo 'Output label must be alphanumeric, underscore or dash' >&2; exit 2;; esac
-WORK="$ROOT/firmware/k6-aura/build/aura-fd6818b-port"
+# K6_SOTTO_TARGET=fd6818 builds for the original FD6818 (0x4819, the Orange K6).
+TARGET=${K6_SOTTO_TARGET:-fd6818b}
+case "$TARGET" in
+  fd6818b) FEATURES=blowfang-host,fd6818b,lean,spilib,txdog-quiet ;;
+  fd6818) FEATURES=blowfang-host,lean,spilib,txdog-quiet ;;
+  *) echo 'K6_SOTTO_TARGET must be fd6818b or fd6818' >&2; exit 2;;
+esac
+WORK="$ROOT/firmware/k6-aura/build/aura-$TARGET-port"
 REV=c3aeb17aec0fd09dccf931b52f6c7d5dbf72e7ac
 if [ -d "$WORK/.git" ]; then
   [ "$(git -C "$WORK" rev-parse HEAD)" = "$REV" ] &&
@@ -33,7 +40,7 @@ if [ -d "$WORK/.git" ]; then
 fi
 # Do not inherit feature flags from a default/full radio build. These are
 # deliberately reduced UI capabilities; do not enable other packs here.
-export K6_AURA_FEATURES=blowfang-host,fd6818b,lean,spilib,txdog-quiet
+export K6_AURA_FEATURES=$FEATURES
 export K6_NATIVE_INBOX=0 K6_USER_STORE=0 K6_RAM0=1 K6_FONT_SUBSET=1
 export K6_NATIVE_FM=1 K6_RASTER_BOOT=0 K6_C_LTO=0
 export K6_MODE_REGISTRY=1 K6_PACKET_MAILBOX=1
@@ -48,7 +55,7 @@ export K6_OUT="$ROOT/firmware/k6-aura/out-voice-kul2-repro-$LABEL"
 export K6_IMAGE_NAME="flux-sotto-voice-kul2-repro-$LABEL"
 mkdir -p "$K6_OUT"
 cd "$ROOT"
-if ! sh firmware/k6-aura/build-fd6818b.sh > "$K6_OUT/normal-builder.log" 2>&1; then
+if ! sh "firmware/k6-aura/build-$TARGET.sh" > "$K6_OUT/normal-builder.log" 2>&1; then
   tail -35 "$K6_OUT/normal-builder.log" >&2
   exit 1
 fi
@@ -56,10 +63,10 @@ ELF="$WORK/target/thumbv6m-none-eabi/release/aura"
 llvm-objdump -d "$ELF" | sed -n '/<kl_locate>:/,/^$/p' | grep -q '<ku_locate_ro>' || {
   echo 'Missing linked read-only KUL2 locator: refusing this research build' >&2; exit 1;
 }
-python3 - "$ELF" "$K6_OUT/$K6_IMAGE_NAME.bin" "$K6_OUT/manifest.json" "$PIN" "$REV" <<'PY'
+python3 - "$ELF" "$K6_OUT/$K6_IMAGE_NAME.bin" "$K6_OUT/manifest.json" "$PIN" "$REV" "$FEATURES" <<'PY'
 from pathlib import Path
 import hashlib,json,subprocess,sys,tempfile
-elf,image,manifest=map(Path,sys.argv[1:4]);pin,rev=sys.argv[4:]
+elf,image,manifest=map(Path,sys.argv[1:4]);pin,rev,features=sys.argv[4:]
 with tempfile.TemporaryDirectory(prefix='sotto-repro-elf-') as d:
     data=Path(d)/'linked.bin'
     subprocess.run(['llvm-objcopy','-O','binary',str(elf),str(data)],check=True)
@@ -73,7 +80,7 @@ meta=dict(schema=1,offline_research_only=True,safe_for_hardware_flash=False,
           source_git=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),
           sotto_pin=pin,aura_pin=rev,flash_bytes=len(raw),
           image_sha256=hashlib.sha256(raw).hexdigest(),ram0_layout=layout,
-          features='blowfang-host,fd6818b,lean,spilib,txdog-quiet',
+          features=features,
           native_inbox=False,user_store_ui=False,scan_service=False,
           gp0_clock_weight=7500,packed_sotto_resources=True)
 manifest.write_text(json.dumps(meta,indent=2,sort_keys=True)+'\n')

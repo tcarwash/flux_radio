@@ -92,7 +92,7 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
                || c.stack_from_arena || c.tlm_cap!=0))
             || ptr.is_null() || start&3!=0 || start<c.scratch
             || start.saturating_add(644+(if popcount_mode{4096}else{0}))>scratch_end()
-            || mod_fd_read(0)!=0x4829 || mod_tx_pa(0)!=0
+            || mod_fd_read(0)!=SOTTO_CHIP || mod_tx_pa(0)!=0
             || !crate::hal::txdog::ready() {return -1;}
         SOTTO_GP0_SAVED=[mod_fd_read(0x33),mod_fd_read(0x34)];
         let (app,syst)=mod_ctx();
@@ -135,7 +135,7 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
         || (!route_only && (n!=644 || ptr.is_null() || (ptr as usize)&3!=0
         || (ptr as usize)<c.scratch
         || (ptr as usize).saturating_add(n as usize)>scratch_end()))
-        || mod_fd_read(0)!=0x4829 || mod_tx_pa(0)!=0
+        || mod_fd_read(0)!=SOTTO_CHIP || mod_tx_pa(0)!=0
         || !crate::hal::txdog::ready() {
         return -1;
     }
@@ -143,11 +143,15 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
     SOTTO_MIC_ROUTE=true;
     let (app,syst)=mod_ctx();
     let fd=&mut app.radio.fd6818;
-    fd.reg_write(syst,0x47,(SOTTO_MIC_SAVED[1]&!0x0f40)|0x0400);
-    fd.reg_write(syst,0x48,0x82df);
+    // The 0x4819 gets the route live SSB is proven with there: the mic converter alone, speaker path untouched.
+    let on:u16=if cfg!(feature="fd6818b"){0x0204}else{0x0004};
+    if cfg!(feature="fd6818b") {
+        fd.reg_write(syst,0x47,(SOTTO_MIC_SAVED[1]&!0x0f40)|0x0400);
+        fd.reg_write(syst,0x48,0x82df);
+    }
     fd.reg_write(syst,0x7d,(SOTTO_MIC_SAVED[3]&!0x001f)|31);
-    fd.reg_write(syst,0x30,SOTTO_MIC_SAVED[0]|0x0204);
-    if fd.reg_read(syst,0x30)!=(SOTTO_MIC_SAVED[0]|0x0204) {
+    fd.reg_write(syst,0x30,SOTTO_MIC_SAVED[0]|on);
+    if fd.reg_read(syst,0x30)!=(SOTTO_MIC_SAVED[0]|on) {
         sotto_mic_stop();return -3; // RF route did not stick
     }
     #[cfg(k6_sotto_gp0_pga_sweep)]
@@ -162,7 +166,8 @@ unsafe extern "C" fn mod_sotto_mic_stream(op:u32,ptr:*mut u8,n:u32)->i32{
         SOTTO_GP0_PGA_SAVED=before;
         SOTTO_GP0_PGA_ACTIVE=true;
         fd.reg_write(syst,0x18,desired);
-        if fd.reg_read(syst,0x18)!=desired {
+        // SSB never needed this read-back on the 0x4819, so it is not known to be exact there.
+        if cfg!(feature="fd6818b") && fd.reg_read(syst,0x18)!=desired {
             sotto_mic_stop();return -4;
         }
     }
