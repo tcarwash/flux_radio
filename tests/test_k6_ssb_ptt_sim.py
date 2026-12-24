@@ -128,13 +128,42 @@ def test_usb_ptt_too_close_to_the_band_edge_sends_nothing(radio):
 
 def test_usb_receives_through_the_narrow_filter_and_fm_does_not(radio):
     port, link, _ = radio
+    regs = port.board.fd_regs
     link.tune(446_000_000)
-    link.set_mode('FM', False)
-    port.sleep(.3)
-    fm = port.board.fd_regs[0x43]
+
+    def filters():
+        """REG_43 by mode (REG_3D is 0 in USB). Dual watch goes back and forth between the two VFOs."""
+        seen = {}
+        for _ in range(100):
+            port.sleep(.01)
+            if regs[0x30] == 0xbff1:                # receiving, not halfway through a change
+                seen.setdefault('USB' if regs[0x3d] == 0 else 'FM', set()).add(regs[0x43])
+        return seen
+
     link.set_mode('USB', False)
-    port.sleep(.3)
-    assert port.board.fd_regs[0x43] == 0x4048
+    assert filters() == {'USB': {0x4048}, 'FM': {0x3028}}
     link.set_mode('FM', False)
-    port.sleep(.3)
-    assert port.board.fd_regs[0x43] == fm == 0x3028
+    assert filters() == {'FM': {0x3028}}
+
+
+def test_tuning_by_100_hz(radio):
+    port, link, _ = radio
+    link.tune(446_000_000)
+    link.set_mode('USB', False)
+
+    def keys(*names):
+        for name in names:
+            link.virtual_key(name)
+            port.sleep(.3)
+
+    def dial():
+        return link.status()['vfos'][0]['hz']
+    keys('UP')
+    assert dial() == 446_010_000                   # 10 kHz after a restart
+    keys('DOWN', 'MENU', 'MENU', 'MENU', 'DOWN', 'MENU')                      # MENU > SETTINGS > RADIO > STEP
+    keys(*['DOWN'] * 5, 'MENU', 'EXIT', 'EXIT', 'EXIT')
+    port.sleep(.5)
+    keys('UP')
+    assert dial() == 446_000_100
+    keys('DOWN', 'DOWN')
+    assert dial() == 445_999_900
